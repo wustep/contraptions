@@ -10,6 +10,9 @@ export const ROOF = -3200
 export const CELL = 100
 export const EDGE = 815
 export const GLASS = -2040
+export const PICKUP = 40.14
+export const IMPACT = 28.02
+export const REST = -3
 export const TALL = 0.68
 
 export const mix = (a: number, b: number, u: number) => a + (b - a) * u
@@ -72,8 +75,8 @@ export function pose(t: number) {
   const reach = ease(t, 36.51, 38.03) * 0.68 - 0.2 * pulse(t, 38.625, 0.59, 0.7) + 0.32 * ease(t, 38.93, 40.14)
   const up = ease(t, 40.445, 44.385)
   const turn = 0.32 * Math.sin((t - 45.295) * 1.93) * (up - ease(t, 56.805, 61.435))
-  const handX = mix(mix(78, 190, reach), 159, up) - 65 * shelter + 27 * send + 7 * lift
-  const handY = mix(mix(-76 + bob, -15, reach), -128, up) - 74 * lift + 51 * shelter
+  const handX = mix(mix(78, GLASS - wheelX(PICKUP), reach), 159, up) - 65 * shelter + 27 * send + 7 * lift
+  const handY = mix(mix(-76 + 17 * study + bob, REST, reach), -128, up) - 74 * lift + 51 * shelter
     - 67 * send - 13 * Math.sin(t * 1.93) * lift - 24 * call - 29 * pulse(t, 130.895, 1.5, 2.7)
   const pitch = 0.15 + lean * 0.66 + nod * 0.28 - 0.32 * lift + 0.12 * shelter
     - 0.22 * send - 0.25 * thrilled - 0.39 * pulse(t, 60.145, 1.1, 2) - 0.23 * pulse(t, 88.795, 2.6, 3)
@@ -86,10 +89,15 @@ export function pose(t: number) {
   const angle = mix(0.88, -0.21, up) + turn + 0.37 * shelter - 0.22 * send + 0.5 * call
   // The chip tumbles ahead of the broom. Its resting point is exactly
   // where the tips meet it, so there is no switch of coordinate systems.
-  const toss = ease(t, 28.02, 29.24)
-  const glassX = t < 40.14 ? GLASS - 74 * (1 - toss) - x : handX
-  const glassY = t < 40.14 ? -15 - 176 * toss * (1 - toss) : handY
-  const glassAngle = t < 40.14 ? 0.88 - (1 - toss) * Math.PI * 2 : angle
+  const flight = Math.min(1, Math.max(0, (t - IMPACT) / (28.93 - IMPACT)))
+  const bounce = Math.min(1, Math.max(0, (t - 28.93) / (29.24 - 28.93)))
+  const start = wheelX(IMPACT) + 122
+  const arc = 294 * flight * (1 - flight) + 31 * bounce * (1 - bounce)
+  const glassAngle = t < PICKUP ? 0.88 + Math.PI * 2 * (flight - 1) + bounce * (1 - bounce) : angle
+  // The tongs grip the short end, 23 units from the centre of rotation.
+  const glassX = t < PICKUP ? mix(start, GLASS - 11, flight) + 11 * bounce - x
+    + 23 * (Math.sin(0.88) - Math.sin(glassAngle)) : handX
+  const glassY = t < PICKUP ? REST - arc + 23 * (Math.cos(glassAngle) - Math.cos(0.88)) : handY
   return { t, x, y, speed, bob, headX, headY, pitch, blink, lean, shelter, handX, handY,
     angle, glassX, glassY, glassAngle, call, reply, light, reach, up }
 }
@@ -101,8 +109,8 @@ export type Pose = ReturnType<typeof pose>
 export const SHOTS = [
   [0, 2780, 2170, 680, 270, 786, 565],
   [11.66, 665, 565, 162, 74, 217, 168],
-  [24.99, 347, 332, 95, 106, 110, 121],
-  [36.51, 235, 272, 114, 94, 96, 128],
+  [24.99, 347, 332, 95, 106, 110, 111],
+  [36.51, 258, 286, 102, 94, 94, 127],
   [51.06, 428, 540, 120, 141, 151, 198],
   [58.315, 1720, 1390, 205, 350, 509, 402],
   [68.02, 474, 527, 115, 68, 142, 143],
@@ -124,7 +132,9 @@ export function camera(t: number): Framing {
   return {
     x: (x + mix(l, r, f)) / CELL, y: (y - mix(u, v, f)) / CELL,
     cells: mix(a, b, f) / CELL, focus: [(x + 72) / CELL, (y - 107) / CELL],
-    zoomFull: i === 11 || i === 13 ? 0 : 0.65,
+    // Tight enough to see the tongs but still keep their tips, and
+    // both ends of the exchange in the final two wide shots.
+    zoomFull: i === 11 || i === 13 ? 0 : i === 3 ? 0.21 : 0.65,
   }
 }
 

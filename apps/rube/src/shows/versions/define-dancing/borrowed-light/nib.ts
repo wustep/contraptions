@@ -101,11 +101,12 @@ function hood(g: Ink, p: Pose) {
 
 function brush(g: Ink, p: Pose) {
   const lift = ease(p.t, 28.02, 29.835) - ease(p.t, 65.295, 67.42) + ease(p.t, 74.695, 76.205)
-  const y = -20 - lift * 21
-  line(g, INK, 9, 55, -50, 112, y)
-  line(g, COPPER, 4, 55, -50, 112, y)
+  const y = -20 - lift * 8
+  const hub = 112 - lift * 24
+  line(g, INK, 9, 55, -50, hub, y)
+  line(g, COPPER, 4, 55, -50, hub, y)
   g.save()
-  g.translate(112, y)
+  g.translate(hub, y)
   g.rotate(-p.x / 16)
   for (let i = 0; i < 28; i++) {
     g.rotate(Math.PI / 14)
@@ -113,11 +114,11 @@ function brush(g: Ink, p: Pose) {
   }
   bearing(g, 0, 0, 11)
   g.restore()
-  if (!lift) {
+  if (lift < 1) {
     for (let i = 0; i < 22; i++) {
       const u = (p.t * 1.7 + rand(i + 80)) % 1
       const x = 113 - 125 * u * p.speed
-      g.globalAlpha = (1 - u) * 0.74
+      g.globalAlpha = (1 - u) * 0.74 * (1 - lift)
       rect(g, i % 2 ? '#edaf6d' : '#532e2a', x, -u * (1 - u) * rand(i) * 108, 2 + rand(i) * 4, 2)
     }
     g.globalAlpha = 1
@@ -151,7 +152,7 @@ function tongs(g: Ink, p: Pose) {
   const length = Math.hypot(dx, dy)
   const a = Math.atan2(dy, dx)
   // Two nested tubes. A short, folding upper arm brings the wrist home.
-  const elbow = a + (1 - ease(length, 35, 125)) * 1.85
+  const elbow = a - 0.42 * p.reach * (1 - p.up) + (1 - ease(length, 35, 111)) * 1.34
   const ex = 43 + 52 * Math.cos(elbow), ey = -64 + p.bob + 52 * Math.sin(elbow)
   line(g, INK, 14, 43, -64 + p.bob, ex, ey, x, y)
   line(g, GOLD, 6, ex, ey, x, y)
@@ -164,7 +165,7 @@ function tongs(g: Ink, p: Pose) {
   g.rotate(p.angle)
   const gap = 6 + 9 * (ease(t, 36.51, 38.625) - ease(t, 39.84, 40.14))
   for (const side of [-1, 1]) {
-    line(g, INK, 5, 0, 0, 8 * side, -8, gap * side, -17)
+    line(g, INK, 5, 0, -1, 8 * side, -8, gap * side, -17)
     line(g, GOLD, 2.5, 0, 0, 8 * side, -8, gap * side, -17)
   }
   bearing(g, 0, 0, 6)
@@ -175,6 +176,12 @@ export function nib(g: Ink, p: Pose) {
   g.save()
   g.translate(p.x, p.y)
   oval(g, '#2c182783', 0, 1, 118, 7)
+  const gap = -p.glassY
+  if (gap < 81) {
+    g.globalAlpha = 1 - ease(gap, 3, 81)
+    oval(g, '#421f32a3', p.glassX + 16, 0, 21, 2.6)
+    g.globalAlpha = 1
+  }
   hood(g, p)
   chassis(g, p)
   tongs(g, p)
