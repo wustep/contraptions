@@ -91,6 +91,11 @@ function hood(g: Ink, p: Pose) {
     bloom(g, 39, -14, 68, '#fff9bfc9')
     line(g, '#fffcdc', 4, 13, -8, 64, -11)
   }
+  if (p.reply > 0) {
+    g.globalAlpha = p.reply
+    line(g, '#fff6c1', 2.5, 13, -8, 64, -12)
+    bloom(g, 49, -14, 48, '#ffc95e96')
+  }
   g.restore()
 }
 

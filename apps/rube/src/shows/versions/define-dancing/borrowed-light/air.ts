@@ -22,8 +22,8 @@ export function sky(g: Ink, v: View, p: Pose) {
     }
     g.globalAlpha = 1
   }
-  const sunX = mix(355, -287, high) - 0.012 * (v.cx - p.x)
-  const sunY = -127 + 0.8 * p.t + 250 * n
+  const sunX = mix(355, 223, high) - 0.012 * (v.cx - p.x)
+  const sunY = -127 + 0.8 * p.t + 250 * n - 98 * high
   g.globalAlpha = 1 - ease(n, 0.49, 0.96)
   bloom(g, sunX, sunY, 793, '#ffda83df')
   bloom(g, sunX, sunY, 320, '#fff5b9e0')
@@ -43,7 +43,7 @@ export function sky(g: Ink, v: View, p: Pose) {
   for (let j = 0; j < 3; j++) {
     const step = 43 + 18 * j
     const dx = (v.cx + 3000) * (0.016 + j * 0.031)
-    const base = 140 + j * 123 + high * 95
+    const base = 140 + j * 123 + high * 168
     const c = [tint(0xefad77, 0x955270, n), tint(0xca7a59, 0x583556, n), tint(0x9f5449, 0x302942, n)][j]
     for (let i = Math.floor((dx - w) / step) - 2; i < (dx + w) / step + 2; i++) {
       const a = i + 230 + j * 65
@@ -73,24 +73,30 @@ export function windowAcross(g: Ink, p: Pose) {
   const shadow = tint(0x95504a, 0x2f2140, n)
   const side = tint(0xc37754, 0x53314f, n)
   g.save()
-  g.translate(1407, ROOF - 123)
+  g.translate(1407, ROOF - 277)
+  // As the sky darkens the support disappears into the dust.
   rect(g, shadow, -51, 21, 112, 3600)
   rect(g, side, -51, 21, 26, 3600)
   for (let i = 0; i < 70; i++) {
     rect(g, shadow, -58 - rand(i) * 8, 27 + 31 * i, 125 + rand(i + 93) * 10, 22)
     rect(g, side, -56, 32 + 31 * i, 32, 18)
   }
+  rect(g, wash(g, 22, 465, '#c8766000', tint(0xb76956, 0x35223e, n)), -51, 22, 112, 1300)
+  rect(g, shadow, -76, 15, 154, 10)
+  line(g, shadow, 5, -75, 20, -38, 51, 35, 51, 76, 20)
   rect(g, shadow, -28, -22, 67, 45)
   shape(g, shadow, -47, -19, -27, -34, 37, -34, 51, -19)
   line(g, shadow, 3, 24, -28, 24, -117)
   line(g, shadow, 3, 6, -86, 39, -86)
   line(g, shadow, 2, 9, -79, 32, -79)
   rect(g, '#2b2035', -13, -12, 26, 22)
-  rect(g, '#ffcf86', -10, -10, 7, 15)
-  if (p.reply > 0) {
-    rect(g, '#fff9d8', -11, -10, 22, 18)
-    glint(g, 0, 0, 181, p.reply)
-  }
+  const awake = ease(p.t, 117.23, 117.565)
+  g.globalAlpha = awake
+  rect(g, '#ffb752', -11, -10, 21, 18)
+  line(g, '#763646', 2, 0, -10, 0, 8)
+  bloom(g, 0, 0, 56, '#ffbd639c')
+  g.globalAlpha = 1
+  glint(g, 0, 0, 188, p.reply)
   g.restore()
 }
 
@@ -132,6 +138,8 @@ export function squall(g: Ink, v: View, p: Pose) {
     const x = 1810 - (rand(i) * 3620 + p.t * (146 + 100 * rand(i + 15))) % 3620
     const y = rand(i + 531) * 2020 - 890
     if (x < front - 660 || y < ceiling - 660) continue
+    g.globalAlpha = ease(p.t, 58.315, 60.145) * (1 - ease(p.t, 89.85, 91.93)) *
+      ease(x - front, -660, -190) * ease(y - ceiling, -660, -190)
     bloom(g, x, y, 455, i % 2 ? '#f9985594' : '#471c3394')
   }
   g.globalAlpha = storm(p.t) * 0.76

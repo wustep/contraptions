@@ -2,7 +2,7 @@ import { Show, type ShowPoint } from '../../../../show'
 import type { Universe } from '../../../../universe'
 import type { Placed } from '../../../../plan'
 import type { Performance } from '../../../registry'
-import { camera, CELL, DURATION, pose, TALL, titles, YOUTUBE } from './score'
+import { night, camera, CELL, DURATION, pose, TALL, titles, YOUTUBE } from './score'
 import { sky, windowAcross, wind } from './air'
 import { finish, type Ink } from './ink'
 import { machines } from './yard'
@@ -30,6 +30,12 @@ const street: Placed = {
       windowAcross(g, actor)
       machines(g, v, actor)
       nib(g, actor)
+      if (night(t) > 0) {
+        g.globalAlpha = night(t) * 0.28
+        g.fillStyle = '#130f37'
+        g.fillRect(left, top, w, h)
+        g.globalAlpha = 1
+      }
       wind(g, v, actor)
       finish(g, v)
     },
