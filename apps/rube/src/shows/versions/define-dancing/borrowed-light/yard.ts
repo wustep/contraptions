@@ -1,5 +1,5 @@
 import { squall } from './air'
-import { line, rand, rect, shape, wash, type Ink, type View } from './ink'
+import { line, oval, rand, rect, shape, wash, type Ink, type View } from './ink'
 import { deck, ease, EDGE, PRESS, pulse, ROOF, wheelX, type Pose } from './score'
 
 const metal = '#282333', rust = '#8a4641', rim = '#ec9951'
@@ -57,6 +57,7 @@ function tower(g: Ink, v: View, x: number, base: number, rows: number, size: num
       bale(g, left + (rand(id) - 0.5) * 0.055 * size, y, size, id)
     }
     const top = base - count * size
+    if (base === 30) continue
     line(g, metal, size * 0.02, left + size * 0.4, top, left + size * 0.32, top - 0.24 * size,
       left + size * 0.47, top - size * 0.51)
   }
@@ -171,7 +172,10 @@ function sheave(g: Ink, x: number, y: number, radius: number, angle: number) {
     g.strokeStyle = metal
     g.stroke()
   }
-  rect(g, rim, 0, -4, radius, 8)
+  rect(g, rim, 0, -4, radius - 7, 8)
+  oval(g, metal, 0, 0, 23)
+  oval(g, rust, 0, 0, 14)
+  oval(g, rim, 0, 0, 7)
   g.restore()
 }
 
@@ -181,20 +185,42 @@ function freight(g: Ink, v: View, p: Pose) {
   const y = deck(p.t)
   const wheel = ROOF - 296
   const weight = ROOF - y
-  rect(g, metal, -245, wheel - 34, 43, 3710)
-  for (let i = 0; i < 25; i++) line(g, rust, 8, -242, -145 * i, -207, -145 * i - 91)
-  // A single cable over two pulleys. Its two drops always sum to the
-  // same length and the rims run at the speed of the car.
-  line(g, metal, 7, -373, weight - 167, -373, wheel, -306, wheel - 67, -218, wheel - 67, -151, wheel, -151, y)
-  for (const x of [-306, -218]) sheave(g, x, wheel, 67, y / 67)
+  const release = ease(p.t, 76.205, 77.11) - ease(p.t, 94.385, 94.98)
+  const press = ease(p.t, 74.99, 75.9) - ease(p.t, 96.52, 97.41)
+  rect(g, metal, -276, wheel - 34, 43, 3710)
+  for (let i = 0; i < 25; i++) {
+    line(g, rust, 8, -272, -145 * i, -237, -145 * i - 91)
+    rect(g, metal, -234, -145 * i + 48, 24, 11)
+  }
+  line(g, metal, 14, -373, wheel + 148, -268, wheel + 37, -209, wheel + 163)
+  // Both vertical runs are tangent to the same wheel. Its fixed crown
+  // and the opposite drops keep the length of paid-out cable constant.
+  g.strokeStyle = metal
+  g.lineWidth = 7
+  g.beginPath()
+  g.moveTo(-373, weight - 167)
+  g.lineTo(-373, wheel)
+  g.arc(-262, wheel, 111, Math.PI, 2 * Math.PI)
+  g.lineTo(-151, y)
+  g.stroke()
+  sheave(g, -262, wheel, 105, y / 111)
   rect(g, metal, -439, weight - 180, 131, 222)
   for (let i = 0; i < 4; i++) rect(g, '#a95430', -433, weight - 167 + i * 49, 119, 39)
   rect(g, metal, -199, y, 405, 42)
   rect(g, rim, -197, y, 402, 6)
   line(g, metal, 14, -150, y - 94, -150, y + 125, 108, y + 22)
   for (let i = -182; i < 180; i += 46) shape(g, '#cc7534', i, y + 8, i + 22, y + 8, i + 36, y + 36, i + 14, y + 36)
-  const press = ease(p.t, 75.29, 75.9) - ease(p.t, 95.59, 96.52)
-  line(g, '#ec9846', 9, 8, y, 96, y - 20 * (1 - press))
+  // A link beneath the treadle pulls a pawl clear of the guide.
+  // The spring takes up the last part of the stroke before the car moves.
+  line(g, rim, 9, -7, y, 77, y - 17 * (1 - press))
+  line(g, metal, 15, 60, y + 37, 60, y + 60, -165, y + 60)
+  line(g, rim, 6, 60, y - 12 * (1 - press), 60, y + 50 + 14 * press, -143, y + 59 + 5 * press)
+  line(g, metal, 17, -143, y + 64, -177, y + 31, -226 + 44 * release, y + 44 - 31 * release)
+  line(g, '#db5430', 8, -177, y + 31, -226 + 44 * release, y + 44 - 31 * release)
+  for (const [x, dy] of [[-177, 31], [60, 64], [-144, 64]]) {
+    oval(g, metal, x, y + dy, 10)
+    oval(g, rim, x, y + dy, 5)
+  }
   for (let i = 0; i < 3; i++) tower(g, v, 200 + i * 202, 30, 19, 170, 82 + i, 1)
   rect(g, metal, 192, ROOF, EDGE - 192, 35)
   rect(g, rim, 192, ROOF, EDGE - 192, 5)
