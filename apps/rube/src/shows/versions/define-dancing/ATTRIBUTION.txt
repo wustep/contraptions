@@ -1,0 +1,13 @@
+Define Dancing — Thomas Newman
+WALL-E, ℗ 2008 Walt Disney Records/Pixar. Composed by Thomas Newman.
+Borrowed Light is after WALL-E (Andrew Stanton, 2008).
+
+Demo only. Copyrighted recording, played only through YouTube's embedded player.
+The album track provided to YouTube by Universal Music Group, video aqiqXTA7hX4,
+runs 2:23 from zero, with no edits.
+https://www.youtube.com/watch?v=aqiqXTA7hX4
+
+No recording is committed or distributed. Save video is silent.
+scripts/shows/define-dancing-onsets.py measures the local analysis copy.
+scripts/shows/plans/define-dancing-onsets.json contains only the video id and times.
+All artwork and machinery were drawn for this take.
