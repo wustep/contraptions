@@ -29,12 +29,15 @@ function mirror(g: Canvas, t: number, rough: number) {
   ctx.drawImage(g.canvas, 0, horizon - h, w, h, 0, 0, w, h)
   g.save()
   g.setTransform(1, 0, 0, -1, 0, horizon)
-  for (let y = 0; y < h;) {
+  for (let y = 0; y < h && y < 370 * m.d;) {
     const d = y / m.d
     const band = Math.max(1, Math.floor(m.d * (1.5 + .013 * d)))
     const dx = m.a * (2 + .061 * d) * (1 + .43 * rough) * (wave(t, 42, d * 1.47) + .65 * wave(t, 61, d * .34))
     g.globalAlpha = .56 * smooth(370, 0, d)
     g.drawImage(image, 0, h - y - band, w, band, dx, -y - band, w, band)
+    // Extend the outermost pixel rather than leave a moving fringe of bare water.
+    const edge = dx > 0 ? 0 : w - 1
+    g.drawImage(image, edge, h - y - band, 1, band, dx > 0 ? 0 : w + dx, -y - band, Math.abs(dx) + 1, band)
     y += band
   }
   g.restore()
@@ -66,7 +69,7 @@ export function water(g: Canvas, t: number, s: Sky) {
 }
 
 export function skiff(g: Canvas, t: number, s: Sky) {
-  const x = 812 + 158 * wave(t, 1, .6)
+  const x = 879 + 110 * wave(t, 1, .6)
   const y = 700 + 23 * wave(t, 1, -1) + 1.7 * wave(t, 47)
   const ink = mix(s.shore, '#081224', .74)
   g.save()

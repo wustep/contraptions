@@ -29,19 +29,23 @@ function ridge(points: number[], rough: number) {
 
 function slopes() {
   const summit = ridge([-1200, 530, 380, 520, 714, 435, 855, 376, 963, 304, 984, 309, 1004, 305, 1038, 309, 1113, 366, 1314, 463, 1895, 534, 2800, 512], 6)
-  const ice = new Path2D('M770 258 H1220 V438 L1090 368 L1126 406 L1050 354 L1069 383 L1024 340 L1020 369 L996 344 L972 372 L983 341 L952 363 L962 346 L882 396 L921 363 L869 382 L770 427Z')
+  const ice = new Path2D('M851 301 H1132 L1150 381 L1097 360 L1149 403 L1083 364 L1097 381 L1064 360 L1067 377 L1027 342 L1039 374 L1024 362 L1017 370 L993 344 L960 395 L976 351 L950 367 L953 356 L929 373 L943 355 L866 407 L913 363 L888 380 L834 396 L863 371 L781 409Z')
   const shadows = new Path2D()
   const snow = new Path2D()
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 124; i++) {
     const a = rng.range(-1, 1)
-    const x = 997 + 34 * a
-    const side = a * rng.range(105, 480)
-    const y = rng.range(294, 386)
-    const path = i % 3 ? shadows : snow
-    path.moveTo(x + side * .18, y)
-    path.lineTo(x + side * .4 + rng.range(-19, 13), y + 55)
-    path.lineTo(x + side, y + 117)
-    path.lineTo(x + side * .42, y + 52)
+    const x = 997 + 35 * a
+    const side = a * rng.range(64, 212)
+    const y = rng.range(289, 373)
+    const path = i % 4 ? shadows : snow
+    path.moveTo(x, y)
+    const w = rng.range(2, 16)
+    const distance = rng.range(76, 156)
+    path.quadraticCurveTo(x + side * .22, y + 63, x + side, y + distance)
+    path.lineTo(x + side * .69, y + distance * .81)
+    path.lineTo(x + side * .52 - w, y + distance * .66)
+    path.lineTo(x + side * .46, y + distance * .58)
+    path.quadraticCurveTo(x + side * .33 - w, y + 54, x, y)
     path.closePath()
   }
   const ranges = [
@@ -59,13 +63,13 @@ function mountains(g: Canvas, s: Sky) {
   g.clip(summit)
   g.fillStyle = gradient(g, 970, 300, 1020, 502, mix(s.far, s.shore, .59), s.far, s.haze)
   g.fillRect(-1200, 285, 4000, 305)
-  g.globalAlpha = .31
+  g.globalAlpha = .17
   fill(g, shadows, s.shore)
   fill(g, snow, s.haze)
   g.globalAlpha = 1
-  fill(g, ice, gradient(g, 932, 332, 1072, 374, s.haze, mix(s.haze, s.mid, .44), s.far))
+  fill(g, ice, gradient(g, 932, 332, 1072, 374, mix(s.haze, s.disc, .4), s.haze, s.far))
   g.clip(ice)
-  g.globalAlpha = .38
+  g.globalAlpha = .25
   fill(g, shadows, s.far)
   g.restore()
   for (const [i, path] of ranges.entries()) {
@@ -116,12 +120,12 @@ function pagoda(g: Canvas, s: Sky) {
   line(g, 'M0 -119 V-188', dark, 3)
   for (let i = 0; i < 8; i++) oval(g, 0, -150 - 3.6 * i, 6 - .36 * i, 1.4, dark)
   oval(g, 0, -186, 2.2, 4, dark)
-  for (let i = 4; i >= 0; i--) {
+  for (let i = 0; i <= 4; i++) {
     g.save()
     g.translate(0, -25 * i)
     g.scale(1 - i * .085, 1)
-    fill(g, 'M-33 10 V-29 H33 V10Z', dark)
-    fill(g, 'M-29 -17 H29 V-5 H-29Z', mix(s.shore, '#ffbb59', .17 + .82 * s.night))
+    fill(g, 'M-33 0 V-29 H33 V0Z', dark)
+    fill(g, 'M-29 -17 H29 V-8 H-29Z', mix(s.shore, '#ffbb59', .17 + .82 * s.night))
     g.fillStyle = dark
     for (let x = -28; x < 29; x += 7) g.fillRect(x - 1.4, -17, 2.8, 12)
     fill(g, 'M-63 -35 Q-53 -23 -19 -40 L0 -52 L19 -40 Q53 -23 63 -35 Q53 -24 41 -22 L36 -17 H-36 L-41 -22 Q-53 -24 -63 -35Z', dark)
@@ -138,7 +142,7 @@ export function shore(g: Canvas, s: Sky, t: number) {
   g.fillRect(-1200, 535, 4000, 56)
   pagoda(g, s)
   fill(g, forest ??= pines(), land)
-  fill(g, 'M-1200 413 L-200 438 L124 515 L467 568 L595 583 L595 600 H-1200Z M985 588 L1099 576 L1208 554 L1400 509 L1642 475 L2800 385 V600 H985Z', land)
+  fill(g, 'M-1200 413 L-200 391 L124 514 L467 567 L597 583 L731 588 H-1200Z M910 588 L1099 576 L1208 554 L1400 509 L1642 475 L2800 385 V588Z', land)
   for (let i = 0; i < 28; i++) {
     const x = 1120 + 435 * (.5 + .5 * Math.cos(11.8 * i))
     const y = 579 - 17 * (1 + Math.sin(54 * i)) - .04 * (x - 1120)
@@ -157,7 +161,7 @@ export function shore(g: Canvas, s: Sky, t: number) {
     halo(g, x, y - 4, 12, '#ff853971')
     g.globalAlpha = 1
   }
-  for (const [x, y, w] of [[974, 584, 84], [1071, 582, 115], [518, 582, 148], [323, 585, 213]]) {
+  for (const [x, y, w] of [[956, 587, 53], [1110, 584, 115], [546, 583, 94], [423, 585, 213]]) {
     oval(g, x, y, w, 3, land)
   }
 }

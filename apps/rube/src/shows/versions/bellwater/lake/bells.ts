@@ -10,7 +10,7 @@ const bowl = 'M-81 64 C-124 0 -88 -94 0 -94 C88 -94 124 0 81 64 Q0 87 -81 64Z'
 
 // The finish on the paper tail. The rows overlap like roof tiles, and the narrow end follows the breeze last.
 function paper(g: Canvas, i: number, t: number, len: number, air: number, night: number) {
-  const tilt = -.48 * air + .27 * wave(t, 31 + i, i) + .08 * wave(t, 59, 5 * i)
+  const tilt = -.32 * air + .2 * wave(t, 31 + i, i) + .053 * wave(t, 59, 5 * i)
   g.rotate(tilt)
   const w = 24 + 6 * wave(t, 23 + i, i)
   const curl = 16 * wave(t, 33 + i, i) + 17 * air
@@ -23,7 +23,7 @@ function paper(g: Canvas, i: number, t: number, len: number, air: number, night:
     }
   }
   path.closePath()
-  const base = ['#fff1bd', '#e44225', '#247d85'][i]
+  const base = mix(['#fff1bd', '#e44225', '#247d85'][i], '#183866', .36 * night)
   const shade = mix(base, '#405979', .33 + .37 * night)
   g.save()
   g.clip(path)
@@ -141,6 +141,9 @@ export function bells(g: Canvas, t: number, s: Sky) {
     oval(g, x - 3.6, y - 5, 3, 2, silk)
     oval(g, x + dx - 3.4, y + 41, 4, 5, lacquer)
     enamel(g, i)
+    g.globalAlpha = .36 * s.night * (1 - light)
+    fill(g, bowl, '#143669')
+    g.globalAlpha = 1
     highlights(g, t, i, light)
     if (light) {
       g.globalAlpha = light

@@ -1,7 +1,7 @@
 import { makeRng } from '../../../../../../../src/core/rng'
 import { fill, gradient, halo, mix, oval, type Canvas } from './ink'
 import { smooth, TAU, wave } from './motion'
-import { PERIOD } from './score'
+import { PERIOD, wrap } from './score'
 
 // Each wash runs from the zenith down to the water. Keep the far ridges close in value to the haze.
 const paints = [
@@ -17,15 +17,16 @@ const paints = [
 const marks = [0, 29, 58, 97, 136, 171, 211, PERIOD]
 
 export function skyAt(t: number) {
+  t = wrap(t)
   const i = marks.findIndex(at => at > t) - 1
   const u = smooth(marks[i], marks[i + 1], t)
   const [top, mid, haze, far, shore, pale, deep, disc] = paints[i].map((c, j) => mix(c, paints[(i + 1) % paints.length][j], u))
   const night = smooth(19, 51, t) * smooth(137, 108, t)
   const moon = t > 33 && t < 129
   const a = TAU * (t - 81) / PERIOD
-  const x = moon ? 849 - 217 * Math.sin(a) : 852 + 140 * Math.sin(a)
-  const y = moon ? 172 + 595 * (1 - Math.cos(a)) : 145 + 450 * (1 + Math.cos(a))
-  const power = smooth(504, 380, y)
+  const x = moon ? 849 - 217 * Math.sin(a) : 823 + 112 * Math.sin(a)
+  const y = moon ? 172 + 595 * (1 - Math.cos(a)) : 128 + 469 * (1 + Math.cos(a))
+  const power = smooth(451, 342, y)
   return { top, mid, haze, far, shore, pale, deep, disc, night, x, y, power, moon }
 }
 export type Sky = ReturnType<typeof skyAt>
