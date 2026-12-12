@@ -1,0 +1,9 @@
+Walking Beam (2026) · original music for Contraptions, Astra 6.3.
+
+Composition and recording: MIT, under the repository's LICENSE.
+Source: machine/music.ts beside this file and scripts/shows/walking-beam.ts
+in this repository. All voices and the room are synthesized from scratch.
+No samples or third-party recordings.
+
+walking-beam.mp3 contains a 96-second cycle with two seconds of the same
+cycle at either end. Play [2, 98) on repeat.
