@@ -4,7 +4,7 @@ import { mod } from '../../../../../../../src/core/ease'
 import { themeByName } from '../../../../../../../src/core/themes'
 import { FLOOR, R, post, rail, type PieceCtx } from '../../../../parts'
 import { BEAT, CATCHES, HAMMERS, LAP, SEATS } from './music'
-import { angle, BASE, CENTRE, crank, direction, EDGE, floorAt, HALF, homeX, LEFT, pivot, quarter, RIGHT } from './path'
+import { angle, BASE, CENTRE, crank, direction, EDGE, floorAt, HALF, homeX, LEFT, LIP, PIN, pivot, quarter, RIGHT } from './path'
 
 export const paper = themeByName('okazz')
 const [gold, blue, green, , pink] = paper.colors
@@ -69,17 +69,35 @@ function balances(p: p5, w: number, q: number) {
     p.translate(CENTRE, pivot(i))
     p.scale(direction(i), 1)
     const color = colors[i]
+    const tilt = angle(q - CATCHES[i])
+    // The tip comes down on a sprung stop as the ball goes over the pin.
+    const down = Math.max(0, Math.sin(tilt))
+    const stop = Math.max(0.032, 0.61 * down - 0.055)
     outline(p, ink, w)
-    p.line(-0.32, 0.54, 0.32, 0.54)
-    p.line(-0.23, 0.54, 0, 0.04)
-    p.line(0.23, 0.54, 0, 0.04)
-    p.rotate(angle(q - CATCHES[i]))
-    rail(p, 1, ink, w, -HALF - 0.18, 0.76, 0)
-    p.line(-HALF - 0.18, 0, -HALF - 0.18, -0.28)
-    p.line(-1, 0, -1, 0.25)
+    p.line(-0.73, 0.46, 0.78, 0.46)
+    p.line(-0.21, 0.46, 0, 0)
+    p.line(0.21, 0.46, 0, 0)
+    coil(p, 0.61, stop + 0.065, 0.61, 0.46, 3, 0.06)
+    p.line(-0.61, 0.46, -0.61, 0.065)
     solid(p, ink, w, color)
-    p.rect(-1, 0.31, 0.24, 0.16)
-    p.circle(0, 0, 0.16)
+    p.rect(0.61, stop + 0.032, 0.21, 0.064)
+    p.fill(bg)
+    p.circle(-0.61, 0.09, 0.08)
+    p.rotate(tilt)
+    // A hanging weight stays plumb as the lever turns.
+    outline(p, ink, w)
+    p.line(-HALF - 0.2, -PIN, -HALF - 0.2, -PIN - 0.23)
+    p.push()
+    p.translate(-1, -PIN + 0.06)
+    p.rotate(-tilt)
+    p.line(0, 0, 0, 0.22)
+    solid(p, ink, w, color)
+    p.rect(0, 0.26, 0.22, 0.16)
+    p.pop()
+    solid(p, ink, w, color)
+    const length = HALF + 0.2 + LIP
+    p.rect(LIP - length / 2, -PIN + 0.03, length, 0.06)
+    p.circle(0, 0, 0.15)
     p.pop()
   }
 }

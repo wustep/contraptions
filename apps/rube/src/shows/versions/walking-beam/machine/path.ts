@@ -19,21 +19,27 @@ export const CENTRE = 9.9
 export const HALF = 1.21
 const TILT = 0.18
 const RISE = 1.25
-const LIP = 0.76
+export const LIP = 0.76
+export const PIN = 0.11
 const TOP = 0.72
 export const BASE = TOP + 4 * RISE
 export const LEFT = -2
 export const RIGHT = CENTRE - HALF
 export const EDGE = RIGHT - 0.52
 export const direction = (i: number) => i % 2 ? -1 : 1
-export const pivot = (i: number) => TOP + i * RISE - HALF * Math.tan(TILT) + FLOOR / Math.cos(TILT)
-export const angle = (u: number) => TILT * (2 * (ease(u, 1.65, 2.42) - ease(u, 4.25, 5.9)) - 1)
+export const pivot = (i: number) => TOP + i * RISE - HALF * Math.tan(TILT) + (FLOOR + PIN) / Math.cos(TILT)
+export function angle(u: number) {
+  // The heavy end gives a little on landing. A second, smaller recoil on the stop.
+  const ring = (s: number) => s < 0 ? 0 : Math.sin(13 * s) * Math.exp(-4 * s)
+  return TILT * (2 * (ease(u, 1.75, 2.5) - ease(u, 4.25, 5.9)) - 1)
+    - 0.055 * ring(u) + 0.028 * ring(u - 2.5)
+}
 
 export function onBalance(i: number, u: number): Pt {
   const d = direction(i)
   const a = angle(u)
   const x = u <= 2 ? -HALF * (1 - u / 2) ** 2 : LIP * ((u - 2) / 1.5) ** 2
-  return [CENTRE + d * x, pivot(i) + x * Math.tan(a) - FLOOR / Math.cos(a)]
+  return [CENTRE + d * x, pivot(i) + x * Math.tan(a) - (FLOOR + PIN) / Math.cos(a)]
 }
 
 function drop(a: Pt, b: Pt, u: number, slope = 0): Pt {

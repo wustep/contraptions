@@ -21,3 +21,4 @@ The two circuits are a call and its answer.
 ## Reviews
 
 1. **5.5 s, beside Clair at 45 s, Windowlight and the grid.** The pen, paper and little orange dot belong. The floating T shapes under the ball looked like seven separate icons. I pinned the seats to a common rail between the two posts and brought the near rim of the forks forward with `over`, so the ball sits in its carrier as it does in Windowlight.
+2. **16.6 s, on the second balance.** The zigzag read well against Clair's diagonal belt, but the pivot stuck through the track and into the ball. The four identical bare triangles also felt unfinished beside Machine's seesaw. I moved the pivot below the plank and computed the centre of the rolling ball at its normal offset from the top face. A plumb weight, a fixed stop and a sprung stop now show why each lever turns and where it comes to rest. The plank takes a small, decaying recoil at either end.
