@@ -1,6 +1,7 @@
 import { easeInOutSine, lerp, mod, seg } from '../../../../../../../src/core/ease'
-import { FLOOR, fly, laneAt, type Pt } from '../../../../parts'
-import { BEAT, CATCHES, LAP, PULLS, SEATS } from './music'
+import { pendulum, swing } from '../../../../../../../src/core/physics'
+import { FLOOR, R, fly, laneAt, type Pt } from '../../../../parts'
+import { BEAT, CATCHES, HAMMERS, LAP, phrases, PULLS, SEATS } from './music'
 
 export const quarter = (t: number) => mod(t / BEAT, LAP)
 const ease = (q: number, from: number, to: number) => easeInOutSine(seg(q, from, to))
@@ -49,6 +50,27 @@ function drop(a: Pt, b: Pt, u: number, slope = 0): Pt {
 }
 
 export const homeX = (q: number) => lerp(RIGHT, LEFT, seg(q, 32, 48))
+
+// The ball comes from the right. Set each pivot back just far enough for the
+// rims to meet on the note. The hammer swings up and out of the ball's way.
+export const HEAD = 0.09
+const GAP = 0.19
+const SETBACK = Math.sqrt((R + HEAD) ** 2 - GAP ** 2)
+const table = pendulum(0.55)
+
+export function hammer(t: number, i: number) {
+  const q = quarter(t)
+  const age = mod(q - HAMMERS[i], LAP) * BEAT
+  // Telescoping stems retune for the other melody as the cage winds up.
+  const lap = mod(t / BEAT, 2 * LAP) < LAP ? 0 : 1
+  const pitch = lerp(phrases[lap][2][i], phrases[1 - lap][2][i], ease(q, 50, 60))
+  const rod = 1.34 - (pitch - 58) * 0.045
+  const x = homeX(HAMMERS[i]) - SETBACK
+  const y = BASE - GAP - rod
+  const phase = age / (1.6 * Math.sqrt(rod))
+  const a = swing(table, phase - 0.25) * Math.exp(-age * 1.1) / Math.sqrt(rod)
+  return { x, y, bx: x - rod * Math.sin(a), by: y + rod * Math.cos(a) }
+}
 
 // Four equal pulls. The empty cage coasts down during the balances.
 export function floorAt(q: number): number {

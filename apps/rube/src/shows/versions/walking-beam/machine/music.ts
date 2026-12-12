@@ -11,7 +11,7 @@ export const CATCHES = [16, 20, 24, 28, 32]
 export const HAMMERS = [34, 35.5, 37, 38, 39.5, 41, 42.5, 44, 45, 46.5]
 export const PULLS = [48, 51, 54, 57, 60]
 
-const phrases = [
+export const phrases = [
   [
     [74, 72, 69, 70, 65, 62, 67, 65],
     [63, 67, 70, 69, 65],

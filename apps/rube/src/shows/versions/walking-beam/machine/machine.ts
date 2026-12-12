@@ -1,10 +1,9 @@
 import type p5 from 'p5'
 import { coil, outline, solid, teeth } from '../../../../../../../src/core/draw'
-import { mod } from '../../../../../../../src/core/ease'
 import { themeByName } from '../../../../../../../src/core/themes'
 import { FLOOR, R, post, rail, type PieceCtx } from '../../../../parts'
-import { BEAT, CATCHES, HAMMERS, LAP, SEATS } from './music'
-import { angle, BASE, CENTRE, crank, direction, EDGE, floorAt, HALF, homeX, LEFT, LIP, PIN, pivot, quarter, RIGHT } from './path'
+import { CATCHES, HAMMERS, SEATS } from './music'
+import { angle, BASE, CENTRE, crank, direction, EDGE, floorAt, HALF, hammer, HEAD, LEFT, LIP, PIN, pivot, quarter, RIGHT } from './path'
 
 export const paper = themeByName('okazz')
 const [gold, blue, green, , pink] = paper.colors
@@ -102,25 +101,22 @@ function balances(p: p5, w: number, q: number) {
   }
 }
 
-function hammers(p: p5, w: number, q: number) {
+function hammers(p: p5, w: number, t: number) {
   rail(p, 1, ink, w, LEFT + 0.23, RIGHT + 0.3, BASE + FLOOR)
-  for (const x of [-1.4, 1.5, 4.5, 7.4, RIGHT + 0.23]) post(p, 1, ink, w, x, BASE + FLOOR, BASE + 0.6)
-  const bar = BASE - 1.24
-  rail(p, 1, ink, w, -1.3, 7.75, bar)
-  for (const x of [-1.2, 7.65]) post(p, 1, ink, w, x, bar, BASE + 0.6)
-  for (const [i, at] of HAMMERS.entries()) {
-    const s = mod(q - at, LAP) * BEAT
-    const swing = 0.55 * Math.sin(5.3 * s) * Math.exp(-s * 1.35)
-    p.push()
-    p.translate(homeX(at), bar)
-    p.rotate(swing)
+  for (const x of [1.5, 4.5, RIGHT + 0.23]) post(p, 1, ink, w, x, BASE + FLOOR, BASE + 0.6)
+  const bar = BASE - 1.8
+  rail(p, 1, ink, w, LEFT + 0.23, 7.75, bar)
+  post(p, 1, ink, w, 7.65, bar, BASE + 0.6)
+  for (const i of HAMMERS.keys()) {
+    const { x, y, bx, by } = hammer(t, i)
     outline(p, ink, w)
-    p.line(0, 0, 0, 1.24 - R)
+    p.line(x, bar, x, y)
+    p.line(x, y, bx, by)
     solid(p, ink, w, colors[i % 4])
-    p.circle(0, 1.24 - R, 0.18)
+    p.rect(x, y - 0.12, 0.14, 0.22)
+    p.circle(bx, by, HEAD * 2)
     p.fill(bg)
-    p.circle(0, 0, 0.085)
-    p.pop()
+    p.circle(x, y, 0.09)
   }
 }
 
@@ -162,7 +158,7 @@ export function draw(p: p5, _: null, c: PieceCtx) {
   const q = quarter(c.t)
   beam(p, w, q)
   balances(p, w, q)
-  hammers(p, w, q)
+  hammers(p, w, c.t)
   lift(p, w, q)
 }
 

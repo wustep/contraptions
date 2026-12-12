@@ -68,6 +68,7 @@ import { checkMaker } from './maker'
 import { checkKohaku } from './kohaku'
 import { checkSleeper } from './sleeper'
 import { checkRaindrop } from './raindrop'
+import { checkWalkingBeam } from './walking-beam'
 import { checkOrchestrion } from './orchestrion'
 
 let failures = 0
@@ -696,12 +697,7 @@ async function main(): Promise<void> {
       if (work.work === 'one-summers-day' && version.take === 'opus55') checkKohaku(perf, version, check)
       if (work.work === 'pauls-dream' && version.take === 'opus55') checkSleeper(perf, version, check)
       if (work.work === 'raindrop' && version.take === 'opus55') checkRaindrop(perf, version, check)
-      if (work.work === 'walking-beam') {
-        check('walking-beam: one Ambient take, Astra 6.3, with an original 96-second loop',
-          work.versions.length === 1 && version.take === 'astra63' && version.label === 'Astra 6.3' &&
-          perf.loop === true && perf.duration === 96 && perf.soundtrack?.loop === perf.duration &&
-          !!perf.soundtrack.src && perf.soundtrack.offset === 2 && !perf.titles)
-      }
+      if (work.work === 'walking-beam') checkWalkingBeam(perf, version, check)
       if (work.work === 'orchestrion' && version.take === 'opus55') checkOrchestrion(perf, version, check)
 
       if (work.work === 'interstellar' && version.take === 'opus55') {
