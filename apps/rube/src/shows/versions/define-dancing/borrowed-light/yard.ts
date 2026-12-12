@@ -57,7 +57,7 @@ function tower(g: Ink, v: View, x: number, base: number, rows: number, size: num
       bale(g, left + (rand(id) - 0.5) * 0.055 * size, y, size, id)
     }
     const top = base - count * size
-    if (base === 30) continue
+    if (base === 30 || (seed + j) % 3 !== 0) continue
     line(g, metal, size * 0.02, left + size * 0.4, top, left + size * 0.32, top - 0.24 * size,
       left + size * 0.47, top - size * 0.51)
   }
@@ -67,14 +67,30 @@ function yard(g: Ink, v: View) {
   // The rear rows travel less than the street. Long breaks give the
   // low sun a way through, especially behind the chip.
   for (const [x, count, cols, size] of [
-    [-9180, 17, 2, 206], [-8260, 10, 3, 178], [-7340, 22, 2, 199], [-6650, 14, 2, 187],
-    [-5400, 7, 2, 170], [-4430, 16, 2, 190], [-3500, 11, 3, 145], [-2780, 17, 2, 163],
+    [-9180, 17, 2, 206], [-8260, 10, 3, 178], [-7060, 20, 3, 225], [-6420, 9, 2, 182],
+    [-5580, 6, 3, 136], [-3950, 18, 3, 191], [-3230, 11, 2, 134], [-2780, 17, 2, 163],
     [-1340, 12, 2, 180], [-970, 18, 2, 220], [-240, 13, 2, 230], [500, 16, 2, 173],
   ]) {
     tower(g, v, x * 0.69 + v.cx * 0.31, -41, count, size * 0.73, -x, cols)
   }
   rect(g, wash(g, -Math.max(550, v.size), Math.max(550, v.size), '#f4934b00', '#ffc37d89'),
     v.left, -3500, v.w, 3500)
+  if (v.left < -5300) {
+    const near = -7620 - 0.24 * (v.cx + 5700)
+    tower(g, v, near, 0, 14, 252, 231, 2)
+    tower(g, v, near + 596, 0, 5, 245, 111, 1)
+    // Stripped utility line in front of the sunlit alley. The low point
+    // of the catenary rises out of frame as the street comes closer.
+    const far = -6910 * 0.69 + v.cx * 0.31
+    for (const sag of [785, 844]) {
+      g.beginPath()
+      g.moveTo(near + 577, -2012)
+      g.quadraticCurveTo((near + 577 + far) / 2, -2012 + sag, far, -2190)
+      g.strokeStyle = '#47263a'
+      g.lineWidth = 5
+      g.stroke()
+    }
+  }
   if (v.top + v.h < -400) return
   // Powder settles into the lee of each heap. The hollows on the
   // approach to the mirror leave a clear strip behind the working arm.
@@ -236,6 +252,9 @@ export function machines(g: Ink, v: View, p: Pose) {
   if (v.top + v.h > 0) {
     const bottom = v.top + v.h
     rect(g, wash(g, 0, 260, '#db8848', '#8b4439', '#392638'), v.left, 0, v.w, bottom)
+    for (const [x, w] of [[-7250, 970], [-6440, 378], [-5450, 220], [-4100, 590]]) {
+      shape(g, '#361f353f', x, 0, x + w, 0, x + w - 1140, 329, x - 1320, 329)
+    }
     // Tied to the street plane, so neither a push in nor a change of
     // viewport can make the dust tracks slide under a stopped wheel.
     const drift = v.cx * 0.16
