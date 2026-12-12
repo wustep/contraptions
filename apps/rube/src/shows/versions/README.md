@@ -31,15 +31,15 @@ The folder and file names are addresses, so they are chosen once:
   `nature-of-daylight` **Palindrome**, `relax` **Magnum**, `time` **Kick**, `step-out` **Quintessence**,
   `rule-the-world` **Rally**, `odysseus` **Nostos**, `harkonnen-arena` **Maker**, `one-summers-day` **Kohaku**. The write-up says which is which.
 - **Take**: `<take>.show.ts`, which is also `/shows/<work>/<take>/` and the
-  card `public/shows/<work>/<take>.png`. Name it for who made it (`opus55`,
-  `fable51`, `grok47`), or with a letter (`take-a`). La La Land's takes keep the
+  card `public/shows/<work>/<take>.png`. Name it for who made it (`astra63`,
+  `opus55`, `fable51`, `grok47`), or with a letter (`take-a`). La La Land's takes keep the
   model's point as a hyphen (`opus5-5`, and `fable5-1`, hidden for now). A second take by the same
   hand adds its code name (`opus55-spark`). Don't repeat the work's name in it.
   Takes sort by name, and the first is the work's own page, unless the registry
   puts another first (`PREFERRED_TAKES`: Epilogue's and Cornfield Chase's Opus).
 - **Shelf**: the picker and Theater set the works out as **Machine** (Clair de
   Lune, Première Arabesque, Cornfield Chase, Raindrop), **Movies** and **Ambient**
-  (Gymnopédie, Soft Lamp, Ostinato, Orchestrion). A work is Movies unless `SHELVED` in `../registry.ts` names it.
+  (Bellwater, Gymnopédie, Soft Lamp, Ostinato, Orchestrion). A work is Movies unless `SHELVED` in `../registry.ts` names it.
 - **Favourites**: `FAVORITES` in `../registry.ts` ranks them (Voyage, Epilogue,
   Everything, Clair de Lune). The picker stars them and pins them to the top of
   their own shelf, in that order; a take with `favorite: true` is starred on its
@@ -176,6 +176,11 @@ is new; the show lives in `raindrop/charterhouse/`. Its clock is measured by `sc
 `scripts/shows/plans/raindrop-onsets.json` (the score laid on the recording by dynamic time warping, every note moved
 onto its own attack); `check:shows` holds every landing, tip, knock, stroke and cut to it. The report is
 `apps/rube/src/shows/versions/raindrop/RAINDROP.md`.
+
+`bellwater/astra63` (**Bellwater**, Ambient, **Astra 6.3**) is a four-minute loop of three painted glass wind
+bells above a mountain lake. The original score in `bellwater/lake/score.ts` times the clappers and the petals
+that touch the water. `scripts/shows/render-bellwater.ts` synthesizes the local recording. Both composition and
+recording are MIT licensed. See [the write-up](bellwater/BELLWATER.md) and [attribution](bellwater/ATTRIBUTION.txt).
 
 `orchestrion/opus55` (in the picker, **Orchestrion**, on the Ambient shelf, one take, **Opus 5.5**) is a show whose
 physics is its soundtrack: balls of ivory, glass and brass fall through an instrument of tuned bars, harp strings and
