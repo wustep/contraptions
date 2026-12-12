@@ -73,14 +73,52 @@ function yard(g: Ink, v: View) {
   }
   rect(g, wash(g, -Math.max(550, v.size), Math.max(550, v.size), '#f4934b00', '#ffc37d89'),
     v.left, -3500, v.w, 3500)
-  // Loose fill against the foot of the stacks.
-  for (let i = Math.floor(v.left / 68) - 2; i <= (v.left + v.w) / 68 + 2; i++) {
-    const y = -33 - (1 + Math.cos(i / 4)) * 37 - rand(i) * 56
-    shape(g, i % 2 ? '#884437' : '#9d543a', i * 68 - 80, 0, i * 68, y, i * 68 + 56, y + 31, i * 68 + 160, 0)
-    for (let j = 0; j < 6; j++) {
-      const x = i * 68 + 66 * rand(i * 13 + j)
-      const h = y * rand(324 + i * 7 + j)
-      shape(g, j % 2 ? '#56303a' : '#773839', x - 31, h + 25, x - 13, h, x + 18, h + 6, x + 37, h + 35)
+  if (v.top + v.h < -400) return
+  // Powder settles into the lee of each heap. The hollows on the
+  // approach to the mirror leave a clear strip behind the working arm.
+  for (let layer = 0; layer < 2; layer++) {
+    const drift = v.cx * (layer ? 0.06 : 0.23)
+    const dx = layer ? 22 : 39
+    const a = Math.floor((v.left - drift) / dx) - 5
+    const b = Math.ceil((v.left + v.w - drift) / dx) + 5
+    const umber = layer ? '#7c3934' : '#bb6850'
+    const shadow = layer ? '#522936' : '#9c5242'
+    const bank = (i: number) => {
+      const valley = ease(Math.abs(i * dx / (layer ? 0.94 : 0.77) + 2130), 95, 480)
+      const mound = 0.61 + 0.19 * Math.cos(i * 0.41) + 0.15 * Math.sin(i * 0.19) + 0.1 * rand(i)
+      return -11 - (layer ? 81 : 183) * mound * (0.17 + valley)
+    }
+    const ridge: number[] = []
+    for (let i = a; i <= b; i++) {
+      const x = i * dx + drift
+      const y = bank(i)
+      const seed = 633 + i * 23 + layer
+      const height = Math.min(-y * 0.82, 6 + 44 * rand(seed))
+      ridge.push(x, y)
+      g.save()
+      g.translate(x, y + 4)
+      g.rotate(rand(seed + 1) * 1.5 - 0.66)
+      if (rand(seed + 4) > 0.84) {
+        // The lip and ribs of half-buried ductwork.
+        g.beginPath()
+        g.arc(0, 0, height, Math.PI, 2 * Math.PI)
+        g.strokeStyle = shadow
+        g.lineWidth = 0.32 * height
+        g.stroke()
+        line(g, shadow, 3, -height, -2, height, -2)
+      } else {
+        rect(g, rand(seed + 2) > 0.5 ? umber : shadow, -dx, -height, 1.6 * dx, height + 3)
+        rect(g, '#eba261', -dx, -height, 1.6 * dx, 1.7)
+        if (i % 3 === 0) {
+          for (let j = 0; j < 5; j++) rect(g, shadow, 6 * j - 21, -height + 3, 3, height * 0.6)
+        }
+      }
+      g.restore()
+    }
+    shape(g, wash(g, -86, 86, umber, shadow), a * dx + drift, 0, ...ridge, b * dx + drift, 0)
+    for (let i = a; i < b; i++) {
+      const x = i * dx + drift, y = bank(i)
+      shape(g, i % 3 ? '#fca55b40' : '#4b283858', x - dx, y + 6, x + dx, y + 2, x + 2 * dx, y + 13, x, y + 10)
     }
   }
 }
@@ -170,10 +208,19 @@ export function machines(g: Ink, v: View, p: Pose) {
   if (v.top + v.h > 0) {
     const bottom = v.top + v.h
     rect(g, wash(g, 0, 260, '#db8848', '#8b4439', '#392638'), v.left, 0, v.w, bottom)
-    for (let i = 0; i < 160; i++) {
-      const y = 8 + rand(81 + i) ** 2 * 360
-      const x = v.left + ((rand(i) * v.w + 45000 - p.x * 1.2) % (v.w + 320)) - 200
+    // Tied to the street plane, so neither a push in nor a change of
+    // viewport can make the dust tracks slide under a stopped wheel.
+    const drift = v.cx * 0.16
+    for (let i = Math.floor((v.left + drift) / 18) - 14; i < (v.left + drift + v.w) / 18; i++) {
+      const y = 5 + rand(81 + i) ** 2 * 360
+      const x = i * 18 - drift
       shape(g, i % 5 ? '#3c233740' : '#ffd18359', x, y, x + 226 * rand(i + 33), y + 1, x + 60, y + y * 0.051)
+    }
+    for (let i = Math.floor(v.left / 78) - 1; i < (v.left + v.w) / 78; i++) {
+      const x = i * 78 + rand(i + 6) * 42, y = 5 + rand(i + 13) * 25
+      const r = 1 + 7 * rand(i)
+      shape(g, '#6e3832', x - 2 * r, y, x - r, y - r, x + r, y - 0.8 * r, x + 1.4 * r, y)
+      line(g, '#ffce7d', 1.2, x - r, y - r, x + r, y - 0.8 * r)
     }
   }
   freight(g, v, p)
