@@ -1,7 +1,7 @@
 import { makeRng } from '../../../../../../../src/core/rng'
 import { fill, gradient, halo, line, mix, oval, type Canvas } from './ink'
-import { TAU, wave } from './motion'
-import type { Sky } from './sky'
+import { TAU } from './motion'
+import { skyAt, type Sky } from './sky'
 
 export const WATER = 588
 const rng = makeRng('bellwater/hills')
@@ -86,8 +86,8 @@ function pines() {
     trees.moveTo(x - h * .023, y)
     trees.lineTo(x + lean, y - h)
     trees.lineTo(x + h * .023, y)
-    for (let j = 0; j < 17; j++) {
-      const u = j / 21
+    for (let j = 0; j < 15; j++) {
+      const u = j / 18
       const w = h * (.048 + u * .22)
       const cx = x + (1 - u) * lean + rng.range(-w, w)
       const cy = y - h * (1 - u)
@@ -95,12 +95,12 @@ function pines() {
       trees.ellipse(cx, cy, w, .062 * h, rng.range(-.39, .39), 0, TAU)
     }
   }
-  for (let i = 0; i < 230; i++) {
+  for (let i = 0; i < 155; i++) {
     const x = rng.range(-200, 525)
     const h = (1 - x / 540) * 110
     tree(x, rng.range(5, h + 12), 581 - .62 * h)
   }
-  for (let i = 0; i < 203; i++) {
+  for (let i = 0; i < 126; i++) {
     const x = rng.range(1053, 2050)
     const h = Math.min(140, (x - 1053) * .22)
     tree(x, rng.range(4, h * .68 + 6), 585 - .65 * h)
@@ -113,6 +113,7 @@ function pines() {
 }
 
 let forest: Path2D | undefined
+
 function pagoda(g: Canvas, s: Sky) {
   g.save()
   g.translate(1449, 520)
@@ -135,7 +136,7 @@ function pagoda(g: Canvas, s: Sky) {
   g.restore()
 }
 
-export function shore(g: Canvas, s: Sky, t: number) {
+function landscape(g: Canvas, s: Sky) {
   mountains(g, s)
   const land = mix(s.shore, '#071324', .3)
   g.fillStyle = gradient(g, 0, 535, 0, WATER, s.haze + '00', s.haze + 'bc')
@@ -154,7 +155,7 @@ export function shore(g: Canvas, s: Sky, t: number) {
     g.lineTo(x, y - h - 6)
     g.lineTo(x + h * 1.43, y - h)
     g.fill()
-    g.globalAlpha = (.18 + .82 * s.night) * (.9 + .1 * wave(t, 35, i))
+    g.globalAlpha = (.05 + .95 * s.night) * (.81 + .18 * Math.sin(i * 24))
     g.fillStyle = '#ffcb75'
     g.fillRect(x - 6, y - 5, 4, 3)
     g.fillRect(x, y - 5, 2, 3)
@@ -164,4 +165,30 @@ export function shore(g: Canvas, s: Sky, t: number) {
   for (const [x, y, w] of [[956, 587, 53], [1110, 584, 115], [546, 583, 94], [423, 585, 213]]) {
     oval(g, x, y, w, 3, land)
   }
+}
+
+// The ink stays put while the light changes. Cache only the two washes currently on either side
+// of the clock. The skyline, including all the pine needles, then costs two blits per frame.
+const layers = new Map<number, HTMLCanvasElement>()
+function wash(at: number): HTMLCanvasElement {
+  const layer = layers.get(at)
+  if (layer) return layer
+  const canvas = document.createElement('canvas')
+  canvas.width = 4000
+  canvas.height = 368
+  const brush = canvas.getContext('2d')!
+  brush.translate(1200, -220)
+  landscape(brush, skyAt(at))
+  layers.set(at, canvas)
+  return canvas
+}
+
+export function shore(g: Canvas, s: Sky) {
+  for (const at of layers.keys()) {
+    if (at !== s.from && at !== s.until) layers.delete(at)
+  }
+  g.drawImage(wash(s.from), -1200, 220, 4000, WATER - 220)
+  g.globalAlpha = s.u
+  g.drawImage(wash(s.until), -1200, 220, 4000, WATER - 220)
+  g.globalAlpha = 1
 }

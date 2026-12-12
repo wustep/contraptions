@@ -18,7 +18,7 @@ function mirror(g: Canvas, t: number, rough: number) {
   const m = g.getTransform()
   const horizon = Math.round(m.f + m.d * WATER)
   const w = g.canvas.width
-  const h = Math.min(horizon, g.canvas.height - horizon)
+  const h = Math.min(horizon, g.canvas.height - horizon, Math.ceil(370 * m.d))
   if (h <= 0) return
   const image = reflection ??= document.createElement('canvas')
   if (image.width !== w || image.height !== h) {
@@ -29,15 +29,13 @@ function mirror(g: Canvas, t: number, rough: number) {
   ctx.drawImage(g.canvas, 0, horizon - h, w, h, 0, 0, w, h)
   g.save()
   g.setTransform(1, 0, 0, -1, 0, horizon)
-  for (let y = 0; y < h && y < 370 * m.d;) {
+  for (let y = 0; y < h;) {
     const d = y / m.d
     const band = Math.max(1, Math.floor(m.d * (1.5 + .013 * d)))
     const dx = m.a * (2 + .061 * d) * (1 + .43 * rough) * (wave(t, 42, d * 1.47) + .65 * wave(t, 61, d * .34))
     g.globalAlpha = .56 * smooth(370, 0, d)
-    g.drawImage(image, 0, h - y - band, w, band, dx, -y - band, w, band)
-    // Extend the outermost pixel rather than leave a moving fringe of bare water.
-    const edge = dx > 0 ? 0 : w - 1
-    g.drawImage(image, edge, h - y - band, 1, band, dx > 0 ? 0 : w + dx, -y - band, Math.abs(dx) + 1, band)
+    const margin = m.a * (4 + .16 * d)
+    g.drawImage(image, 0, h - y - band, w, band, dx - margin, -y - band, w + 2 * margin, band)
     y += band
   }
   g.restore()

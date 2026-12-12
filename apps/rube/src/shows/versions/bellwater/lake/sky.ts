@@ -25,9 +25,9 @@ export function skyAt(t: number) {
   const moon = t > 33 && t < 129
   const a = TAU * (t - 81) / PERIOD
   const x = moon ? 849 - 217 * Math.sin(a) : 823 + 112 * Math.sin(a)
-  const y = moon ? 172 + 595 * (1 - Math.cos(a)) : 128 + 469 * (1 + Math.cos(a))
-  const power = smooth(451, 342, y)
-  return { top, mid, haze, far, shore, pale, deep, disc, night, x, y, power, moon }
+  const y = moon ? 172 + 595 * (1 - Math.cos(a)) : 112 + 404 * (1 + Math.cos(a))
+  const power = smooth(496, 379, y)
+  return { top, mid, haze, far, shore, pale, deep, disc, night, x, y, power, moon, from: marks[i], until: marks[i + 1], u }
 }
 export type Sky = ReturnType<typeof skyAt>
 
@@ -61,10 +61,15 @@ const clouds = Array.from({ length: 52 }, (_, i) => {
 })
 
 export function sky(g: Canvas, t: number, s: Sky) {
+  const m = g.getTransform()
+  const minX = -m.e / m.a
+  const maxX = (g.canvas.width - m.e) / m.a
+  const minY = -m.f / m.d
   g.fillStyle = gradient(g, 0, -60, 0, 494, s.top, s.mid, s.haze)
   g.fillRect(-3600, -4600, 8800, 5200)
   if (s.night) {
     for (const star of stars) {
+      if (star.x < minX - 3 || star.x > maxX + 3 || star.y < minY - 3) continue
       g.globalAlpha = s.night * (.56 + .29 * wave(t, 27, star.phase)) * smooth(420, 190, star.y)
       oval(g, star.x, star.y, star.r, star.r, '#fffdeb')
     }
@@ -75,8 +80,10 @@ export function sky(g: Canvas, t: number, s: Sky) {
   const size = s.moon ? 51 : 65
   oval(g, s.x, s.y, size, size, s.disc)
   for (const [i, c] of clouds.entries()) {
+    const x = c.x + 99 * wave(t, 1, i * .121)
+    if (x < minX - 600 || x > maxX + 150 || c.y < minY - 10) continue
     g.save()
-    g.translate(c.x + 99 * wave(t, 1, i * .121), c.y)
+    g.translate(x, c.y)
     g.globalAlpha = c.alpha * (1 - .69 * s.night)
     fill(g, c.path(), i % 4 ? s.disc : s.far)
     g.restore()
