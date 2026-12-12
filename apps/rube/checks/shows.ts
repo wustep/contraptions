@@ -44,6 +44,7 @@ import { BRAND as BRAND_HEX, MURPH as MURPH_HEX, MURPH_YOUNG as MURPH_YOUNG_HEX 
 import ntfcOnsets from '../../../scripts/shows/plans/liftoff-ntfc-onsets.json'
 import type { LiftoffShow } from '../src/shows/versions/interstellar/liftoff/show'
 import { checkSebs } from './sebs'
+import { checkBellwater } from './bellwater'
 import { checkGymnopedie } from './gymnopedie'
 import { checkMountainKing } from './mountain-king'
 // Caravan: hidden from the picker for now (Stephen, Oct 10)
@@ -671,6 +672,7 @@ async function main(): Promise<void> {
         checkCornfield(perf, check)
       }
       if (work.work === 'la-la-land' && version.take === 'opus5-5') checkSebs(perf, version, check)
+      if (work.work === 'bellwater') checkBellwater(perf, version, check)
       if (work.work === 'gymnopedie' && version.take === 'opus55') checkGymnopedie(perf, version, check)
       if (work.work === 'mountain-king' && version.take === 'opus55') checkMountainKing(perf, version, check)
       // Caravan: hidden from the picker for now (Stephen, Oct 10)

@@ -9,11 +9,8 @@ const silk = '#fff5c9'
 const bowl = 'M-81 64 C-124 0 -88 -94 0 -94 C88 -94 124 0 81 64 Q0 87 -81 64Z'
 
 // The finish on the paper tail. The rows overlap like roof tiles, and the narrow end follows the breeze last.
-function paper(g: Canvas, i: number, t: number, len: number, air: number, night: number) {
-  const tilt = -.32 * air + .2 * wave(t, 31 + i, i) + .053 * wave(t, 59, 5 * i)
-  g.rotate(tilt)
+function paper(g: Canvas, i: number, t: number, len: number, curl: number, night: number) {
   const w = 24 + 6 * wave(t, 23 + i, i)
-  const curl = 16 * wave(t, 33 + i, i) + 17 * air
   const path = new Path2D()
   const center = (u: number) => curl * u * u + 5 * Math.sin(u * 5) * wave(t, 45, i)
   for (let side = 1; side >= -1; side -= 2) {
@@ -29,10 +26,9 @@ function paper(g: Canvas, i: number, t: number, len: number, air: number, night:
   g.clip(path)
   fill(g, path, gradient(g, 0, 0, 12, len, shade, base, mix(base, shade, .38), base))
   const pattern = i ? silk : '#184567'
-  const border = center(.76)
-  for (let row = 0; row < 7; row++) {
+  for (let row = 0; row < 5; row++) {
     for (let col = -2; col <= 2; col++) {
-      const x = border + (col + .5 * (row % 2)) * 28
+      const x = center((len - 30 + row * 9) / len) + (col + .5 * (row % 2)) * 28
       const y = len - 30 + row * 9
       for (let r = 14; r > 0; r -= 3.2) oval(g, x, y, r, r, r % 6.4 > 3 ? base : pattern)
     }
@@ -117,7 +113,7 @@ function highlights(g: Canvas, t: number, i: number, light: number) {
 
 export function bells(g: Canvas, t: number, s: Sky) {
   for (const [i, bell] of BELLS.entries()) {
-    const { air, tilt, light, tug, tongueX, tongueY } = bellAt(i, t)
+    const { tilt, light, tag, tongueX, tongueY } = bellAt(i, t)
     g.save()
     g.translate(bell.x, bell.y - .94 * bell.radius)
     g.scale(bell.radius / 100, bell.radius / 100)
@@ -129,17 +125,19 @@ export function bells(g: Canvas, t: number, s: Sky) {
     glass(g, s, light)
     const x = tongueX * 100
     const y = tongueY * 100
-    const thread = `M0 -91 L${x} ${y}`
+    const thread = `M0 -85 L${x} ${y}`
+    oval(g, 0, -86, 4, 6, lacquer)
     line(g, thread, '#3e1b2db0', 2.9)
     line(g, thread, '#ff8c56b3', 1.05)
-    const dx = 16 * air + tug * 7
-    const tie = `M${x} ${y} q${dx - 7} 18 ${dx} 56`
+    const dx = tag.dx * 100
+    const dy = tag.dy * 100
+    const tie = `M${x} ${y} l${dx} ${dy}`
     line(g, tie, ink, 3.2)
     line(g, tie, '#ee5830', 1.7)
     const bead = gradient(g, x - 13, y, x + 11, y, '#85351f', '#ffdd79', '#ffa130', '#8d2217')
     oval(g, x, y, BEAD * 100, BEAD * 100, bead)
     oval(g, x - 3.6, y - 5, 3, 2, silk)
-    oval(g, x + dx - 3.4, y + 41, 4, 5, lacquer)
+    oval(g, x + dx * .76, y + dy * .76, 4, 5, lacquer)
     enamel(g, i)
     g.globalAlpha = .36 * s.night * (1 - light)
     fill(g, bowl, '#143669')
@@ -150,8 +148,9 @@ export function bells(g: Canvas, t: number, s: Sky) {
       halo(g, x, y, 49, '#fff6aed9')
       g.globalAlpha = 1
     }
-    g.translate(x + dx, y + 56)
-    paper(g, i, t, bell.length * 100, air + tug * .21, s.night)
+    g.translate(x + dx, y + dy)
+    g.rotate(tag.tilt)
+    paper(g, i, t, bell.length * 100, tag.curl * 100, s.night)
     g.restore()
   }
 }

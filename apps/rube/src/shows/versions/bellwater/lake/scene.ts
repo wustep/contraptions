@@ -1,7 +1,7 @@
 import { makeRng } from '../../../../../../../src/core/rng'
 import { bells } from './bells'
 import type { Canvas } from './ink'
-import { plum } from './plum'
+import { falling, plum } from './plum'
 import { shore } from './shore'
 import { sky, skyAt } from './sky'
 import { skiff, water } from './water'
@@ -24,14 +24,38 @@ function grain(g: Canvas) {
   return g.createPattern(c, 'repeat')
 }
 
+// Keep the distant shoreline at the resolution of the print. On a Retina stage it is the
+// glass and the foreground branches that benefit from drawing at full device resolution.
+let distant: HTMLCanvasElement | undefined
+function backdrop(g: Canvas, t: number, s: ReturnType<typeof skyAt>) {
+  const m = g.getTransform()
+  let layer = g
+  if (m.a > 1.28) {
+    const c = distant ??= document.createElement('canvas')
+    const w = Math.ceil(g.canvas.width / m.a)
+    const h = Math.ceil(g.canvas.height / m.d)
+    if (w !== c.width || h !== c.height) {
+      c.width = w
+      c.height = h
+    }
+    layer = c.getContext('2d', { alpha: false })!
+    layer.setTransform(1, 0, 0, 1, m.e / m.a, m.f / m.d)
+  }
+  sky(layer, t, s)
+  shore(layer, s)
+  water(layer, t, s)
+  if (layer !== g) {
+    g.drawImage(layer.canvas, -m.e / m.a, -m.f / m.d)
+  }
+}
+
 export function paint(g: Canvas, t: number) {
   const s = skyAt(t)
   g.lineCap = 'round'
   g.lineJoin = 'round'
-  sky(g, t, s)
-  shore(g, s)
-  water(g, t, s)
+  backdrop(g, t, s)
   skiff(g, t, s)
+  falling(g, t, s)
   bells(g, t, s)
   plum(g, t, s)
   paper ??= grain(g)

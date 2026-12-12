@@ -46,7 +46,7 @@ class Bellwater extends Show {
 
 export const performance: Performance = {
   show: new Bellwater(scene.seed),
-  camera: () => ({ x: 0, y: 0, cells: 9, zoomFull: .23, zoomSlide: -.056 }),
+  camera: () => ({ x: 0, y: 0, cells: 9, zoomFull: .16, zoomSlide: -.014 }),
   duration: PERIOD,
   loop: true,
   cuts: () => false,
