@@ -1,3 +1,4 @@
+import { squall } from './air'
 import { line, rand, rect, shape, wash, type Ink, type View } from './ink'
 import { deck, ease, EDGE, PRESS, pulse, ROOF, wheelX, type Pose } from './score'
 
@@ -202,6 +203,7 @@ function freight(g: Ink, v: View, p: Pose) {
 
 export function machines(g: Ink, v: View, p: Pose) {
   yard(g, v)
+  squall(g, v, p)
   PRESS.forEach((hit, i) => {
     if (Math.abs(wheelX(hit) - v.cx) < v.w / 2 + 420) baler(g, p.t, hit, i + 2)
   })

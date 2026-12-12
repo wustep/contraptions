@@ -94,6 +94,51 @@ export function windowAcross(g: Ink, p: Pose) {
   g.restore()
 }
 
+// Seen behind the shaft. A rolling front closes from the right. On the
+// ascent the camera crosses its top, leaving the lower half still buried.
+export function squall(g: Ink, v: View, p: Pose) {
+  if (p.t < 58.315 || p.t > 91.93) return
+  g.save()
+  g.translate(v.cx, v.cy)
+  const s = v.size / 1000
+  g.scale(s, s)
+  const front = 1520 - 3420 * ease(p.t, 58.315, 67.42)
+  const ceiling = -1740 + 3380 * ease(p.t, 79.845, 91.93)
+  const top = (v.top - v.cy) / s
+  const left = -v.w / s / 2
+  const h = v.h / s
+  g.globalAlpha = ease(p.t, 58.315, 60.145) - ease(p.t, 89.85, 91.93)
+  // Disc centres and radii vary independently, so the advancing lip rolls.
+  for (let j = 0; j < 3; j++) {
+    const x = front + 135 * j
+    const y = ceiling + 130 * j
+    const c = ['#c17149', '#904038', '#43253a'][j]
+    g.beginPath()
+    g.rect(x, y, 6000, 7000)
+    for (let i = 0; i < 29; i++) {
+      const seed = i + j * 46
+      const r = 147 + 96 * rand(seed) + 21 * Math.sin(2.2 * p.t + i)
+      const cx = x + 23 + 101 * Math.sin(i * 0.65 + p.t * 0.68)
+      const cy = y + i * 142
+      g.moveTo(cx + r, cy)
+      g.arc(cx, cy, r, 0, Math.PI * 2)
+      g.moveTo(cy - y + x + r, y)
+      g.arc(cy - y + x, y + 60 * Math.sin(i + p.t), r, 0, Math.PI * 2)
+    }
+    g.fillStyle = wash(g, -510, 1200, c, ['#ffac5e', '#de7b40', '#ac5139'][j], c)
+    g.fill()
+  }
+  for (let i = 0; i < 28; i++) {
+    const x = 1810 - (rand(i) * 3620 + p.t * (146 + 100 * rand(i + 15))) % 3620
+    const y = rand(i + 531) * 2020 - 890
+    if (x < front - 660 || y < ceiling - 660) continue
+    bloom(g, x, y, 455, i % 2 ? '#f9985594' : '#471c3394')
+  }
+  g.globalAlpha = storm(p.t) * 0.76
+  rect(g, wash(g, -580, 1030, '#2c2035', '#eb853b55', '#fca950'), left, top, -left * 2, h)
+  g.restore()
+}
+
 export function wind(g: Ink, v: View, p: Pose) {
   const force = storm(p.t)
   const s = v.size / 1000
@@ -103,24 +148,30 @@ export function wind(g: Ink, v: View, p: Pose) {
   const left = (v.left - v.cx) / s, top = (v.top - v.cy) / s
   const w = v.w / s, h = v.h / s
   if (force > 0) {
-    g.globalAlpha = force * 0.46
+    g.globalAlpha = force * 0.31
     rect(g, wash(g, -600, 1200, '#7c3a39', '#ec8546', '#572739'), left, top, w, h)
     for (let i = 0; i < 32; i++) {
       const x = 1900 - ((rand(i) * 3800 + p.t * (212 + rand(8 + i) * 300)) % 3800)
       const y = rand(i + 925) * 1920 - 960
-      g.globalAlpha = force * 0.53
+      g.globalAlpha = force * 0.45
       bloom(g, x, y, 372, i % 2 ? '#ee995598' : '#4e25398b')
     }
   }
   // An integral of the gust, so drifting grit never changes direction
   // as the squall lets up.
   const drift = p.t * 30 + 13700 * ease(p.t, 57.115, 91.93)
-  for (let i = 0; i < 265; i++) {
+  for (let i = 0; i < 420; i++) {
     const a = rand(i + 13)
     const x = 1600 - ((3200 * rand(i + 162) + drift * (0.33 + a) + p.x * 0.24 + 3200) % 3200)
     const y = 1100 * (rand(i + 724) - 0.5) + 27 * Math.sin(p.t * 0.8 + i) + x * 0.07
+    if (i % 9 === 0 && force > 0) {
+      const gy = y + 42 * Math.sin(4 * p.t + i)
+      g.globalAlpha = force * 0.64
+      const d = 7 + 19 * a
+      shape(g, i % 2 ? '#44202a' : '#f9bc75', x, gy, x + d, gy - 8 * Math.sin(i + 10 * p.t), x + d * 0.73, gy + 5)
+    }
     g.globalAlpha = (i < 70 ? 0.36 : force * 0.6) * a
-    line(g, i % 3 ? '#fff5b4' : '#512c32', 1.5 + a * 2, x, y, x + 4 + 98 * force * a, y + 6 * force * a)
+    line(g, i % 3 ? '#fff5b4' : '#512c32', 1.5 + a * 2, x, y, x + 4 + 124 * force * a, y + 6 * force * a)
   }
   g.restore()
 }
