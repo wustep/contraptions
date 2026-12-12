@@ -5,9 +5,10 @@ import type { Placed } from '../../../../plan'
 import { Show, type ShowPoint } from '../../../../show'
 import type { Universe } from '../../../../universe'
 import { workshop } from '../../../../pieces/workshop'
-import type { Framing, Performance } from '../../../registry'
+import type { Performance } from '../../../registry'
 import { draw, over, paper } from './machine'
-import { BEAT, MARGIN, PERIOD } from './music'
+import { camera } from './camera'
+import { MARGIN, PERIOD } from './music'
 import { quarter, where } from './path'
 
 const bounds = { x0: -3, x1: 11, y0: -1, y1: 6 }
@@ -41,19 +42,6 @@ class WalkingBeam extends Show {
       hidden: false, scale: 1, stretch: 1, angle: 0, raw: 0, s: 0, seg: 0,
     }
   }
-}
-
-// Look a little way ahead. Let the ball cross the frame during each small lift and fall.
-function camera(t: number): Framing {
-  let x = 0, y = 0, sum = 0
-  for (let i = -16; i <= 16; i++) {
-    const w = 17 - Math.abs(i)
-    const [a, b] = where(quarter(t + BEAT * (i / 5 + 0.35)))
-    x += a * w
-    y += b * w
-    sum += w
-  }
-  return { x: x / sum, y: 0.8 * y / sum + 0.55, cells: 5.4, focus: where(quarter(t)) }
 }
 
 export const performance: Performance = {
