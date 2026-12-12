@@ -9,7 +9,7 @@ import type { Performance } from '../../../registry'
 import { draw, over, paper } from './machine'
 import { camera } from './camera'
 import { MARGIN, PERIOD } from './music'
-import { quarter, where } from './path'
+import { quarter, spin, where } from './path'
 
 const bounds = { x0: -3, x1: 11, y0: -1, y1: 6 }
 const cells: Pt[] = []
@@ -36,9 +36,11 @@ class WalkingBeam extends Show {
   override trailOff() { return true }
 
   override at(t: number): ShowPoint {
-    const [x, y] = where(quarter(t))
+    const local = mod(t, PERIOD)
+    const [x, y] = where(quarter(local))
     return {
-      universe, placed, ball, x, y, begin: 0, local: mod(t, PERIOD),
+      universe, placed, ball, x, y, begin: 0, local,
+      balls: [{ ...ball, x, y, spin: spin(local, x) }],
       hidden: false, scale: 1, stretch: 1, angle: 0, raw: 0, s: 0, seg: 0,
     }
   }

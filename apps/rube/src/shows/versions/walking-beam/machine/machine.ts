@@ -1,7 +1,7 @@
 import type p5 from 'p5'
 import { coil, outline, solid, teeth } from '../../../../../../../src/core/draw'
 import { themeByName } from '../../../../../../../src/core/themes'
-import { FLOOR, R, post, rail, type PieceCtx } from '../../../../parts'
+import { FLOOR, post, rail, type PieceCtx } from '../../../../parts'
 import { CATCHES, HAMMERS, SEATS } from './music'
 import { angle, BASE, CENTRE, crank, direction, EDGE, floorAt, HALF, hammer, HEAD, LEFT, LIP, PIN, pivot, quarter, RIGHT } from './path'
 
@@ -122,19 +122,23 @@ function hammers(p: p5, w: number, t: number) {
 
 function lift(p: p5, w: number, q: number) {
   const y = floorAt(q)
-  const top = -0.72
+  const top = -0.98
   const axle = -0.45
   const weight = BASE - y
   p.push()
   p.translate(LEFT, 0)
   for (const x of [-1.13, -0.23, 0.23]) post(p, 1, ink, w, x, top, BASE + 0.6)
-  rail(p, 1, ink, w, -1.23, 0.34, top)
+  rail(p, 1, ink, w, -1.23, 0.62, top)
   outline(p, ink, w)
   p.line(-0.9, top, -0.9, weight)
   p.line(0, top, 0, y - 0.28)
   p.push()
   p.translate(axle, top)
-  wheel(p, w, 0.45, y / 0.45, pink, 16)
+  // The pinion turns twice for each turn of the hoist, teeth half a pitch apart.
+  const turn = y / 0.45
+  wheel(p, w, 0.45, turn, pink, 16)
+  p.translate(0.45 + 0.225 + 0.065, 0)
+  wheel(p, w, 0.225, -2 * turn + Math.PI / 8, gold, 8)
   p.pop()
   solid(p, ink, w, pink)
   p.rect(-0.9, weight, 0.29, 0.48)

@@ -10,7 +10,12 @@ const ease = (q: number, from: number, to: number) => easeInOutSine(seg(q, from,
 // The return travels below the seats while the ball stays where it was left.
 export function crank(q: number) {
   const step = mod(q, 2)
-  const a = step < 0.8 ? Math.PI * step / 0.8 : Math.PI * (1 + (step - 0.8) / 1.2)
+  // Ease through both handoffs with the same angular speed on either side.
+  const empty = step < 0.9
+  const duration = empty ? 0.9 : 1.1
+  const u = (empty ? step : step - 0.9) / duration
+  const turn = u - (1 - 0.45 * duration) * Math.sin(2 * Math.PI * u) / (2 * Math.PI)
+  const a = Math.PI * (empty ? turn : 1 + turn)
   return { a, x: 0.5 * Math.cos(a), y: 0.5 * Math.sin(a) }
 }
 
@@ -20,13 +25,13 @@ export const CENTRE = 9.9
 export const HALF = 1.21
 const TILT = 0.18
 const RISE = 1.25
-export const LIP = 0.76
+export const LIP = 0.6 * HALF
 export const PIN = 0.11
 const TOP = 0.72
 export const BASE = TOP + 4 * RISE
 export const LEFT = -2
 export const RIGHT = CENTRE - HALF
-export const EDGE = RIGHT - 0.52
+export const EDGE = RIGHT - (RIGHT - 7) * 0.4
 export const direction = (i: number) => i % 2 ? -1 : 1
 export const pivot = (i: number) => TOP + i * RISE - HALF * Math.tan(TILT) + (FLOOR + PIN) / Math.cos(TILT)
 export function angle(u: number) {
@@ -72,6 +77,17 @@ export function hammer(t: number, i: number) {
   return { x, y, bx: x - rod * Math.sin(a), by: y + rod * Math.cos(a) }
 }
 
+// Only rolling turns the mark. The forks carry the ball seven cells without
+// spin on each lap. Round the resulting turns per period to a whole number
+// (a change under 1%) so the mark comes home as well as the ball.
+const carried = SEATS.length - 1
+const perCell = Math.PI * Math.round(carried / (Math.PI * R)) / carried
+export function spin(t: number, x: number): number {
+  const lap = Math.floor(t / (BEAT * LAP))
+  const roll = quarter(t) < SEATS[carried] ? 0 : x - carried
+  return (roll - lap * carried) * perCell
+}
+
 // Four equal pulls. The empty cage coasts down during the balances.
 export function floorAt(q: number): number {
   if (q < PULLS[0]) return BASE * ease(q, 15, 31)
@@ -84,7 +100,7 @@ export function where(q: number): Pt {
   if (q < SEATS[7]) {
     const i = Math.floor(q / 2)
     const c = crank(q)
-    return c.y >= 0 ? [i, 0] : [i + 0.5 + c.x, c.y]
+    return q - SEATS[i] < 0.9 ? [i, 0] : [i + 0.5 + c.x, c.y]
   }
   if (q < 15.5) return [lerp(7, EDGE, seg(q, 14, 15.5) ** 2), 0]
   if (q < 16) return drop([EDGE, 0], onBalance(0, 0), q - 15.5)
