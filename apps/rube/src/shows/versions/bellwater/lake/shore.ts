@@ -167,15 +167,16 @@ function landscape(g: Canvas, s: Sky) {
   }
 }
 
-// The ink stays put while the light changes. Cache only the two washes currently on either side
-// of the clock. The skyline, including all the pine needles, then costs two blits per frame.
+// Crossfade the two neighbouring washes on their own paper. Painting one on top of
+// the other directly on the sky would darken the antialiased skyline at every change.
 const layers = new Map<number, HTMLCanvasElement>()
+const height = WATER - 220
 function wash(at: number): HTMLCanvasElement {
   const layer = layers.get(at)
   if (layer) return layer
   const canvas = document.createElement('canvas')
   canvas.width = 4000
-  canvas.height = 368
+  canvas.height = height
   const brush = canvas.getContext('2d')!
   brush.translate(1200, -220)
   landscape(brush, skyAt(at))
@@ -183,12 +184,29 @@ function wash(at: number): HTMLCanvasElement {
   return canvas
 }
 
+let mixed: Canvas | undefined
+let lastFrom = -1
+let lastStep = -1
 export function shore(g: Canvas, s: Sky) {
-  for (const at of layers.keys()) {
-    if (at !== s.from && at !== s.until) layers.delete(at)
+  if (!mixed) {
+    mixed = document.createElement('canvas').getContext('2d')!
+    mixed.canvas.width = 4000
+    mixed.canvas.height = height
   }
-  g.drawImage(wash(s.from), -1200, 220, 4000, WATER - 220)
-  g.globalAlpha = s.u
-  g.drawImage(wash(s.until), -1200, 220, 4000, WATER - 220)
-  g.globalAlpha = 1
+  // The canvas has eight-bit alpha. Between changes, even the fine needles are one draw.
+  const step = Math.round(s.u * 255)
+  if (lastFrom !== s.from || lastStep !== step) {
+    for (const at of layers.keys()) {
+      if (at !== s.from && at !== s.until) layers.delete(at)
+    }
+    mixed.globalCompositeOperation = 'copy'
+    mixed.globalAlpha = 1 - step / 255
+    mixed.drawImage(wash(s.from), 0, 0)
+    mixed.globalCompositeOperation = 'lighter'
+    mixed.globalAlpha = step / 255
+    mixed.drawImage(wash(s.until), 0, 0)
+    lastFrom = s.from
+    lastStep = step
+  }
+  g.drawImage(mixed.canvas, -1200, 220)
 }

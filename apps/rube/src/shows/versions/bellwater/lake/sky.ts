@@ -27,7 +27,7 @@ export function skyAt(t: number) {
   const x = moon ? 849 - 217 * Math.sin(a) : 823 + 112 * Math.sin(a)
   const y = moon ? 172 + 595 * (1 - Math.cos(a)) : 112 + 404 * (1 + Math.cos(a))
   const power = smooth(496, 379, y)
-  return { top, mid, haze, far, shore, pale, deep, disc, night, x, y, power, moon, from: marks[i], until: marks[i + 1], u }
+  return { top, mid, haze, far, shore, pale, deep, disc, night, x, y, power, moon, from: marks[i], until: marks[(i + 1) % paints.length], u }
 }
 export type Sky = ReturnType<typeof skyAt>
 
