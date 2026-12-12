@@ -1,0 +1,180 @@
+import { line, rand, rect, shape, wash, type Ink, type View } from './ink'
+import { deck, ease, EDGE, PRESS, pulse, ROOF, wheelX, type Pose } from './score'
+
+const metal = '#282333', rust = '#8a4641', rim = '#ec9951'
+const blocks: HTMLCanvasElement[] = []
+
+// A ragged silhouette around strata of pressed cans, broken grilles and
+// sheet metal, strapped twice. Stamp the same few bales at different
+// depths. All their texture stays attached to them on the moving camera.
+function block(id: number) {
+  if (blocks[id]) return blocks[id]
+  const tile = document.createElement('canvas')
+  tile.width = 268
+  tile.height = 230
+  const g = tile.getContext('2d')!
+  g.translate(12, 17)
+  const r = (j: number) => rand(id * 3097 + j)
+  const width = 178
+  rect(g, '#50303b', 0, 0, width, 198)
+  rect(g, '#8f4940', width, 0, 60, 198)
+  const colors = ['#211e2b', '#704043', '#895448', '#372131', '#4e3b40', '#64333b', '#b76843']
+  for (let i = 0; i < 174; i++) {
+    const x = r(5 * i) * 226 - 5, y = r(5 * i + 1) * 194
+    const w = Math.min(245 - x, 8 + 55 * r(5 * i + 2)), h = 2 + r(5 * i + 3) * 14
+    const c = colors[Math.floor(r(5 * i + 4) * colors.length)]
+    shape(g, c, x, y, x + 4, y - h, x + w, y - 0.4 * h, x + w - 4, y + 5)
+    if (i % 5 === 0) line(g, '#c0855b', 2, x, y - h, x + w, y - 0.4 * h, x + w - 3, y + 6)
+    if (i % 11 === 0) {
+      for (let j = 0; j < 4; j++) rect(g, metal, x + 2 + j * 5, y - 5, 3, 7)
+    }
+  }
+  rect(g, '#24152870', 0, 0, 178, 198)
+  rect(g, '#f78f414d', 178, 0, 60, 198)
+  rect(g, wash(g, 0, 198, '#35172b03', '#2118268a'), 0, 0, 238, 198)
+  for (const x of [27 + r(3) * 21, 116 + r(4) * 35, 211]) {
+    line(g, '#241f2a', 6, x, 0, x + 3, 151, x, 196)
+    line(g, '#a07257', 1.8, x + 2, 0, x + 5, 151, x + 2, 196)
+  }
+  line(g, '#f29e5b', 3, 173, -2, 237, -2, 238, 61)
+  return blocks[id] = tile
+}
+
+function bale(g: Ink, x: number, y: number, h: number, id: number) {
+  g.drawImage(block(Math.abs(id) % 9), x - 0.06 * h, y - 0.085 * h, 1.34 * h, 1.15 * h)
+}
+
+function tower(g: Ink, v: View, x: number, base: number, rows: number, size: number, seed: number, cols: number) {
+  if (x > v.left + v.w + size || x + cols * size * 1.22 < v.left - size || base - rows * size > v.top + v.h + size) return
+  for (let j = 0; j < cols; j++) {
+    const count = rows - (cols > 1 ? Math.floor(rand(j + seed) * 3) : 0)
+    const left = x + j * 1.19 * size
+    for (let i = 1; i <= count; i++) {
+      const y = base - size * i
+      if (y > v.top + v.h + size || y < v.top - size * 1.2) continue
+      const id = seed + i * 7 + 13 * j
+      bale(g, left + (rand(id) - 0.5) * 0.055 * size, y, size, id)
+    }
+    const top = base - count * size
+    line(g, metal, size * 0.02, left + size * 0.4, top, left + size * 0.32, top - 0.24 * size,
+      left + size * 0.47, top - size * 0.51)
+  }
+}
+
+function yard(g: Ink, v: View) {
+  // The rear rows travel less than the street. Long breaks give the
+  // low sun a way through, especially behind the chip.
+  for (const [x, count, cols, size] of [
+    [-9180, 17, 2, 206], [-8260, 10, 3, 178], [-7340, 22, 2, 199], [-6650, 14, 2, 187],
+    [-5400, 7, 2, 170], [-4430, 16, 2, 190], [-3500, 11, 3, 145], [-2780, 17, 2, 163],
+    [-1340, 12, 2, 180], [-970, 18, 2, 220], [-240, 13, 2, 230], [500, 16, 2, 173],
+  ]) {
+    tower(g, v, x * 0.69 + v.cx * 0.31, -41, count, size * 0.73, -x, cols)
+  }
+  rect(g, wash(g, -Math.max(550, v.size), Math.max(550, v.size), '#f4934b00', '#ffc37d89'),
+    v.left, -3500, v.w, 3500)
+  // Loose fill against the foot of the stacks.
+  for (let i = Math.floor(v.left / 68) - 2; i <= (v.left + v.w) / 68 + 2; i++) {
+    const y = -33 - (1 + Math.cos(i / 4)) * 37 - rand(i) * 56
+    shape(g, i % 2 ? '#884437' : '#9d543a', i * 68 - 80, 0, i * 68, y, i * 68 + 56, y + 31, i * 68 + 160, 0)
+    for (let j = 0; j < 6; j++) {
+      const x = i * 68 + 66 * rand(i * 13 + j)
+      const h = y * rand(324 + i * 7 + j)
+      shape(g, j % 2 ? '#56303a' : '#773839', x - 31, h + 25, x - 13, h, x + 18, h + 6, x + 37, h + 35)
+    }
+  }
+}
+
+function baler(g: Ink, t: number, hit: number, id: number) {
+  const crush = ease(t, hit - 1.27, hit)
+  const release = ease(t, hit + 0.26, hit + 1.24)
+  const ram = -426 + 187 * (crush - release) + 5 * pulse(t, hit + 0.07, 0.08, 0.18)
+  g.save()
+  g.translate(wheelX(hit) + 171, 0)
+  for (const x of [-147, 147]) {
+    rect(g, metal, x - 19, -598, 38, 610)
+    rect(g, rust, x + 7, -592, 10, 584)
+    rect(g, rim, x + 15, -592, 2, 584)
+  }
+  rect(g, metal, -184, -599, 368, 75)
+  rect(g, rust, -174, -590, 341, 27)
+  rect(g, '#6a4240', -39, -532, 78, ram + 532)
+  rect(g, '#da8f53', 7, -532, 18, ram + 532)
+  rect(g, metal, -129, ram - 39, 258, 40)
+  for (let x = -120; x < 110; x += 47) shape(g, '#d17b38', x, ram - 35, x + 20, ram - 35, x + 39, ram - 7, x + 19, ram - 7)
+  rect(g, metal, -185, -49, 368, 53)
+  g.save()
+  g.translate(-110, -51)
+  g.scale(1, 1 + (1 - crush) * 0.99)
+  bale(g, 0, -186, 186, id)
+  g.restore()
+  const dust = ease(t, hit, hit + 1.2)
+  g.globalAlpha = Math.sin(dust * Math.PI)
+  for (let i = 0; i < 30; i++) {
+    const x = (i % 2 ? 1 : -1) * (99 + dust * (83 + rand(i) * 95))
+    rect(g, '#ffc578', x, -214 - rand(i + 78) * (142 * dust) + 187 * dust * dust, 8, 3)
+  }
+  g.restore()
+}
+
+function sheave(g: Ink, x: number, y: number, radius: number, angle: number) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(angle)
+  for (let i = 0; i < 10; i++) {
+    g.rotate(Math.PI / 5)
+    line(g, metal, 9, 0, 0, radius, 0)
+  }
+  for (const r of [radius, radius * 0.78]) {
+    g.beginPath()
+    g.arc(0, 0, r, 0, Math.PI * 2)
+    g.lineWidth = 8
+    g.strokeStyle = metal
+    g.stroke()
+  }
+  rect(g, rim, 0, -4, radius, 8)
+  g.restore()
+}
+
+function freight(g: Ink, v: View, p: Pose) {
+  if (v.left + v.w < -460 || v.left > EDGE + 35) return
+  g.save()
+  const y = deck(p.t)
+  const wheel = ROOF - 296
+  const weight = ROOF - y
+  rect(g, metal, -245, wheel - 34, 43, 3710)
+  for (let i = 0; i < 25; i++) line(g, rust, 8, -242, -145 * i, -207, -145 * i - 91)
+  // A single cable over two pulleys. Its two drops always sum to the
+  // same length and the rims run at the speed of the car.
+  line(g, metal, 7, -373, weight - 167, -373, wheel, -306, wheel - 67, -218, wheel - 67, -151, wheel, -151, y)
+  for (const x of [-306, -218]) sheave(g, x, wheel, 67, y / 67)
+  rect(g, metal, -439, weight - 180, 131, 222)
+  for (let i = 0; i < 4; i++) rect(g, '#a95430', -433, weight - 167 + i * 49, 119, 39)
+  rect(g, metal, -199, y, 405, 42)
+  rect(g, rim, -197, y, 402, 6)
+  line(g, metal, 14, -150, y - 94, -150, y + 125, 108, y + 22)
+  for (let i = -182; i < 180; i += 46) shape(g, '#cc7534', i, y + 8, i + 22, y + 8, i + 36, y + 36, i + 14, y + 36)
+  const press = ease(p.t, 75.29, 75.9) - ease(p.t, 95.59, 96.52)
+  line(g, '#ec9846', 9, 8, y, 96, y - 20 * (1 - press))
+  for (let i = 0; i < 3; i++) tower(g, v, 200 + i * 202, 30, 19, 170, 82 + i, 1)
+  rect(g, metal, 192, ROOF, EDGE - 192, 35)
+  rect(g, rim, 192, ROOF, EDGE - 192, 5)
+  g.restore()
+}
+
+export function machines(g: Ink, v: View, p: Pose) {
+  yard(g, v)
+  PRESS.forEach((hit, i) => {
+    if (Math.abs(wheelX(hit) - v.cx) < v.w / 2 + 420) baler(g, p.t, hit, i + 2)
+  })
+  if (v.top + v.h > 0) {
+    const bottom = v.top + v.h
+    rect(g, wash(g, 0, 260, '#db8848', '#8b4439', '#392638'), v.left, 0, v.w, bottom)
+    for (let i = 0; i < 160; i++) {
+      const y = 8 + rand(81 + i) ** 2 * 360
+      const x = v.left + ((rand(i) * v.w + 45000 - p.x * 1.2) % (v.w + 320)) - 200
+      shape(g, i % 5 ? '#3c233740' : '#ffd18359', x, y, x + 226 * rand(i + 33), y + 1, x + 60, y + y * 0.051)
+    }
+  }
+  freight(g, v, p)
+}

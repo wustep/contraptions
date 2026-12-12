@@ -29,7 +29,8 @@ The folder and file names are addresses, so they are chosen once:
   freely: `come-recover` is **Everything**, `heptapod-b` **Logogram**,
   `interstellar` **Voyage**, `la-la-land` **Epilogue**, `bolero` **Ostinato**,
   `nature-of-daylight` **Palindrome**, `relax` **Magnum**, `time` **Kick**, `step-out` **Quintessence**,
-  `rule-the-world` **Rally**, `odysseus` **Nostos**, `harkonnen-arena` **Maker**, `one-summers-day` **Kohaku**. The write-up says which is which.
+  `rule-the-world` **Rally**, `odysseus` **Nostos**, `harkonnen-arena` **Maker**, `one-summers-day` **Kohaku**,
+  `define-dancing` **Borrowed Light**. The write-up says which is which.
 - **Take**: `<take>.show.ts`, which is also `/shows/<work>/<take>/` and the
   card `public/shows/<work>/<take>.png`. Name it for who made it (`opus55`,
   `fable51`, `grok47`), or with a letter (`take-a`). La La Land's takes keep the
@@ -588,3 +589,10 @@ is new; the show lives in `one-summers-day/kohaku/`. Its clock is measured by `s
 `scripts/shows/plans/kohaku-onsets.json` (every onset, and the eighths tracked through the cue's rubato); `check:shows`
 holds its strikes and cuts to it (`checks/kohaku.ts`). The report is `one-summers-day/KOHAKU.md`; the research and the
 cue are in `docs/shows/kohaku/`.
+
+[`define-dancing/astra63`](define-dancing/BORROWED_LIGHT.md) is **Borrowed Light**, after *WALL-E*, on Movies.
+In this Astra 6.3 take a little blue street sweeper finds a chip of mirror and takes the last sunlight up over
+a dust storm. There are no balls. The brush, the presses, the hoist and the flashes across the rooftops run on
+Thomas Newman's *Define Dancing* from the [album upload](https://www.youtube.com/watch?v=aqiqXTA7hX4).
+The demo plays on YouTube only ([attribution](define-dancing/ATTRIBUTION.txt)).
+`scripts/shows/define-dancing-onsets.py` measures the attacks and `checks/borrowed-light.ts` checks them.
