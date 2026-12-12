@@ -1,0 +1,10 @@
+Bellwater · Astra 6.3
+/shows/bellwater/astra63/
+
+“Bellwater” is an original composition for this show. The score and performance
+are in lake/score.ts. scripts/shows/render-bellwater.ts synthesizes the entire
+stereo recording (bellwater.mp3) from oscillators and delays. No samples,
+external recordings or soundfonts are used.
+
+The composition, recording, drawings and code are released under the repository’s
+MIT license. See LICENSE at the repository root.
