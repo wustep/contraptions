@@ -1,13 +1,12 @@
-import { clamp, lerp } from '../../../../../../../src/core/ease'
+import { clamp } from '../../../../../../../src/core/ease'
 import type { Theme } from '../../../../../../../src/core/themes'
 import type { Placed } from '../../../../plan'
 import { Show, type ShowPoint } from '../../../../show'
 import type { Universe } from '../../../../universe'
 import type { World } from '../../../../worlds'
-import type { Framing } from '../../../registry'
-import { course, crossings, stone } from './motion'
-import { ink, red, smooth } from './paint'
-import { END, LAST } from './score'
+import { course, stone } from './motion'
+import { ink, red } from './paint'
+import { END } from './score'
 import { draw } from './water'
 
 const theme: Theme = { name: 'tideglass', label: 'Tideglass', bg: '#0d1836', ink, colors: [red] }
@@ -60,24 +59,3 @@ class Tideglass extends Show {
 }
 
 export const show = new Tideglass()
-
-export function camera(t: number): Framing {
-  const { x, y } = stone(t)
-  const [inlet, outlet] = crossings
-  const sub = smooth(t, inlet.t - .85, inlet.t + .85) - smooth(t, outlet.t - .85, outlet.t + .85)
-  const settle = smooth(t, LAST - 1.5, LAST + 1.3)
-  const pull = smooth(t, LAST + .1, LAST + 5.7)
-  const wide = smooth(t, 14, 21) - smooth(t, 24, 29) + smooth(t, 65, 76) - smooth(t, 80, 86)
-  const cells = 6.68 + .94 * wide + 1.1 * sub + pull * 1.57 - .86 * (1 - smooth(t, 0, 4))
-  return {
-    x: lerp(x + .38, endX, settle),
-    y: (.424 * sub - .212 - .076 * pull) * cells,
-    cells, focus: [x, y], zoomFull: 1 - pull,
-  }
-}
-
-/** Overview keeps the neighbouring bars of this long, narrow world in sight together. */
-export function overview(t: number) {
-  const x = stone(t).x
-  return { x0: x - 15, x1: x + 15, y0: -5.3, y1: 5.3 }
-}

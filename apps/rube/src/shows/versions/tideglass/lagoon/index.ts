@@ -1,7 +1,8 @@
 import type { Performance, TitleCard } from '../../../registry'
 import { smooth } from './paint'
 import { END, LAST } from './score'
-import { camera, overview, show } from './show'
+import { show } from './show'
+import { camera, overview } from './camera'
 
 /** The sky above the open fan. The player typesets these two cards, live and on a saved film. */
 export function titles(t: number): TitleCard[] {
