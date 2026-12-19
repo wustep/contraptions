@@ -2,7 +2,8 @@ import { makeRng } from '../../../../../../../src/core/rng'
 import { type Bridge, course, crossings, stone } from './motion'
 import { type Brush, alpha, fill, gradient, line, oval, shell, smooth, stroke } from './paint'
 import { colors, deep, sky, sunOffset } from './coast'
-import { float, instrument } from './glass'
+import { combs } from './comb'
+import { drawComb, float, instrument } from './glass'
 
 interface Wave {
   x: number
@@ -128,7 +129,7 @@ export function draw(g: Brush, t: number, k: number) {
   const { width: W, height: H } = g.canvas
   const x = (W / 2 - e) / scale
   const width = W / scale
-  const height = H / scale
+  const height = Math.max(H, f, H - f) / scale
   const b = stone(t)
   const c = colors(t)
   const [dive, emerge] = crossings
@@ -148,23 +149,25 @@ export function draw(g: Brush, t: number, k: number) {
   m.lineCap = 'round'
   m.lineJoin = 'round'
   function side(ctx: Brush, sign: number) {
-    if (sign > 0) sky(ctx, x, width * 1.13, -height, t, c)
-    else deep(ctx, x, width * 1.13, height, t)
+    if (sign > 0) {
+      sky(ctx, x, width * 1.13, -height, t, c)
+      for (const comb of combs) {
+        if (Math.abs(comb.mallets[1].cx - x) < width / 2 + 6) drawComb(ctx, comb, t)
+      }
+    } else deep(ctx, x, width * 1.13, height, t)
     for (const bridge of visible) {
       if (bridge.dir === sign) instrument(ctx, bridge, t, b.x)
     }
   }
-  side(m, dir)
-  float(m, b.x, b.y)
-  if (strength < 1) side(g, -dir)
   // A very tight Zoom can leave the waterline outside the stage entirely.
   if (horizon >= H) {
-    if (underwater) deep(g, x, width, horizon / scale, t)
-    else sky(g, x, width, -horizon / scale, t, c)
-    for (const bridge of visible) if (bridge.dir === dir) instrument(g, bridge, t, b.x)
+    side(g, dir)
     float(g, b.x, b.y)
     return
   }
+  side(m, dir)
+  float(m, b.x, b.y)
+  if (strength < 1) side(g, -dir)
   g.save()
   g.resetTransform()
   if (underwater) {

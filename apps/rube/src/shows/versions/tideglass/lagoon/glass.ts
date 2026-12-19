@@ -1,5 +1,6 @@
 import { clamp, lerp } from '../../../../../../../src/core/ease'
 import { mixHex } from '../../../../parts'
+import type { Comb } from './comb'
 import { type Bridge, compression, ring, stringAt, vane, R } from './motion'
 import { type Brush, alpha, arc, fill, gold, gradient, ink, line, oval, red, shell, stroke, TAU } from './paint'
 
@@ -122,7 +123,7 @@ function wheel(g: Brush, b: Bridge, age: number, h: number) {
 
 function plunger(g: Brush, b: Bridge, age: number, h: number) {
   const y = -h + compression(b, age) + ring(age - b.hold, 32, 8, b.kind === 'nest' ? 0 : b.dir * b.vy)
-  const width = b.kind === 'wheel' ? .71 : .56
+  const width = b.kind === 'wheel' ? .71 : b.kind === 'comb' ? .43 : .56
   line(g, 0, -.13, 0, y + .09, ink, .078)
   line(g, -.015, -.13, -.015, y + .09, gold, .018)
   g.beginPath()
@@ -136,6 +137,54 @@ function plunger(g: Brush, b: Bridge, age: number, h: number) {
   pearl(g, 0, y + .112, .059)
 }
 
+/** Looking across the tongues, edge to face to edge, like a roll of pleated silk. */
+export function drawComb(g: Brush, c: Comb, t: number) {
+  const sunset = c.mallets[0].measure > 10
+  const left = c.x0
+  const span = c.step * (c.count - 1)
+  const right = left + span
+  // Two tensioned bows and their tie between the feet.
+  g.beginPath()
+  g.moveTo(left, -.53)
+  g.quadraticCurveTo(lerp(left, right, .5), .36, right, -.53)
+  g.quadraticCurveTo(lerp(left, right, .5), .56, left, -.53)
+  fill(g, ink)
+  stroke(g, gold, .018)
+  const heels: [number, number][] = []
+  for (let j = 0; j < c.count; j++) {
+    const u = j / (c.count - 1)
+    const x = left + span * u
+    const q = c.tilt(j, t)
+    const y = -.53 + .16 * Math.sin(Math.PI * u) + .13 * q
+    heels.push([x, y])
+    const theta = .28 * (.5 - u) + .27 * q
+    const bend = Math.sin(u * TAU * 1.5)
+    const height = lerp(c.mallets[0].height, c.mallets[2].height, (u - 1 / 6) * 1.5)
+    const len = (height - .81) * (.65 + .35 * bend ** 2) * (1 - .49 * Math.tanh(q * 1.7))
+    const w = .069 + .016 * Math.sin(theta * 5 + u * TAU)
+    const lit = clamp(.12 + 2 * Math.abs(q) + .12 * bend)
+    g.save()
+    g.translate(x, y)
+    g.rotate(theta)
+    g.beginPath()
+    g.moveTo(-w, 0)
+    g.lineTo(-w * .86, -len + .1)
+    g.lineTo(w, -len)
+    g.lineTo(w, 0)
+    g.closePath()
+    const mid = sunset ? mixHex('#b24545', '#ffdf96', lit) : mixHex('#10506b', '#83ffdb', lit)
+    fill(g, gradient(g, 0, 0, 0, -len, ink, mid, mixHex(mid, shell, .54 + lit * .46)))
+    stroke(g, ink, .014)
+    line(g, -w * .54, -.03, -w * .54, -len + .098, alpha(shell, .62), .012)
+    g.restore()
+  }
+  g.beginPath()
+  for (const [x, y] of heels) g.lineTo(x, y)
+  stroke(g, ink, .075)
+  stroke(g, gold, .019)
+  for (let j = 0; j < heels.length; j += 4) pearl(g, heels[j][0], heels[j][1], .046)
+}
+
 export function instrument(g: Brush, b: Bridge, t: number, x: number) {
   if (b.kind === 'skip') return
   g.save()
@@ -146,7 +195,7 @@ export function instrument(g: Brush, b: Bridge, t: number, x: number) {
   if (b.kind === 'lyre') lyre(g, b, age, x, h)
   else {
     if (b.kind === 'wheel') wheel(g, b, age, h)
-    else fan(g, b, age, h)
+    else if (b.kind !== 'comb') fan(g, b, age, h)
     plunger(g, b, age, h)
   }
   const bob = ring(age, 9, 3, b.impulse * .045)

@@ -3,7 +3,7 @@
  * time to the next landing and the height of the bridge above the water. Negative heights hang
  * *under* the pontoons. The wider bars at the two crossings leave room for both halves of the dive.
  */
-export type Kind = 'lyre' | 'fan' | 'wheel' | 'skip' | 'nest'
+export type Kind = 'lyre' | 'fan' | 'wheel' | 'comb' | 'skip' | 'nest'
 type Beat = [kind: Kind, pitch: number, eighths: number, height: number]
 interface Bar {
   eighth: number
@@ -15,6 +15,7 @@ interface Bar {
 const lyre = (pitch: number, n: number, h: number): Beat => ['lyre', pitch, n, h]
 const fan = (pitch: number, n: number, h: number): Beat => ['fan', pitch, n, h]
 const wheel = (pitch: number, n: number, h: number): Beat => ['wheel', pitch, n, h]
+const comb = (pitch: number, n: number, h: number): Beat => ['comb', pitch, n, h]
 const skip = (pitch: number, n: number): Beat => ['skip', pitch, n, 0]
 const bar = (eighth: number, chord: number[], ...beats: Beat[]): Bar => ({ eighth, chord, beats })
 
@@ -27,7 +28,7 @@ const score = [
 
   // The round instruments. Three broad strokes against the twelve, then a quicker climb.
   bar(.385, [32, 55, 60, 63, 70], wheel(72, 4, 1.82), fan(75, 4, 1.26), wheel(79, 4, 2.04)),
-  bar(.38, [43, 53, 58, 62, 67], lyre(77, 2, 1.51), lyre(74, 2, 1.95), lyre(70, 3, 2.28), fan(67, 3, 1.8), lyre(65, 2, 1.33)),
+  bar(.38, [43, 53, 58, 62, 67], comb(77, 2, 1.51), comb(74, 2, 1.95), comb(70, 3, 2.28), fan(67, 3, 1.8), lyre(65, 2, 1.33)),
   bar(.39, [41, 51, 56, 60, 67], fan(68, 3, 1.16), wheel(72, 4, 1.9), skip(75, 3), skip(79, 2)),
   bar(.4, [34, 53, 60, 63, 68], lyre(77, 4, .51), wheel(74, 8, 1.76)),
 
@@ -37,10 +38,10 @@ const score = [
   bar(.43, [32, 55, 58, 60, 67], wheel(70, 4, -2.04), wheel(67, 4, -2.3), fan(63, 4, -1.4)),
   bar(.403, [34, 53, 60, 62, 68], lyre(65, 4, -1.04), fan(70, 8, -1.8)),
 
-  // Daybreak. The opening returns up an octave in a quicker metre, then unravels.
+  // Sunset. The opening returns up an octave in a quicker metre, then unravels.
   bar(.36, [39, 55, 62, 65, 70], wheel(79, 4, 1.88), lyre(84, 2, 1.94), lyre(86, 2, 2.19), fan(82, 4, 1.68)),
   bar(.35, [32, 51, 58, 63, 67], skip(79, 3), skip(75, 2), lyre(77, 2, .59), lyre(72, 2, .96), fan(70, 3, 1.17)),
-  bar(.345, [36, 55, 58, 63, 74], lyre(67, 2, 1.39), lyre(72, 2, 1.68), lyre(74, 2, 1.94), wheel(75, 3, 2.14), fan(79, 3, 1.85)),
+  bar(.345, [36, 55, 58, 63, 74], comb(67, 2, 1.39), comb(72, 2, 1.68), comb(74, 2, 1.94), wheel(75, 3, 2.14), fan(79, 3, 1.85)),
   bar(.355, [37, 53, 56, 63, 72], wheel(80, 4, 2.35), fan(77, 3, 1.44), lyre(75, 2, 1.12), lyre(72, 3, .93)),
   bar(.37, [32, 55, 60, 63, 70], fan(70, 4, 1.05), wheel(75, 4, 1.92), wheel(79, 4, 2.32)),
   bar(.39, [34, 53, 60, 62, 68], lyre(77, 3, 1.4), fan(74, 4, 1.13), skip(70, 3), skip(65, 2)),

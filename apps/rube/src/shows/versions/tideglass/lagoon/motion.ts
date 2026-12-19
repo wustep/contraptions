@@ -30,9 +30,12 @@ function shoot(y0: number, y1: number, span: number) {
 function flight(b: Landing, i: number) {
   const next = landings[i + 1]
   const dir = b.height < 0 ? -1 : 1
-  const hold = b.kind === 'skip' ? .056 : b.kind === 'lyre' ? .143 : .18
+  const hold = b.kind === 'skip' ? .056 : b.kind === 'lyre' || b.kind === 'comb' ? .143 : .18
   const span = next ? next.at - b.at - hold : 0
-  const vx = (dir < 0 ? 1.19 : 1.32) / b.eighth
+  // On the short pickup to a wheel give the last mallet extra horizontal throw, to
+  // clear the comb with room for the whole rim to turn.
+  const stride = b.kind === 'comb' && next.kind === 'wheel' ? 1.94 : dir < 0 ? 1.19 : 1.32
+  const vx = stride / b.eighth
   const y = height(b)
   const launch = next ? shoot(y, height(next), span) : { vy: 0, cross: Infinity, wet: 0 }
   const { vy, wet, cross } = launch
