@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Connect, type Plugin } from 'vite'
-import { RENAMED_TAKES, readShows, type ShowVersion, type Work } from './apps/rube/src/shows/registry'
-import { cardPath, showCard, showPath, type ShareCard } from './apps/rube/src/shows/share'
+import { RENAMED_TAKES, readShows, type ShowVersion, type Work } from './apps/rube/src/shows/registry.ts'
+import { cardPath, showCard, showPath, type ShareCard } from './apps/rube/src/shows/share.ts'
 
 /**
  * One site, one build: six pages and three forwarding addresses.
@@ -192,9 +192,28 @@ function playgroundStaysLazy(): Plugin {
   }
 }
 
+// p5 is distributed as a single runtime. Two shows carry large scores behind
+// load(). Keep Vite's 500 kB warning for everything else, including new shows.
+const chunkLimitsKB = new Map([['p5.min', 1100], ['all-at-once', 775], ['rally', 625]])
+
+function chunkSizes(): Plugin {
+  return {
+    name: 'chunk-sizes',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const file of Object.values(bundle)) {
+        if (file.type !== 'chunk') continue
+        const limit = chunkLimitsKB.get(file.name) ?? 500
+        const size = Buffer.byteLength(file.code) / 1000
+        if (size > limit) this.warn(`${file.fileName} is ${size.toFixed(2)} kB, over its ${limit} kB limit`)
+      }
+    },
+  }
+}
+
 export default defineConfig({
   appType: 'mpa',
-  plugins: [rootToClair(), trailingSlash(), showPages(), playgroundStaysLazy()],
+  plugins: [rootToClair(), trailingSlash(), showPages(), playgroundStaysLazy(), chunkSizes()],
   // Share cards and other files that must land at the site root (`/og.png`).
   publicDir: 'public',
   server: { port: 8791, open: false },
@@ -203,6 +222,7 @@ export default defineConfig({
   optimizeDeps: { include: ['@anthropic-ai/sdk'] },
   build: {
     target: 'es2022',
+    chunkSizeWarningLimit: Math.max(...chunkLimitsKB.values()),
     rolldownOptions: {
       input: {
         machine: `${here}machine/index.html`,
