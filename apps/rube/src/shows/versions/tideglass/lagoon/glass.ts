@@ -1,7 +1,7 @@
 import { clamp, lerp } from '../../../../../../../src/core/ease'
 import { mixHex } from '../../../../parts'
 import type { Comb } from './comb'
-import { type Bridge, compression, ring, stringAt, vane, R } from './motion'
+import { type Bridge, bellSize, compression, ring, stringAt, vane, R } from './motion'
 import { type Brush, alpha, arc, fill, gold, gradient, ink, line, oval, red, shell, stroke, TAU } from './paint'
 
 const sea = '#186572'
@@ -15,15 +15,15 @@ function pearl(g: Brush, x: number, y: number, r: number) {
 
 /** One cut of glass. The curved edge carries a brass binding, the straight side a ground facet.
  * Looking along its face at a shallow angle gives a dark edge and a much smaller pane. */
-function leaf(g: Brush, len: number, width: number, sweep: number, tint: number) {
-  const tip = mixHex('#80efe2', shell, tint)
-  const heel = mixHex(sea, '#b86a39', tint * tint)
+function leaf(g: Brush, len: number, width: number, sweep: number, tint: number, amber = false) {
+  const tip = mixHex(amber ? '#ffa25e' : '#80efe2', shell, tint)
+  const heel = mixHex(amber ? '#6a2142' : sea, '#c87c3e', tint * tint)
   g.beginPath()
   g.moveTo(0, 0)
   g.bezierCurveTo(-width * .8, -len * .27, sweep - width * 1.15, -len * .69, sweep, -len)
   g.bezierCurveTo(sweep + width * .22, -len * .79, width, -len * .58, 0, 0)
   fill(g, gradient(g, 0, 0, sweep, -len, heel, alpha(tip, .81), tip))
-  stroke(g, ink, .014)
+  stroke(g, ink, .021)
   g.beginPath()
   g.moveTo(0, 0)
   g.bezierCurveTo(width * .15, -len * .27, sweep - width * .47, -len * .55, sweep, -len)
@@ -32,7 +32,7 @@ function leaf(g: Brush, len: number, width: number, sweep: number, tint: number)
   g.beginPath()
   g.moveTo(0, 0)
   g.bezierCurveTo(-width * .8, -len * .27, sweep - width * 1.15, -len * .69, sweep, -len)
-  stroke(g, tint > .42 ? shell : enamel, .016)
+  stroke(g, tint > .42 ? shell : amber ? gold : enamel, .012)
 }
 
 /** Bowed shoulders rooted in the pontoon, holding a string at two little pins. */
@@ -89,7 +89,7 @@ function fan(g: Brush, b: Bridge, age: number, h: number) {
     for (let j = 1; j <= 10; j++) {
       const u = (j - 1) / 9
       const q = vane(b, age, j)
-      const a = lerp(1.42, .89, u) - (.12 + .70 * u) * q
+      const a = lerp(1.42, .875, u) - (.12 + .616 * u) * q
       const r = reach * (.62 + .38 * u) * (1 + q * .14)
       g.save()
       g.rotate(a)
@@ -100,11 +100,38 @@ function fan(g: Brush, b: Bridge, age: number, h: number) {
   }
 }
 
+/** Re-image the background through the clear centre of each iris, before the stone and
+ * the vanes are drawn. Pressure in the liquid lens changes its focal length. Reading the
+ * current drawing in device coordinates keeps the optics independent of Zoom and density. */
+function lens(g: Brush, r: number, pressure: number) {
+  g.save()
+  g.beginPath()
+  g.arc(0, 0, r, 0, TAU)
+  g.clip()
+  g.save()
+  const { a, e, f } = g.getTransform()
+  const radius = r * a
+  const field = radius / (1.4 + .52 * pressure)
+  g.resetTransform()
+  g.drawImage(g.canvas, e - field, f - field, 2 * field, 2 * field, e - radius, f - radius, 2 * radius, 2 * radius)
+  g.restore()
+  const edge = g.createRadialGradient(0, 0, r * .52, 0, 0, r)
+  edge.addColorStop(0, '#d8fff014')
+  edge.addColorStop(.77, '#1075854a')
+  edge.addColorStop(1, '#092847a0')
+  fill(g, edge)
+  arc(g, 0, 0, r * .79, 3.7, 4.21, '#fffbd481', .025)
+  arc(g, 0, 0, r * .82, 3.86, 4.29, '#fffbd49c', .012)
+  g.restore()
+}
+
 /** A circular bank of vanes on a narrow rim. Each pair feathers as the torque wave arrives. */
 function wheel(g: Brush, b: Bridge, age: number, h: number) {
   const r = h - .12
   g.save()
   g.translate(0, -h)
+  const amber = b.measure === 14 || b.measure === 16
+  lens(g, r, vane(b, age, 5))
   arc(g, 0, 0, r, 0, TAU, ink, .062)
   arc(g, 0, 0, r, 0, TAU, gold, .024)
   arc(g, 0, 0, r * .91, 0, TAU, ink, .014)
@@ -113,12 +140,44 @@ function wheel(g: Brush, b: Bridge, age: number, h: number) {
     g.save()
     g.rotate((i + .5) * TAU / 20)
     g.translate(0, r)
-    g.rotate(.95 - .81 * q)
-    leaf(g, r * (.45 + .18 * q), r * (.086 + q * .114), -r * .09, (i % 5 === 0 ? .92 : .13) + .64 * q)
+    if (amber || b.dir < 0) g.scale(-1, 1)
+    g.rotate(.97 - .74 * q)
+    leaf(g, r * (.43 + .18 * q), r * (.088 + q * .119), -r * .09, (i % 5 === 0 ? .9 : .08) + .49 * q, amber)
     pearl(g, 0, 0, .035)
     g.restore()
   }
   g.restore()
+}
+
+/** Pressure bell. The outline and the foils down the sides are meridians of the same
+ * surface. The strike plate is the pole of the bell, so it moves with the stone. */
+function bell(g: Brush, b: Bridge, age: number) {
+  const { h, r } = bellSize(b, age)
+  const lip = -h - .14
+  const span = r * .71
+  const shade = gradient(g, -r, 0, r, 0, '#38c0bcc5', '#eaf5d997', '#378997bb', '#84e1ceac', '#efffd5d9')
+  const ribs = (q: number) => {
+    g.moveTo(q * .11 * r, -.14)
+    g.bezierCurveTo(q * .34 * r, -.14 - h * .39, q * 1.32 * r, -.14 - h * .37, q * span, lip)
+  }
+  g.beginPath()
+  ribs(-1)
+  g.lineTo(span, lip)
+  g.bezierCurveTo(1.32 * r, -.14 - h * .37, .34 * r, -.14 - h * .39, .11 * r, -.14)
+  g.closePath()
+  fill(g, shade)
+  stroke(g, ink, .027)
+  const y = lip + .105
+  oval(g, 0, y, span * 1.07, .102, '#10384a')
+  stroke(g, gold, .021)
+  for (let i = -4; i <= 4; i++) {
+    g.beginPath()
+    ribs(Math.sin(i * .318))
+    stroke(g, i % 2 ? '#fae6ae' : '#153b4ab0', .015)
+  }
+  oval(g, 0, lip + .053, span, .053, ink)
+  line(g, -span, lip, span, lip, gold, .03)
+  line(g, -span * .86, lip, span * .86, lip, shell, .014)
 }
 
 function plunger(g: Brush, b: Bridge, age: number, h: number) {
@@ -193,6 +252,7 @@ export function instrument(g: Brush, b: Bridge, t: number, x: number) {
   const h = Math.abs(b.height)
   const age = t - b.at
   if (b.kind === 'lyre') lyre(g, b, age, x, h)
+  else if (b.kind === 'bell') bell(g, b, age)
   else {
     if (b.kind === 'wheel') wheel(g, b, age, h)
     else if (b.kind !== 'comb') fan(g, b, age, h)

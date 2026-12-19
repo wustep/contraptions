@@ -113,13 +113,20 @@ export function stone(t: number) {
  */
 const RATE = 360
 const COUNT = 10
-function transmission(latch: boolean) {
+function transmission(b: Bridge) {
   const q = new Float64Array(COUNT + 1)
   const v = new Float64Array(COUNT + 1)
   const trace = Array.from(q, () => new Float32Array(5 * RATE + 1))
   for (let k = 1; k <= 5 * RATE; k++) {
     const t = k / RATE
-    q[0] = (1 - Math.exp(-20 * t) * (1 + 20 * t)) * (latch ? 1 : Math.exp(-1.65 * t) * 1.6)
+    // A one-way clutch follows the compression stroke. Its return is critically
+    // damped and much slower than the plunger's. On the last fan it stays latched.
+    if (b.kind === 'nest') q[0] = 1 - Math.exp(-20 * t) * (1 + 20 * t)
+    else {
+      const u = Math.max(0, t - b.press) * 3.9
+      const turn = compression(b, Math.min(b.press, t))
+      q[0] = (1 - Math.exp(-7.8 * turn)) * (1 + u) * Math.exp(-u)
+    }
     for (let j = 1; j <= COUNT; j++) {
       const torque = 1600 * (q[j - 1] - q[j] + (q[j + 1] ?? q[j]) - q[j])
       v[j] += (torque - 6.4 * v[j]) / RATE
@@ -132,13 +139,25 @@ function transmission(latch: boolean) {
   return trace
 }
 
-const pulse = transmission(false)
-const latched = transmission(true)
+const banks = new Map<Bridge, Float32Array[]>()
+for (const b of course) {
+  if (b.kind === 'fan' || b.kind === 'wheel' || b.kind === 'nest') banks.set(b, transmission(b))
+}
 export function vane(b: Bridge, age: number, j: number): number {
-  const a = (b.kind === 'nest' ? latched : pulse)[j]
+  const a = banks.get(b)![j]
   const k = clamp(age * RATE, 0, a.length - 1)
   const n = Math.floor(k)
   return lerp(a[n], a[n + 1] ?? a[n], k - n)
+}
+
+/** The bell is a sealed flexible bladder between the float and the strike plate.
+ * Its meridians keep the same profile, so at constant volume the width scales
+ * inversely with the square root of the remaining height. */
+export function bellSize(b: Bridge, age: number) {
+  const length = Math.abs(b.height) - .14
+  const h = length - compression(b, age) - ring(age - b.hold, 16, 4.1, b.dir * b.vy)
+  const r = .84 * 2 ** ((63 - b.pitch) / 18) * Math.sqrt(length / h)
+  return { h, r }
 }
 
 /** Natural ring-down after separation, with prescribed initial velocity. */

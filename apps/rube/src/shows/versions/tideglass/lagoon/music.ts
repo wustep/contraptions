@@ -75,6 +75,7 @@ const modes: Record<Voice, Mode[]> = {
   wheel: [[1, .64, 1.28], [.998, .35, .91], [2.003, .31, .54], [2.76, .12, .25], [5.4, .086, .14]],
   nest: [[1, .88, 2.1], [1.0025, .44, 1.85], [2.004, .37, .93], [3.96, .17, .21]],
   lyre: [[1, .84, .58], [2.001, .37, .28], [3.005, .21, .16], [4.013, .14, .11], [5.029, .06, .074], [7.08, .04, .034]],
+  bell: [[1, .71, 1.03], [1.004, .31, .95], [2.71, .33, .62], [4.93, .21, .25], [8.13, .08, .1]],
   comb: [[1, .85, .55], [2.004, .19, .44], [3.98, .21, .17], [9.7, .045, .028]],
   skip: [[1, .93, .26], [2.02, .34, .092], [4.18, .13, .052]],
   bass: [[1, .86, 1.45], [2, .53, .87], [3, .22, .54], [4.01, .15, .21]],
@@ -89,7 +90,7 @@ export const RATE = 32000
 function sound(l: Float32Array, r: Float32Array, n: Note) {
   const hz = 440 * 2 ** ((n.pitch - 69) / 12)
   const start = Math.round(n.at * RATE)
-  const attack = { bow: .46, bass: .028, wake: .014, comb: .004, lyre: .002, skip: .003, tine: .008, fan: .005, wheel: .006, nest: .007 }[n.voice]
+  const attack = { bow: .46, bass: .028, wake: .014, comb: .004, bell: .009, lyre: .002, skip: .003, tine: .008, fan: .005, wheel: .006, nest: .007 }[n.voice]
   const rise = Math.exp(-1 / (attack * RATE))
   const gainL = Math.sqrt(1 - n.pan)
   const gainR = Math.sqrt(1 + n.pan)

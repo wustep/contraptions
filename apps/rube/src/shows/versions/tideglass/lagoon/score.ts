@@ -3,7 +3,7 @@
  * time to the next landing and the height of the bridge above the water. Negative heights hang
  * *under* the pontoons. The wider bars at the two crossings leave room for both halves of the dive.
  */
-export type Kind = 'lyre' | 'fan' | 'wheel' | 'comb' | 'skip' | 'nest'
+export type Kind = 'lyre' | 'fan' | 'wheel' | 'comb' | 'bell' | 'skip' | 'nest'
 type Beat = [kind: Kind, pitch: number, eighths: number, height: number]
 interface Bar {
   eighth: number
@@ -16,6 +16,7 @@ const lyre = (pitch: number, n: number, h: number): Beat => ['lyre', pitch, n, h
 const fan = (pitch: number, n: number, h: number): Beat => ['fan', pitch, n, h]
 const wheel = (pitch: number, n: number, h: number): Beat => ['wheel', pitch, n, h]
 const comb = (pitch: number, n: number, h: number): Beat => ['comb', pitch, n, h]
+const bell = (pitch: number, n: number, h: number): Beat => ['bell', pitch, n, h]
 const skip = (pitch: number, n: number): Beat => ['skip', pitch, n, 0]
 const bar = (eighth: number, chord: number[], ...beats: Beat[]): Bar => ({ eighth, chord, beats })
 
@@ -33,8 +34,8 @@ const score = [
   bar(.4, [34, 53, 60, 63, 68], lyre(77, 4, .51), wheel(74, 8, 1.76)),
 
   // The answer in inversion, against the underneath of the same sea.
-  bar(.444, [36, 51, 55, 62, 70], fan(63, 4, -1.45), lyre(58, 4, -2.4), wheel(55, 4, -2.12)),
-  bar(.46, [29, 48, 56, 63, 67], lyre(60, 3, -1.36), lyre(63, 3, -1.06), fan(67, 3, -1.62), lyre(68, 3, -2.41)),
+  bar(.444, [36, 51, 55, 62, 70], fan(63, 4, -1.45), bell(58, 4, -2.4), wheel(55, 4, -2.12)),
+  bar(.46, [29, 48, 56, 63, 67], bell(60, 3, -1.36), bell(63, 3, -1.06), fan(67, 3, -1.62), bell(68, 3, -2.41)),
   bar(.43, [32, 55, 58, 60, 67], wheel(70, 4, -2.04), wheel(67, 4, -2.3), fan(63, 4, -1.4)),
   bar(.403, [34, 53, 60, 62, 68], lyre(65, 4, -1.04), fan(70, 8, -1.8)),
 

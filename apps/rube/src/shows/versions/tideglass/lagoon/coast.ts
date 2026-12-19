@@ -74,8 +74,8 @@ function islands(g: Brush, x: number, width: number, layer: number, color: strin
       g.lineTo(w, 0)
       fill(g, face)
       for (let j = 0; j < 12; j++) {
-        const u = rnd.range(-.04, .22)
-        pine(g, color, u * w, -h * (.72 - u * .72), h * rnd.range(.1, .4))
+        const u = rnd.range(.005, .221)
+        pine(g, mixHex(color, haze, .068 + u * .11), u * w, -h * (.736 - u * .79), h * rnd.range(.12, .4))
       }
       for (let j = 0; j < 5; j++) {
         const u = rnd.range(.38, .53)
