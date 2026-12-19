@@ -1,0 +1,8 @@
+Tideglass · Astra 6.3
+
+Original composition, synthesis and drawings for contraptions, released under
+the repository’s MIT licence. Copyright (c) 2026 Stephen Wu.
+
+The score and sound engine are in lagoon/score.ts and lagoon/music.ts.
+The browser makes the soundtrack from the score and the simulated instrument.
+No samples, third-party recordings, external music services or image assets are used.

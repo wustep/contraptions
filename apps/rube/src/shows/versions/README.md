@@ -39,7 +39,7 @@ The folder and file names are addresses, so they are chosen once:
   puts another first (`PREFERRED_TAKES`: Epilogue's and Cornfield Chase's Opus).
 - **Shelf**: the picker and Theater set the works out as **Machine** (Clair de
   Lune, Première Arabesque, Cornfield Chase, Raindrop), **Movies** and **Ambient**
-  (Gymnopédie, Soft Lamp, Ostinato, Orchestrion). A work is Movies unless `SHELVED` in `../registry.ts` names it.
+  (Gymnopédie, Soft Lamp, Ostinato, Orchestrion, Tideglass). A work is Movies unless `SHELVED` in `../registry.ts` names it.
 - **Favourites**: `FAVORITES` in `../registry.ts` ranks them (Voyage, Epilogue,
   Everything, Clair de Lune). The picker stars them and pins them to the top of
   their own shelf, in that order; a take with `favorite: true` is starred on its
@@ -118,9 +118,10 @@ first second to its last.
   stock variants and their order; do not stretch mechanism clocks or add
   pauses. `../stock/show.ts` plays saved stock placements directly.
   `../timemap.ts` remains for the existing Take A and metronome studies.
-- **Nothing is written on the frame.** A show's canvas cannot set type, live
-  or in a saved file. Titles, credits and anything else in words go in the
-  fields above and are shown in the panel.
+- **The show's drawing sets no type.** The panel holds the description and
+  music credit. For end cards, return `Performance.titles`. The player sets
+  them in the DOM live and paints them into a saved video. An exported PNG
+  and Overview both keep the picture alone.
 - **`camera` frames for 16:9.** `cells` is how many cells a 16:9 frame shows
   top to bottom. A stage of another shape sees more world round that frame,
   never less of it; a saved file is exactly it. Overview overrides framing
@@ -186,6 +187,12 @@ limited with Web Audio. There is no recording; a saved video gets the same voice
 Each bay is built from the ball's flight so its bounces land on sixteenths; `check:shows` holds every ball to its
 bay's design. The write-up, with how each sound maps to the physics, is
 `apps/rube/src/shows/versions/orchestrion/ORCHESTRION.md`.
+
+`tideglass/astra63` (**Tideglass**, Ambient, one take, **Astra 6.3**) follows one hollow stone across
+an instrument floating in a strait. It skips, dives and plays the far side of the water on its way up.
+The score and the moving glass generate a stereo soundtrack in the browser. The mechanisms, music
+and camera live in `tideglass/lagoon/`. See [Tideglass](./tideglass/TIDEGLASS.md) for the cue times,
+flight solver and checks.
 
 `metronome/` is not in the picker. It is a worked example of a time map: a
 procedural machine under a steady beat, and a struck bar on every strike,
