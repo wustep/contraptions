@@ -36,7 +36,17 @@ const plate: Piece<null> = {
       c.scale(k / CELL, k / CELL)
       c.lineCap = 'butt'
       c.lineJoin = 'round'
-      draw(c, t, shot(t))
+      const frame = shot(t)
+      // Overview backs off from the composed shot. Frame the painted horizon
+      // for that whole set too, so a macro shot can't expose a scenery edge.
+      const height = (Math.min(p.height, (p.width * 9) / 16) * CELL) / k
+      if (height > frame.h + 1) {
+        const bounds = overview(t)
+        frame.x = ((bounds.x0 + bounds.x1) * CELL) / 2
+        frame.y = ((bounds.y0 + bounds.y1) * CELL) / 2
+        frame.h = height
+      }
+      draw(c, t, frame)
     } finally {
       c.restore()
     }
