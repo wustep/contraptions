@@ -1,5 +1,5 @@
 import { clamp, lerp } from '../../../../../../../src/core/ease'
-import { landings, type Landing } from './score'
+import { landings, LAST, type Landing } from './score'
 
 export const R = .158
 export const G = 10.8
@@ -30,11 +30,11 @@ function shoot(y0: number, y1: number, span: number) {
 function flight(b: Landing, i: number) {
   const next = landings[i + 1]
   const dir = b.height < 0 ? -1 : 1
-  const hold = b.kind === 'skip' ? .056 : b.kind === 'lyre' || b.kind === 'comb' ? .143 : .18
+  const hold = { lyre: .143, comb: .143, skip: .056, bell: .18, wheel: .18, fan: .18, nest: .18 }[b.kind]
   const span = next ? next.at - b.at - hold : 0
   // On the short pickup to a wheel give the last mallet extra horizontal throw, to
   // clear the comb with room for the whole rim to turn.
-  const stride = b.kind === 'comb' && next.kind === 'wheel' ? 1.94 : dir < 0 ? 1.19 : 1.32
+  const stride = b.kind === 'comb' && next?.kind === 'wheel' ? 2.32 : dir < 0 ? 1.19 : 1.32
   const vx = stride / b.eighth
   const y = height(b)
   const launch = next ? shoot(y, height(next), span) : { vy: 0, cross: Infinity, wet: 0 }
@@ -70,6 +70,22 @@ export const course = (() => {
 })()
 
 export type Bridge = typeof course[number]
+/** Half the span that can support the stone, in cells. */
+export function halfSpan(b: Bridge, age: number) {
+  if (b.kind === 'lyre') return clamp(.96 * 2 ** ((69 - b.pitch) / 36), .65, 1.14)
+  if (b.kind === 'bell') return bellSize(b, age).r * .71
+  if (b.kind === 'skip') return Infinity
+  return b.kind === 'wheel' ? .71 : b.kind === 'comb' ? .43 : .56
+}
+
+/** The two short strings in the coda lose their air once played. The flooded
+ * floats sink against viscous resistance, leaving the catch on its own. */
+export function sinking(b: Bridge, t: number) {
+  if (b.kind !== 'lyre' || b.at < LAST - 2.3) return 0
+  const a = Math.max(0, t - b.at - .62)
+  return .98 * (a - .32 * (1 - Math.exp(-a / .32)))
+}
+
 export const crossings = course.filter(b => isFinite(b.cross)).map(b => ({
   t: b.at + b.hold + b.cross, x: b.leave + b.vx * b.cross, v: b.wet,
 }))

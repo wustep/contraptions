@@ -1,5 +1,5 @@
 import { makeRng } from '../../../../../../../src/core/rng'
-import { type Bridge, course, crossings, stone } from './motion'
+import { type Bridge, course, crossings, R, sinking, stone } from './motion'
 import { type Brush, alpha, fill, gradient, line, oval, shell, smooth, stroke } from './paint'
 import { colors, deep, sky, sunOffset } from './coast'
 import { combs } from './comb'
@@ -26,7 +26,10 @@ function wake(t: number, visible: Bridge[]) {
       if (power > .01) waves.push({ x, r, power })
     }
   }
-  for (const b of visible) start(b.cx, t - b.at, b.kind === 'skip' ? 1.3 : b.impulse * .047)
+  for (const b of visible) {
+    start(b.cx, t - b.at, b.kind === 'skip' ? 1.3 : b.impulse * .047)
+    if (sinking(b, t) > 0) start(b.cx, t - b.at - .96, .42)
+  }
   for (const pass of crossings) start(pass.x, t - pass.t, 1.6)
   return waves
 }
@@ -130,7 +133,7 @@ export function draw(g: Brush, t: number, k: number) {
   const x = (W / 2 - e) / scale
   const width = W / scale
   const height = Math.max(H, f, H - f) / scale
-  const b = stone(t)
+  const marble = stone(t)
   const c = colors(t)
   const [dive, emerge] = crossings
   const underwater = t >= dive.t && t < emerge.t
@@ -156,17 +159,21 @@ export function draw(g: Brush, t: number, k: number) {
       }
     } else deep(ctx, x, width * 1.13, height, t)
     for (const bridge of visible) {
-      if (bridge.dir === sign) instrument(ctx, bridge, t, b.x)
+      if (bridge.dir === sign) instrument(ctx, bridge, t, marble.x)
     }
   }
   // A very tight Zoom can leave the waterline outside the stage entirely.
   if (horizon >= H) {
     side(g, dir)
-    float(g, b.x, b.y)
+    float(g, marble.x, marble.y)
     return
   }
   side(m, dir)
-  float(m, b.x, b.y)
+  // Surface disturbance scatters the stone's reflection before it can meet the body.
+  const mirror = smooth(Math.abs(marble.y), R * 1.1, R * 3.4)
+  m.globalAlpha = mirror
+  float(m, marble.x, marble.y)
+  m.globalAlpha = 1
   if (strength < 1) side(g, -dir)
   g.save()
   g.resetTransform()
@@ -177,18 +184,30 @@ export function draw(g: Brush, t: number, k: number) {
   g.drawImage(m.canvas, -pad, horizon - H)
   if (strength > 0) reflect(g, m.canvas, scale, horizon, t, strength, underwater ? '#267b88' : c[5], x - width / 2, waves)
   g.restore()
-  if (Math.abs(b.y) < .18) float(g, b.x, b.y)
+  if (mirror < 1) {
+    g.save()
+    if (marble.b.kind === 'skip' && Math.abs(marble.y) < R) {
+      g.beginPath()
+      g.rect(marble.x - .3, -1, .6, 1)
+      g.clip()
+    }
+    float(g, marble.x, marble.y)
+    g.restore()
+  }
   g.save()
   g.scale(1, dir)
   surface(g, waves, x, width, t, underwater ? '#d6fff3' : c[6], strength)
   for (const bridge of visible) {
-    if (bridge.kind === 'skip') splash(g, bridge.cx, t - bridge.at, 1)
-    else if (bridge.dir === dir) oval(g, bridge.cx, 0, .66, .029, '#09182c77')
+    if (bridge.kind === 'skip') splash(g, bridge.cx, t - bridge.at, bridge.down / 8)
+    else if (bridge.dir === dir) {
+      const opacity = .47 * (1 - smooth(sinking(bridge, t), .06, .46))
+      oval(g, bridge.cx, 0, .66, .029, alpha('#09182c', opacity))
+    }
   }
   for (const pass of crossings) {
     const age = t - pass.t
     splash(g, pass.x, age, 1.55)
   }
-  oval(g, b.x, .012, .22, .027, alpha('#051837', .28 / (1 + b.y * b.y)))
+  oval(g, marble.x, .012, .22, .027, alpha('#051837', .28 / (1 + marble.y * marble.y)))
   g.restore()
 }

@@ -1,6 +1,7 @@
 import { lerp } from '../../../../../../../src/core/ease'
 import { makeRng } from '../../../../../../../src/core/rng'
 import { mixHex } from '../../../../parts'
+import { LAST } from './score'
 import { type Brush, alpha, fill, gradient, line, oval, shell, smooth } from './paint'
 
 /** Sky, haze, horizon, distant islands, headlands, water, sun. */
@@ -114,14 +115,14 @@ function islands(g: Brush, x: number, width: number, layer: number, color: strin
   }
 }
 
-export const sunOffset = (t: number) => lerp(3.25, -3.7, smooth(t, 0, 88))
+export const sunOffset = (t: number) => lerp(3.25, -4.05, smooth(t, 0, 87)) - .49 * smooth(t, 63, 71)
 
 export function sky(g: Brush, x: number, width: number, top: number, t: number, c: string[]) {
   const [high, haze, low, far, near, , sun] = c
   const left = x - width / 2
   g.fillStyle = gradient(g, 0, -5.8, 0, 0, high, haze, low)
   g.fillRect(left, top, width, 1 - top)
-  const dusk = smooth(t, 62, 92)
+  const dusk = smooth(t, 68, 91)
   const sx = x + sunOffset(t)
   const sy = -2.37 - 1.12 * Math.sin(t * .048) + dusk * 2.75
   const r = 1.03 + .24 * smooth(t, 54, 81)
@@ -135,7 +136,7 @@ export function sky(g: Brush, x: number, width: number, top: number, t: number, 
     g.beginPath()
     g.moveTo(u - w, y)
     g.bezierCurveTo(u, y + .02, u + w * .26, y - .14, u + w, y)
-    fill(g, alpha(low, rng.range(.18, .52)))
+    fill(g, alpha(low, rng.range(.18, .52) * (1 - smooth(t, LAST - 2.8, LAST + .75))))
   }
   islands(g, x, width, 0, mixHex(far, low, .49), low)
   islands(g, x, width, 1, far, low)

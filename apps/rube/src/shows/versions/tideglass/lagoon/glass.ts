@@ -1,7 +1,7 @@
 import { clamp, lerp } from '../../../../../../../src/core/ease'
 import { mixHex } from '../../../../parts'
 import type { Comb } from './comb'
-import { type Bridge, bellSize, compression, ring, stringAt, vane, R } from './motion'
+import { type Bridge, bellSize, compression, halfSpan, ring, sinking, stringAt, vane, R } from './motion'
 import { type Brush, alpha, arc, fill, gold, gradient, ink, line, oval, red, shell, stroke, TAU } from './paint'
 
 const sea = '#186572'
@@ -37,7 +37,7 @@ function leaf(g: Brush, len: number, width: number, sweep: number, tint: number,
 
 /** Bowed shoulders rooted in the pontoon, holding a string at two little pins. */
 function lyre(g: Brush, b: Bridge, age: number, x: number, h: number) {
-  const w = clamp(.96 * 2 ** ((69 - b.pitch) / 36), .65, 1.14)
+  const w = halfSpan(b, age)
   const point = .5 + ((age < b.hold ? x : b.leave) - b.cx) / (2 * w)
   const dy = compression(b, age)
   for (const side of [-1, 1]) {
@@ -89,13 +89,23 @@ function fan(g: Brush, b: Bridge, age: number, h: number) {
     for (let j = 1; j <= 10; j++) {
       const u = (j - 1) / 9
       const q = vane(b, age, j)
-      const a = lerp(1.42, .875, u) - (.12 + .616 * u) * q
+      const turn = end ? q / (1 + .18 * q) : q
+      const a = lerp(1.42, .875, u) - (.12 + .616 * u) * turn
       const r = reach * (.62 + .38 * u) * (1 + q * .14)
       g.save()
       g.rotate(a)
       leaf(g, r, reach * (.094 + u * .062), r * (.19 - .32 * u), .19 + u * .81)
       g.restore()
     }
+    g.restore()
+  }
+  if (end) {
+    // The catch raises a final keel down the centre of the two wings.
+    const q = vane(b, age, 10)
+    g.save()
+    g.translate(0, -.18)
+    g.scale(1, .13 + .91 * q)
+    leaf(g, reach * 1.21, .52, 0, 1)
     g.restore()
   }
 }
@@ -154,7 +164,7 @@ function wheel(g: Brush, b: Bridge, age: number, h: number) {
 function bell(g: Brush, b: Bridge, age: number) {
   const { h, r } = bellSize(b, age)
   const lip = -h - .14
-  const span = r * .71
+  const span = halfSpan(b, age)
   const shade = gradient(g, -r, 0, r, 0, '#38c0bcc5', '#eaf5d997', '#378997bb', '#84e1ceac', '#efffd5d9')
   const ribs = (q: number) => {
     g.moveTo(q * .11 * r, -.14)
@@ -182,7 +192,7 @@ function bell(g: Brush, b: Bridge, age: number) {
 
 function plunger(g: Brush, b: Bridge, age: number, h: number) {
   const y = -h + compression(b, age) + ring(age - b.hold, 32, 8, b.kind === 'nest' ? 0 : b.dir * b.vy)
-  const width = b.kind === 'wheel' ? .71 : b.kind === 'comb' ? .43 : .56
+  const width = halfSpan(b, age)
   line(g, 0, -.13, 0, y + .09, ink, .078)
   line(g, -.015, -.13, -.015, y + .09, gold, .018)
   g.beginPath()
@@ -247,7 +257,7 @@ export function drawComb(g: Brush, c: Comb, t: number) {
 export function instrument(g: Brush, b: Bridge, t: number, x: number) {
   if (b.kind === 'skip') return
   g.save()
-  g.translate(b.cx, 0)
+  g.translate(b.cx, sinking(b, t))
   g.scale(1, b.dir)
   const h = Math.abs(b.height)
   const age = t - b.at

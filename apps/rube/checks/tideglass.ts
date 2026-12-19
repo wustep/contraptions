@@ -1,6 +1,6 @@
 import { sectionOf, zoomed, type Performance, type Version } from '../src/shows/registry'
 import { combs } from '../src/shows/versions/tideglass/lagoon/comb'
-import { bellSize, compression, course, crossings, G, LIFT, R, stone, stringAt, vane } from '../src/shows/versions/tideglass/lagoon/motion'
+import { bellSize, compression, course, crossings, G, halfSpan, LIFT, R, stone, stringAt, vane } from '../src/shows/versions/tideglass/lagoon/motion'
 import { arrange, RATE } from '../src/shows/versions/tideglass/lagoon/music'
 import { END, LAST } from '../src/shows/versions/tideglass/lagoon/score'
 
@@ -32,7 +32,7 @@ export async function checkTideglass(perf: Performance, v: Version, check: Check
         if (!near(y + b.dir * R, -b.height + b.dir * d)) return false
         if (b.kind === 'lyre' && !near(stringAt(b, age, .43, .43), d)) return false
         if (b.kind === 'bell' && !near(y - R, bellSize(b, age).h + .14)) return false
-        if (Math.abs(x - b.cx) > .43) return false
+        if (Math.abs(x - b.cx) > halfSpan(b, age)) return false
       }
       return true
     }))
