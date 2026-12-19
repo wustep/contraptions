@@ -111,7 +111,7 @@ for bar, (chord, power) in enumerate(zip(bars, strength, strict=True)):
         for i, voice in enumerate(figure):
             if power < 5 and i % 2:
                 continue
-            level = (.20 if i % 3 == 0 else .115) * (.6 + power/16)
+            level = (.18 if i % 3 == 0 else .105) * (.6 + power/16)
             felt(start+i*.5, chord[voice] + 12, level, .35 * (-1)**i)
             if power >= 8:
                 felt(start+i*.5+.25, chord[figure[5-i]] + 12, level*.49, -.45)
@@ -164,5 +164,5 @@ for ear in (0, 1):
 mix[83*RATE:84*RATE] *= np.linspace(1, 0, RATE)[:, None]
 mix[84*RATE:87*RATE] = 0
 mix[-3*RATE:] *= np.linspace(1, 0, 3*RATE)[:, None]
-mix = np.tanh(mix * .91)
-write(sys.argv[1], RATE, np.int16(mix * (29300/np.max(np.abs(mix)))))
+mix = np.tanh(mix * .38)
+write(sys.argv[1], RATE, np.int16(mix * (22800/np.max(np.abs(mix)))))
