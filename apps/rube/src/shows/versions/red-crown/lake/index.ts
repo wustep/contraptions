@@ -71,10 +71,11 @@ const show = new RedCrown(name)
 export async function load(): Promise<Performance> {
   return {
     show, duration, camera, cuts: () => false,
+    overview: t => ({ ...box, x1: Math.max(70, (pose(t).body.x + 512) / 100), y0: Math.min(-2, (pose(t).body.y - 480) / 100) }),
     soundtrack: { src: await soundtrack() },
     titles(t) {
       const light = ease(duration - 4.9, duration - 3.4, t)
-      return light > 0 ? [{ key: name, names: [label], at: [0.72, 0.41], dark: true, title: true, light }] : []
+      return light > 0 ? [{ key: name, names: [label], at: [0.778, 0.413], dark: true, title: true, light }] : []
     },
   }
 }

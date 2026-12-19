@@ -1,6 +1,5 @@
 import { mixHex } from '../../../../parts'
 import { type Brush, silk } from './brush'
-import { frame } from './camera'
 import { launch } from './flight'
 import { ease, mix } from './motion'
 
@@ -16,33 +15,44 @@ function contour(x: number, layer: number) {
     const i = Math.floor(u / s), k = u / s - i
     return mix(noise(i), noise(i + 1), k)
   }
-  return 0.12 + 0.73 * hill(238) + 0.23 * hill(65) + 0.086 * hill(19) + 0.014 * hill(4)
+  return 0.072 + 0.83 * hill(layer === 2 ? 156 : 238) + 0.163 * hill(68) + 0.054 * hill(23) + 0.011 * hill(4)
 }
 
 function ridge(b: Brush, x: number, y: number, h: number, left: number, right: number, top: string, foot: string, layer: number) {
-  const a = Math.floor((left - x) / 4), z = Math.ceil((right - x) / 4)
-  const edge: number[] = []
-  const forest: number[] = []
-  const face: number[] = []
+  const a = Math.floor((left - x) / 4) - 45, z = Math.ceil((right - x) / 4) + 45
+  const edge: number[] = [], forest: number[] = []
+  const height = (i: number) => h * contour(i * 4, layer)
   for (let i = a; i <= z; i++) {
-    const sx = x + i * 4
-    const sy = y - h * contour(i * 4, layer)
-    if (layer === 1 && edge.length && sy < edge.at(-1)!) {
-      face.push(sx - 4, edge.at(-1)!, sx, sy, sx - 0.14 * h, sy + 0.47 * h, sx - 4, edge.at(-1)!)
-    }
+    const sx = x + i * 4, sy = y - height(i)
     edge.push(sx, sy)
     if (layer !== 3) continue
-    const tall = noise(i + 50) * 11 + 1
+    const tall = 1 + (3 + 9 * noise(Math.floor(i / 12))) * noise(i + 50) ** 1.8
     forest.push(sx - 2.5, sy + 1, sx, sy - tall, sx + 2.2, sy + 1)
   }
   const path = [...edge, x + z * 4, y, x + a * 4, y]
   b.path(b.grade(y - h, y, [top, foot]), path)
-  if (face.length) b.wash(0.135, () => {
+  if (layer <= 2) {
     b.g.save()
     b.g.clip()
-    for (let i = 0; i < face.length; i += 8) b.path(silk, face.slice(i, i + 8))
+    // Cut just one face per peak. These irregular ridges meet the silhouette
+    // exactly, then fork and disappear into the same mist as the valley floor.
+    for (let i = a + 1; i < z; i++) {
+      const summit = height(i)
+      if (summit < 0.44 * h || summit < height(i - 1) || summit < height(i + 1)) continue
+      if (summit < height(i - 6) || summit < height(i + 6)) continue
+      const sx = x + 4 * i, sy = y - summit
+      const run = (0.28 + 0.5 * noise(i - 318)) * summit
+      const lit = b.grade(sy, sy + run, [silk + (layer === 1 ? '87' : '44'), silk + '00'])
+      const fall = 0.05 + noise(i) * 0.34
+      b.path(lit, [sx, sy, sx - run * fall * 0.62, sy + run * 0.32, sx - run * fall * 0.38, sy + run * 0.29,
+        sx - run * fall * 1.2, sy + run * 0.8, sx - run * 0.68, sy + run, sx - run * 0.37, sy + run * fall,
+        sx - run * 0.55, sy + run * 0.38, sx - run * 0.27, sy + run * 0.16, sx - run * 0.47, sy + run * 0.13])
+      if (summit > h * 0.78 && layer === 1) {
+        b.path(lit, [sx, sy, sx + 44, sy + 9, sx + 84, sy + 59, sx + 31, sy + 34, sx + 50, sy + 72, sx + 8, sy + 19])
+      }
+    }
     b.g.restore()
-  })
+  }
   if (forest.length) {
     b.path(b.grade(y - h, y, [top, foot]), [...forest, ...path.slice(-4)])
     b.group(0, y, 0, () => {
@@ -62,35 +72,69 @@ function veil(b: Brush, x: number, y: number, w: number, h: number, color: strin
   })
 }
 
+function islet(b: Brush, x: number, y: number, i: number, color: string) {
+  function grove() {
+    b.shape(color, 'M-109 0 Q-82 -4 -74 -8 L-25 -14 Q-11 -17 15 -13 L33 -15 L48 -8 Q70 -6 103 0Z')
+    for (let n = 0; n < 13; n++) {
+      const k = n + 26 * i
+      const dx = noise(k) * 136 - 68
+      const h = (0.49 + 0.75 * noise(k + 13)) * (57 - Math.abs(dx) * 0.71)
+      b.path(color, [dx - 1, -5, dx, -h - 6, dx + 1, -5])
+      for (let j = 1; j <= 4; j++) {
+        const w = h * (j + 1) * 0.027
+        const a = -h - 8 + (j - 1) * h * 0.175
+        b.path(color, [dx - w, a + h * 0.3, dx, a - 2, dx + w, a + h * 0.26, dx, a + h * 0.24])
+      }
+    }
+  }
+  b.group(x, y, 0, () => {
+    b.g.scale(noise(i) + 0.59, 0.96)
+    grove()
+    b.g.scale(1, -0.47)
+    b.wash(0.29, grove)
+    b.dot(silk, 10, -1, 125, 0.9)
+  })
+}
+
 export function landscape(b: Brush, t: number, left: number, right: number, top: number, bottom: number) {
-  const cam = frame(t)
+  const cam = { x: (left + right) / 2, y: (top + bottom) / 2 }
   const morning = ease(5, launch + 9, t)
   const high = ease(launch + 0.7, launch + 12, t)
   const color = (a: string, z: string) => mixHex(a, z, morning)
   const mist = color('#FCE9CB', '#FFE0AF')
   const horizon = Math.min(943, cam.y * 0.76 + 303)
-  const sky = b.grade(horizon - 718, horizon, [color('#54979E', '#5797A3'), color('#AAD1C9', '#E8D5B6'), color('#F1E1C2', '#FFB881'), mist])
+  const sky = b.grade(horizon - 820, horizon, [color('#3F828D', '#477F91'), color('#7CB6BA', '#95B9B9'), color('#C9DDCD', '#F7D6AC'), color('#F7E4C0', '#FFA97F'), mist])
   b.rect(sky, left, top, right - left, bottom - top)
-  const sunX = cam.x * 0.94 + 210 + 110 * morning
-  const sunY = horizon - 218 - 137 * morning - 38 * high
+  const sunX = cam.x * 0.94 + 167 + 153 * morning - 217 * high
+  const sunY = horizon - 219 - 115 * morning - 11 * high
   b.dot('#FFF3CC', sunX, sunY, 88 + 61 * morning)
   // Parallax is in world space. Changing the size of a still or using Zoom
   // exposes another part of the same bank of cloud.
   const drift = cam.x * 0.84 - t * 3
   for (let i = Math.floor((left - drift) / 350) - 1; i <= Math.ceil((right - drift) / 350) + 1; i++) {
     const x = drift + i * 350
-    const y = horizon - 260 - noise(i + 100) * 370
-    b.wash(0.34, () => veil(b, x, y, 160 + 374 * noise(i), 7 + 22 * noise(i - 3), silk))
+    const y = horizon - 214 - noise(i + 100) * 441
+    b.wash(0.53, () => veil(b, x, y, 160 + 374 * noise(i), 7 + 22 * noise(i - 3), silk))
   }
-  const bank = horizon + high * 216
+  const bank = horizon + high * 192
   const layer = (i: number, speed: number, y: number, h: number, a: string, z: string) =>
     ridge(b, cam.x * (1 - speed), y, h, left, right, a, z, i)
-  layer(1, 0.17, bank, 354, color('#86B5B5', '#CE856B'), mist)
+  layer(1, 0.17, bank, 348, color('#699DA4', '#C57868'), mist)
   b.wash(0.53, () => veil(b, cam.x * 0.74 + 300, bank - 121, 810, 29, silk))
   layer(2, 0.28, bank, 216, color('#59969C', '#836F71'), color('#D0D8BE', '#F9CA99'))
+  for (let i = -1; i < 6; i++) {
+    const x = cam.x * 0.62 + 824 * i + 37 - t * 3.5
+    if (x < left - 450 || x > right + 450) continue
+    b.wash(0.45, () => veil(b, x, bank - (73 + 43 * noise(i)), 649, 18, mist))
+  }
   const waterline = bank - 2
   b.rect(b.grade(waterline, Math.max(waterline + 240, water + 136), [color('#E5DEC2', '#F6D4A3'), color('#75B1AE', '#82AC9F'), '#336875']), left, waterline, right - left, Math.max(0, bottom - waterline))
   layer(3, 0.42, bank, 98, color('#366875', '#375467'), color('#91B4A9', '#ADA68C'))
+  for (const [i, at] of [186, 949, 1626, 2280, 3347, 3582, 4500].entries()) {
+    const x = cam.x * 0.4 + at
+    if (x < left - 210 || x > right + 210) continue
+    islet(b, x, bank + 19 + noise(i) * 31, i, color('#457779', '#536A75'))
+  }
   if (bottom <= bank) return
   b.rect(mist, left, bank, right - left, 0.9)
   for (let i = 0; i < 39; i++) {

@@ -23,8 +23,13 @@ function turns(t: number) {
   if (s < -0.5) return mix(0.17, 0.36, ease(landing + 2.3, launch - period / 2, t))
   if (s < 0) return 0.36 + (s + 0.5) ** 2
   if (s < 8) return 0.61 + s
-  const u = Math.min(1, s - 8)
-  return 8.61 + u - u * u / 2
+  const u = Math.min(1.58, s - 8)
+  return 8.61 + u - u * u / 3.16
+}
+
+export const travel = (air: number) => {
+  const t = Math.max(0, air)
+  return 270 * (t < 1.6 ? t * t / 3.2 : t - 0.8)
 }
 
 export function pose(t: number) {
@@ -33,13 +38,13 @@ export function pose(t: number) {
   const open = ease(2.12, 4.95, s)
   const crouch = ease(-1.25, -0.46, air) - ease(-0.46, 0.14, air)
   const stretch = ease(-0.32, 1.95, air)
-  const glide = ease(7.3, 9.3, air / period)
+  const glide = ease(7.8, 9.64, air / period)
   const phase = turns(t)
   const beat = Math.sin(TAU * (phase - 0.22))
-  const lift = Math.max(0, air)
+  const off = ease(-0.12, 0.18, air)
   const body = {
-    x: crown.x - 168 + 16 * crouch + 270 * (lift < 1.6 ? lift * lift / 3.2 : lift - 0.8),
-    y: crown.y + 69 - 20 * wake + 39 * crouch - 79 * lift + 22 * Math.sin(lift * 0.75)
+    x: crown.x - 168 + 16 * crouch + travel(air),
+    y: crown.y + 69 - 20 * wake + 39 * crouch - off * (79 * air - 22 * Math.sin(air * 0.75))
       + 21 * beat * ease(0, 0.5, air) * (1 - glide) + ring(s, 52, 8, 2.1),
   }
   const nod = ring(s, 345, 12, 3.6) + 10 * Math.sin(s * 2.9) * wake * (1 - stretch)

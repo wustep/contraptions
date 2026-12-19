@@ -1,5 +1,5 @@
 import type { Framing } from '../../../registry'
-import { ballAt, duration, launch, pose } from './flight'
+import { ballAt, duration, launch, travel } from './flight'
 import { clamp, crown, ease, landing, mix } from './motion'
 
 // Centre and height of the 16:9 frame. The eye can take in a whole sweep, or
@@ -19,8 +19,8 @@ const shots: Shot[] = [
   [landing, crown.x - 65, crown.y - 19, 428],
   [landing + 0.94, crown.x - 45, crown.y - 33, 305],
   [landing + 2.7, crown.x - 97, crown.y - 82, 515],
-  [launch - 0.6, crown.x - 140, crown.y, 794],
-  [launch, crown.x - 127, crown.y + 5, 838],
+  [launch - 0.6, crown.x - 140, crown.y - 7, 834],
+  [launch, crown.x - 127, crown.y - 10, 902],
 ]
 
 /** Monotone cubic Hermite. Stop at a reversal, otherwise carry the pan across a mark. */
@@ -40,15 +40,17 @@ function track(t: number, j: number) {
 export function frame(t: number) {
   if (t <= launch) return { x: track(t, 1), y: track(t, 2), h: track(t, 3) }
   const s = t - launch
-  const pull = ease(8.5, duration - launch, s)
+  const pull = ease(7.8, duration - launch, s)
+  const climb = 79 * s * ease(0, 0.6, s)
   return {
-    x: pose(t).body.x + 41 + 37 * ease(0, 2, s) + 275 * pull,
-    y: crown.y + 5 - 79 * s - 48 * ease(0, 3, s) - 21 * pull,
-    h: 838 - 151 * ease(0, 4, s) + 465 * pull,
+    x: crown.x - 127 + travel(s) + 51 * ease(0, 3, s) + 113 * pull,
+    y: crown.y - 10 - climb - 48 * ease(0, 3, s) - 27 * pull,
+    h: 902 - 51 * ease(0, 6.8, s) + 600 * pull,
   }
 }
 
 export function camera(t: number): Framing {
   const p = ballAt(t), f = frame(t)
-  return { x: f.x / 100, y: f.y / 100, cells: f.h / 100, focus: [p.x / 100, p.y / 100], zoomFull: 1 - ease(launch + 9, launch + 12, t) }
+  const zoomFull = 1 - 0.8 * ease(launch - 2.6, launch - 0.3, t) - 0.2 * ease(launch + 8, launch + 11, t)
+  return { x: f.x / 100, y: f.y / 100, cells: f.h / 100, focus: [p.x / 100, p.y / 100], zoomFull }
 }

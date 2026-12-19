@@ -1,6 +1,6 @@
 import { type Brush, brass, bronze, gold, ink, jade, light, linen, pine, shade, silk } from './brush'
 import { axle, foot, launch, linkage, pose, shoulder } from './flight'
-import { TAU, crown, ease, landing, mix, polar } from './motion'
+import { type Point, TAU, crown, ease, landing, mix, polar } from './motion'
 import { pier } from './works'
 
 type Bird = ReturnType<typeof pose>
@@ -9,7 +9,7 @@ const ivory = '#FFFAE8'
 function legs(b: Brush, t: number, { body }: Bird) {
   for (const side of [-1, 1]) {
     const hip = { x: body.x - 16 + side * 18, y: body.y + 29 }
-    const rise = ease(launch, launch + 1.29 + side * 0.12, t)
+    const rise = ease(launch - 0.02, launch + 1.5 + side * 0.13, t)
     const ankle = {
       x: mix(crown.x - 190 + side * 34, hip.x - 256, rise),
       y: mix(foot, hip.y + 43 + side * 11, rise),
@@ -21,7 +21,7 @@ function legs(b: Brush, t: number, { body }: Bird) {
     b.line(c, 9, hip.x, hip.y, knee.x, knee.y, ankle.x, ankle.y)
     b.line(brass, 2.4, hip.x, hip.y, knee.x, knee.y)
     b.pin(knee.x, knee.y, 9.5)
-    b.group(ankle.x, ankle.y, 2.77 * rise, () => {
+    b.group(ankle.x, ankle.y, -3.53 * rise, () => {
       b.line(c, 5, -9, 2, 0, 0, 32, 1, 37, 6)
       b.line(c, 4, 0, 0, 20, -4, 28, 2)
       b.pin(0, 0, 5)
@@ -63,8 +63,8 @@ function head(b: Brush, t: number, { ball, tilt }: Bird) {
     b.path(ink, [11, -8, 133, 3, 23, 7])
     b.path(brass, [11, -8, 126, 2, 31, 2])
     b.group(22, 4, call * 0.108, () => b.path(shade, [-4, -1, 111, -1, 26, 6, 2, 11]))
-    b.shape(ivory, 'M-54 -6 Q-30 -23 -4 -21 Q20 -21 32 1 Q15 22 -14 22 L-43 12Z', ink, 2.5)
-    b.shape(shade, 'M-54 6 Q-19 -8 8 -6 L30 2 L5 16 Q-22 26 -58 12Z')
+    b.shape(ivory, 'M-49 -3 Q-31 -23 -4 -21 Q20 -21 32 1 Q15 22 -14 22 Q-36 18 -49 -3Z', ink, 2.5)
+    b.shape(shade, 'M-42 2 Q-22 -6 8 -6 L30 2 L5 16 Q-22 26 -47 11Z')
     const blink = ease(0.33, 0.64, dt) - ease(2.26, 2.36, dt) + ease(2.39, 2.54, dt)
       - ease(6.81, 6.91, dt) + ease(6.95, 7.1, dt)
     b.dot(gold, 5, 2, 7.3, 0.8 + 6.5 * blink)
@@ -88,10 +88,10 @@ function feather(b: Brush, length: number, width: number, tip: number, far: bool
 
 function wing(b: Brush, bird: Bird, far: boolean) {
   const { phase, open, glide } = bird
-  const lag = phase - (far ? 0.052 : 0)
+  const lag = phase - (far ? 0.043 * open * (1 - bird.glide) : 0)
   const { sweep } = linkage(lag)
   const lift = sweep + (far ? 0.36 * open : 0)
-  const flex = (linkage(lag - 0.115).sweep - sweep) * 0.68
+  const flex = (linkage(lag - 0.104).sweep - sweep) * 0.54 * (1 - glide)
   const elbow = 134
   b.group(shoulder.x, shoulder.y + (far ? -9 : 0), lift, () => {
     // Secondaries fan from their separate sockets along the leading edge.
@@ -100,10 +100,10 @@ function wing(b: Brush, bird: Bird, far: boolean) {
         feather(b, 128 + i * 5, 17, 0.74, far)
       })
     }
-    b.group(-elbow, 0, flex * open - 0.32 * glide, () => {
+    b.group(-elbow, 0, flex * open - 0.19 * glide, () => {
       for (let i = 0; i < 10; i++) {
-        const angle = (i - 7.8) * (0.042 + 0.116 * open)
-        const length = 123 + 101 * open + 46 * Math.sin(i * 0.27)
+        const angle = (i - 7.5) * (0.038 + 0.103 * open - 0.039 * glide) + i * 0.008 * flex
+        const length = 122 + 106 * open + 44 * Math.sin(i * 0.28) - 0.86 * (8 - i) ** 2 * open
         b.group(-i * 2, 0, angle, () => feather(b, length, 13 + 7 * open, 0.69 - 0.014 * i, far))
       }
       b.shape(far ? jade : silk, 'M20 0 Q-44 -40 -124 -29 Q-75 -15 -80 31 Q-37 16 -27 64 Q3 30 20 0Z', far ? pine : bronze, 2)
@@ -147,10 +147,35 @@ function drive(b: Brush, { phase }: Bird) {
   b.pin(shoulder.x, shoulder.y, 19)
 }
 
+// The widening view finds three wild cranes in the slipstream.
+function flock(b: Brush, air: number, p: Point) {
+  const join = ease(6, 15, air)
+  const color = '#384D55'
+  for (const [i, offset] of [0, 182, 345].entries()) {
+    const phase = (air * (0.74 + i * 0.045) + 0.36 * i) * TAU
+    const x = p.x - 591 - offset - (1 - join) * 515
+    const y = p.y - 153 - i * 65 + 23 * Math.sin(phase * 0.31) + 188 * (1 - join)
+    const scale = 1.12 - 0.21 * i
+    b.group(x, y, 0, () => {
+      b.g.scale(scale, scale)
+      b.wash(0.92 - 0.13 * i, () => {
+        b.shape(color, 'M-28 1 Q-7 -8 6 -4 Q23 -9 30 -8 L42 -6 L27 -5 L11 -1 Q1 8 -21 3 L-44 9Z')
+        for (const k of [0.14, -0.14]) {
+          const elbow = Math.sin(phase + k) * 22
+          const tip = elbow + Math.sin(phase - 0.81 + k) * 17
+          const side = Math.sign(elbow) || 1
+          b.path(color, [-9, 0, -23, -elbow, -44, -tip, -33, -tip + side * 3, -14, -elbow, 4, -1])
+        }
+      })
+    })
+  }
+}
+
 export function crane(b: Brush, t: number) {
   const bird = pose(t)
   const { body } = bird
   const post = crown.x - 172
+  b.wash(ease(launch + 6, launch + 8.7, t), () => flock(b, t - launch, body))
   pier(b, post - 68, foot + 9, 25)
   pier(b, post + 68, foot + 9, 25)
   b.line(ink, 16, post - 110, foot + 12, post + 110, foot + 12)
