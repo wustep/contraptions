@@ -65,6 +65,7 @@ import { checkQuintessence } from './quintessence'
 import { checkRally } from './rally'
 import { checkNostos } from './nostos'
 import { checkMaker } from './maker'
+import { checkLongHand } from './long-hand'
 import { checkKohaku } from './kohaku'
 import { checkSleeper } from './sleeper'
 import { checkRaindrop } from './raindrop'
@@ -336,8 +337,8 @@ async function main(): Promise<void> {
   check('Première is take-b only', shipped.works.find((w) => w.work === 'premiere-arabesque')?.versions.map((v) => v.take).join(',') === 'take-b')
   check('Clair de Lune is take-b only', shipped.works.find((w) => w.work === 'clair-de-lune')?.versions.map((v) => v.take).join(',') === 'take-b')
   check('Clair de Lune\'s and Première\'s one takes are called Take A', ['clair-de-lune', 'premiere-arabesque'].every((w) => shipped.works.find((x) => x.work === w)?.versions[0]?.label === 'Take A'))
-  check('in the picker the works are Clair de Lune, Cornfield Chase, Epilogue, Everything, Gymnopédie, Kick, Kohaku, Magnum, Maker, Married Life, Merry-Go-Round, Mountain King, Nostos, Orchestrion, Ostinato, Palindrome, Première Arabesque, Quintessence, Raindrop, Rally, Sleeper, Soft Lamp and Voyage',
-    shipped.works.map((w) => w.title).sort().join('|') === 'Clair de Lune|Cornfield Chase|Epilogue|Everything|Gymnopédie|Kick|Kohaku|Magnum|Maker|Married Life|Merry-Go-Round|Mountain King|Nostos|Orchestrion|Ostinato|Palindrome|Première Arabesque|Quintessence|Raindrop|Rally|Sleeper|Soft Lamp|Voyage', shipped.works.map((w) => w.title).join('|'))
+  check('in the picker the works are Clair de Lune, Cornfield Chase, Epilogue, Everything, Gymnopédie, Kick, Kohaku, Magnum, Maker, Married Life, Merry-Go-Round, Mountain King, Nostos, Orchestrion, Ostinato, Palindrome, Première Arabesque, Quintessence, Raindrop, Rally, Sleeper, Soft Lamp, The Long Hand and Voyage',
+    shipped.works.map((w) => w.title).sort().join('|') === 'Clair de Lune|Cornfield Chase|Epilogue|Everything|Gymnopédie|Kick|Kohaku|Magnum|Maker|Married Life|Merry-Go-Round|Mountain King|Nostos|Orchestrion|Ostinato|Palindrome|Première Arabesque|Quintessence|Raindrop|Rally|Sleeper|Soft Lamp|The Long Hand|Voyage', shipped.works.map((w) => w.title).join('|'))
   check('no take carries a byline', shipped.works.every((w) => w.versions.every((v) => !('director' in v))))
 
   // Credits live are the page's DOM; a video has them painted into its frame (`words.ts`). The two are one look.
@@ -352,7 +353,7 @@ async function main(): Promise<void> {
     !!cardFace && words.includes(`'${cardFace}'`) && ['#ECE5D3', '#D9A441'].every((c) => css.includes(c) && words.includes(`'${c}'`)), cardFace)
   check('only a video\'s frame paints credits, and both canvases still refuse type',
     (stageSrc.match(/wordPainter\(/g) ?? []).length === 1 && /const words = shown && !full/.test(stageSrc) && (stageSrc.match(/refuseType\((p|s)\)/g) ?? []).length === 2)
-  check('the shows are Boléro, Clair de Lune, Come Recover, Cornfield Chase, Gymnopédie, Harkonnen Arena, Interstellar, La La Land, Married Life, Merry-Go-Round, Mountain King, On the Nature of Daylight, Odysseus, One Summer\'s Day, Orchestrion, Paul\'s Dream, Première, the Raindrop Prelude, Relax, Rule the World, Soft Lamp, Step Out and Time', shipped.works.map((w) => w.work).sort().join(',') === 'bolero,clair-de-lune,come-recover,cornfield-chase,gymnopedie,harkonnen-arena,interstellar,la-la-land,married-life,merry-go-round,mountain-king,nature-of-daylight,odysseus,one-summers-day,orchestrion,pauls-dream,premiere-arabesque,raindrop,relax,rule-the-world,soft-lamp,step-out,time')
+  check('the shows are Boléro, Clair de Lune, Come Recover, Cornfield Chase, Gymnopédie, Harkonnen Arena, Interstellar, La La Land, Married Life, Merry-Go-Round, Mountain King, On the Nature of Daylight, Odysseus, One Summer\'s Day, Orchestrion, Paul\'s Dream, Première, the Raindrop Prelude, Relax, Rule the World, Soft Lamp, Step Out, The Long Hand and Time', shipped.works.map((w) => w.work).sort().join(',') === 'bolero,clair-de-lune,come-recover,cornfield-chase,gymnopedie,harkonnen-arena,interstellar,la-la-land,married-life,merry-go-round,mountain-king,nature-of-daylight,odysseus,one-summers-day,orchestrion,pauls-dream,premiere-arabesque,raindrop,relax,rule-the-world,soft-lamp,step-out,the-long-hand,time')
   const ostinato = shipped.works.find((w) => w.work === 'bolero')?.versions ?? []
   check('bolero is Ostinato, one take, Opus 5.5, with no note',
     ostinato.map((v) => v.take).join(',') === 'opus55' && ostinato[0].title === 'Ostinato' && ostinato[0].label === 'Opus 5.5' && ostinato[0].note === undefined)
@@ -693,6 +694,7 @@ async function main(): Promise<void> {
       if (work.work === 'rule-the-world' && version.take === 'opus55') checkRally(perf, version, check)
       if (work.work === 'odysseus' && version.take === 'opus55') checkNostos(perf, version, check)
       if (work.work === 'harkonnen-arena' && version.take === 'opus55') checkMaker(perf, version, check)
+      if (work.work === 'the-long-hand') checkLongHand(perf, version, check)
       if (work.work === 'one-summers-day' && version.take === 'opus55') checkKohaku(perf, version, check)
       if (work.work === 'pauls-dream' && version.take === 'opus55') checkSleeper(perf, version, check)
       if (work.work === 'raindrop' && version.take === 'opus55') checkRaindrop(perf, version, check)

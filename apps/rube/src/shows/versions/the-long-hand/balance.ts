@@ -12,8 +12,8 @@ export const cupX = -568
 const throwAngle = -.64
 const sweep = TAU*1.25 + throwAngle
 const wheelAngle = (t: number) => Math.PI + sweep * u(t,12.5,21)**2
-const drop = (t: number) => ease(t,6.5,8.7) + .024*ring(t-8.7)
-const tilt = (t: number) => -TILT * (ease(t,1.5,3) - 2*drop(t)) - .018*ring(t-3)
+const drop = (t: number) => ease(t,6.5,8.7) + .024*ring(t-8.7)*(1-ease(t,8.84,9))
+const tilt = (t: number) => -TILT * (ease(t,1.5,3) - 2*drop(t)) - .018*ring(t-3)*(1-ease(t,3.7,4.4))
 
 function rolling(t: number, left: boolean): Point {
   const r = left ? CHILD : R
@@ -72,6 +72,13 @@ export function dial(c: Pen, angle: number, time: number) {
     shape(c,INK, d*31,15,d*274,640,d*361,640,d*64,120)
     line(c, BRASS,3, d*60,114,d*302,620)
   }
+  // A common foot for both legs is visible beyond the wide frame on
+  // a portrait stage.
+  shape(c,INK,-412,626,412,626,519,701,-519,701)
+  line(c,BRASS,3,-396,638,396,638)
+  for(const x of [-314,314]) pivot(c,x,667,18)
+  c.fillStyle=INK
+  c.fillRect(-481,701,962,1800)
   arc(c,0,0,164,INK,46,-.01,Math.PI+.01)
   arc(c,0,0,185,BRASS,2,0,Math.PI)
   arc(c,0,0,144,BRASS,3,0,Math.PI)
@@ -158,6 +165,9 @@ export function flywheel(c: Pen,t: number) {
     shape(c,INK,0,-22, d*402,1060,d*277,1060,-d*28,26)
     line(c,BRASS,2,d*40,162,d*214,737)
   }
+  c.fillStyle=INK
+  c.fillRect(-440,1040,880,1840)
+  line(c,BRASS,4,-434,1055,434,1055)
   c.rotate(a)
   arc(c,0,0,224,INK,29)
   arc(c,0,0,218,BRASS,2.5)

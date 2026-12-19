@@ -101,7 +101,7 @@ function titles(t: number): TitleCard[] {
   if(!card) return []
   const dt=t-130-4.2*i
   const light=ease(dt,0,.86)*(1-ease(dt,3.27,4.2))
-  return light>0 ? [{ ...card,key:'long-hand-'+i,light,at:[.5,.135],rise:1-light,least:3.3,lift:.16 }] : []
+  return light>0 ? [{ ...card,key:'long-hand-'+i,light,at:[.5,.135],rise:1-light,least:4.5,lift:.25 }] : []
 }
 
 export const performance: Performance = {

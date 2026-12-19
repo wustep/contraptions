@@ -13,21 +13,23 @@ const reach = Math.hypot(seat[0],seat[1]-32)
 const target = Math.atan2(seat[1]-32,seat[0])
 const socket = (t: number) => {
   const angle=-1.67+(1.67+target)*ease(t,110.4,115)+.024*ring(t-115) + 1.89*ease(t,116,122)
-  const extension=reach*(ease(t,108,111.75)-ease(t,116.5,123))
+  const extension=reach*(ease(t,108,111.75)-ease(t,116.5,122))
   return { angle, extension }
 }
-const level = (t: number) => mix(320, (cupX-CHILD*Math.sin(TILT))*Math.tan(TILT)-CHILD/Math.cos(TILT), lift(t))
+const level = (t: number) => mix(320, cupX*Math.tan(TILT)-CHILD/Math.cos(TILT), lift(t))
 
 // Last millimetres on the sprung balance. The two radii differ, so the
-// distance of each centre to the point of meeting is their geometric mean.
-const meet = Math.sqrt(CHILD*R)
+// horizontal spacing is the horizontal leg of a triangle whose hypotenuse
+// is the sum of the radii. At level each offset is their geometric mean.
 function roll(t: number, ivory: boolean): Point {
   const f=u(t,ivory?115:116,120)
   const v=f*f*(2-f)
   const angle=ivory?left(t):right(t)
   const start=ivory?(cupX-CHILD*Math.sin(TILT))/Math.cos(TILT):392
-  const contact=(ivory?-1:1)*(meet+Math.abs(Math.sin(angle))*(R+CHILD)*.5)
-  const x=mix(start,contact,v)+(ivory?-1:1)*Math.max(0,11*ring(t-120,10,4))
+  const sum=R+CHILD
+  const span=Math.sqrt(sum**2 - ((R-CHILD)*Math.cos(angle))**2)
+  const contact=(ivory?-1:1)*(span+sum*Math.abs(Math.sin(angle)))/(2*Math.cos(angle))
+  const x=mix(start,contact,v)+(ivory?-1:1)*Math.max(0,11*ring(t-120,10,4))*(1-ease(t,120.74,121))
   return turn(x,ivory?-CHILD:-R,angle)
 }
 
@@ -62,10 +64,10 @@ function hand(c: Pen,t: number) {
     line(c,BONE,3,x,-9,x,9)
   }
   pivot(c,0,0,35,angle)
-  line(c,INK,11,r-4,0,r+40*(1-ease(t,120.5,122.9)),0)
-  line(c,BRASS,2,r-4,0,r+40*(1-ease(t,120.5,122.9)),0)
+  const fold=1-ease(t,119.7,122)
+  line(c,INK,11,r-4,0,r+40*fold,0)
+  line(c,BRASS,2,r-4,0,r+40*fold,0)
   c.translate(r,0)
-  const fold=1-ease(t,120.5,122.9)
   c.scale(fold,fold)
   const open=1.42*ease(t,115,116)
   const radius=R+7
@@ -104,7 +106,7 @@ export function home(c: Pen,t: number,s: Shot) {
   cup(c,level(t)+170*ease(t,116.6,121),open,ease(t,114,117.5))
   // The original call rings down the pins before the return stroke.
   tines(c,left(t),t<110?t-100.5:t-114)
-  if(t<123) hand(c,t)
+  if(t<122) hand(c,t)
   pivot(c,0,32,35,t)
   enamel(c,s.ivory!,CHILD, .12+23*(1-ease(t,115,120)),true)
   enamel(c,s.red!,R,Math.PI-12*(1-ease(t,116,120)))
