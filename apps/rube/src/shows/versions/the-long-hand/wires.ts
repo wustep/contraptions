@@ -1,4 +1,4 @@
-import { arc, BONE, BRASS, DARK, disc, ease, enamel, far, INK, line, mix, pivot, ramp, ring, shape, TAU, u, type Pen, type Shot } from './plate'
+import { arc, BONE, BRASS, DARK, disc, ease, enamel, far, line, mix, pivot, ramp, ring, shape, TAU, u, type Pen, type Shot } from './plate'
 
 const R = 26
 const speed = 204

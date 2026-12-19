@@ -40,6 +40,8 @@ export function valley(c: Pen, s: Shot, t: number, night: number, days = 0) {
   disc(c,x,y,125,'#fff6cd')
   if (t>=54) disc(c,310-sun*615,700-y,54, '#fff0c9')
   // Thin high banks, long straight bases catching the last of the light.
+  c.save()
+  c.globalAlpha *= 1-.87*night
   for (let j=0;j<30;j++) {
     const left=rand()*3300-1800 + 4*t, base=rand()*490-420, w=rand()*375+70
     c.beginPath()
@@ -48,6 +50,7 @@ export function valley(c: Pen, s: Shot, t: number, night: number, days = 0) {
     shape(c,col('#ffe5a4','#364761'))
     line(c,col('#fff0ba','#51647c'),1.6,left-14,base,left+w+42,base)
   }
+  c.restore()
   for(let j=0;j<5;j++) {
     const width = 1+j*.2
     const color = col(['#e89c61','#ce7150','#983d31','#51272a','#1c1e26'][j],

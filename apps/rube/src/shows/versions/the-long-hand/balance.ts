@@ -1,4 +1,4 @@
-import { arc, BONE, BRASS, DARK, disc, ease, enamel, INK, line, mix, orbit, pivot, ramp, ring, shape, TAU, turn, u, type Pen, type Point, type Shot } from './plate'
+import { arc, BONE, BRASS, disc, ease, enamel, INK, line, mix, orbit, pivot, ramp, ring, shape, TAU, turn, u, type Pen, type Point, type Shot } from './plate'
 import { valley, year } from './valley'
 
 export const R = 32

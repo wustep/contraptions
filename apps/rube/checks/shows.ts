@@ -451,7 +451,7 @@ async function main(): Promise<void> {
   check('the build writes a renamed take\'s old address as a page', /RENAMED_TAKES\[w\.work\]/.test(readFileSync(join(process.cwd(), 'vite.config.ts'), 'utf8')))
   const shelved = shelves(shipped.works).map((s) => `${s.section}: ${s.works.map((w) => w.title).join(', ')}`)
   check('the picker shelves the works as Machine, Movies and Ambient, each with its favourites pinned first',
-    shelved.join(' / ') === 'Machine: Clair de Lune, Cornfield Chase, Première Arabesque, Raindrop / Movies: Voyage, Epilogue, Everything, Kick, Kohaku, Magnum, Maker, Married Life, Merry-Go-Round, Mountain King, Nostos, Palindrome, Quintessence, Rally, Sleeper / Ambient: Gymnopédie, Orchestrion, Ostinato, Soft Lamp', shelved.join(' / '))
+    shelved.join(' / ') === 'Machine: Clair de Lune, Cornfield Chase, Première Arabesque, Raindrop / Movies: Voyage, Epilogue, Everything, Kick, Kohaku, Magnum, Maker, Married Life, Merry-Go-Round, Mountain King, Nostos, Palindrome, Quintessence, Rally, Sleeper, The Long Hand / Ambient: Gymnopédie, Orchestrion, Ostinato, Soft Lamp', shelved.join(' / '))
   for (const work of shipped.works) {
     for (const version of work.versions) {
       const perf = await version.load()
