@@ -1,0 +1,8 @@
+Red Crown · Astra 6.3
+
+Original score and synthesis for contraptions, released with the code under
+the repository's MIT license.
+
+lake/score.ts and lake/synth.ts generate every note, impact and breath in
+the browser. The instruments use damped oscillators, bowed and flute tones,
+seeded noise and a stereo delay network. No samples or external recordings.

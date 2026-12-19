@@ -387,6 +387,7 @@ const SHELVED: Record<string, Section> = {
   'premiere-arabesque': 'Machine',
   'cornfield-chase': 'Machine',
   raindrop: 'Machine',
+  'red-crown': 'Machine',
   bolero: 'Ambient',
   gymnopedie: 'Ambient',
   orchestrion: 'Ambient',
@@ -395,11 +396,11 @@ const SHELVED: Record<string, Section> = {
 export const sectionOf = (work: string): Section => SHELVED[work] ?? 'Movies'
 
 /**
- * Works whose music is the site's own recording (public domain), not a YouTube upload. Every other work plays its
+ * Works with local recordings or synthesized scores. Every other work plays its
  * music through YouTube's player, so the Show card keeps the player's box open while its show loads, rather than
  * opening it once the music is known (`player.ts`). `check:shows` holds this to what each take actually loads.
  */
-const OWN_RECORDINGS = new Set(['clair-de-lune', 'premiere-arabesque', 'bolero', 'gymnopedie', 'raindrop', 'orchestrion'])
+const OWN_RECORDINGS = new Set(['clair-de-lune', 'premiere-arabesque', 'bolero', 'gymnopedie', 'raindrop', 'red-crown', 'orchestrion'])
 /** Whether a work's music comes from YouTube's player, known before its show loads. */
 export const musicOnYouTube = (work: string): boolean => !OWN_RECORDINGS.has(work)
 
