@@ -1,0 +1,9 @@
+The Long Hand — after *Interstellar* (2014)
+A contraption short for the Movies shelf. Astra 6.3.
+
+The Long Hand, original score, 2 min 24 s. Music, synthesis, recording and
+drawings released under the repository's MIT license (see LICENSE).
+Copyright (c) 2026 Stephen Wu.
+
+scripts/shows/long-hand.py synthesizes long-hand.mp3 from oscillators and
+filtered noise. No samples, soundtrack recording or footage from the film.
