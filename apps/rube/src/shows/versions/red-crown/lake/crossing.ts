@@ -25,11 +25,19 @@ function bridge(b: Brush, t: number, bed: Bridge) {
   }
   pier(b, x, y + 62, 16)
   b.group(x, y, 0, () => {
-    b.line(ink, 7, -half, 0, -half, 31, 0, 74, half, 31, half, 0)
-    b.path(pine, [-half, 32, 0, 55, half, 32, 0, 84])
-    b.path(jade, [-half, 32, 0, 55, 0, 76])
-    b.line(gold, 1.5, -half + 6, 40, 0, 78, half - 6, 40)
-    b.pin(0, 70, 8)
+    b.line(ink, 6, -half, 0, -half, 30, 0, 74, half, 30, half, 0)
+    // A curved sound box. Its floating bridge gets the same initial velocity
+    // as the released string, attenuated by the much heavier wood.
+    const rock = ring(u, out.vy / span, 25, 4.4)
+    b.group(0, 71, rock, () => {
+      b.g.scale(half / 80, 1)
+      b.shape(pine, 'M-85 -48 Q0 4 85 -48 Q54 6 0 12 Q-54 6 -85 -48Z', ink, 3)
+      b.shape(jade, 'M-76 -40 Q-39 -12 0 -16 L0 10 Q-46 3 -76 -40Z')
+      b.shape(brass, 'M-84 -52 Q0 0 84 -52 L78 -41 Q0 0 -78 -41Z', ink, 1.4)
+      b.line(light, 1.6, -51, -16, -21, 0)
+      b.line(light, 1.6, 51, -16, 21, 0)
+    })
+    b.pin(0, 70, 9)
     for (const k of [-half, half]) {
       b.rect(brass, k - 5.5, 8, 11, 7)
       b.pin(k, 0, 7.5)
@@ -64,15 +72,26 @@ const length = Math.hypot(run, rise)
 function lift(b: Brush, t: number) {
   const pivot = car(t), cup = gondola(t)
   const distance = pivot.u * length
-  const x = high.x + 16, y = high.y - 112
+  // The line is tangent to the main drum at the end of its incline.
+  const x = high.x + 34 * Math.cos(cable) + 106 * Math.sin(cable)
+  const y = high.y + 34 * Math.sin(cable) - 106 * Math.cos(cable)
+  const mast = x - 156
   pier(b, low.x - 66, low.y - 150, 22)
-  pier(b, x, y, 26)
+  pier(b, mast, y - 11, 24)
+  b.line(ink, 17, mast - 9, y, x, y)
+  b.line(ink, 9, mast, y + 108, x - 12, y)
+  b.line(brass, 2, mast, y - 5, x, y - 5)
   b.line(ink, 11, low.x - 64, low.y + 50, low.x + 33, low.y - 50)
-  b.line(ink, 11, x, y + 190, x - 106, y + 113)
   // Coaxial drums. Two units of hauling line for each unit of ballast travel.
   const bottom = y + 72 + distance / 2
-  b.line(ink, 3, x - 31, y, x - 31, bottom)
-  b.group(x - 31, bottom, 0, () => {
+  const guide = mast - 34
+  b.line(ink, 3.6, x, y - 31, guide, y - 31, guide - 17, y - 14, guide - 17, bottom)
+  b.line(ink, 8, mast, y, guide, y - 14)
+  b.group(guide, y - 14, -distance / 34, () => {
+    b.pin(0, 0, 18)
+    b.line(ink, 3, -12, 0, 12, 0)
+  })
+  b.group(guide - 17, bottom, 0, () => {
     b.line(brass, 4, 0, -17, 0, 48)
     for (let i = 0; i < 4; i++) {
       b.rect(ink, -22, i * 12, 44, 11)
@@ -84,26 +103,31 @@ function lift(b: Brush, t: number) {
   b.group(low.x, low.y, cable, () => {
     b.line(ink, 6.5, -73, -24, length + 55, -24)
     b.line(brass, 1.5, -73, -28, length + 55, -28)
-    b.line(ink, 3, distance, -44, length + 72, -44)
+    b.line(ink, 3, distance, -44, length + 34, -44)
     b.line(ink, 13, -27, -202, length + 34, -202)
     b.line(brass, 2, -27, -197, length + 34, -197)
     b.line(ink, 9, -25, -202, -62, -24)
     b.line(ink, 9, length + 17, -202, length + 17, -24)
   })
   for (const pipe of pipes) {
-    const h = 144 * 2 ** ((57 - pipe.pitch) / 12)
+    // The bells hang plumb from the sloping beam. At its appointed sample
+    // the leading edge of the clapper meets the left lip of the bell.
+    const h = 121 * 2 ** ((57 - pipe.pitch) / 12)
     const dt = t - pipe.t
-    const tilt = ring(dt, -2.75, 5.5, 1.75)
-    b.group(pipe.x, pipe.y, cable, () => {
-      b.group(0, -200, tilt, () => {
-        b.line(ink, 2, 0, 0, 0, 128)
-        b.rect(ink, -9, 142 - h, 18, h)
-        b.rect(brass, -7, 143 - h, 14, h - 3)
-        b.rect(gold, -5, 143 - h, 6, h - 3)
-        b.rect(bronze, 4, 143 - h, 3, h - 3)
-        b.rect(ink, -9, 130, 18, 3)
-        b.pin(0, 0, 4)
-      })
+    const tilt = ring(dt, -2.47, 6.9, 2.2)
+    const dx = 62 * Math.sin(cable) + 17
+    const top = dx * Math.tan(cable) - 202 / Math.cos(cable)
+    const bottom = -62 * Math.cos(cable) - top
+    b.group(pipe.x + dx, pipe.y + top, tilt, () => {
+      b.line(ink, 2, 0, 0, 0, bottom - h + 5)
+      b.rect(ink, -9, bottom - h, 18, h)
+      b.rect(brass, -7, bottom - h + 1, 14, h - 3)
+      b.rect(gold, -5, bottom - h + 1, 6, h - 3)
+      b.rect(bronze, 4, bottom - h + 1, 3, h - 3)
+      b.rect(ink, -9, bottom - 10, 18, 2)
+      b.dot(ink, 0, bottom, 9, 2.6)
+      b.dot(bronze, 0, bottom, 5.5, 1.2)
+      b.pin(0, 0, 5)
     })
   }
   b.group(x, y, -distance / 62, () => {
@@ -119,38 +143,50 @@ function lift(b: Brush, t: number) {
       b.line(ink, 8, 0, 0, dx, -40)
       b.pin(dx, -40, 14)
     }
-    b.line(ink, 9, -29, -41, 29, -41)
-    b.line(brass, 6, 0, -41, 0, -63)
-    b.dot(ink, 0, -62, 8)
+    b.line(ink, 6, -21, -41, 21, -41)
+    const recoil = pipes.reduce((v, p) => v + ring(t - p.t, -24, 23, 14), 0)
+    b.group(0, -41, recoil, () => {
+      b.line(brass, 5, 0, 0, 0, -21)
+      b.dot(ink, 0, -21, 8)
+    })
   })
   // The two sides of the suspended basket pivot out of the way at the far stop.
   const a = -Math.atan2(cup.x - pivot.x, cup.y - pivot.y)
-  const open = ease(spill - 0.13, spill + 0.13, t)
+  const open = ease(spill - 0.028, spill + 0.18, t) - ease(spill + 0.64, spill + 1.19, t)
   b.group(pivot.x, pivot.y, a, () => {
-    b.line(ink, 5.4, -4, 0, -36, 103, 0, 143, 36, 103, 4, 0)
-    b.line(brass, 1.6, -4, 0, -36, 103, 0, 143, 36, 103, 4, 0)
-    b.shape(pine, 'M-46 101 Q0 146 46 101 L25 139 L0 151 L-25 139Z', ink, 3)
-    b.arc(brass, 4, 0, 76, 56, 0.93, 2.21)
-    b.pin(-35, 106, 5.5)
-    b.pin(35, 106, 5.5)
+    for (const side of [-1, 1]) {
+      b.line(ink, 5.4, side * 4, 0, side * 36, 106)
+      b.line(brass, 1.6, side * 4, 0, side * 36, 106)
+      // Each door swings on its own outboard hinge. The seam below the ball
+      // separates before it can reach the underside of the basket.
+      b.group(36 * side, 106, -side * (open * 1.68 + ring(t - spill - 0.18, 1.7, 18, 6)), () => {
+        b.g.scale(-side, 1)
+        b.shape(pine, 'M-8 -6 Q17 20 36 20 L36 43 L12 31Z', ink, 3)
+        b.shape(jade, 'M1 3 L14 25 L36 37 L36 26Z')
+        b.line(gold, 2.6, 0, 6, 14, 21, 35, 25)
+        b.pin(0, 0, 6.5)
+      })
+    }
     b.pin(0, 0, 13)
-    b.group(0, 108, -open * 0.91, () => b.arc(ink, 6, 0, 0, 21, 0.4 + 2 * open, 2.72 + open))
   })
 }
 
 function thrower(b: Brush, t: number, arm: Arm) {
   const { a } = arm.angle(t)
   const { x, y, length: l, tail, start, end, trip } = arm
-  const w = 13 + arm.mass * 0.64
+  const w = 6.25 * Math.sqrt(arm.mass)
   pier(b, x, y, 26)
   b.line(ink, 9, x - 64, water - 16, x, y, x + 64, water - 16)
   b.line(ink, 13, x - 79, water - 16, x + 79, water - 16)
+  b.line(ink, 6, x - 55, y + 15, x, y + 44, x + 22, y + 9)
+  b.line(ink, 6, x - 33, y - 47, x + 2, y - 4)
+  b.pin(x - 33, y - 47, 8)
   b.arc(ink, 7, x, y, 58, Math.PI - 0.27, Math.PI + 0.96)
   b.arc(brass, 1.8, x, y, 58, Math.PI - 0.27, Math.PI + 0.96)
   // A rotating latch bears on the arm until the cup has yielded under the ball.
   const load = ease(start, trip, t)
   b.group(x - 57, y + 14, load * 1.26, () => {
-    b.line(ink, 8, 0, 33, 0, -6, -14, -6)
+    b.line(ink, 8, 0, 25, 0, -6, -14, -6)
     b.pin(0, 0, 8)
   })
   b.group(x, y, a, () => {

@@ -1,6 +1,6 @@
 import { type Brush, brass, bronze, gold, ink, jade, light, linen, pine, red, shade, silk } from './brush'
 import { water } from './landscape'
-import { R, TAU, comb, ease, pendulum, pitchSpeed, polar, ring, rod, unpin, wheelAngle, wheels, type Point, type Wheel } from './motion'
+import { R, TAU, comb, ease, gateAngle, pendulum, pitchSpeed, polar, ring, rod, unpin, wheelAngle, wheels, type Point, type Wheel } from './motion'
 import { score } from './score'
 
 export function pearl(b: Brush, p: Point) {
@@ -32,7 +32,7 @@ export function pier(b: Brush, x: number, y: number, width: number, bottom = wat
 
 function gate(b: Brush, t: number) {
   for (const dir of [-1, 1]) {
-    pier(b, dir * 381, -33, 23)
+    pier(b, dir * 381, -33, 23, dir === 1 ? 248 : water)
     b.line(ink, 13, dir * 381, 85, dir * 284, -2)
     b.line(brass, 2, dir * 380, 74, dir * 302, 5)
     b.rect(bronze, dir * 381 - 16, -47, 32, 13)
@@ -40,24 +40,35 @@ function gate(b: Brush, t: number) {
   }
   b.shape(ink, 'M-447 -28 Q-402 -17 -307 -17 H307 Q402 -17 447 -28 L437 -10 Q404 7 310 7 H-310 Q-404 7 -437 -10 Z')
   b.line(brass, 2, -396, -3, 396, -3)
-  b.arc(ink, 12, 0, 0, 448, 0.56, Math.PI - 0.56)
-  b.arc(brass, 3, 0, 0, 442, 0.56, Math.PI - 0.56)
-  b.arc(jade, 1.8, 0, 0, 459, 0.77, Math.PI - 0.77)
-  for (const reed of comb) {
-    const flex = reed.taps.reduce((a, v) => a + ring(t - v.t, -v.speed * 3.2, 39, 4.9), 0)
-    const length = 94 * 2 ** ((69 - reed.pitch) / 24)
-    b.group(0, 0, -reed.a, () => {
-      b.line(ink, 8, 0, 448, 0, 350 + length * 0.36)
-      b.group(0, 448, flex, () => {
-        const run = 350 + length - 448
-        b.path(brass, [-4, -100, 4, -100, 9, run, 0, run + 12, -9, run], bronze, 2)
-        b.path(gold, [-3, -99, 0, -99, 0, run + 9, -7, run])
-        b.dot(light, 0, -96, 5)
-        b.line(bronze, 1.5, 0, -84, 0, run - 9)
+  const hinge = 0.47
+  const rack = (from: number, to: number) => {
+    b.arc(ink, 12, 0, 0, 448, Math.PI / 2 - to, Math.PI / 2 - from)
+    b.arc(brass, 3, 0, 0, 442, Math.PI / 2 - to, Math.PI / 2 - from)
+    b.arc(jade, 1.8, 0, 0, 459, Math.PI / 2 - to, Math.PI / 2 - from)
+    for (const reed of comb) {
+      if (reed.a < from || reed.a > to) continue
+      const flex = reed.taps.reduce((a, v) => a + ring(t - v.t, v.speed * 3.6, 36, 4.9), 0)
+      const length = 94 * 2 ** ((69 - reed.pitch) / 24)
+      b.group(0, 0, -reed.a, () => {
+        b.line(ink, 8, 0, 448, 0, 350 + length * 0.36)
+        b.group(0, 448, flex, () => {
+          const run = 350 + length - 448
+          b.path(brass, [-4, -100, 4, -100, 9, run, 0, run + 12, -9, run], bronze, 2)
+          b.path(gold, [-3, -99, 0, -99, 0, run + 9, -7, run])
+          b.dot(light, 0, -96, 5)
+          b.line(bronze, 1.5, 0, -84, 0, run - 9)
+        })
+        b.pin(0, 448, 8.5)
       })
-      b.pin(0, 448, 8.5)
-    })
+    }
   }
+  rack(-1.01, hinge)
+  const joint = polar({ x: 0, y: 0 }, 448, Math.PI / 2 - hinge)
+  b.group(joint.x, joint.y, gateAngle(t), () => {
+    b.g.translate(-joint.x, -joint.y)
+    rack(hinge, 1.01)
+  })
+  b.pin(joint.x, joint.y, 12)
   const bob = pendulum(t)
   b.group(0, 0, -Math.atan2(bob.x, bob.y), () => {
     b.path(ink, [-13, 5, -23, -75, 0, -115, 23, -75, 13, 5, 5, rod, -5, rod])
@@ -152,7 +163,7 @@ function wheel(b: Brush, t: number, w: Wheel, i: number) {
 }
 
 export function clockwork(b: Brush, t: number, lo: number, hi: number) {
-  if (lo < 467) gate(b, t)
+  if (lo < 496) gate(b, t)
   if (lo > 1660 || hi < 385) return
   const { y } = wheels[0]
   for (const w of wheels) {

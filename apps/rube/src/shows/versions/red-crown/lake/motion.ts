@@ -66,13 +66,20 @@ const origin = { x: 0, y: 0, vx: 0, vy: 0 }
 export const rod = 312
 const swing = rotor(14, -1.09, 0, (t, a, w) => -G / rod * Math.sin(a) - (0.075 + 0.9 * ease(6, 7, t)) * w)
 export const unpin = swing.crossings(0.51)[2]
+// A sprung section of the comb swings clear just before the pick retracts.
+export const openGate = unpin - 0.085
+export const gateStop = openGate + Math.PI / 7.6
+export function gateAngle(t: number) {
+  const dt = Math.max(0, t - openGate)
+  return 1.73 * (1 - Math.exp(-6.8 * dt) * (Math.cos(7.6 * dt) + 6.8 / 7.6 * Math.sin(7.6 * dt)))
+}
 export const pendulum = (t: number): State => {
   const { a, w } = swing.at(t)
   return carried(origin, rod, Math.PI / 2 - a, -w)
 }
 export const comb = [-0.76, -0.51, -0.24, 0.11, 0.34, 0.6, 0.81].map((a, i) => ({
   a, pitch: [57, 64, 69, 71, 76, 78, 83][i],
-  taps: swing.crossings(a).filter(t => t <= unpin).map(t => ({ t, speed: swing.at(t).w })),
+  taps: swing.crossings(a).filter(t => t <= openGate).map(t => ({ t, speed: swing.at(t).w })),
 }))
 
 // II. A common pitch and pitch-line velocity. The two rim seats meet with identical
@@ -212,8 +219,8 @@ export interface Arm extends Point {
 }
 export const first = spill + 0.96
 function thrower(p: State, start: number, i: number): Arm {
-  const length = [164, 156, 174, 248][i], tail = length * [0.46, 0.42, 0.44, 0.37][i]
-  const mass = [14, 13, 17, 24][i]
+  const length = [164, 156, 174, 260][i], tail = length * [0.46, 0.42, 0.44, 0.31][i]
+  const mass = [14, 13, 17, 38][i]
   const cock = 0.12, give = 0.21
   const pivot = { ...polar(p, length, cock), vx: 0, vy: 0 }
   const trip = start + [0.5, 0.375, 0.28, 0.68][i]
@@ -230,7 +237,9 @@ function thrower(p: State, start: number, i: number): Arm {
       return { a: cock - give * u * (2 - u), w: -2 * give * (1 - u) / impact }
     }
     if (t <= end) return drive.at(t - trip)
-    return { a: release + ring(t - end, drive.at(end - trip).w, 23, 9), w: 0 }
+    const dt = t - end, speed = drive.at(end - trip).w
+    const deflection = ring(dt, speed, 23, 9)
+    return { a: release + deflection, w: speed * Math.exp(-9 * dt) * Math.cos(23 * dt) - 9 * deflection }
   }
   const tip = (t: number): State => {
     const { a, w } = angle(t)
@@ -240,18 +249,21 @@ function thrower(p: State, start: number, i: number): Arm {
 }
 function relays() {
   let p = fly(gondola(spill), first - spill), t = first
-  return [38, 15, 27, 0].map((drop, i) => {
+  const drops = [38, 15, 27]
+  const row: Arm[] = []
+  for (const [i, drop] of drops.entries()) {
     const arm = thrower(p, t, i)
     const s = arm.tip(arm.end)
     const dt = (Math.sqrt(s.vy ** 2 + 2 * G * (p.y + drop - s.y)) - s.vy) / G
     p = fly(s, dt)
     t = arm.end + dt
-    return arm
-  })
+    row.push(arm)
+  }
+  return [...row, thrower(p, t, drops.length)]
 }
 export const arms = relays()
 const launch = arms.at(-1)!
-export const landing = launch.end + 1.36
+export const landing = launch.end + 1.59
 export const crown = fly(launch.tip(launch.end), landing - launch.end)
 
 export function approach(t: number): Point {

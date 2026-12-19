@@ -1,5 +1,5 @@
 import { launch, period } from './flight'
-import { arms, boarding, bridges, cast, catchTime, comb, landing, pipes, spill, tooth, unpin, wheels } from './motion'
+import { arms, boarding, bridges, cast, catchTime, comb, gateStop, landing, pipes, spill, tooth, unpin, wheels } from './motion'
 
 type Voice = 'bell' | 'pluck' | 'block' | 'drum' | 'bow' | 'flute' | 'air'
 export interface Note { t: number; voice: Voice; pitch: number; gain: number; pan: number; hold: number }
@@ -20,6 +20,7 @@ function write(): Note[] {
   play(2.04, 'flute', 64, 0.23, -0.15, 1.45)
   chord(3.86, [30, 49, 57], 2.3, 0.28)
   play(unpin, 'block', 79, 0.27)
+  play(gateStop, 'block', 61, 0.23)
   play(unpin, 'air', 57, 0.14, 0.35, 0.8)
 
   // Pinned accents on the three rims, one tooth every eighth of a second.
