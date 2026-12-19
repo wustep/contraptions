@@ -69,6 +69,7 @@ import { checkKohaku } from './kohaku'
 import { checkSleeper } from './sleeper'
 import { checkRaindrop } from './raindrop'
 import { checkOrchestrion } from './orchestrion'
+import { checkTideglass } from './tideglass'
 
 let failures = 0
 function check(name: string, ok: boolean, detail = ''): void {
@@ -696,6 +697,7 @@ async function main(): Promise<void> {
       if (work.work === 'one-summers-day' && version.take === 'opus55') checkKohaku(perf, version, check)
       if (work.work === 'pauls-dream' && version.take === 'opus55') checkSleeper(perf, version, check)
       if (work.work === 'raindrop' && version.take === 'opus55') checkRaindrop(perf, version, check)
+      if (work.work === 'tideglass') await checkTideglass(perf, version, check)
       if (work.work === 'orchestrion' && version.take === 'opus55') checkOrchestrion(perf, version, check)
 
       if (work.work === 'interstellar' && version.take === 'opus55') {
