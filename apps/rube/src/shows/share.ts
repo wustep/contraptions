@@ -1,4 +1,4 @@
-import { pickVersion, type Work } from './registry'
+import { pickVersion, type Work } from './registry.ts'
 
 /**
  * A show's own address, and what a link to it says when it is shared.

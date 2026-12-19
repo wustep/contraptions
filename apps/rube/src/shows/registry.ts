@@ -1,5 +1,5 @@
-import type { Box } from '../plan'
-import type { Show } from '../show'
+import type { Box } from '../plan.ts'
+import type { Show } from '../show.ts'
 
 /**
  * Shows: Machine set to music. A show is one piece of music and a machine
