@@ -2,13 +2,13 @@ import { arc, BONE, BRASS, DARK, disc, ease, enamel, INK, line, mix, orbit, pivo
 import { valley, year } from './valley'
 
 export const R = 32
-const CHILD = 23
-const TILT = .165
+export const CHILD = 23
+export const TILT = .165
 const REACH = 430
 const X = 850
 const Y = 195
 const WHEEL = 272
-const cupX = -568
+export const cupX = -568
 const throwAngle = -.64
 const sweep = TAU*1.25 + throwAngle
 const wheelAngle = (t: number) => Math.PI + sweep * u(t,12.5,21)**2
@@ -116,6 +116,14 @@ export function tines(c: Pen, a: number, at: number) {
     line(c,BONE,2.6)
     disc(c,x,0,7,BRASS,2)
     disc(c,x,-1,3.4,BONE)
+    const delay=at-n
+    if(delay>=0 && delay<.6) {
+      const wave=ease(delay,0,.55)
+      c.save()
+      c.globalAlpha=1-wave
+      arc(c,x,1,8+26*wave,BONE,2)
+      c.restore()
+    }
     line(c,INK,2,x,range+7,x,2400)
   }
   c.restore()
@@ -123,9 +131,11 @@ export function tines(c: Pen, a: number, at: number) {
 
 // The counterweight runs on two guides. A return cable goes over the pulley
 // and onto the balance's drum. The flanges hold the porcelain ball in view.
-export function cup(c: Pen, top: number) {
+export function cup(c: Pen, top: number, open = 0, release = 0) {
   const y = top+CHILD
-  line(c,INK,4, cupX-55,y, cupX-55,-265, 0,-265,0,10)
+  const end=mix(10,-241,release)
+  line(c,INK,4,cupX-55,y,cupX-55,-265,0,-265,0,end)
+  if (release>0) pivot(c,0,end,6)
   line(c,INK,3, cupX-72,-171, cupX-72,1900)
   line(c,BRASS,2, cupX-67,-171, cupX-67,1900)
   line(c,INK,9,cupX-32,-240,cupX-32,-1900)
@@ -133,14 +143,14 @@ export function cup(c: Pen, top: number) {
   pivot(c,-23,-242,27,-y/23)
   shape(c,INK,cupX-63,y-51,cupX-49,y-38,cupX-38,y,cupX+46,y,cupX+36,y+19,cupX-70,y+19)
   line(c,BRASS,3,cupX-35,y+2,cupX+38,y+2)
-  disc(c,cupX+30,y-3,6,INK)
+  disc(c,cupX+30,y-3+10*open,6,INK)
   pivot(c,cupX-54,y+5,10)
   line(c,INK,6,cupX,y+10,cupX,y+91)
   shape(c,INK,cupX-24,y+46,cupX+24,y+46,cupX+24,y+115,cupX-24,y+115)
   line(c,BRASS,3,cupX-24,y+58,cupX+24,y+58)
 }
 
-function flywheel(c: Pen,t: number) {
+export function flywheel(c: Pen,t: number) {
   const a = wheelAngle(t)
   c.save()
   c.translate(X,Y)

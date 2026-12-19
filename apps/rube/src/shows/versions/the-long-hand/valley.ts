@@ -27,7 +27,7 @@ export function valley(c: Pen, s: Shot, t: number, night: number, days = 0) {
   const sun = t < 54 ? 0 : Math.sin(days*TAU)
   const offset = 82-.15*s.y + climb*620 + 32*Math.log(s.h/700)
   c.translate(-s.x*.04, offset)
-  c.fillStyle = ramp(c, 0,-620,0,258,col('#3c7982','#081122'),col('#9fb4a4','#18344d'),
+  c.fillStyle = ramp(c, 0,-620,0,258,col('#3c7982','#050b17'),col('#9fb4a4','#101f36'),
     col('#ffce86','#355470'),col('#ff9655','#b56550'))
   c.fillRect(-5000,-4500,10000,9000)
   const rand = rng(932)
@@ -35,7 +35,7 @@ export function valley(c: Pen, s: Shot, t: number, night: number, days = 0) {
   c.globalAlpha *= night
   for(let i=0;i<350;i++) disc(c, rand()*2600-1300, rand()*1550-1380, rand()*1.3+.25,'#ffe5ad')
   c.restore()
-  const x = 310 - t*1.2 + sun*615
+  const x = 310 - Math.min(54,t)*1.2 + sun*615
   const y = -142 + 492*(1-Math.cos(TAU*days))
   disc(c,x,y,125,'#fff6cd')
   if (t>=54) disc(c,310-sun*615,700-y,54, '#fff0c9')
