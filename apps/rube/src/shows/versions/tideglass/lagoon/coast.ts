@@ -1,7 +1,7 @@
 import { lerp } from '../../../../../../../src/core/ease'
 import { makeRng } from '../../../../../../../src/core/rng'
 import { mixHex } from '../../../../parts'
-import { type Brush, alpha, fill, gradient, line, oval, shell, smooth, stroke } from './paint'
+import { type Brush, alpha, fill, gradient, line, oval, shell, smooth } from './paint'
 
 /** Sky, haze, horizon, distant islands, headlands, water, sun. */
 const skies: [number, string[]][] = [
@@ -21,40 +21,100 @@ export function colors(t: number) {
   return skies[i][1].map((color, j) => mixHex(skies[i - 1][1][j], color, u))
 }
 
+/** Flat-topped wind-pruned pines on the nearest ledges. */
+function pine(g: Brush, color: string, x: number, y: number, size: number) {
+  g.save()
+  g.translate(x, y)
+  g.scale(size, size)
+  g.beginPath()
+  g.moveTo(-.07, .2)
+  g.quadraticCurveTo(.14, -.32, -.08, -.66)
+  g.lineTo(-.25, -.92)
+  g.quadraticCurveTo(.08, -.72, .08, -.35)
+  g.lineTo(.34, -.74)
+  g.lineTo(.09, -.22)
+  g.lineTo(.09, .2)
+  fill(g, color)
+  oval(g, -.23, -.98, .36, .094, color)
+  oval(g, -.36, -.91, .53, .062, color)
+  oval(g, .33, -.72, .38, .074, color)
+  oval(g, -.064, -.52, .47, .055, color)
+  g.restore()
+}
+
 function islands(g: Brush, x: number, width: number, layer: number, color: string, haze: string) {
-  const step = [4.8, 7.2, 11][layer]
-  const pan = x * [.042, .119, .26][layer]
+  const step = [7, 6.1, 12.2][layer]
+  const pan = x * [.055, .137, .28][layer]
   const left = Math.floor((pan - width / 2) / step)
   const right = Math.ceil((pan + width / 2) / step)
   for (let i = left - 1; i <= right + 1; i++) {
     const rnd = makeRng(`lagoon/${layer}/${i}`)
-    const mid = x - pan + (i + rnd.range(.08, .92)) * step
-    const w = step * rnd.range(.32, .82)
-    const h = rnd.range(.33, 1.0) * [2.1, 1.6, 1.36][layer]
-    const face = gradient(g, 0, -h, 0, 0, color, mixHex(color, haze, .35))
-    // Thin, split basalt columns, with the ledges in shadow.
+    const mid = x - pan + (i + rnd.range(.12, .88)) * step
+    const w = step * (layer === 2 ? rnd.range(.19, .48) : rnd.range(.5, .93))
+    const h = rnd.range(.48, 1) * [2.28, 1.54, 1.04][layer]
+    const lean = rnd.sign()
     g.save()
-    g.translate(mid, 0)
-    g.scale(rnd.sign() * w, -h)
-    g.beginPath()
-    g.moveTo(-1, 0)
-    let v = 0
-    for (let j = 0; j < 34; j++) {
-      const u = j / 17 - 1
-      const cut = .12 * Math.cos(11 * u) + .08 * Math.sin(19 * u)
-      const y = Math.min(1, Math.pow(1 - Math.abs(u), .96) * (1 + cut + rnd.range(-.08, .08)))
-      g.lineTo(u - .014, v)
-      g.lineTo(u, y)
-      v = y
+    g.translate(mid, .006)
+    g.scale(lean, 1)
+    const face = gradient(g, 0, -h, 0, 0, color, mixHex(color, haze, layer === 2 ? .21 : .6))
+    if (layer === 2) {
+      // The near shore drops away on one side. Leave a long reach of clear water after it.
+      g.beginPath()
+      g.moveTo(-w, 0)
+      g.lineTo(-w * .56, -h * .13)
+      g.lineTo(-w * .12, -h * .25)
+      g.lineTo(-w * .06, -h * .66)
+      g.lineTo(0, -h * .75)
+      g.lineTo(w * .23, -h * .57)
+      g.lineTo(w * .25, -h * .41)
+      g.lineTo(w * .35, -h * .39)
+      g.lineTo(w * .38, -h * .31)
+      g.lineTo(w * .54, -h * .28)
+      g.lineTo(w * .68, -h * .09)
+      g.lineTo(w, 0)
+      fill(g, face)
+      for (let j = 0; j < 12; j++) {
+        const u = rnd.range(-.04, .22)
+        pine(g, color, u * w, -h * (.72 - u * .72), h * rnd.range(.1, .4))
+      }
+      for (let j = 0; j < 5; j++) {
+        const u = rnd.range(.38, .53)
+        pine(g, mixHex(color, haze, .135), u * w, -h * .27, h * rnd.range(.1, .26))
+      }
+      g.restore()
+      continue
     }
-    g.lineTo(1, -.06)
-    g.lineTo(-1, -.06)
-    g.closePath()
-    // Paint the vertical wash in the original coordinates.
-    g.restore()
+    // Slender fluted faces in three planes. Build the skyline and the light-catching facets
+    // from the same ridge points, so the light always stops at the silhouette.
+    const cols = layer === 0 ? 14 : 23
+    const phase = rnd.range(0, 6)
+    const ridge: [number, number][] = []
+    for (let j = 0; j <= cols; j++) {
+      const u = 2 * j / cols - 1
+      const height = 1 - Math.abs(u)
+      const ridgelet = .64 + .15 * Math.sin(u * 13 + phase) + .22 * rnd.next()
+      const y = -h * ridgelet * height ** (layer === 0 ? .8 : .56)
+      ridge.push([u * w, y])
+    }
+    g.beginPath()
+    g.moveTo(-w, 0)
+    for (const [u, v] of ridge) g.lineTo(u, v)
     fill(g, face)
+    g.clip()
+    for (let j = 0; j < cols; j++) {
+      const [u, v] = ridge[j]
+      const [r, s] = ridge[j + 1]
+      g.beginPath()
+      g.moveTo(u, v)
+      g.lineTo(r, s)
+      g.lineTo(r - w * .075, lerp(s, 0, rnd.range(.45, 1)))
+      fill(g, alpha(s > v ? haze : color, .07 + .26 * Math.abs(s - v) / h))
+    }
+    g.restore()
   }
 }
+
+export const sunOffset = (t: number) => lerp(3.25, -3.7, smooth(t, 0, 88))
 
 export function sky(g: Brush, x: number, width: number, top: number, t: number, c: string[]) {
   const [high, haze, low, far, near, , sun] = c
@@ -62,9 +122,10 @@ export function sky(g: Brush, x: number, width: number, top: number, t: number, 
   g.fillStyle = gradient(g, 0, -5.8, 0, 0, high, haze, low)
   g.fillRect(left, top, width, 1 - top)
   const dusk = smooth(t, 62, 92)
-  const sx = x + lerp(3.25, -3.7, smooth(t, 0, 86))
-  const sy = -2.4 - 1.24 * Math.sin(t * .048) + dusk * 2.1
-  oval(g, sx, sy, .85, .85, sun)
+  const sx = x + sunOffset(t)
+  const sy = -2.37 - 1.12 * Math.sin(t * .048) + dusk * 2.75
+  const r = 1.03 + .24 * smooth(t, 54, 81)
+  oval(g, sx, sy, r, r, sun)
   // Ribbons of vapour at fixed distances, passing in front of the disc.
   const rng = makeRng('salt')
   for (let j = 0; j < 24; j++) {
@@ -76,51 +137,64 @@ export function sky(g: Brush, x: number, width: number, top: number, t: number, 
     g.bezierCurveTo(u, y + .02, u + w * .26, y - .14, u + w, y)
     fill(g, alpha(low, rng.range(.18, .52)))
   }
-  islands(g, x, width, 0, mixHex(far, low, .48), low)
+  islands(g, x, width, 0, mixHex(far, low, .49), low)
   islands(g, x, width, 1, far, low)
+  for (let i = 0; i < 11; i++) {
+    const u = x + rng.range(-12, 12) - x * .067 + .038 * t
+    const y = rng.range(-.82, -.22)
+    oval(g, u, y, rng.range(.4, 2.3), rng.range(.009, .036), alpha(low, .27))
+  }
   islands(g, x, width, 2, near, far)
   line(g, left, 0, left + width, 0, alpha(shell, .76), .024)
 }
 
-/** The underside of the strait. Refracted shafts labile at their mouths and broad in the deeps. */
+/** The underside of the strait. Refracted light and a bed of kelp. */
 export function deep(g: Brush, x: number, width: number, bottom: number, t: number) {
   const left = x - width / 2
-  g.fillStyle = gradient(g, 0, 0, 0, 7, '#85d8bd', '#147c90', '#0c3d66', '#092249', '#06152e')
+  g.fillStyle = gradient(g, 0, 0, 0, 6, '#86ddc1', '#128093', '#0e4769', '#092249', '#061c39')
   g.fillRect(left, 0, width, bottom)
   const pan = x * .34
-  const lit = gradient(g, 0, 0, 0, 7, '#e1ffcf3d', '#99ebde11', '#74d9eb00')
-  for (let j = Math.floor(pan - width); j < pan + width + 6; j++) {
-    const a = j * 7.64 + t
-    const u = x - pan + j + .38 * Math.sin(a * .7)
-    const w = .35 + .26 * Math.sin(a)
-    g.beginPath()
-    g.moveTo(u, 0)
-    g.lineTo(u + w, 0)
-    g.lineTo(u - 2.5 + w, 7)
-    g.lineTo(u - 3.8, 7)
-    fill(g, lit)
+  // Refract a bundle of parallel rays. Each has the direction of its local surface
+  // normal. A broad penumbra keeps the field continuous where their paths cross.
+  for (let j = Math.floor((pan - width / 2 - 1) * 4); j < (pan + width / 2 + 4) * 4; j++) {
+    const u = j * .25
+    const slope = -.36 + .19 * Math.cos(2.1 * u - .83 * t) + .056 * Math.sin(6.3 * u + 1.4 * t)
+    const d = .21 + .11 * Math.cos(u * 8.5 - t)
+    g.save()
+    g.transform(1, 0, slope, 1, x - pan + u, 0)
+    g.fillStyle = gradient(g, -d, 0, d, 0, '#deffc500', '#deffc51c', '#deffc500')
+    g.fillRect(-d, 0, 2 * d, 6)
+    g.restore()
   }
+  g.fillStyle = gradient(g, 0, 1, 0, 6, '#147c9000', '#0c3d6644', '#092249aa', '#061c39')
+  g.fillRect(left, 0, width, 6)
   for (let layer = 0; layer < 3; layer++) {
     const k = .2 * (1 + layer)
     const s = Math.floor(x * k - width / 2)
     for (let j = s - 3; j < s + width + 3; j++) {
       const rnd = makeRng(`oarweed/${layer}/${j}`)
       const u = x - x * k + j
-      const h = 4.32 + .76 * layer + .64 * Math.sin(j * .67) + rnd.range(-.6, .3)
+      const h = 4.87 + .82 * layer + .67 * Math.sin(j * .67) + rnd.range(-.6, .3)
       const face = ['#083b5b', '#07294b', '#061b39'][layer]
       g.beginPath()
-      g.moveTo(u - 1.45, bottom)
-      g.quadraticCurveTo(u - .35, h - .66, u + .06, h)
-      g.lineTo(u + .68, bottom)
+      g.moveTo(u - 1.45, h + 2.25)
+      g.quadraticCurveTo(u - .85, h - .36, u + .06, h)
+      g.lineTo(u + .88, h + 2.25)
+      g.lineTo(u + .88, Math.max(bottom, h + 2.25))
+      g.lineTo(u - 1.45, Math.max(bottom, h + 2.25))
       fill(g, face)
-      for (let m = 0; m < 9; m++) {
-        const bx = u + rnd.range(-.6, .15)
-        const y = h + rnd.range(-.45, .24)
-        const a = .22 * Math.sin(t + j * 2 + y)
+      // Blades rooted in the rock. Long fronds lag their neighbours in the same current.
+      for (let m = 0; m < 8; m++) {
+        const bx = u + rnd.range(-.48, .12)
+        const y = h + rnd.range(-.91, .24)
+        const a = .18 * Math.sin(t * 1.13 + j * 1.6 + y)
+        const d = rnd.range(.024, .09)
+        const tip = bx + a + rnd.range(-.24, .24)
         g.beginPath()
         g.moveTo(bx, h + .64)
-        g.bezierCurveTo(bx + a, h + .2, bx - .19, y + .18, bx + a, y)
-        stroke(g, face, rnd.range(.012, .04))
+        g.bezierCurveTo(bx + a, h + .1, tip - .23 - a, y + .34, tip, y)
+        g.bezierCurveTo(tip - .23 - a + d * 2, y + .35, bx + a + d, h + .2, bx + .02, h + .64)
+        fill(g, face)
       }
     }
   }
