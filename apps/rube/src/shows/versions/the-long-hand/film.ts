@@ -1,22 +1,25 @@
-import { home, homeShot } from './home'
-import { wires, wireShot } from './wires'
-import { plunge, well } from './well'
-import { crossing, ringShot } from './rings'
 import { balance, balanceShot } from './balance'
+import { home, homeShot } from './home'
 import type { Pen, Shot } from './plate'
+import { crossing, ringShot } from './rings'
+import { plunge, well } from './well'
+import { wires, wireShot } from './wires'
 
-export function shot(t: number): Shot {
-  if (t>=24 && t<54) return ringShot(t)
-  if (t>=105) return homeShot(t)
-  if (t>=84) return wireShot(t)
-  if (t>=60) return plunge(t)
-  return balanceShot(t)
+// Both the camera and the painter cut on the same frame, even on a seek.
+const valley = { shot: balanceShot, draw: balance }
+const rings = { shot: ringShot, draw: crossing }
+const gravity = { shot: plunge, draw: well }
+const strings = { shot: wireShot, draw: wires }
+const reunion = { shot: homeShot, draw: home }
+
+function scene(t: number) {
+  if (t < 24) return valley
+  if (t < 54) return rings
+  if (t < 60) return valley
+  if (t < 84) return gravity
+  if (t < 105) return strings
+  return reunion
 }
 
-export function draw(c: Pen,t: number,s: Shot) {
-  if (t>=24 && t<54) return crossing(c,t,s)
-  if (t>=105) return home(c,t,s)
-  if (t>=84) return wires(c,t,s)
-  if (t>=60) return well(c,t,s)
-  balance(c,t,s)
-}
+export const shot = (t: number): Shot => scene(t).shot(t)
+export const draw = (c: Pen, t: number, s: Shot) => scene(t).draw(c, t, s)

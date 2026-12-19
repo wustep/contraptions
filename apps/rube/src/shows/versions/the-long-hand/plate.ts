@@ -26,11 +26,12 @@ export const ease = (x: number, a = 0, b = 1) => {
   return t * t * (3 - 2 * t)
 }
 export const mix = (a: number, b: number, f: number) => a + (b - a) * f
-export const ring = (t: number, rate = 16, decay = 4) => t <= 0 ? 0 : Math.sin(rate * t) * Math.exp(-decay * t)
-export const turn = (x: number, y: number, a: number): Point =>
-  [x * Math.cos(a) - y * Math.sin(a), y * Math.cos(a) + x * Math.sin(a)]
-export const orbit = (x: number, y: number, r: number, a: number): Point =>
-  [x + r * Math.cos(a), y + r * Math.sin(a)]
+export const ring = (t: number, rate = 16, decay = 4) => (t <= 0 ? 0 : Math.sin(rate * t) * Math.exp(-decay * t))
+export const turn = (x: number, y: number, a: number): Point => [
+  x * Math.cos(a) - y * Math.sin(a),
+  y * Math.cos(a) + x * Math.sin(a),
+]
+export const orbit = (x: number, y: number, r: number, a: number): Point => [x + r * Math.cos(a), y + r * Math.sin(a)]
 
 export function rng(seed: number) {
   return () => {
@@ -43,7 +44,7 @@ export function tint(a: string, b: string, f: number) {
   if (f <= 0) return a
   if (f >= 1) return b
   const channel = (s: string, i: number) => parseInt(s.slice(i, i + 2), 16)
-  return 'rgb(' + [1, 3, 5].map(i => Math.round(mix(channel(a, i), channel(b, i), f))).join(',') + ')'
+  return 'rgb(' + [1, 3, 5].map((i) => Math.round(mix(channel(a, i), channel(b, i), f))).join(',') + ')'
 }
 
 export function ramp(c: Pen, x: number, y: number, xx: number, yy: number, ...colors: string[]) {
@@ -70,7 +71,7 @@ export function line(c: Pen, color: Paint, w: number, ...points: number[]) {
   if (points.length) {
     c.beginPath()
     c.moveTo(points[0], points[1])
-    for (let i = 2; i < points.length; i += 2) c.lineTo(points[i], points[i+1])
+    for (let i = 2; i < points.length; i += 2) c.lineTo(points[i], points[i + 1])
   }
   c.strokeStyle = color
   c.lineWidth = w
@@ -81,7 +82,7 @@ export function shape(c: Pen, color: Paint, ...points: number[]) {
   if (points.length) {
     c.beginPath()
     c.moveTo(points[0], points[1])
-    for (let i = 2; i < points.length; i += 2) c.lineTo(points[i], points[i+1])
+    for (let i = 2; i < points.length; i += 2) c.lineTo(points[i], points[i + 1])
   }
   c.closePath()
   c.fillStyle = color
@@ -89,24 +90,24 @@ export function shape(c: Pen, color: Paint, ...points: number[]) {
 }
 
 export function pivot(c: Pen, x: number, y: number, r: number, a = 0) {
-  disc(c, x, y, r, INK, r*.07, BRASS)
-  disc(c, x, y, r*.67, ramp(c, x-r, y-r, x+r, y+r, BONE, BRASS, '#5d381e'))
-  disc(c, x, y, r*.32, INK)
-  arc(c, x, y, r*.86, BONE, r*.047, 3.55+a, 5.2+a)
-  line(c, BRASS, r*.07, ...orbit(x,y,r*.26,a), ...orbit(x,y,-r*.26,a))
+  disc(c, x, y, r, INK, r * 0.07, BRASS)
+  disc(c, x, y, r * 0.67, ramp(c, x - r, y - r, x + r, y + r, BONE, BRASS, '#5d381e'))
+  disc(c, x, y, r * 0.32, INK)
+  arc(c, x, y, r * 0.86, BONE, r * 0.047, 3.55 + a, 5.2 + a)
+  line(c, BRASS, r * 0.07, ...orbit(x, y, r * 0.26, a), ...orbit(x, y, -r * 0.26, a))
 }
 
 // Separate the spin of the inlaid eye from the fixed light and occluding rim.
-export function enamel(c: Pen, [x,y]: Point, r: number, spin: number, white = false) {
+export function enamel(c: Pen, [x, y]: Point, r: number, spin: number, white = false) {
   c.save()
   c.translate(x, y)
   c.scale(r, r)
-  disc(c, 0, 0, 1, white ? '#c28950' : '#861e1a', .068, DARK)
-  disc(c, -.045, -.1, .893, white ? IVORY : RED)
-  arc(c, 0, 0, .974, white ? IVORY : '#ffbd60', .063, 3.06, 5.87)
-  arc(c, -.025, -.045, .819, white ? '#fff' : '#ff9762', .048, 3.74, 4.68)
+  disc(c, 0, 0, 1, white ? '#c28950' : '#861e1a', 0.068, DARK)
+  disc(c, -0.045, -0.1, 0.893, white ? IVORY : RED)
+  arc(c, 0, 0, 0.974, white ? IVORY : '#ffbd60', 0.063, 3.06, 5.87)
+  arc(c, -0.025, -0.045, 0.819, white ? '#fff' : '#ff9762', 0.048, 3.74, 4.68)
   c.rotate(spin)
-  disc(c, .46, 0, .135, white ? INK : BONE)
+  disc(c, 0.46, 0, 0.135, white ? INK : BONE)
   c.restore()
 }
 
@@ -114,5 +115,5 @@ export function enamel(c: Pen, [x,y]: Point, r: number, spin: number, white = fa
 // the far plate much less than the apparatus, even on a long tracking shot.
 export function far(c: Pen, s: Shot) {
   c.translate(s.x, s.y)
-  c.scale(s.h/900, s.h/900)
+  c.scale(s.h / 900, s.h / 900)
 }
