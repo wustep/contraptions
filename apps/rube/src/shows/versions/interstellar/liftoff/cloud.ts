@@ -1,6 +1,6 @@
 import type p5 from 'p5'
 import { mixHex } from '../../../../parts'
-import { alpha, frame, hash, scenery, smooth } from './kit'
+import { alpha, frame, hash, scenery, smooth, type Dome, type Tones } from './kit'
 
 /**
  * The cloud deck the rocket goes through: the one seam between the farm and
@@ -70,7 +70,6 @@ const ROWS: { dy: number; size: number; drift: number; seed: number }[] = [
   { dy: 4.8, size: 2.4, drift: 0.15, seed: 67 },
   { dy: 6.9, size: 3.0, drift: 0.19, seed: 79 },
 ]
-type Tones = [light: string, body: string, shade: string]
 /** The rows' tones, from the far ones in the sun, by the sky's own light, down into the dark of the near ones. */
 const SUNLIT: Tones = [LIT, BODY, '#DAD6CF']
 const SKYLIT: Tones = ['#DCE2EE', '#B4C0DA', '#94A3C6']
@@ -80,11 +79,6 @@ const tonesAt = (q: number): Tones => {
   return [mixHex(a[0], b[0], u), mixHex(a[1], b[1], u), mixHex(a[2], b[2], u)]
 }
 
-interface Dome {
-  x: number
-  y: number
-  r: number
-}
 /** A row's domes between `x0` and `x1`: a few big ones and smaller between, jittered, breathing a little. */
 function domes(row: { size: number; drift: number; seed: number }, top: number, x0: number, x1: number, t: number): Dome[] {
   const step = 0.62 * row.size

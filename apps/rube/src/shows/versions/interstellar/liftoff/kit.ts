@@ -433,6 +433,31 @@ export function lastOf(times: readonly number[], t: number): { i: number; ago: n
 
 export type Ctx = PieceCtx
 
+/** One round of a cloud or a billow, in cells. */
+export interface Dome {
+  x: number
+  y: number
+  r: number
+}
+/** The three flat tones a cloud is drawn in. */
+export type Tones = [light: string, body: string, shade: string]
+
+/**
+ * A mass of smoke out of many rounds, solid: one line round the outside of the lot, the light along the top of it, the body,
+ * and the shade low in it. (Puff over puff, each with its own line and each half see-through, it was a stack of scales.)
+ */
+export function mass(p: p5, k: number, ink: string, weight: number, all: Dome[], [light, body, shade]: Tones): void {
+  p.noStroke()
+  p.fill(ink)
+  for (const q of all) p.circle(q.x * k, q.y * k, 2 * q.r * k + 1.6 * weight)
+  p.fill(light)
+  for (const q of all) p.circle(q.x * k, q.y * k, 2 * q.r * k)
+  p.fill(body)
+  for (const q of all) p.circle((q.x + 0.04 * q.r) * k, (q.y + 0.1 * q.r) * k, 2 * q.r * 0.9 * k)
+  p.fill(shade)
+  for (const q of all) p.circle((q.x + 0.06 * q.r) * k, (q.y + 0.37 * q.r) * k, 2 * q.r * 0.62 * k)
+}
+
 /**
  * A puff of dust or smoke, as `parts`' puff draws it (the same four lobes), but as one shape: the lobes filled as one
  * union and inked only along the outside. Faded with a global alpha, `parts`' puff showed each lobe's ink ring through
