@@ -251,6 +251,7 @@ A second director's pass (Dec 21 2026, Opus 5.6), begun from Stephen's note on t
 - The corners of the shafts are threads of light running to the one point.
 - The two rooms he goes through open round him on the hit, solid to the edge. They had thinned away over the next room.
 - As he falls the lattice goes back under the dark. It had gone see-through.
+- Its columns are counted from the frame as its rows are, and both go out before the last there is, so a very wide window, a phone and Overview see no edge to it.
 - The pull-back starts 0.08 s sooner (123.12) and the wide holds for half a second, to 124.45 as before.
 
 **Miller's wave** (110 to 113.8 s, `space/miller.ts`). It was a flat grey slab with its lip a second shape behind it. The light comes down through the thin of it at the crest now, and the lines in it are the wave again, smaller and further back. The lip is part of the one line: it pitches out over the face, curls, and comes down on the water. (Pass 155 left the wave a ramp, so that he can be seen riding up it. It is still one until he has left it.) It goes away by its colours, where it had turned to glass.
@@ -267,13 +268,15 @@ A second director's pass (Dec 21 2026, Opus 5.6), begun from Stephen's note on t
 
 | | 1280 × 800 before | after | phone (1170 × 1368) before | after |
 | --- | ---: | ---: | ---: | ---: |
-| the ascent and Earth | 5.3 to 5.6 | 6.1 to 6.6 | 7.4 to 8.1 | 8.0 to 8.4 |
-| the wave | 6.0 to 6.6 | 6.6 to 6.9 | 7.5 to 7.8 | 7.5 to 7.8 |
-| the black hole | 7.4 to 8.0 | 8.1 to 8.3 | 9.4 to 9.8 | 7.0 to 7.5 |
-| the dive | 4.9 | 5.2 to 6.1 | 6.3 to 6.5 | 7.6 to 8.0 |
-| the pull-back | 5.3 to 5.4 | 6.0 to 7.1 | 8.1 to 8.7 | 10.7 to 11.0 |
-| the garden and ballpark | 7.9 to 8.2 | 8.9 to 9.2 | 12.3 to 12.5 | 13.2 to 13.4 |
-| the last sky | 13.1 to 14.1 | 12.9 to 13.7 | 18.5 to 18.8 | 18.2 to 18.6 |
+| the ascent and Earth | 4.6 | 5.2 to 5.7 | 6.7 to 7.6 | 7.9 |
+| the wave | 5.3 to 5.4 | 5.5 to 6.2 | 6.6 to 7.0 | 7.1 to 7.2 |
+| the black hole | 6.5 to 6.9 | 5.7 to 8.0 | 7.8 to 8.1 | 7.0 |
+| the dive | 3.9 to 4.0 | 4.6 to 5.2 | 5.7 to 5.8 | 7.8 to 7.9 |
+| the pull-back | 4.9 | 5.4 to 6.4 | 6.5 to 7.2 | 11.1 to 11.2 |
+| the garden and ballpark | 7.0 to 7.6 | 7.3 to 8.2 | 11.5 to 11.6 | 12.2 to 12.5 |
+| the last sky | 11.3 to 12.2 | 11.1 to 12.1 | 17.5 to 17.7 | 16.5 to 17.1 |
+
+The pull-back is the one that costs a phone noticeably more, about 4 ms, for a case in every room. It stays well under what the last sky takes.
 
 ## Polish pass 168
 

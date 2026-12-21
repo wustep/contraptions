@@ -1015,10 +1015,11 @@ function drawShafts(p: p5, c: Ctx, T: number): void {
   for (let d = phase; d < SHAFT; d += RIB) if (d > 0.02) depths.push(d)
   depths.push(SHAFT)
   const rooms: { i: number; j: number; lit: number }[] = []
-  const reach = 2 + Math.round(3 * wide)
-  // As many rows as the frame has room for, going out into the dark on their own: a set few ended in a tall frame as the
-  // ruled edge of a block.
+  // As many rows and columns as the frame has room for, going out into the dark on their own: a set few ended in a tall
+  // frame, or a very wide one, as the ruled edge of a block.
   const f = frame(p, k)
+  const col = PITCH[0] * depthScale(dv)
+  const reach = Math.min(6, Math.max(2 + Math.round(3 * wide), Math.ceil(Math.max(eye[0] - f.x0, f.x1 - eye[0]) / col)))
   const row = PITCH[1] * depthScale(dv)
   const above = Math.min(7, Math.max(1 + Math.round(3 * wide), Math.ceil((eye[1] - f.y0) / row)))
   const below = Math.min(7, Math.max(2 + Math.round(2 * far), Math.ceil((f.y1 - eye[1]) / row)))
@@ -1026,8 +1027,8 @@ function drawShafts(p: p5, c: Ctx, T: number): void {
     for (let j = -above; j <= below; j++) {
       if (i === 0 && j === 0) continue
       const dist = Math.hypot(i, j * 1.25)
-      // (And out altogether by the last row there is, so a tall frame never comes to an end of them.)
-      const lit = (0.98 / (1 + 0.24 * dist * dist)) * (Math.abs(i) <= 2 ? 1 : wide) * (1 - smooth(Math.abs(j), 3, 7.4))
+      // (And out altogether by the last there is, so no frame comes to an end of them.)
+      const lit = (0.98 / (1 + 0.24 * dist * dist)) * (1 - smooth(Math.abs(i), 3.4, 6.4)) * (1 - smooth(Math.abs(j), 3, 7.4))
       if (lit > 0.012) rooms.push({ i, j, lit })
     }
   }
