@@ -141,11 +141,11 @@ export const CUE = {
   /** The song, remembered. */
   last: at(75),
   /** Presto. */
-  presto: at(83),
+  presto: struck(83, 0),
   thunder2: at(91),
   echo2: at(95),
   /** The theme: on the ship. */
-  ship: at(103),
+  ship: struck(103, 0),
   overboard: at(113),
   stairs2: at(115),
   coda: at(119),

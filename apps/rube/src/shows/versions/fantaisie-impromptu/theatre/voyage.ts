@@ -33,7 +33,7 @@ export const shipX = track([
 
 /** Where the ball is along the deck, from the middle, the bow's end positive: from end to end, a bar each way. */
 const ends: [number, number][] = []
-for (let b = 104; b <= 113; b++) ends.push([struck(b, 0, 'R'), b % 2 ? 1 : -1])
+for (let b = 104; b <= 113; b++) ends.push([struck(b, 0), b % 2 ? 1 : -1])
 /** The first is where it falls. */
 const ONTO = 0.35
 export function deckS(t: number): number {

@@ -1,0 +1,29 @@
+Fantaisie-Impromptu (versions/fantaisie-impromptu/opus56.show.ts)
+
+Music
+  Frédéric Chopin (1810–1849), Fantaisie-Impromptu in C-sharp minor, Op. 66 (posthumous), composed about 1834 and first
+  published in 1855.
+  Composition: public domain.
+
+Engraving and MIDI
+  "Fantaisie-Impromptu", Mutopia Project ID Mutopia-2009/09/05-1693, typeset by Guy D. Lederfein after the edition of
+  Herrmann Scholtz (1845–1918), C. F. Peters, Leipzig.
+  Page:    https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1693
+  MIDI:    https://www.mutopiaproject.org/ftp/ChopinFF/O66/chopin_fantaisie-impromptu/chopin_fantaisie-impromptu.mid
+           (sha256 b29f6add7473b6e931c2e66349e860bf0e884cf68e19e90420a4870aae689f96)
+  License: Public Domain, as marked on that page (http://creativecommons.org/licenses/publicdomain/).
+  Changes: the MIDI's 3,014 notes, all at one velocity and in four fixed tempos, are performed by
+  scripts/shows/fantaisie-render.py: tempo, ornaments, voicing, dynamics, touch and pedal are added there (FANTAISIE.md
+  says how and why). The MIDI file itself does not ship; the notes as played are in
+  scripts/shows/plans/fantaisie-performance.json.
+
+Piano samples
+  Salamander Grand Piano V3 (Yamaha C5), sampled by Alexander Holm.
+  Source:  https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+  License: Creative Commons Attribution 3.0 Unported (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
+  Changes: resampled to every pitch, dampened, set in a small synthetic hall, lightly levelled and limited, and mixed
+  into chopin-fantaisie-impromptu.mp3 (MP3, 44.1 kHz, 160 kbit/s, constant bit rate, 294.9 s). The samples do not ship.
+
+Contraptions audiovisual adaptation: a performance and a timed machine made for it. The credit is given beside the
+player and in the show's end credits and documentation, never on the frame. The recording and the adaptation are
+shared under CC BY 4.0, with Alexander Holm's samples credited as their licence asks.

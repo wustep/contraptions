@@ -13,10 +13,10 @@ writes
   (constant bit rate, so that a seek lands where the show's clock says). The
   show's zero is the file's: LEAD seconds of silence, then the first note.
 - scripts/shows/plans/fantaisie-performance.json: every note as it was
-  played, in show seconds, with its bar and beat, velocity and voice; every
-  beat of the tempo; and the loudness of what came out. The show is timed to
-  this file and check:shows holds every strike to it. Nothing is measured off
-  the audio but the loudness, since these are the notes the file was made from.
+  played, in show seconds, with its bar and beat, velocity and voice, and
+  every beat of the tempo. The show is timed to this file and check:shows
+  holds every strike to it. Nothing is measured off the audio, since these are
+  the notes the file was made from.
 
 Needs ffmpeg and numpy. The sources, each downloaded once:
 
@@ -32,7 +32,7 @@ is written down below, in the order it is applied:
 
 1. TEMPO: a pulse for every section, phrases that go forward and settle, the
    score's own ritenutos, and the middle section's rubato beat by beat.
-2. ORNAMENTS: the melody's nine trills, which the MIDI plays as plain notes.
+2. ORNAMENTS: the melody's ten trills, which the MIDI plays as plain notes.
 3. VOICES: which note is the tune, the bass, the filling in, bar by bar.
 4. DYNAMICS: the engraving's markings as a curve, the shape of every line on
    top of it, and the theme's four statements each at a level of its own.
