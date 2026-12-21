@@ -67,6 +67,8 @@ export function runY(n: number, x: number): number {
 /** The fourteen cords let down through the loft, a paddle on each in every trough and a bolt below. Four bars are sixteen beats: the ball lands on the first, and fetches up at the trough's end on the last. */
 export const CORDS = 14
 export const cordX = (i: number): number => -17.55 + i * 2.7
+/** Where its bolt hangs. The two end cords come down over the piers, and are led in to the stage over a pair of sheaves. */
+export const boltX = (i: number): number => Math.max(-15.75, Math.min(15.75, cordX(i)))
 /** The peg in the third trough that works loose, and the board it holds. */
 export const PEG = { x: 5.4, x0: 4.45, x1: 6.35 }
 /** The wind drum: slats round two hoops, under a strap of canvas. */

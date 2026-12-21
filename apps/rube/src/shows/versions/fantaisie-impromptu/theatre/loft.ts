@@ -1,5 +1,5 @@
 import type { Pt } from '../../../../parts'
-import { BR, CORDS, DRUM, GRID, HOUSE, PEG, RUN, cordX, runY } from './geo'
+import { BR, CORDS, DRUM, GRID, HOUSE, PEG, RUN, boltX, cordX, runY } from './geo'
 import { tones, type Tones } from './look'
 import { turns } from './drive'
 import { LINE, TAU, at as set, box, curve, disc, frame, glide, lerp, line, mix, pin, poly, ring, rod, seen, settle, smooth, wash, type Pen } from './pen'
@@ -9,7 +9,7 @@ import { belt } from './works'
 
 /**
  * The loft. The thunder run is a real one's: a cannonball let go down long wooden troughs over the stage. What is new
- * is what it does on the way: sixteen cords come down through the three troughs with a paddle in each, and the ball,
+ * is what it does on the way: fourteen cords come down through the three troughs with a paddle in each, and the ball,
  * going by, knocks a bolt of lightning down into the sky below it.
  */
 
@@ -54,11 +54,13 @@ export function drawLoft(b: Pen, t: number): void {
   drawPeg(b, c, t)
 }
 
-/** The sixteen cords, from their springs down through the floor. */
+/** The fourteen cords, from their springs down through the floor. */
 function drawCords(b: Pen, c: Tones, t: number): void {
+  const ink = mix(c.ink, c.room, 0.2)
   for (let i = 0; i < CORDS; i++) {
     const x = cordX(i)
-    if (!seen(b, x - 0.6, -32, x + 0.6, GRID.y0)) continue
+    const to = boltX(i)
+    if (!seen(b, Math.min(x, to) - 0.6, -32.4, Math.max(x, to) + 0.6, GRID.y1)) continue
     let pull = 0
     for (let run = 0; run < 3; run++) pull = Math.max(pull, paddle(run, i, t))
     const top = -31.35
@@ -67,10 +69,17 @@ function drawCords(b: Pen, c: Tones, t: number): void {
     const L = 0.75 + 0.32 * pull
     for (let k = 0; k <= 8; k++) pts.push([x + (k === 0 || k === 8 ? 0 : k % 2 ? 0.17 : -0.17), top + (k / 8) * L])
     curve(b, pts, c.ink, 0.05)
-    line(b, x, top + L, x, GRID.y1, mix(c.ink, c.room, 0.2), 0.045)
     line(b, x, -32.3, x, top, c.ink, 0.05)
-    // A weight on it above the floor, so that it can be seen to go.
-    box(b, x - 0.16, -21.0 + 0.4 * pull - 0.34, x + 0.16, -21.0 + 0.4 * pull, c.iron, c.ink, 0.04)
+    if (to === x) {
+      line(b, x, top + L, x, GRID.y1, ink, 0.045)
+      continue
+    }
+    // Down to a sheave on the cap of the pier, along, and down again inside the picture.
+    const s = Math.sign(to - x)
+    const y = GRID.y0 - 0.62
+    curve(b, [[x, top + L], [x, y], [x + s * 0.24, y + 0.24], [to - s * 0.24, y - 0.24], [to, y], [to, GRID.y1]], ink, 0.045)
+    pin(b, x + s * 0.24, y, 0.24, c.brass, c.ink)
+    pin(b, to - s * 0.24, y, 0.24, c.brass, c.ink)
   }
 }
 
@@ -80,8 +89,8 @@ function drawTrough(b: Pen, c: Tones, run: number, t: number): void {
   const hi = Math.max(from[0], to[0]) + (run === 2 ? 0.7 : 0.55)
   if (!seen(b, lo - 1, Math.min(from[1], to[1]) - 1.2, hi + 1, Math.max(from[1], to[1]) + 1.2)) return
   const y = (x: number) => runY(run, x) + BR
-  // The hangers.
-  for (const x of [-15.9, -7.8, 0.3, 8.4, 16.3]) rod(b, x, y(x) + 0.1, x, run === 0 ? HOUSE.eave : runY(run - 1, x) + BR + T, 0.13, c.woodDark, c.ink, LINE * 0.8)
+  // The hangers, each between two cords, and none in the way of the lift.
+  for (const x of [-16.2, -8.1, -2.75, 8.1, 16.2]) rod(b, x, y(x) + 0.1, x, run === 0 ? HOUSE.eave : runY(run - 1, x) + BR + T, 0.13, c.woodDark, c.ink, LINE * 0.8)
   // The paddles, on their pins under the floor of it: the ball lays them over the way it is going.
   for (let i = 0; i < CORDS; i++) {
     const x = cordX(i)
@@ -107,8 +116,8 @@ export function drawTroughFront(b: Pen, t: number): void {
   if (!seen(b, -23, -32, 24, GRID.y0)) return
   const c = tones(t)
   RUN.forEach(({ from, to }, run) => {
-    const lo = Math.min(from[0], to[0]) - 0.7
-    const hi = Math.max(from[0], to[0]) + 0.55
+    const lo = Math.min(from[0], to[0]) - (run === 1 ? 0.4 : 0.7)
+    const hi = Math.max(from[0], to[0]) + (run === 2 ? 0.7 : 0.4)
     const y = (x: number) => runY(run, x) + BR
     const lip = (x0: number, x1: number) => poly(b, [[x0, y(x0) - 0.2], [x1, y(x1) - 0.2], [x1, y(x1) + 0.08], [x0, y(x0) + 0.08]], mix(c.wood, c.cream, 0.22), c.ink)
     if (run === 2) {

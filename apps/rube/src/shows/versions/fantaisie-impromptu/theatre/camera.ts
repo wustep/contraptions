@@ -19,7 +19,7 @@ export function makeCamera(where: (t: number) => Pt): Camera {
     // The left hand alone: twelve teeth, one wheel. Then the right: sixteen, on the same shaft.
     { from: CUE.left, frame: move([CUE.left, -8.3, 9.0, 9.2], [CUE.right + 0.1, -8.0, 8.9, 8.6], [at(6, 1), -3.4, 3.6, 15], [at(7, 2), 0, -8.8, 19], [at(9, 2), 0, -9, 18.6], [CUE.thunder - 1.2, -5.2, -11.4, 25]), focus: 'middle' },
     // The thunder run, over the storm.
-    { from: CUE.thunder - 0.75, frame: move([CUE.thunder - 0.75, -8.6, -20.4, 27.5], [CUE.thunder + 1, -7.4, -20.2, 27.5], [at(16), 6.6, -19.8, 27.5], [at(17), 7.2, -19.6, 27.5]) },
+    { from: CUE.thunder - 0.75, frame: move([CUE.thunder - 0.75, -7.4, -18.0, 30.6], [CUE.thunder + 1, -6.2, -17.9, 30.6], [at(16), 5.2, -17.6, 30.6], [at(17), 5.8, -17.6, 30.6]) },
     // The echo: the ship under it.
     { from: struck(17, 0.25, 'R'), frame: move([at(17), -4.4, -9.2, 15.5], [at(20, 3), -5.0, -8.8, 13]), focus: 'middle' },
     // It slows, and drops into the wind: one shot.

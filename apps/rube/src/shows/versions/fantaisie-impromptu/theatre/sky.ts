@@ -1,5 +1,5 @@
 import type { Pt } from '../../../../parts'
-import { BARREL, CORDS, GRID, STAGE, cordX } from './geo'
+import { BARREL, CORDS, GRID, STAGE, boltX } from './geo'
 import { storm, turns } from './drive'
 import { DAWN, GALE, NIGHT, tones, type Tones } from './look'
 import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, settle, smooth, wash, type Pen } from './pen'
@@ -101,8 +101,8 @@ export function boltAt(i: number, t: number): number {
     if (k.i !== i) continue
     const u = t - k.t
     if (u < 0 || u > 1.6) continue
-    // A soft blow only shows its point under the clouds.
-    const far = k === STRUCK ? 1.12 : lerp(0.34, 1, smooth(k.hard, 0.45, 0.68))
+    // A soft blow only lets its point down under the clouds.
+    const far = k === STRUCK ? 1.12 : lerp(0.52, 1, smooth(k.hard, 0.45, 0.68))
     const down = clamp(u / 0.07)
     const up = glide(u, k === STRUCK ? 0.35 : 0.16, k === STRUCK ? 1.4 : 0.85)
     d = Math.max(d, far * (down * (2 - down) - 0.05 * Math.sin(clamp((u - 0.07) / 0.1) * Math.PI)) * (1 - up))
@@ -121,15 +121,17 @@ export function drawBolts(b: Pen, t: number): void {
   onStage(b, () => {
     for (let i = 0; i < CORDS; i++) {
       const d = boltAt(i, t)
-      const x = cordX(i)
+      const x = boltX(i)
       const tip = lerp(STAGE.y0 - 0.6, -7.6 + 0.5 * hash(i, 5), d)
-      if (d <= 0.02 || Math.abs(x) > 16.5) continue
-      const shape = BOLTS[i % 3]
+      if (d <= 0.02) continue
+      // The end two hang by a corner, close to the frame, and are cut to lean in from it.
+      const lean = i === 0 ? 1 : i === CORDS - 1 ? -1 : 0
+      const shape = lean ? BOLTS[0].map(([px, py]): Pt => [lean * (px + 0.6), py]) : BOLTS[i % 3]
       line(b, x, STAGE.y0 - 1, x, tip - 10, mix(c.iron, c.ink, 0.4), 0.05)
       poly(b, shape.map(([px, py]): Pt => [x + px + 0.16, tip + py - 0.1]), rgba(c.ink, 0.22))
       poly(b, shape.map(([px, py]): Pt => [x + px, tip + py]), mix(c.brass, '#FFF3CF', 0.62), c.ink, 0.055)
       // A crease down it, so it is card.
-      line(b, x + 0.1, tip - 1.6, x + 0.25, tip - 10, mix(c.brass, c.ink, 0.12), 0.035)
+      line(b, x + 0.1 + lean * 0.6, tip - 1.6, x + 0.25 + lean * 0.75, tip - 10, mix(c.brass, c.ink, 0.12), 0.035)
     }
   })
 }
