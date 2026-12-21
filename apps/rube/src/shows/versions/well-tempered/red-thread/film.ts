@@ -91,7 +91,7 @@ export interface Light {
  */
 const day = keyed([[0, 0], [P(8), 0.12], [P(20), 0.24], [P(28), 0.36], [E, 0.42], [F(1), 0.42], [F(7), 0.52], [F(14), 0.60], [F(19), 0.74], [F(24), 0.86], [LAST, 0.95], [OPEN, 1]])
 
-const WALLS: [number, Rgb][] = [[0, lin('#14181D')], [0.2, lin('#20272E')], [0.4, lin('#3A444D')], [0.6, lin('#5E6A72')], [0.8, lin('#8B9292')], [1, lin('#B5B3A8')]]
+const WALLS: [number, Rgb][] = [[0, lin('#14181D')], [0.2, lin('#20272E')], [0.4, lin('#2E3840')], [0.6, lin('#58646C')], [0.8, lin('#8B9292')], [1, lin('#B5B3A8')]]
 const ramp = (stops: [number, Rgb][], f: number): Rgb => {
   let i = 0
   while (i < stops.length - 2 && stops[i + 1][0] < f) i++

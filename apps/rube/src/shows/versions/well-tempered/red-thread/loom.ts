@@ -234,6 +234,8 @@ export class Loom {
     }
 
     // The warp: out from the apex, over the crown, and down to its weight; or to the cloth, and from under it.
+    // Seen whole, from across the room, a thread is drawn a third thicker than it is, or the warp would be mostly wall.
+    const thick = WARP_THICK * (1 + 0.35 * clamp((shot.tall - 7) / 8))
     const apex: V3 = [0, APEX, mix(0, R, open)]
     const begun = rows > 0
     const waft = stir(t)
@@ -244,8 +246,8 @@ export class Loom {
       const a = (s / THREADS) * Math.PI * 2 + yaw
       const hub: V3 = [apex[0] + Math.sin(a) * 0.085 * (1 - open), APEX, apex[2] + Math.cos(a) * 0.085 * (1 - open)]
       const half: V3 = [(hub[0] + over[0]) / 2, (hub[1] + over[1]) / 2, (hub[2] + over[2]) / 2]
-      seen(hub, half, WARP_THICK, tone)
-      seen(half, over, WARP_THICK, tone)
+      seen(hub, half, thick, tone)
+      seen(half, over, thick, tone)
       const low = weightY(i, t)
       const ring_ = ringing(i, t)
       const foot = begun ? top : low
@@ -256,13 +258,13 @@ export class Loom {
       for (let k = 1; k <= parts; k++) {
         const f = k / parts
         const next = at(s, mix(CROWN, foot, f), 0)
-        seen(last, next, WARP_THICK, tone, ring_ * Math.sin((Math.PI * (k - 1)) / parts), ring_ * Math.sin(Math.PI * f), shine, k)
+        seen(last, next, thick, tone, ring_ * Math.sin((Math.PI * (k - 1)) / parts), ring_ * Math.sin(Math.PI * f), shine, k)
         last = next
       }
       const bottom = begun ? low + top - cloth : low
       // The fringe hangs from the cloth's foot, wherever the sheet has carried it.
       const out = open > 0 ? stirred(s, cloth, waft) : 0
-      if (begun) seen(at(s, top - cloth, out), at(s, bottom, out), WARP_THICK, tone)
+      if (begun) seen(at(s, top - cloth, out), at(s, bottom, out), thick, tone)
       const hung = at(s, bottom, out)
       this.bobs.add(X, Y, Z, hung, LEAD, 0.45)
       // The peg it runs over.

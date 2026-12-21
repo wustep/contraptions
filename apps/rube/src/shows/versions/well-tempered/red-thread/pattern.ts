@@ -1,4 +1,4 @@
-import { COMPASS, ENTRIES, LINES, LOW, THREADS, VOICES } from './music'
+import { COMPASS, LINES, LOW, THREADS, VOICES } from './music'
 import { clamp } from './calc'
 
 /**
@@ -76,5 +76,3 @@ for (const pass of ['voices', 'subject'] as const) {
     })
   })
 }
-
-export const SUBJECT_ROWS = ENTRIES.map((e) => rowOf(e.beat))

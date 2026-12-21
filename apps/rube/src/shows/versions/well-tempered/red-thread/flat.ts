@@ -35,7 +35,8 @@ export function flat(ctx: CanvasRenderingContext2D, t: number, view: View): void
   // The bar and the lowest weight the cloth will have are always in the frame.
   const k = view.tall / 30
   const y = (v: number) => view.cy - (v + 7) * k
-  const x = (c: number) => view.cx + (c + 0.5 - THREADS / 2) * ARC * k
+  // Left of the middle, so the credits have the wall beside it.
+  const x = (c: number) => view.cx + ((c + 0.5 - THREADS / 2) * ARC - 5.5) * k
   ctx.strokeStyle = DYE.linen
   ctx.fillStyle = DYE.lead
   ctx.lineWidth = Math.max(0.5, 0.02 * k)
