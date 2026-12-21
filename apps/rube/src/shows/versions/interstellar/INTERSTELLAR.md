@@ -231,7 +231,20 @@ There is no title card. After p5.js's card goes (about 287.5 s), the camp holds 
 - The starlight is the canvas's: `liftoff/credits.ts`, a scenery drawn over everything in the outside universe.
 - The show's length is now `DURATION` (291 s), and the music's is `MIX_END` (262.741 s). After the recording ends, the player's clock carries on from the wall clock, as it always has for a soundtrack shorter than its show.
 
-## Polish pass 169 (latest)
+## Polish pass 170 (latest)
+
+Gargantua's shape (Dec 21 2026, Opus 5.6), from Stephen's note on pass 169: "Something about gargantua still feels off, maybe it's the shape?" Nothing on the music moved, nor his path, nor the camera.
+
+- What was wrong: the ring over the dark ran down to the disk in a long slope either side, a bell; the arch under it was fat, and cut off square where the disk crossed it; and the disk sat low across the dark and sagged.
+- The cause was one viewing height for all three pictures of the disk. Each has its own now (`INCLINE` in `space/disk.ts`), still worked out from the paths light takes past a black hole.
+- The blade is all but edge on: level, across the dark's middle, thinner, and a quarter wider (`OUTER` 18 to 23).
+- The ring is round, about half the dark's radius deep, and goes into the blade in a short curve.
+- The arch beneath is a crescent, about a fifth of the dark's radius deep at its foot and nothing at the blade.
+- The joins: the far rings lap round under the near ones, where a crease had shown, and the hair of light at the dark's edge fades in with the crescent.
+- The dark ink on what flies before the light follows the new edges (`lightBehind` in `space/gargantua.ts`).
+- Looked at: Miller's sky, both turns, his fall across the blade and the last sky, at 16:9 and on a phone. The two share cards are rendered again; the other three quarters of the Shows page's are pixel for pixel as they were.
+
+## Polish pass 169
 
 A second director's pass (Dec 21 2026, Opus 5.6), begun from Stephen's note on the first: "Gargantua looks wrong btw". The black hole first, then the whole show scrubbed again, at 16:9 and on a phone, and the weakest frames of what was left. No strike and no cut moved, nor the pillow, nor the wake.
 
@@ -1503,7 +1516,7 @@ These are visual and mechanical only. There are no stills, no text, and no audio
 - **Machines from the film.** TARS first appears at NASA's base, as in the film, and stops Cooper at the bunker's door; on Miller it cartwheels. The combine drives itself, and there is a drone chase through the corn.
 - **The space set pieces.** A ring station of twelve modules and a spinning dock. The wormhole is a sphere, with Saturn beside it.
 - **The one who waits.** Miller's tick is 1.25 s, exactly two beats at 96 bpm. She laps the ring in orbit once an eighth and fades while he spends a few ticks on the water.
-- **The black hole.** Gargantua is drawn as the film has it: a thin disk seen nearly edge on, its near side a blade across the dark, and the light of its far side bent over the top of the dark and under it, close against it all the way round (`space/disk.ts`).
+- **The black hole.** Gargantua is drawn from the way light bends round one: a thin disk seen nearly edge on, its near side a level blade across the dark, the light of its far side bent over the top in a round ring, and under it in a thin crescent (`space/disk.ts`).
 - **Cooper Station.** Murph's room turns out to be the museum replica of the farmhouse. The ball hit in the station's baseball game crosses the axis and breaks a window on the far side of the ring. There he finds her old, and she comes to him before she sends him on.
 - **The ending.**
   - The film's docking scene played backwards, the Ranger matching the station's spin and then letting it go.
