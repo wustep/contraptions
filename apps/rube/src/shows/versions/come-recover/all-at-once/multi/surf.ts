@@ -340,11 +340,14 @@ function irs(s: Scene): void {
 /** The auditor's stamp comes down twice: on the IRS's own hit (122.381), and again on 122.694, seconds into it. */
 const STAMPS = [0, 122.694 - 122.381]
 
-/** How high the stamp is over the form `x` seconds into the IRS: raised, down on each hit, up again between. */
+/**
+ * How high the stamp is over the form `x` seconds into the IRS: raised, down on each hit, up again between, but no higher
+ * than she is over the desk by then: she is seen over it, not with its handle behind her.
+ */
 function stampLift(x: number): number {
   if (x < -0.15) return 0.9
   if (x < 0) return 0.9 + 0.3 * smooth((x + 0.15) / 0.15)
-  const rise = (dx: number) => (dx < 0.05 ? 0 : 1.2 * easeOut((dx - 0.05) / 0.3))
+  const rise = (dx: number) => (dx < 0.05 ? 0 : 0.5 * easeOut((dx - 0.05) / 0.3))
   const second = STAMPS[1]
   if (x < second - 0.07) return rise(x)
   if (x < second) {

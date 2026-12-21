@@ -359,7 +359,8 @@ export function irisOn(iris: Iris, where: (t: number) => [number, number], t: nu
 
 /** A heart about (0, 0), `r` across its widest half, its middle where the ball is. */
 function heartPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-  const n = 64
+  // (Enough of them that the lobes are round with the whole frame in it.)
+  const n = 200
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * Math.PI * 2
     const hx = 16 * Math.sin(a) ** 3
