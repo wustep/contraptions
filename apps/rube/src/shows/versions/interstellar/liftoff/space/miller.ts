@@ -706,6 +706,40 @@ function drawWave(p: p5, c: Ctx, f: Frame, t: number): void {
   // The body: far off it is the blue of hills in haze; near, the dark of deep water.
   const far = mixHex(DARK.slate, HAZE, 0.42)
   const body = mixHex(far, mixHex(DARK.deep, HAZE, 0.24), near)
+  // It breaks the moment it has thrown: the lip pitches out forward and comes down in white. Drawn behind the body, so it
+  // grows out of the crest: over it, its root lay on the face like a separate piece.
+  const pitch = smooth(t, FLING - 0.05, FLING + 0.75)
+  if (s >= 1 && pitch > 0) {
+    const cy = NEAR - H
+    const L = 1.25 * pitch
+    const drop = smooth(t, FLING + 0.45, FLING + 1.3)
+    const lipPts: Pt[] = [
+      [xc + 0.9, NEAR - H * profile(0.9, 1) + 0.04],
+      [xc + 0.3, cy - 0.03 * pitch + 0.2 * drop],
+      [xc - 0.15, cy - 0.12 * pitch + 0.5 * drop],
+      [xc - 0.6 * L, cy - 0.05 * pitch + 0.9 * drop],
+      [xc - 0.95 * L, cy + 0.14 * L + 1.2 * drop],
+      [xc - 1.05 * L, cy + 0.42 * L + 1.4 * drop],
+      [xc - 0.85 * L, cy + 0.32 * L + 1.1 * drop],
+      [xc - 0.45 * L, cy + 0.26 * L + 0.7 * drop],
+      [xc + 0.1, cy + 0.5],
+    ]
+    solid(p, ink, weight * 0.8, mixHex(body, HAZE, 0.25))
+    p.beginShape()
+    p.curveVertex(X(lipPts[0][0]), X(lipPts[0][1]))
+    for (const [x, y] of lipPts) p.curveVertex(X(x), X(y))
+    p.curveVertex(X(lipPts[lipPts.length - 1][0]), X(lipPts[lipPts.length - 1][1]))
+    p.endShape(p.CLOSE)
+    // White along the top of it, running back into the crest's.
+    p.noFill()
+    p.stroke(DARK.hull)
+    p.strokeWeight(X(0.05 + 0.08 * drop))
+    p.beginShape()
+    p.curveVertex(X(lipPts[0][0]), X(lipPts[0][1] + 0.03))
+    for (const [x, y] of lipPts.slice(0, 5)) p.curveVertex(X(x), X(y + 0.03))
+    p.curveVertex(X(lipPts[5][0]), X(lipPts[5][1]))
+    p.endShape()
+  }
   ctx.fillStyle = body
   ctx.beginPath()
   ctx.moveTo(X(x0), X(base + 0.01))
@@ -773,16 +807,27 @@ function drawWave(p: p5, c: Ctx, f: Frame, t: number): void {
   for (const [x, y] of pts) if (y < base - 0.002) p.vertex(X(x), X(y))
   p.endShape()
   // Snow on the peaks far off; whitewater along the crest near, heavier as it breaks.
-  ctx.lineCap = 'round'
-  for (let i = 1; i < pts.length; i++) {
-    const hi = smooth(Math.min(fr[i], fr[i - 1]), 0.55 + 0.33 * near, 0.9 + 0.08 * near)
-    if (hi <= 0) continue
-    ctx.strokeStyle = rgba(DARK.hull, 0.92 * hi)
-    ctx.lineWidth = X((0.03 + 0.06 * near + 0.2 * broke) * (0.75 + 0.5 * hash(i, 17)))
-    ctx.beginPath()
-    ctx.moveTo(X(pts[i - 1][0]), X(pts[i - 1][1] + 0.012 + 0.08 * broke))
-    ctx.lineTo(X(pts[i][0]), X(pts[i][1] + 0.012 + 0.08 * broke))
-    ctx.stroke()
+  // One shape a crest, hung from its line: thickest at the top, running down to nothing at both ends, its foot torn into
+  // long uneven runs down the water. (Stroked a piece at a time with round ends, it was a string of discs.)
+  const foam = (): void => {
+    const deep = (i: number): number => {
+      const hi = smooth(fr[i], 0.55 + 0.33 * near, 0.9 + 0.08 * near)
+      if (hi <= 0) return 0
+      const u = pts[i][0] - xc
+      const run = 0.62 + 0.22 * Math.sin(u * 5.3 + 0.8) + 0.2 * Math.sin(u * 2.1 + 2.4) + 0.12 * Math.sin(u * 11.7)
+      return hi * (0.03 + 0.07 * near + 0.26 * broke) * Math.max(0.25, run)
+    }
+    ctx.fillStyle = rgba(DARK.hull, 0.94)
+    for (let i = 0; i < pts.length; i++) {
+      if (deep(i) <= 0) continue
+      const from = i
+      while (i + 1 < pts.length && deep(i + 1) > 0) i++
+      ctx.beginPath()
+      for (let j = from; j <= i; j++) ctx.lineTo(X(pts[j][0]), X(pts[j][1]))
+      for (let j = i; j >= from; j--) ctx.lineTo(X(pts[j][0]), X(pts[j][1] + deep(j)))
+      ctx.closePath()
+      ctx.fill()
+    }
   }
   if (near > 0.5) {
     // Spray, always coming off the top and blown back the way it came from.
@@ -797,38 +842,10 @@ function drawWave(p: p5, c: Ctx, f: Frame, t: number): void {
       const x = depthX(peak + d0, s) + age * (0.5 + 0.4 * hash(i, 34))
       const y = y0 - age * (0.35 + 0.35 * hash(i, 35)) + 0.3 * age * age
       p.fill(alpha(p, DARK.hull, 0.6 * (1 - age) * smooth(F, 0.6, 0.9) * smooth(near, 0.5, 1)))
-      p.circle(X(x), X(y), X(0.035 + 0.045 * hash(i, 36)))
+      p.circle(X(x), X(y), X(0.022 + 0.026 * hash(i, 36)))
     }
   }
-  // It breaks the moment it has thrown: the lip pitches out forward and comes down in white.
-  const pitch = smooth(t, FLING - 0.05, FLING + 0.75)
-  if (s >= 1 && pitch > 0) {
-    const cy = NEAR - H
-    const L = 1.25 * pitch
-    const drop = smooth(t, FLING + 0.45, FLING + 1.3)
-    const lipPts: Pt[] = [
-      [xc + 0.35, cy + 0.06],
-      [xc - 0.05, cy - 0.2 * pitch + 0.5 * drop],
-      [xc - 0.55 * L, cy - 0.12 * pitch + 0.9 * drop],
-      [xc - 0.95 * L, cy + 0.12 * L + 1.2 * drop],
-      [xc - 1.05 * L, cy + 0.42 * L + 1.4 * drop],
-      [xc - 0.85 * L, cy + 0.34 * L + 1.1 * drop],
-      [xc - 0.55 * L, cy + 0.2 * L + 0.7 * drop],
-      [xc - 0.35, cy + 0.3],
-    ]
-    solid(p, ink, weight * 0.8, mixHex(body, HAZE, 0.25))
-    p.beginShape()
-    p.curveVertex(X(lipPts[0][0]), X(lipPts[0][1]))
-    for (const [x, y] of lipPts) p.curveVertex(X(x), X(y))
-    p.curveVertex(X(lipPts[lipPts.length - 1][0]), X(lipPts[lipPts.length - 1][1]))
-    p.endShape(p.CLOSE)
-    ctx.strokeStyle = rgba(DARK.hull, 0.9)
-    ctx.lineWidth = X(0.07 + 0.08 * drop)
-    ctx.beginPath()
-    ctx.moveTo(X(lipPts[1][0]), X(lipPts[1][1] + 0.02))
-    ctx.quadraticCurveTo(X(lipPts[2][0]), X(lipPts[2][1] + 0.02), X(lipPts[3][0]), X(lipPts[3][1] + 0.03))
-    ctx.stroke()
-  }
+  foam()
   // Where it meets the sea, a line of white.
   if (s > 0.2) {
     ctx.strokeStyle = rgba(DARK.hull, 0.35 * near)
@@ -1389,19 +1406,19 @@ function drawSpray(p: p5, c: Ctx, f: Frame, t: number): void {
   // The crest feathers: spray off the whole lip, blown back.
   if (t > FEATHER && waveS(t) >= 1) {
     const age = t - FEATHER
-    if (age < 1.6) {
+    if (age < 1.1) {
       p.noStroke()
       const xc = waveX(FEATHER)
-      for (let i = 0; i < 40; i++) {
-        const x = f.x0 + ((f.x1 - f.x0) * (i + hash(i, 71))) / 40
+      for (let i = 0; i < 26; i++) {
+        const x = f.x0 + ((f.x1 - f.x0) * (i + hash(i, 71))) / 26
         const F = profile(x - xc, 1)
         if (F < 0.6) continue
         const y0 = NEAR - waveH(FEATHER) * F
         const v = 0.7 + 0.8 * hash(i, 72)
         const dx = x + 0.35 * age + 0.1 * hash(i, 73)
         const dy = y0 - v * age + 0.5 * G_LOW * 0.4 * age * age
-        p.fill(alpha(p, DARK.hull, 0.7 * (1 - age / 1.6) * smooth(F, 0.6, 0.9)))
-        p.circle(dx * k, dy * k, (0.04 + 0.04 * hash(i, 74)) * k)
+        p.fill(alpha(p, DARK.hull, 0.7 * (1 - age / 1.1) * smooth(F, 0.6, 0.9)))
+        p.circle(dx * k, dy * k, (0.022 + 0.026 * hash(i, 74)) * k)
       }
     }
   }
@@ -1413,18 +1430,20 @@ function drawSpray(p: p5, c: Ctx, f: Frame, t: number): void {
   if (t > FOOT) {
     const ctx = p.drawingContext as CanvasRenderingContext2D
     const t1 = Math.min(t, FLING)
-    ctx.lineCap = 'round'
-    const fade = 1 - smooth(t, FLING, FLING + 0.8)
-    for (let u = FOOT; u < t1; u += 0.03) {
-      const a = rideAt(u)
-      const b = rideAt(Math.min(t1, u + 0.03))
-      const age = t1 - u
-      ctx.strokeStyle = rgba(DARK.hull, 0.55 * fade * (1 - Math.min(1, age / 1.3)))
-      ctx.lineWidth = k * 0.05
+    // One tapered stroke, widest under him and closing behind; gone as he leaves the water, before the wave drops from
+    // under it. (In short strokes it was dotted, and it hung in the air over the crest once he had been thrown.)
+    const fade = 1 - smooth(t, FLING - 0.02, FLING + 0.16)
+    const t0 = Math.max(FOOT, t1 - 1.2)
+    if (fade > 0 && t1 - t0 > 0.03) {
+      const N = 28
+      const at = (i: number): Pt => rideAt(t0 + ((t1 - t0) * i) / N)
+      const half = (i: number): number => 0.028 * (i / N) ** 0.8
+      ctx.fillStyle = rgba(DARK.hull, 0.5 * fade)
       ctx.beginPath()
-      ctx.moveTo(a[0] * k, (a[1] + R * 0.8) * k)
-      ctx.lineTo(b[0] * k, (b[1] + R * 0.8) * k)
-      ctx.stroke()
+      for (let i = 0; i <= N; i++) ctx.lineTo((at(i)[0] - half(i)) * k, (at(i)[1] + R * 0.8) * k)
+      for (let i = N; i >= 0; i--) ctx.lineTo((at(i)[0] + half(i)) * k, (at(i)[1] + R * 0.8) * k)
+      ctx.closePath()
+      ctx.fill()
     }
   }
 }
