@@ -43,7 +43,7 @@ export const LAST_GONE = (() => {
 export const DURATION = Math.ceil(Math.max(RECORDING, LAST_GONE) + 0.8)
 
 /** The bare paper to the left of the house, above the street. */
-const AT: [number, number] = [0.115, 0.3]
+const AT: [number, number] = [0.172, 0.27]
 
 export function creditsAt(t: number): TitleCard[] {
   if (t < CREDITS_AT) return []
@@ -52,7 +52,7 @@ export function creditsAt(t: number): TitleCard[] {
     const up = smooth(t, card.at, card.at + UP)
     const light = up * (1 - clamp(smooth(t, card.at + UP + card.hold, card.at + UP + card.hold + GO)))
     if (light <= 0) return
-    out.push({ key: `fantaisie-${i}`, role: card.role, names: card.names, notes: card.notes, light, rise: (1 - up) * 0.7, at: AT, dark: true, scale: 0.72 })
+    out.push({ key: `fantaisie-${i}`, role: card.role, names: card.names, notes: card.notes, light, rise: (1 - up) * 0.7, at: AT, dark: true, scale: 0.86, least: 4, lift: 0.62 })
   })
   return out
 }

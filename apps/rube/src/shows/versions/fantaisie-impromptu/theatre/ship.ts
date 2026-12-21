@@ -1,11 +1,10 @@
 import type { Pt } from '../../../../parts'
-import { HORIZON } from './geo'
 import { storm, turns } from './drive'
 import { tones } from './look'
-import { TAU, at as set, clamp, curve, disc, glide, lerp, line, mix, poly, rgba, rod, ring, seen, settle, smooth, wash, type Pen } from './pen'
+import { TAU, at as set, clamp, curve, glide, lerp, line, mix, poly, ring, rod, seen, settle, wash, type Pen } from './pen'
 import { CUE, at } from './music'
-import { DECK, deckY, shipAt } from './voyage'
-import { KNOCKS, PEG_OUT } from './route'
+import { deckY, shipAt } from './voyage'
+import { KNOCKS } from './route'
 
 /** The bolt that brings the topmast down: the loudest of the second storm, straight over the ship. */
 export const STRUCK = KNOCKS.filter((k) => k.t > CUE.thunder2 - 0.1 && k.run === 1).reduce((a, k) => (k.hard > a.hard ? k : a))
@@ -15,8 +14,6 @@ const set1 = (t: number): number => {
   const morning = glide(t, at(130), at(134))
   return clamp(0.42 + 0.58 * Math.max(calm, morning))
 }
-
-const HULL: Pt[] = [[-3.75, -2.75], [-3.55, -1.5], [-3.3, -0.2], [-2.5, 0.75], [-1, 1.15], [1.4, 1.15], [2.7, 0.6], [3.45, -0.5], [4.05, -2.05], [2.95, -2.2], [2.75, -1.55]]
 
 /** Everything of the ship behind the ball: the spars and sails, and the far side of the deck. */
 export function drawShip(b: Pen, t: number): void {
@@ -59,6 +56,21 @@ export function drawShip(b: Pen, t: number): void {
   })
 }
 
+/** The hull's near side: a sheer to it, and the low place amidships that you see the ball through. */
+function hullPath(g: CanvasRenderingContext2D): void {
+  g.beginPath()
+  g.moveTo(-3.95, -3.05)
+  g.lineTo(-2.75, -2.95)
+  g.lineTo(-2.7, deckY(-2.7) - 0.02)
+  g.quadraticCurveTo(0, deckY(0) + 0.2, 2.72, deckY(2.7) - 0.02)
+  g.lineTo(2.78, -2.5)
+  g.lineTo(4.35, -2.75)
+  g.bezierCurveTo(3.95, -0.9, 3.4, 1.0, 1.6, 1.2)
+  g.lineTo(-1.6, 1.2)
+  g.bezierCurveTo(-3.1, 1.1, -3.6, -0.6, -3.95, -3.05)
+  g.closePath()
+}
+
 /** What comes in front of the ball: the near bulwark and the hull. */
 export function drawShipFront(b: Pen, t: number): void {
   const s = shipAt(t)
@@ -67,37 +79,31 @@ export function drawShipFront(b: Pen, t: number): void {
   const { g } = b
   set(b, s.x, s.y, s.a, () => {
     const hull = c.woodDark
-    // The hull, with a sheer to it, and the low place in the side that you see the ball through.
-    g.beginPath()
-    g.moveTo(-3.95, -3.05)
-    g.lineTo(-2.75, -2.95)
-    g.lineTo(-2.7, deckY(-2.7) - 0.02)
-    g.quadraticCurveTo(0, deckY(0) + 0.2, 2.72, deckY(2.7) - 0.02)
-    g.lineTo(2.78, -2.5)
-    g.lineTo(4.35, -2.75)
-    g.bezierCurveTo(3.95, -0.9, 3.4, 1.0, 1.6, 1.2)
-    g.lineTo(-1.6, 1.2)
-    g.bezierCurveTo(-3.1, 1.1, -3.6, -0.6, -3.95, -3.05)
-    g.closePath()
+    hullPath(g)
     wash(b, hull, c.ink, 0.06)
     // Two wales, planks, and the castles' windows.
+    g.save()
+    hullPath(g)
+    g.clip()
     const run = (y0: number, y1: number, w: number, ink: string) => {
       g.beginPath()
-      g.moveTo(-3.72 + y0 * 0.0, y0 - 0.12)
-      g.quadraticCurveTo(0, y1, 3.75 - (y0 + 1.2) * 0.35, y0 - 0.2)
+      g.moveTo(-4.4, y0 - 0.2)
+      g.quadraticCurveTo(0, y1 + 0.1, 4.6, y0 - 0.34)
       wash(b, null, ink, w)
     }
     run(-1.0, -0.42, 0.16, c.ink)
     run(-1.0, -0.42, 0.09, c.brass)
     run(-0.35, 0.18, 0.035, mix(hull, c.ink, 0.55))
     run(0.2, 0.66, 0.035, mix(hull, c.ink, 0.55))
+    g.restore()
+    hullPath(g)
+    wash(b, null, c.ink, 0.06)
     for (const x of [-3.5, -3.05]) poly(b, [[x, -2.6], [x + 0.28, -2.58], [x + 0.28, -2.12], [x, -2.12]], mix(c.brass, c.cream, 0.35), c.ink, 0.04)
     for (const x of [-1.7, -0.6, 0.5, 1.6]) poly(b, [[x - 0.17, -0.12], [x + 0.17, -0.12], [x + 0.17, 0.18], [x - 0.17, 0.18]], mix(hull, c.ink, 0.6), c.ink, 0.035)
     // Rails on the castles.
     curve(b, [[-3.95, -3.05], [-2.75, -2.95]], c.brass, 0.1)
     curve(b, [[2.78, -2.5], [4.35, -2.75]], c.brass, 0.1)
   })
-  void [HULL, DECK, HORIZON, PEG_OUT, disc, rgba]
 }
 
 function yard(b: Pen, x: number, y: number, half: number, fill: string, ink: string): void {
@@ -143,11 +149,9 @@ function topmast(b: Pen, t: number, fn: () => void): void {
   })
 }
 function pennant(b: Pen, t: number, fill: string, ink: string): void {
-  const w = Math.sin(turns(t) * TAU * 2)
   const L = 1.7
   const pts: Pt[] = []
   for (let i = 0; i <= 8; i++) pts.push([(i / 8) * L, -2.72 + Math.sin(i * 0.9 - turns(t) * TAU * 2) * 0.13 * (i / 8) - 0.14 * (1 - i / 8)])
   for (let i = 8; i >= 0; i--) pts.push([(i / 8) * L, -2.72 + Math.sin(i * 0.9 - turns(t) * TAU * 2) * 0.13 * (i / 8) + 0.14 * (1 - i / 8)])
   poly(b, pts, fill, ink, 0.035)
-  void [w, smooth]
 }

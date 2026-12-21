@@ -189,7 +189,7 @@ const inDish = (o: readonly number[]) => (t: number): Pt => {
 export const SUNK = at(124)
 /** The cradle's height: up with the song to be the moon, over the top of the stage at the last of it, down out of sight in the storm, and up again to be the sun. */
 export const heavenY = track([
-  [CUE.song + 1.3, HEAVEN.foot], [at(44, 1), 9.8], [at(45, 2), 1.5], [at(47, 1), -7.0], [at(49), -10.4], [CUE.stars, -12.1], [CUE.turn, -12.6], [CUE.last, -12.8], [at(79), -14.2], [at(81), -16.2],
+  [CUE.song + 1.3, HEAVEN.foot], [at(44), 10.6], [at(45), 3.6], [at(46), -4.4], [at(47), -7.4], [at(49), -10.6], [CUE.stars, -12.1], [CUE.turn, -12.6], [CUE.last, -12.8], [at(79), -14.2], [at(81), -16.2],
   [at(82), -18.6], [at(82, 2.6), HEAVEN.top], [at(84), HEAVEN.top], [at(98), HEAVEN.foot],
   [SUNK + 1.0, HEAVEN.foot], [CUE.sun - 0.15, -5.6], [at(130), -7.0], [at(131), -8.4], [at(132), -9.9], [at(133), -10.7], [at(135), -11.6], [CUE.chords, -12.0],
 ])

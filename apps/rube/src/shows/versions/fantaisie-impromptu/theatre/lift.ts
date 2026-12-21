@@ -1,7 +1,7 @@
 import type { Pt } from '../../../../parts'
-import { CRADLE, GUTTER, HEAVEN, STAGE } from './geo'
+import { BR, CRADLE, HEAVEN } from './geo'
 import { tones } from './look'
-import { TAU, at as set, box, clamp, glide, line, mix, pin, poly, rgba, rod, rope, seen, wash, type Pen } from './pen'
+import { at as set, box, disc, glide, line, mix, pin, poly, rgba, rod, seen, wash, type Pen } from './pen'
 import { CUE, notes } from './music'
 import { cradleTip, heavenY } from './route'
 import { onStage } from './sky'
@@ -31,16 +31,20 @@ export function drawRays(b: Pen, t: number): void {
     const s = spread(t)
     const pitch = (Math.PI * 0.56) / BLADES
     const L = 30
-    set(b, HEAVEN.x, y + 0.3, 0, () => {
+    set(b, HEAVEN.x, y + CRADLE.in - CRADLE.up - BR, 0, () => {
       // The outermost first: each lies on the one outside it.
       for (let i = BLADES; i >= 0; i--) for (const side of i ? [-1, 1] : [1]) {
         const a = side * Math.min(i, s) * pitch
         const w = pitch * 0.5
-        const r0 = 1.6
+        const r0 = 0.9
         const far = i % 2 ? L : L * 0.92
         const pts: Pt[] = [[-Math.sin(w * 0.5) * r0, -r0], [-Math.sin(w * 0.98) * far, -far], [Math.sin(w * 0.98) * far, -far], [Math.sin(w * 0.5) * r0, -r0]]
         set(b, 0, 0, a, () => poly(b, pts, i % 2 ? mix(c.cream, '#F2CE8E', 0.55) : mix(c.brass, '#F6DCA0', 0.5), rgba(mix(c.woodDark, c.ink, 0.2), 0.55), 0.035))
       }
+      // The boss they turn on: the sun's own disc, with the ball for its heart.
+      const rim = rgba(mix(c.woodDark, c.ink, 0.2), 0.7)
+      disc(b, 0, 0, 1.62, mix(c.cream, '#F6D793', 0.5), rim, 0.045)
+      disc(b, 0, 0, 1.38, null, rim, 0.025)
     })
   })
 }
@@ -48,22 +52,21 @@ export function drawRays(b: Pen, t: number): void {
 /** The two wires, the carriage, and the crescent. */
 export function drawLift(b: Pen, t: number): void {
   const c = tones(t)
-  const { x, foot, gauge } = HEAVEN
+  const { x, gauge } = HEAVEN
   const y = heavenY(t)
   if (!seen(b, x - 3, -34, x + 3, 15)) return
   const wire = mix(c.iron, c.sky[2], 0.35)
-  for (const s of [-1, 1]) line(b, x + s * gauge, -31.6, x + s * gauge, 15, wire, 0.045)
-  // What hauls it: a cord to a sheave under the tie-beam.
-  rope(b, [[x, -31.9], [x, y + 1.6]], mix(c.rope, c.sky[1], 0.3), rgba(c.ink, 0.7), 0.05)
-  if (seen(b, x - 2, -34, x + 2, -30)) {
-    pin(b, x, -31.9, 0.5, c.brass, c.ink)
-    rod(b, x, -31.9, x, -33.4, 0.24, c.woodDark, c.ink)
+  // Two cords, each over a sheave under the tie-beam: they guide it and haul it both.
+  for (const s of [-1, 1]) {
+    line(b, x + s * gauge, -31.9, x + s * gauge, 15, wire, 0.05)
+    if (!seen(b, x + s * gauge - 1, -34, x + s * gauge + 1, -30)) continue
+    rod(b, x + s * (gauge + 0.36), -31.9, x + s * (gauge + 0.36), -33.4, 0.2, c.woodDark, c.ink)
+    pin(b, x + s * (gauge + 0.36), -31.9, 0.36, c.brass, c.ink)
   }
   // The carriage: a cross-bar with a shoe on either wire.
   rod(b, x - gauge, y + 1.72, x + gauge, y + 1.72, 0.16, c.wood, c.ink)
   for (const s of [-1, 1]) box(b, x + s * gauge - 0.16, y + 1.36, x + s * gauge + 0.16, y + 2.08, c.brass, c.ink, 0.04)
   crescent(b, t, x, y)
-  void [foot, STAGE, GUTTER, clamp, TAU]
 }
 function crescent(b: Pen, t: number, x: number, y: number): void {
   const c = tones(t)

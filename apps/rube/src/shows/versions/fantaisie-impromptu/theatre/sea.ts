@@ -4,7 +4,7 @@ import { tones } from './look'
 import { box, clamp, frame, hash, lerp, mix, rgba, smooth, wash, type Pen } from './pen'
 import { rowAt } from './voyage'
 import { CUE } from './music'
-import { heavenY } from './route'
+import { TOSSES, heavenY } from './route'
 
 /**
  * The sea: five boards of cut paper, one behind the other, each a run of scrolls. The boards never change their shape;
@@ -85,6 +85,28 @@ export function drawRow(b: Pen, t: number, row: number): void {
   wash(b, null, mix(c.sea[row], c.foam, 0.42), 0.045)
   drawGlade(b, t, row, ox, oy)
   g.restore()
+}
+
+/** Spray: where the ball strikes the water, four leaves of paper spring up out of the board, curling over, and drop back. */
+export function drawSpray(b: Pen, t: number): void {
+  const c = tones(t)
+  for (const { t: t0, p } of TOSSES) {
+    const u = t - t0
+    if (u < 0 || u > 0.62) continue
+    const up = u < 0.1 ? Math.sin((u / 0.1) * (Math.PI / 2)) : 1 - smooth(u, 0.16, 0.62)
+    for (const [side, far, high] of [[-1, 1.15, 0.95], [1, 1.3, 1.05], [-1, 0.5, 1.45], [1, 0.42, 1.6]] as const) {
+      const x = p[0] + side * 0.12
+      const y = p[1] + 1.05
+      const w = side * far
+      const h = (high + 0.5) * up
+      b.g.beginPath()
+      b.g.moveTo(x - side * 0.16, y)
+      b.g.bezierCurveTo(x + w * 0.1, y - h * 0.7, x + w * 0.35, y - h * 1.12, x + w, y - h * 0.82)
+      b.g.bezierCurveTo(x + w * 0.62, y - h * 0.86, x + w * 0.42, y - h * 0.5, x + side * 0.2, y)
+      b.g.closePath()
+      wash(b, mix(c.foam, c.sea[1], 0.22), mix(c.sea[2], c.ink, 0.5), 0.04)
+    }
+  }
 }
 
 /** The moon's road on the water: pale slats let into each board under it, open as far as the light is up. */

@@ -1,5 +1,5 @@
 import type { Pt } from '../../../../parts'
-import { BR, BRAKE, CRANK, CUPS, FLOOR, GREAT, HOUSE, PERCH, SECOND, SHAFT, SHEAVE, TREADLE, WEIGHT, crankX, rowY } from './geo'
+import { BR, BRAKE, CRANK, CUPS, FLOOR, GREAT, HOUSE, PERCH, SECOND, SHAFT, SHEAVE, TREADLE, WEIGHT, crankX } from './geo'
 import { CLICKS12, CLICKS16, pawl12, pawl16, since, spent, surge, turns, weightY } from './drive'
 import { tones, type Tones } from './look'
 import { LINE, TAU, at as set, box, clamp, curve, disc, frame, gear, hash, hatch, lerp, line, mix, pin, poly, ring, rod, rope, seen, shade, smooth, wash, type Pen } from './pen'
@@ -51,6 +51,11 @@ export function cog(b: Pen, x: number, y: number, r: number, n: number, a: numbe
 }
 /** A belt round two pulleys, crossed or not, with its stitches going by (`run`, units along it). */
 export function belt(b: Pen, x0: number, y0: number, r0: number, x1: number, y1: number, r1: number, run: number, color: string, ink: string, crossed = false, slack = 0): void {
+  // Where it lies on the pulleys.
+  for (const [x, y, r] of [[x0, y0, r0], [x1, y1, r1]] as const) {
+    disc(b, x, y, r, null, ink, 0.17)
+    disc(b, x, y, r, null, color, 0.09)
+  }
   const d = Math.hypot(x1 - x0, y1 - y0)
   const a = Math.atan2(y1 - y0, x1 - x0)
   const g = Math.acos(clamp((r0 + (crossed ? r1 : -r1)) / d, -1, 1))
@@ -110,7 +115,8 @@ export function drawGreat(b: Pen, t: number): void {
   const sa = secondA(t)
   rod(b, GREAT.x, GREAT.y, GREAT.x - 0.9, 15, 0.42, c.woodDark, c.ink)
   rod(b, GREAT.x, GREAT.y, GREAT.x + 0.9, 15, 0.42, c.woodDark, c.ink)
-  wheel(b, SECOND.x, SECOND.y, SECOND.r, sa, 6, c.iron, c.ink, 0.3, 0.3)
+  wheel(b, SECOND.x, SECOND.y, SECOND.r, sa, 6, c.iron, c.ink, 0.36, 0.3)
+  disc(b, SECOND.x, SECOND.y, 0.7, c.wood, c.ink)
   cog(b, GREAT.x, GREAT.y, GREAT.r, 40, ga, 6, c.brass, c.ink, 0.42, 0.3)
   disc(b, GREAT.x, GREAT.y, GREAT.drum, c.wood, c.ink)
   if (b.k > 12) for (let i = 1; i < 4; i++) disc(b, GREAT.x, GREAT.y, GREAT.drum - i * 0.17, null, mix(c.wood, c.ink, 0.5), 0.03)
@@ -214,12 +220,12 @@ export function drawCupsFront(b: Pen, t: number): void {
 
 /* ------------------------------------------------------------------ the two wheels */
 
-/** A ratchet's outline: `n` teeth, each climbing to its step the way the wheel comes. */
+/** A ratchet's outline: `n` teeth. The wheel goes round to the left, so a tooth climbs to its step from the left: a pawl lying on it is lifted, and dropped. */
 function ratchet(x: number, y: number, r: number, n: number, d: number, a: number): Pt[] {
   const out: Pt[] = []
   const s = TAU / n
-  for (let i = 0; i < n; i++) {
-    for (const [f, rr] of [[0, r], [0, r + d], [0.34, r + d * 0.66], [0.67, r + d * 0.33]] as const) {
+  for (let i = n; i > 0; i--) {
+    for (const [f, rr] of [[0, r], [0, r + d], [-0.34, r + d * 0.66], [-0.67, r + d * 0.33]] as const) {
       const q = a + (i + f) * s
       out.push([x + Math.cos(q) * rr, y + Math.sin(q) * rr])
     }
@@ -255,7 +261,7 @@ export function drawWheels(b: Pen, t: number): void {
     disc(b, x + Math.cos(q) * 2.12, y + Math.sin(q) * 2.12, 0.2, c.room, c.ink, 0.04)
   }
   // One tooth is marked: where the bar begins.
-  disc(b, x + Math.cos(a - Math.PI / 2 - 0.16) * (r12 - 0.6), y + Math.sin(a - Math.PI / 2 - 0.16) * (r12 - 0.6), 0.13, c.ink)
+  disc(b, x + Math.cos(a - Math.PI / 2 - 0.1) * (r12 - 0.55), y + Math.sin(a - Math.PI / 2 - 0.1) * (r12 - 0.55), 0.13, c.ink)
   shade(b, x, y, r12 - d12, mix(c.brass, c.ink, 0.6), 2, 0.14, 0.03)
 
   // The sixteen, in front of it.
@@ -335,7 +341,7 @@ export function drawCranks(b: Pen, t: number): void {
     const x = crankX(row, side)
     if (!seen(b, x - 2.7, FLOOR.y0, x + 2.7, CRANK.y + 2)) continue
     const [dx, dy] = rowAt(row, t)
-    rod(b, x + dx, CRANK.y + dy, x + dx, Math.max(rowY(row) + dy, -0.2), 0.26, c.wood, c.ink)
+    rod(b, x + dx, CRANK.y + dy, x + dx, FLOOR.y0 + 0.04, 0.26, c.wood, c.ink)
     pin(b, x + dx, CRANK.y + dy, 0.24, c.brass, c.ink)
   }
 }

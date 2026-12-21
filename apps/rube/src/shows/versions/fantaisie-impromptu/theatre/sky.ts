@@ -3,7 +3,7 @@ import { BARREL, CORDS, GRID, STAGE, cordX } from './geo'
 import { storm, turns } from './drive'
 import { DAWN, GALE, NIGHT, tones, type Tones } from './look'
 import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, smooth, track, wash, type Pen } from './pen'
-import { CUE, at, tune } from './music'
+import { CUE, at, struck, tune } from './music'
 import { KNOCKS } from './route'
 import { STRUCK } from './ship'
 
@@ -12,8 +12,10 @@ import { STRUCK } from './ship'
 const TOP = STAGE.y0 - 0.3
 const FOOT = -4.6
 /** How far down each cloth is, 1 all the way: the storm's, struck at the Largo and let fall at the Presto; the night's behind it. */
-export const stormCloth = (t: number): number => 1 - glide(t, CUE.largo + 0.15, CUE.song + 2.4) + (t > CUE.presto - 2 ? drop(t, CUE.presto + 0.05, 1.15) : 0) - (t > CUE.coda ? glide(t, at(124), at(130)) : 0)
+export const stormCloth = (t: number): number => 1 - glide(t, CUE.largo + 0.15, CUE.song + 2.4) + (t > CUE.presto - 2 ? drop(t, STORM_AGAIN, 0.95) : 0) - (t > CUE.coda ? glide(t, at(124), at(130)) : 0)
 const nightCloth = (t: number): number => 1 - glide(t, at(88), at(92))
+/** The storm comes back on the second note of the Presto: the cloth is let go. */
+export const STORM_AGAIN = struck(83, 0.25, 'R')
 /** Let go at `t0`: it falls, and fetches up with a bounce. */
 function drop(t: number, t0: number, T: number): number {
   const u = (t - t0) / T
@@ -156,35 +158,50 @@ const FLATS: Flat[] = [
   { x: 8.2, y: -16.2, s: 1.45, back: false, seed: 5, late: 2 },
   { x: -15.2, y: -16.0, s: 1.2, back: false, seed: 9, late: 2.5 },
 ]
-/** A cloud's outline: lobes along the top and a longer, flatter foot. */
-function cloudPath(b: Pen, seed: number, s: number): void {
-  const { g } = b
-  const n = 6
-  const w = 4.6 * s
-  g.beginPath()
-  g.moveTo(-w, 0)
-  let px = -w
+/** A cloud's lobes: a row of discs, biggest in the middle, on a long rounded foot. */
+function lobes(seed: number, s: number): [number, number, number][] {
+  const n = 7
+  const out: [number, number, number][] = []
   for (let i = 0; i < n; i++) {
-    const f1 = (i + 1) / n
-    const x1 = -w + 2 * w * f1
-    const mid = 1 - Math.abs((i + 0.5) / n - 0.5) * 1.5
-    const h = s * (0.8 + 1.7 * mid) * (0.8 + 0.4 * hash(seed, i))
-    const y1 = i === n - 1 ? 0 : -s * (0.35 + 1.1 * (1 - Math.abs(f1 - 0.5) * 1.9)) * (0.7 + 0.5 * hash(seed, i, 9))
-    g.bezierCurveTo(px - 0.35 * s, -h, x1 + 0.35 * s, -h - 0.3 * s, x1, y1)
-    px = x1
+    const f = (i / (n - 1)) * 2 - 1
+    const r = s * (0.72 + 0.82 * (1 - f * f) + 0.34 * (hash(seed, i) - 0.5))
+    out.push([f * 3.75 * s, -r * 0.42 - s * 0.72 * (1 - f * f) * (0.7 + 0.6 * hash(seed, i, 9)), r])
   }
-  for (let i = 0; i < 4; i++) {
-    const x1 = w - (2 * w * (i + 1)) / 4
-    g.quadraticCurveTo((px + x1) / 2, s * (0.55 + 0.35 * hash(seed, i, 4)), x1, i === 3 ? 0 : 0.08 * s)
-    px = x1
+  return out
+}
+/** All of a cloud's shape as one path, `grow` larger all round. */
+function cloudPath(b: Pen, seed: number, s: number, grow = 0): void {
+  const { g } = b
+  g.beginPath()
+  for (const [x, y, r] of lobes(seed, s)) {
+    g.moveTo(x + r + grow, y)
+    g.arc(x, y, r + grow, 0, TAU)
   }
+  const w = 4.35 * s
+  const h = 0.46 * s
+  g.moveTo(-w + h, h + grow)
+  g.arc(-w + h, 0, h + grow, Math.PI / 2, -Math.PI / 2)
+  g.lineTo(w - h, -h - grow)
+  g.arc(w - h, 0, h + grow, -Math.PI / 2, Math.PI / 2)
   g.closePath()
+}
+/** A scroll: a line wound in on itself, as a cutter turns a corner of cloud. */
+function whorl(g: CanvasRenderingContext2D, x: number, y: number, r: number, flip: boolean): void {
+  for (let i = 0; i <= 26; i++) {
+    const f = i / 26
+    const q = (flip ? -1 : 1) * (-0.35 + f * 7.4) + (flip ? 0 : Math.PI)
+    const rr = r * (1 - 0.86 * f)
+    const px = x + Math.cos(q) * rr
+    const py = y + Math.sin(q) * rr
+    if (i) g.lineTo(px, py)
+    else g.moveTo(px, py)
+  }
 }
 function drawFlats(b: Pen, t: number, back: boolean): void {
   const c = tones(t)
   const inStorm = (late: number) => {
-    const first = glide(t, at(6) + late * 0.7, at(9) + late * 0.9) * (1 - glide(t, CUE.largo + late * 0.35, CUE.largo + 5 + late * 0.4))
-    const again = glide(t, CUE.presto + 0.6 + late * 0.2, at(85) + late * 0.3) * (1 - glide(t, at(125) + late * 0.35, at(129) + late * 0.5))
+    const first = 1 * (1 - glide(t, CUE.largo + late * 0.35, CUE.largo + 5 + late * 0.4))
+    const again = glide(t, STORM_AGAIN + 0.1 + late * 0.22, STORM_AGAIN + 1.3 + late * 0.3) * (1 - glide(t, at(125) + late * 0.35, at(129) + late * 0.5))
     return first + again
   }
   onStage(b, () => {
@@ -203,18 +220,15 @@ function drawFlats(b: Pen, t: number, back: boolean): void {
         wash(b, rgba(c.ink, 0.17), null)
       })
       set(b, x, y, 0, () => {
+        // Ink, and the paper on it: the lobes are one sheet.
+        cloudPath(b, f.seed, f.s, 0.045)
+        wash(b, mix(paper, c.ink, 0.6), null)
         cloudPath(b, f.seed, f.s)
-        wash(b, paper, mix(paper, c.ink, 0.55), 0.045)
-        // Scrolls cut in it.
+        wash(b, paper, null)
         b.g.beginPath()
-        for (let k = 0; k < 4; k++) {
-          const cx = (-2.9 + k * 1.95) * f.s
-          const cy = -(0.65 + 0.7 * hash(f.seed, k, 2)) * f.s
-          const r = (0.42 + 0.3 * hash(f.seed, k, 3)) * f.s
-          b.g.moveTo(cx - r, cy + r * 0.2)
-          b.g.arc(cx, cy, r, Math.PI, TAU + 0.6)
-          b.g.arc(cx + r * 0.16, cy + r * 0.1, r * 0.58, 0.5, -2.4, true)
-        }
+        lobes(f.seed, f.s).forEach(([lx, ly, r], k) => {
+          if (k % 2 || r < 0.9 * f.s) whorl(b.g, lx, ly + r * 0.1, r * 0.66, k > 3)
+        })
         wash(b, null, mix(paper, c.cream, 0.34), 0.05)
       })
     })
@@ -227,7 +241,7 @@ export const drawCloudsFront = (b: Pen, t: number): void => drawFlats(b, t, fals
 
 /** The rain: an endless gauze between two rollers, printed with strokes, run round by the sixteen. */
 export function drawRain(b: Pen, t: number): void {
-  const down = glide(t, at(7), at(9)) * (1 - glide(t, CUE.largo + 0.4, CUE.largo + 3.4)) + glide(t, CUE.presto + 0.5, at(84, 3)) * (1 - glide(t, at(123), at(127)))
+  const down = (1 - glide(t, CUE.largo + 0.4, CUE.largo + 3.4)) + glide(t, STORM_AGAIN + 0.9, at(85, 2)) * (1 - glide(t, at(123), at(127)))
   if (down <= 0) return
   const c = tones(t)
   onStage(b, () => {
@@ -268,13 +282,14 @@ export interface Star {
 export const STARS: readonly Star[] = (() => {
   const down = tune(51, 59)
   const back = tune(75, 83)
-  const a = down[0].t
-  const z = CUE.turn
+  // The call goes across on one side of the moon and the answer on the other: the tune itself leaves the gap.
+  const half = at(55)
+  const along = (t: number) => (t < half ? lerp(-14.3, -3.9, (t - down[0].t) / (struck(54, 2) - down[0].t)) : lerp(3.9, 14.4, (t - struck(55, 2.23)) / (down[down.length - 1].t - struck(55, 2.23))))
   return down.map((n, i): Star => ({
     t: n.t,
     gone: back[i]?.t ?? CUE.presto - 0.9 + 0.12 * (i - back.length),
-    x: lerp(-14.2, 14.6, (n.t - a) / (z - a)),
-    y: -9.3 - ((n.p - 67) / 14) * 6.6,
+    x: along(n.t),
+    y: -10.9 - ((n.p - 67) / 14) * 5.7,
     r: 0.27 + 0.16 * clamp((n.e - n.t) / 1.4),
   }))
 })()
@@ -335,7 +350,7 @@ export function drawBarrel(b: Pen, t: number): void {
     // Its latch on the bed below, tripped as the pin goes by.
     const trip = Math.exp(-Math.max(0, t - s.t) * 5) * (t >= s.t ? 1 : 0) + Math.exp(-Math.max(0, t - s.gone) * 5) * (t >= s.gone ? 1 : 0)
     set(b, s.x + 0.16, GRID.y0 - 0.12, -0.5 - 0.7 * trip, () => rod(b, 0, 0, 0, -0.52, 0.1, c.iron, c.ink, 0.03))
-    if (t > s.t - 0.01 || trip) line(b, s.x, y + r * 0.9, s.x, GRID.y1, rgba(c.cream, 0.7), 0.025)
+    if (t > s.t - 0.01 && t < s.gone + 1.5) line(b, s.x, y + r * 0.9, s.x, GRID.y1, rgba(c.cream, 0.7), 0.025)
   }
 }
 void track

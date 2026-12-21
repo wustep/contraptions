@@ -51,7 +51,7 @@ export const NIGHT: Tones = {
 export const DAWN: Tones = {
   paper: '#F1E3CB', room: '#E8D5B8', ink: '#2B2530', faint: '#BC9F80', rose: '#E3A292', wood: '#DDB37A', woodDark: '#B18551', iron: '#97A6AF', brass: '#E3B24A', rope: '#F0DFB8', cream: '#FBF2E0',
   sky: ['#8FA9B8', '#B9BDB9', '#E3CBAF', '#F1BD93', '#F2A57C'], cloud: '#F0D5BC', cloudBack: '#DDBBA8',
-  sea: ['#D69A7F', '#A98583', '#7D7583', '#56637A', '#38506A'], foam: '#FBEEDB', moon: '#F6E3B6',
+  sea: ['#E2A486', '#BC8D86', '#87798C', '#56698C', '#33557C'], foam: '#FBEEDB', moon: '#F6E3B6',
 }
 
 /** How much of each light there is, a run of them end to end: 0 day, 1 gale, 2 night, 3 gale, 4 dawn. */

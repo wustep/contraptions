@@ -73,5 +73,5 @@ export function since(list: readonly number[], t: number): number {
 
 /* ------------------------------------------------------------------ the light */
 
-/** The curtain: up through the storm's first two bars. 0 down, 1 up. */
-export const curtain = (t: number): number => glide(t, at(5, 3), at(8, 0))
+/** The curtain: up on the storm, once the frame has come up to it. 0 down, 1 up. */
+export const curtain = (t: number): number => glide(t, at(7), at(9, 3))

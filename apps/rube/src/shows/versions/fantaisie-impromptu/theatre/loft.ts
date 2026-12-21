@@ -2,10 +2,10 @@ import type { Pt } from '../../../../parts'
 import { BR, CORDS, DRUM, GRID, HOUSE, PEG, RUN, cordX, runY } from './geo'
 import { tones, type Tones } from './look'
 import { turns } from './drive'
-import { LINE, TAU, at as set, box, clamp, curve, disc, frame, glide, hatch, lerp, line, mix, pin, poly, rod, seen, settle, shade, smooth, wash, type Pen } from './pen'
+import { LINE, TAU, at as set, box, curve, disc, frame, glide, line, mix, pin, poly, rod, seen, settle, smooth, wash, type Pen } from './pen'
 import { CUE } from './music'
 import { DRUM_OUT, INTO_DRUM, INTO_DRUM2, KNOCKS, PEG_HITS, PEG_OUT, drumTurns, sag } from './route'
-import { belt, wheel } from './works'
+import { belt } from './works'
 
 /**
  * The loft. The thunder run is a real one's: a cannonball let go down long wooden troughs over the stage. What is new
@@ -193,9 +193,9 @@ export function drawDrumFront(b: Pen, t: number): void {
   // The canvas: a strap over the top, held down by a weight at its end, and shaking when they beat it.
   const w = running(t)
   const pts: Pt[] = []
-  for (let k = 0; k <= 26; k++) {
-    const q = -Math.PI * (1.02 - (k / 26) * 1.04)
-    const rr = r + 0.3 + 0.08 * w * Math.sin(k * 2.1 + turns(t) * TAU * 8)
+  for (let k = 0; k <= 64; k++) {
+    const q = -Math.PI * (1.02 - (k / 64) * 1.04)
+    const rr = r + 0.31 + 0.07 * w * Math.sin(q * slats * 0.5 + turns(t) * TAU * 8)
     pts.push([x + Math.cos(q) * rr, y + Math.sin(q) * rr])
   }
   pts.unshift([x - r - 0.32, y + 1.9])
@@ -206,6 +206,4 @@ export function drawDrumFront(b: Pen, t: number): void {
     const px = x + s * (r + 0.32)
     box(b, px - 0.3, y + 1.9, px + 0.3, y + 2.9, mix(c.iron, c.ink, 0.25), c.ink)
   }
-  void [hatch, shade, clamp, lerp, pin]
 }
-void wheel

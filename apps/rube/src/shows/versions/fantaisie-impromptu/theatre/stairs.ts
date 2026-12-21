@@ -32,7 +32,7 @@ export function drawFlaps(b: Pen, t: number): void {
 /** How far step `k` is knocked down. */
 function give(k: number, t: number): number {
   let d = 0
-  for (const o of STEP_HITS) d += ring(t, o[k] - 0.01, 0.34, 2.6, 5.5)
+  for (const o of STEP_HITS) d += ring(t, o[k] - 0.01, 0.5, 2.4, 5.5)
   return Math.max(-0.1, d)
 }
 

@@ -1,8 +1,7 @@
-import type { Pt } from '../../../../parts'
 import { FLOOR, rowY } from './geo'
 import { turns } from './drive'
 import { tones } from './look'
-import { TAU, at as set, box, clamp, curve, disc, glide, lerp, line, mix, pin, rgba, ring, rod, seen, track, wash, type Pen } from './pen'
+import { TAU, at as set, box, curve, disc, glide, lerp, line, mix, pin, rgba, ring, rod, seen, track, wash, type Pen } from './pen'
 import { CUE, at, struck } from './music'
 
 /**
@@ -12,11 +11,11 @@ import { CUE, at, struck } from './music'
  */
 
 /** Where the cart stands. */
-export const cartX = track([[CUE.stars, 21], [CUE.turn - 0.5, 21], [at(61, 2), -6.2], [CUE.whale, -6.2], [at(68), -3.0], [CUE.turn2, -1.4], [at(73), 2.2], [at(75), 3.0], [at(79), 21]])
+export const cartX = track([[CUE.stars, 24.5], [CUE.turn - 0.6, 24.5], [at(61, 3), 6.6], [CUE.whale, 6.6], [at(65), 6.4], [at(69), 5.4], [CUE.turn2, 5.0], [at(72, 1), 5.0], [at(74, 3), 12.5], [at(77), 24.5]])
 /** How far out the tongs are, 0 shut. */
-export const reach = track([[CUE.whale - 0.6, 0], [CUE.whale, 0.04], [at(64), 0.5], [at(65), 0.78], [at(66), 0.7], [at(67, 2), 0.86], [at(68), 1], [at(69), 0.94], [at(70), 0.62], [CUE.turn2, 0.34], [at(72), 0.12], [at(73), 0]])
+export const reach = track([[CUE.whale - 0.6, 0], [CUE.whale, 0.04], [at(64), 0.6], [at(65), 0.88], [at(66), 0.82], [at(67, 2), 0.9], [at(68), 1], [at(69), 0.97], [at(70), 0.84], [CUE.turn2, 0.52], [at(71, 3), 0.2], [at(72, 2), 0]])
 /** Nose up as it comes, and down as it goes. */
-const tilt = track([[CUE.whale, -0.3], [at(65), -0.1], [at(67), -0.08], [at(68), -0.16], [at(69), 0.02], [at(70, 2), 0.24], [at(72), 0.34]])
+const tilt = track([[CUE.whale, -0.3], [at(65), -0.1], [at(67), -0.08], [at(68), -0.16], [at(69), 0.02], [at(70, 2), 0.24], [at(71, 2), 0.3], [at(72, 2), 0]])
 /** The breath: on the top note of the whole song. */
 export const BREATH = struck(68, 0, 'R')
 const plume = (t: number): number => (t < BREATH ? 0 : (1 - Math.exp(-7 * (t - BREATH)) * Math.cos((t - BREATH) * 7)) * (1 - glide(t, at(69), at(70))))
@@ -25,14 +24,14 @@ const BASE = 11.6
 /** The whale's middle. */
 export const whaleY = (t: number): number => lerp(8.6, rowY(1) - 1.35, reach(t))
 
-/** The body, nose to the right, its middle at the origin. */
+/** The body, its middle at the origin. It is drawn nose to the right and set down the other way about: it comes in from the right wing nose first. */
 function body(g: CanvasRenderingContext2D): void {
   g.beginPath()
   g.moveTo(5.1, 0.35)
   g.bezierCurveTo(5.3, -0.9, 4.4, -1.75, 2.9, -2.0)
   g.bezierCurveTo(0.6, -2.35, -2.2, -1.7, -3.9, -0.65)
   g.bezierCurveTo(-4.7, -0.15, -5.4, -0.2, -6.0, -0.75)
-  g.lineTo(-6.1, 0.1)
+  g.quadraticCurveTo(-6.5, -0.4, -6.1, 0.1)
   g.bezierCurveTo(-5.4, 0.75, -4.6, 1.0, -3.6, 1.15)
   g.bezierCurveTo(-1.4, 1.9, 1.6, 2.1, 3.4, 1.6)
   g.bezierCurveTo(4.4, 1.35, 5.0, 1.0, 5.1, 0.35)
@@ -42,9 +41,7 @@ function body(g: CanvasRenderingContext2D): void {
 export function drawWhale(b: Pen, t: number): void {
   if (t < CUE.stars || t > at(80)) return
   const x = cartX(t)
-  const r = reach(t)
   if (!seen(b, x - 8, -14, x + 8, 15)) return
-  const c = tones(t)
   const y = whaleY(t)
   if (y > FLOOR.y1 - 1) return
   // On the stage it is between the second row and the third: the cellar's part is drawn with the cellar.
@@ -55,7 +52,6 @@ export function drawWhale(b: Pen, t: number): void {
   drawPlume(b, t, x, y)
   paper(b, t, x, y)
   b.g.restore()
-  void [c, r]
 }
 function paper(b: Pen, t: number, x: number, y: number): void {
   const c = tones(t)
@@ -63,11 +59,13 @@ function paper(b: Pen, t: number, x: number, y: number): void {
   const belly = mix(c.cream, c.iron, 0.25)
   const a = tilt(t)
   const { g } = b
-  set(b, x + 0.18, y - 0.18, a, () => {
+  set(b, x + 0.18, y - 0.18, -a, () => {
+    g.scale(-1, 1)
     body(g)
     wash(b, rgba(c.ink, 0.2), null)
   })
-  set(b, x, y, a, () => {
+  set(b, x, y, -a, () => {
+    g.scale(-1, 1)
     // The flukes, on a hinge of their own.
     const beat = 0.22 * Math.sin(turns(t) * TAU * 0.5 + 0.8)
     set(b, -5.8, -0.35, beat, () => {
@@ -112,7 +110,10 @@ function paper(b: Pen, t: number, x: number, y: number): void {
       g.bezierCurveTo(-1.5, 0.8, -1.0, 0.1, -0.5, -0.25)
       g.closePath()
       wash(b, skin, c.ink, 0.055)
+      pin(b, -0.12, 0.08, 0.15, c.brass, c.ink)
     })
+    // The flukes and the fin are jointed: a split pin through each.
+    pin(b, -5.62, -0.2, 0.17, c.brass, c.ink)
     // The back, scored.
     g.beginPath()
     for (let i = 0; i < 3; i++) {
@@ -128,7 +129,7 @@ function drawPlume(b: Pen, t: number, x: number, y: number): void {
   if (f <= 0.02) return
   const c = tones(t)
   const a = tilt(t)
-  const px = x + 2.5 * Math.cos(a) + 1.9 * Math.sin(a)
+  const px = x - 2.5 * Math.cos(a) - 1.9 * Math.sin(a)
   const py = y + 2.5 * Math.sin(a) - 1.9 * Math.cos(a)
   const { g } = b
   rod(b, px, py + 0.3, px, py - 1.9 * f, 0.18, c.foam, c.ink, 0.035)
@@ -156,6 +157,10 @@ export function drawTongs(b: Pen, t: number): void {
   const r = reach(t)
   const top = whaleY(t) + 1.35
   const base = BASE
+  b.g.save()
+  b.g.beginPath()
+  b.g.rect(-31, FLOOR.y0 + 0.3, 62, 16)
+  b.g.clip()
   // The crossed arms: as they come together they go up.
   const n = 5
   const h = (base - top) / n
@@ -164,12 +169,12 @@ export function drawTongs(b: Pen, t: number): void {
   for (let i = 0; i < n; i++) {
     const y0 = base - i * h
     const y1 = y0 - h
-    if (y0 < FLOOR.y0) break
     rod(b, x - half, y0, x + half, y1, 0.22, c.iron, c.ink)
     rod(b, x + half, y0, x - half, y1, 0.22, c.brass, c.ink)
     pin(b, x, (y0 + y1) / 2, 0.15, c.brass, c.ink)
     for (const s of [-1, 1]) pin(b, x + s * half, y0, 0.13, c.iron, c.ink)
   }
+  b.g.restore()
   // The cart.
   box(b, x - 2.5, base, x + 2.5, base + 0.6, c.wood, c.ink)
   for (const s of [-1, 1]) {
@@ -184,11 +189,10 @@ export function drawTongs(b: Pen, t: number): void {
     paper(b, t, x, whaleY(t))
     b.g.restore()
   }
-  void [clamp, [] as Pt[]]
 }
 /** The rail it runs on, right across the cellar. */
 export function drawRail(b: Pen, t: number): void {
-  if (!seen(b, -12, 12, 31, 14)) return
+  if (!seen(b, 3, 12, 31, 14)) return
   const c = tones(t)
-  box(b, -4.6, BASE + 1.38, 24.5, BASE + 1.56, c.iron, c.ink)
+  box(b, 3.6, BASE + 1.38, 28, BASE + 1.56, c.iron, c.ink)
 }

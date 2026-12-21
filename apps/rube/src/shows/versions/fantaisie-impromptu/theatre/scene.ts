@@ -4,7 +4,7 @@ import { drawCurtain } from './curtain'
 import { drawHouse, drawRooms, drawSetting, drawSheet } from './house'
 import { drawLift, drawRays } from './lift'
 import { drawDrum, drawDrumFront, drawLoft, drawTroughFront } from './loft'
-import { drawRow } from './sea'
+import { drawRow, drawSpray } from './sea'
 import { drawShip, drawShipFront } from './ship'
 import { drawBarrel, drawBolts, drawCloudsBack, drawCloudsFront, drawRain, drawSkies, drawStars, drawStormCloth, onStage } from './sky'
 import { drawDish, drawFlaps, drawGutter, drawGutterFront, drawSteps } from './stairs'
@@ -23,6 +23,7 @@ export const LAYERS: readonly Layer[] = [
   ['stars', drawStars],
   ['rays', drawRays],
   ['bed', drawBed],
+  ['rail', drawRail],
   ['middle disc', drawMiddleDisc],
   ['lift', drawLift],
   // The ball as the moon, and as the sun.
@@ -37,12 +38,13 @@ export const LAYERS: readonly Layer[] = [
   // The ball on deck.
   ['ship front', (b, t) => onStage(b, () => drawShipFront(b, t))],
   ['row 2', (b, t) => onStage(b, () => drawRow(b, t, 2))],
+  ['spray', (b, t) => onStage(b, () => drawSpray(b, t))],
   // The ball among the waves.
   ['row 3', (b, t) => onStage(b, () => drawRow(b, t, 3))],
   ['row 4', (b, t) => onStage(b, () => drawRow(b, t, 4))],
   ['rain', drawRain],
   ['curtain', drawCurtain],
-  ['tongs', (b, t) => { drawRail(b, t); drawTongs(b, t) }],
+  ['tongs', drawTongs],
   ['house', drawHouse],
   ['cranks', drawCranks],
   ['great', drawGreat],
@@ -71,7 +73,7 @@ const WORKS = before('cups front')
 /** Which layer the ball is drawn just before, at `t`, given where it is. */
 export function depth(t: number, x: number, y: number): number {
   if (t > CUE.song + 0.4 && t < CUE.presto - 0.28) return SKY
-  if (t >= PEG_OUT && t < CUE.ship) return y > -18.7 ? DECK : WORKS
+  if (t >= PEG_OUT && t < CUE.ship) return y > -17.1 ? DECK : WORKS
   if (t >= CUE.ship && t < CUE.overboard + 0.12) return DECK
   if (t >= CUE.overboard && t < CUE.stairs2) return x < 18.45 ? WAVES : WORKS
   if (t > CUE.sun - 8 + 0.0 && y < 12.6) return SKY
