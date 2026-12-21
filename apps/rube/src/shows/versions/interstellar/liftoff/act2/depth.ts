@@ -30,7 +30,10 @@ const sAt = (i: number): number => 1 / (1 + (i / BANDS) * (1 / S_FAR - 1))
  * The crops, drawn close together in tone: under the haze, fields in full contrast read as hard-edged blocks of colour
  * stood in the air whenever the camera came in near the ring.
  */
-const FIELDS = ['#9BA56C', '#C4AF72', '#ADA867', '#B7A077', '#92A065', '#CFBB7E'].map((h) => mixHex(h, '#B2AA72', 0.5))
+const FIELDS = ['#9BA56C', '#C4AF72', '#ADA867', '#B7A077', '#92A065', '#CFBB7E'].map((h) => mixHex(h, '#B2AA72', 0.4))
+
+/** The slices near enough for a field's hedge and its rows to be made out, and how dark the rows are in each. */
+const NEAR_BANDS = [0.34, 0.3, 0.24, 0.17, 0.1]
 
 /** Where a slice of the station is centred, given the camera. */
 export function sliceCentre(axis: Pt, cam: Pt, s: number): Pt {
@@ -47,6 +50,11 @@ export function drawCylinder(p: p5, k: number, axis: Pt, cam: Pt, air: Air, lit:
   const TAU = Math.PI * 2
   // The plots: each slice is cut into fields round the ring, the cuts staggered slice to slice. One path per crop.
   const paths = FIELDS.map(() => new Path2D())
+  // And over the nearer ones what makes a field of a patch of colour: its hedge, and its ploughing, along the station or
+  // across it. The rows along it all run to the far end, so the ground is seen to go away; with arcs over all of it alike
+  // the plots close to were tiles of colour stood in the air.
+  const hedges = new Path2D()
+  const rows = NEAR_BANDS.map(() => new Path2D())
   for (let i = 0; i < BANDS; i++) {
     const s0 = sAt(i)
     const s1 = sAt(i + 1)
@@ -54,36 +62,56 @@ export function drawCylinder(p: p5, k: number, axis: Pt, cam: Pt, air: Air, lit:
     const [c1x, c1y] = sliceCentre(axis, cam, s1)
     const n = Math.max(10, Math.round(30 * s0))
     const off = hash(i, 3, 71) * TAU
+    // (No two the same width: cut evenly, a slice was a course of bricks.)
+    const cut = (j: number): number => off + ((j + 0.72 * (hash(i, j % n, 74) - 0.5)) / n) * TAU
     for (let j = 0; j < n; j++) {
-      const a0 = off + (j / n) * TAU
-      const a1 = off + ((j + 1) / n) * TAU
+      const a0 = cut(j)
+      const a1 = cut(j + 1)
       const path = paths[Math.floor(hash(i, j, 72) * FIELDS.length)]
       path.moveTo(X(c0x + RIM_R * s0 * Math.cos(a0)), X(c0y + RIM_R * s0 * Math.sin(a0)))
       path.arc(X(c0x), X(c0y), X(RIM_R * s0), a0, a1)
       path.lineTo(X(c1x + RIM_R * s1 * Math.cos(a1)), X(c1y + RIM_R * s1 * Math.sin(a1)))
       path.arc(X(c1x), X(c1y), X(RIM_R * s1), a1, a0, true)
       path.closePath()
+      if (i >= NEAR_BANDS.length) continue
+      const spot = (a: number, v: number): Pt => {
+        const s = s0 + (s1 - s0) * v
+        return [X(c0x + (c1x - c0x) * v + RIM_R * s * Math.cos(a)), X(c0y + (c1y - c0y) * v + RIM_R * s * Math.sin(a))]
+      }
+      hedges.moveTo(...spot(a0, 0))
+      hedges.lineTo(...spot(a0, 1))
+      if (hash(i, j, 75) < 0.55) {
+        hedges.moveTo(...spot(a0, 1))
+        hedges.arc(X(c1x), X(c1y), X(RIM_R * s1), a0, a1)
+      }
+      const along = hash(i, j, 73) < 0.62
+      const M = along ? Math.max(4, Math.round(((a1 - a0) * n) / TAU * 11)) : 6
+      for (let m = 1; m < M; m++) {
+        const v = m / M
+        if (along) {
+          rows[i].moveTo(...spot(a0 + (a1 - a0) * v, 0.04))
+          rows[i].lineTo(...spot(a0 + (a1 - a0) * v, 0.96))
+        } else {
+          const s = s0 + (s1 - s0) * v
+          const pad = (a1 - a0) * 0.02
+          rows[i].moveTo(...spot(a0 + pad, v))
+          rows[i].arc(X(c0x + (c1x - c0x) * v), X(c0y + (c1y - c0y) * v), X(RIM_R * s), a0 + pad, a1 - pad)
+        }
+      }
     }
   }
   for (let q = 0; q < FIELDS.length; q++) {
     ctx.fillStyle = FIELDS[q]
     ctx.fill(paths[q])
   }
-  // Furrows across the nearer plots: a few lines along each slice, the ground's grain.
-  ctx.strokeStyle = 'rgba(42, 31, 23, 0.16)'
   ctx.lineWidth = Math.max(0.6, k * 0.01)
-  ctx.beginPath()
-  for (let i = 0; i < 5; i++) {
-    const s0 = sAt(i)
-    const s1 = sAt(i + 1)
-    for (let m = 1; m < 4; m++) {
-      const s = s0 + ((s1 - s0) * m) / 4
-      const [cx, cy] = sliceCentre(axis, cam, s)
-      ctx.moveTo(X(cx + RIM_R * s), X(cy))
-      ctx.arc(X(cx), X(cy), X(RIM_R * s), 0, TAU)
-    }
-  }
-  ctx.stroke()
+  NEAR_BANDS.forEach((a, i) => {
+    ctx.strokeStyle = `rgba(42, 31, 23, ${a})`
+    ctx.stroke(rows[i])
+  })
+  ctx.strokeStyle = 'rgba(74, 84, 42, 0.42)'
+  ctx.lineWidth = Math.max(0.7, k * 0.02)
+  ctx.stroke(hedges)
   const far = sliceCentre(axis, cam, S_FAR)
 
   // The haze: the air between the camera and the land, more of it the further off. One fill, from the far end wall's
