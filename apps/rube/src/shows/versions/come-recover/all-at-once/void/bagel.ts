@@ -11,8 +11,9 @@ export { drawThing, THING_WORLD, type Thing } from './bagelThings'
 
 /**
  * The everything bagel: Jobu's, in the dark. A black, glossy torus seen face-on, colossal, its crust seeded (sesame,
- * poppy, salt, garlic, onion) and crusted with small things from every world, its hole a well of darkness. Shared
- * scenery of the dark: the score stands it at `BAGEL.at` for the whole show, and it is drawn from show time.
+ * poppy, salt, garlic, onion), its hole a well of darkness. Only seeds are in its crust: the things from every world
+ * are the ones going down the hole, each once. Shared scenery of the dark: the score stands it at `BAGEL.at` for the
+ * whole show, and it is drawn from show time.
  *
  * The pull (`pull.ts`, 127.79 to 165.62) lights it and draws things into it; the peak (`peak.ts`, 241.76 to 264.14)
  * spins it backwards and shrinks it until its hole is a washer's window.
@@ -156,6 +157,15 @@ const STRENGTH: Record<number, number> = {
  */
 const AIM_FROM = 149.4
 const AIM_LEAD = 0.2
+/**
+ * How far round each one's whole spiral is turned (radians), so that on their way in no two are ever on top of each
+ * other, none passes over or under Evelyn, and none crosses Joy and her crown: every one is read by itself. Worked out
+ * over the whole pull, each as near to its plain place as the others leave it.
+ */
+const CLEAR = [
+  0, 0.5, 0, 0, 0, -0.35, 1.2, 0, 0.1, 0.55, 0.25, -0.65, -0.15, -0.6, 0.2, -0.65, 0.1, -0.6, -0.1, 0.25, -0.05, 0.25, 0, -0.25, -0.05,
+  -0.1, -0.1, -0.15, -0.2,
+]
 
 export const SWALLOWED: readonly Swallowed[] = PLAN.map(([b, thing, size, variant], i) => {
   const at = b < 0 ? -b : fight(b)
@@ -167,6 +177,7 @@ export const SWALLOWED: readonly Swallowed[] = PLAN.map(([b, thing, size, varian
     const [ex, ey] = evelyn(at)
     from = Math.atan2(ey, ex) - AIM_LEAD + turns * 2 * Math.PI
   }
+  from += CLEAR[i]
   const far = 8.6 + 3.2 * hash(i, 11) + (at > 150 ? 2.4 : 0)
   const dur = at < 150 ? 7.5 + 2 * hash(i, 13) : 6 + 1.6 * hash(i, 13)
   return { thing, at, size, s: b < 0 ? 0.51 : STRENGTH[b] ?? 0.6, variant, from, far, dur, turns }
@@ -495,30 +506,6 @@ function streak(ctx: CanvasRenderingContext2D, g: Geo, mid: number, spread: numb
   ctx.closePath()
 }
 
-/** The things crusted into it: a sock, a receipt, a flashbulb, a hot dog, a spatula, a fan. None round, none ball-sized. */
-const CRUST: [Thing, number, number, number, number, number][] = [
-  // [thing, phi (screen radians at the reveal), rho, size, angle from the tangent, variant]. None under Joy's light on
-  // the crown while the pull turns it (a little over a radian, counterclockwise, by the brink).
-  ['hotdog', 0.17, 0.05, 1.4, 0.25, 0],
-  ['spatula', 1.22, -0.2, 1.45, -0.6, 0],
-  ['fan', 2.18, 0.3, 1.2, 0.3, 0],
-  ['sock', 2.88, 0.1, 1.2, 0.5, 1],
-  ['receipt', 3.75, -0.3, 1.1, -0.3, 0],
-  ['flashbulb', 4.1, 0.32, 1.05, 2.2, 0],
-]
-/** The crust is laid out as it is at the reveal: this much turn has gone by then. */
-const CRUST_TURN = bagelTurn(REVEAL)
-/** Whether a seed at (phi, rho) would sit on one of the crusted things: the dough is bare round each. */
-const underCrust = (phi: number, rho: number): boolean => {
-  const m = (BAGEL.r + BAGEL.hole) / 2
-  const w = (BAGEL.r - BAGEL.hole) / 2
-  return CRUST.some(([, pc, rc, size]) => {
-    let d = Math.abs(phi - pc - CRUST_TURN) % TAU
-    if (d > Math.PI) d = TAU - d
-    return Math.hypot(d * (m + w * rc), (rho - rc) * w) < size * 0.6
-  })
-}
-
 /* The seeds, laid once: where round the ring (radians, at turn 0), where across the tube (sin beta), which way,
  * how big, what. Thick across the face and thin toward its edges, in drifts, the way the topping sits on a bagel. */
 type SeedKind = 'sesame' | 'poppy' | 'salt' | 'garlic' | 'onion'
@@ -556,7 +543,7 @@ const SEEDS: Seed[] = (() => {
       // Thinner toward the tube's edges; as many to the area inside as out; and in drifts round the ring.
       const drift = 0.5 + 0.5 * Math.sin(7 * phi + 2.3 * rho + 1.3) * Math.sin(4 * phi - 3 * rho + 0.2)
       const keep = Math.pow(1 - rho * rho, 1.8) * (0.62 + 0.38 * (rho + 1) / 2) * (0.45 + 0.55 * drift)
-      if (hash(n, 2, 3) > keep || underCrust(phi, rho)) continue
+      if (hash(n, 2, 3) > keep) continue
       made++
       out.push({ phi, rho, dir: hash(n, 4, 3) * TAU, len: len * (0.8 + 0.4 * hash(n, 5, 3)), wid: wid * (0.85 + 0.3 * hash(n, 6, 3)), kind, h: hash(n, 7, 3), lump: lump(phi) })
     }
@@ -639,9 +626,6 @@ export function drawBagel(p: p5, k: number, ink: string, weight: number, pose: B
     }
   }
 
-  // The seeds, turning with it, each lit as its place on the tube is.
-  drawSeeds(ctx, pose, S, h)
-
   if (seen > 0.001) {
     // The glaze: a long hard gloss along the top of the ring.
     const top = (phi: number) => {
@@ -652,23 +636,12 @@ export function drawBagel(p: p5, k: number, ink: string, weight: number, pose: B
     ctx.fillStyle = conic(ctx, pose, VOID.rimLight, 0.32)
     ctx.fill()
     streak(ctx, g, -Math.PI / 2 - 0.1, 0.62, top, 0.026)
-    ctx.fillStyle = conic(ctx, pose, VOID.salt, 0.8)
-    ctx.fill()
-    // And a short second glint up on the left, nearer the hole: the gloss of a glaze, not the shine of a plate.
-    streak(ctx, g, -Math.PI * 0.8, 0.2, () => -0.28, 0.03)
-    ctx.fillStyle = conic(ctx, pose, VOID.rimLight, 0.4)
+    ctx.fillStyle = conic(ctx, pose, VOID.salt, 0.46)
     ctx.fill()
   }
 
-  // The things crusted in, over the gloss: they stand out of the dough.
-  for (const [thing, phi0, rho, size, ang, variant] of CRUST) {
-    const phi = phi0 - (pose.turn - CRUST_TURN)
-    const r = across(g, phi, rho) / k
-    // (Only the real light shows them: the far glint of the hush does not.)
-    const light = lightOn({ ...pose, glint: 0 }, phi, r * k * Math.cos(phi), r * k * Math.sin(phi), S) * (0.3 + 0.7 * facing(phi, rho))
-    if (light < 0.03) continue
-    drawThing(p, k, ink, weight, thing, r * Math.cos(phi), r * Math.sin(phi), size * pose.scale, phi + Math.PI / 2 + ang, 1 - light * 0.9, variant)
-  }
+  // The seeds, turning with it, each lit as its place on the tube is. They sit on the glaze, so its gloss is under them.
+  drawSeeds(ctx, pose, S, h)
 
   // The hole: a well. Its wall in two steps going down, darker, and the dark at the bottom of it.
   // (Unlit, its wall is as lost in the dark as the rest of it.)

@@ -13,8 +13,8 @@ import { BRINK, evelyn, JOY_LIGHT, PULL_AT, REVEAL, TIP_IN } from './pullPath'
  *
  * The hush. Evelyn drifts in out of the surf's last world into the dark, slowing, alone. On 133.79 a light finds
  * Joy, sitting still on something black and curved, and Evelyn turns and drifts toward her daughter. On 135.64 the
- * whole of it is lit, and the camera stands back and back: a colossal everything bagel, crusted with seeds and with
- * small things from every world, its hole a well, and Joy tiny on its crown. On 138.32 the first thing floating in
+ * whole of it is lit, and the camera stands back and back: a colossal everything bagel, crusted with seeds, its hole a
+ * well, and Joy tiny on its crown. On 138.32 the first thing floating in
  * the dark (a receipt) is taken down the hole; Evelyn stalls, and the pull takes her the other way.
  *
  * From 142 the fight's pulse, and the pull. Things from every world come in out of the dark on slow spirals and go
@@ -517,9 +517,9 @@ const NEAR: Near[] = Array.from({ length: 7 }, (_, i) => {
     turn: h(9) * Math.PI * 2,
   }
 })
-/** When the near seeds go: as the camera draws back off Jobu to the whole of the bagel. */
-const NEAR_OUT = 142.3
-const nearAt = (t: number): number => ss(t, T0 - 0.2, T0 + 1.6) * (1 - ss(t, 140.6, NEAR_OUT))
+/** When the near seeds are gone: before the light finds Joy, so she, her crown and the two of them talking are in clear air. */
+const NEAR_OUT = JOY_LIGHT - 0.1
+const nearAt = (t: number): number => ss(t, T0 - 0.2, T0 + 1.6) * (1 - ss(t, NEAR_OUT - 1.5, NEAR_OUT))
 const NEAR_BODY = mixHex(VOID.bagel, DARK, 0.4)
 
 /** A sesame seed, `l` long: a teardrop, pointed at one end. */
