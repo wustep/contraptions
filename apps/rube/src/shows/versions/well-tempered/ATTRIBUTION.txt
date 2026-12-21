@@ -1,0 +1,24 @@
+apps/rube/src/shows/versions/well-tempered/bach-bwv846.mp3 — the music of Red Thread
+
+Composition: Johann Sebastian Bach, Prelude and Fugue in C major, BWV 846, from The Well-Tempered Clavier, Book I
+(1722). Public domain.
+
+Scores (MIDI and LilyPond, read by scripts/shows/red-thread-render.py; the notes are Bach's), from the Mutopia Project.
+The licence on each piece's own page is "Public Domain":
+  - Prelude: Mutopia-2011/09/12-5, entered by Shay Rojansky, edited by Han-Wen Nienhuys and Tobias Erbsland, updated by
+    Javier Ruiz-Alma, maintained by Tobias Erbsland.
+      page  https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=5
+      file  https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-prelude1/wtk1-prelude1.mid
+            sha256 874e07d0479542971bfceaf420d6117da8d602d89d26eea4610e7dd1ef58bf26
+  - Fugue: Mutopia-2013/03/22-4, entered by Shay Rojansky, updated and maintained by Andreas Scherer.
+      page  https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=4
+      file  https://www.mutopiaproject.org/ftp/BachJS/BWV846/wtk1-fugue1/wtk1-fugue1.mid (and wtk1-fugue1.ly beside it)
+            sha256 e89f7d09096bbaf1bcb9e7b5d083c92e396fb9432c956d27185864e17a314ef1
+
+Piano: Salamander Grand Piano V3 (Yamaha C5, 16 velocity layers), by Alexander Holm. CC BY 3.0.
+  https://archive.org/details/SalamanderGrandPianoV3
+  as FLAC: https://github.com/sfzinstruments/SalamanderGrandPiano
+
+Performance and recording: rendered for this show by scripts/shows/red-thread-render.py (tempo, rubato, voicing,
+dynamics, articulation, ornaments, pedalling, room). No commercial or third-party recording is used. The recording
+carries the piano samples' licence, CC BY 3.0: credit Alexander Holm's Salamander Grand Piano with it.
