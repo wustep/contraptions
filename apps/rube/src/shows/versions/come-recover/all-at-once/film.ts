@@ -209,6 +209,14 @@ function paintTape(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /**
+ * Where a look's picture is in a frame `h` high, between its bars: null when it has none. A panel cuts its world to
+ * this first, so no hairline of a bright world shows round the bars, where the panel's own edge is softened.
+ */
+export function pictureOf(look: Look, w: number, h: number, least = 0): { top: number; bottom: number } | null {
+  return look === 'scope' || look === 'print' ? band(w, h, least) : null
+}
+
+/**
  * A look painted into the rectangle (x, y, w, h), in the drawing's current units, over what is already there: the
  * whole frame of a world, or one panel of everywhere at once. `px` is one pixel of the stage in those units; `t` is
  * the show's clock, held still when `calm`. A panel narrower than widescreen keeps at least `least` of its height
@@ -216,7 +224,7 @@ function paintTape(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
  * is only its grade and its bars (and the tape's scanlines): no grain, wear or vignette, which cost too much a panel.
  */
 export function paintPicture(ctx: CanvasRenderingContext2D, look: Look, x: number, y: number, w: number, h: number, t: number, calm: boolean, px: number, least = 0, lite = false): void {
-  const { top, bottom } = look === 'scope' || look === 'print' ? band(w, h, least) : { top: 0, bottom: h }
+  const { top, bottom } = pictureOf(look, w, h, least) ?? { top: 0, bottom: h }
   if (calm) t = 0
   // A cartoon is drawn clean: its picture is only its irises (`IRISES`).
   if (look === 'cartoon') return

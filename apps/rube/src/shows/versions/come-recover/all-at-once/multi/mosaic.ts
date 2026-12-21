@@ -8,7 +8,7 @@ import { penOf, room } from '../home/set'
 import { drawArm, drawDesk, drawGiftBox, drawGlove, drawHammer, drawKaraoke, drawLanterns, drawLid, drawPartyWall, drawSteamers, drawTable, drawTrap, jumpersIn } from '../home/kindness-draw'
 import { lidAt } from '../home/kindness-plan'
 import { KINDNESS_AT } from '../home/kindness'
-import { PANEL_LOOKS, paintPicture, pixelOf, prefersCalm } from '../film'
+import { PANEL_LOOKS, paintPicture, pictureOf, pixelOf, prefersCalm } from '../film'
 import { backdrop, HP, LE, LW, PL, SKINS, skinAt, TH, TILT, WEDGE, type Moment, type Skin, type View } from './skins'
 import { at, circle, hash, lodFor, mix, poly, rect, rgba, type Pen } from './skins-pen'
 
@@ -342,12 +342,24 @@ function evelyn(pen: Pen, e: Pt, back: Pt[] | null, ink: string): void {
     return
   }
   if (back && pen.lod <= 1) {
-    for (let i = 0; i < back.length; i++) {
-      const b = back[i]
-      if (Math.hypot(b[0] - e[0], b[1] - e[1]) < 0.08) continue
-      ctx.fillStyle = rgba(EVELYN, (90 - (back.length - i) * 18) / 255)
+    // One tapered streak, from where she was to where she is, no longer than the stage's own (`trail: 'smear'`).
+    const dx = e[0] - back[0][0]
+    const dy = e[1] - back[0][1]
+    const d = Math.hypot(dx, dy)
+    if (d > 0.12) {
+      const len = Math.min(d, 2.5 * R)
+      const [ux, uy] = [dx / d, dy / d]
+      const [tx, ty] = [e[0] - ux * len, e[1] - uy * len]
+      const g = ctx.createLinearGradient(tx, ty, e[0], e[1])
+      g.addColorStop(0, rgba(EVELYN, 0))
+      g.addColorStop(1, rgba(EVELYN, 0.1 + 0.2 * (len / (2.5 * R))))
+      ctx.fillStyle = g
       ctx.beginPath()
-      ctx.arc(b[0], b[1], R * (1 - (back.length - i) * 0.12), 0, Math.PI * 2)
+      ctx.moveTo(tx - uy * R * 0.15, ty + ux * R * 0.15)
+      ctx.lineTo(e[0] - uy * R * 0.85, e[1] + ux * R * 0.85)
+      ctx.lineTo(e[0] + uy * R * 0.85, e[1] - ux * R * 0.85)
+      ctx.lineTo(tx + uy * R * 0.15, ty - ux * R * 0.15)
+      ctx.closePath()
       ctx.fill()
     }
   }
@@ -458,6 +470,9 @@ interface Box {
   h: number
 }
 
+/** How much of its height a letterboxed panel keeps between its bars, at the least (`paintPicture`). */
+const PANEL_BARS = 0.6
+
 /** One panel: a world, its machine and its Evelyn, clipped to its rectangle. */
 function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: number, sc: Pt, sx: number, mc: Machine, back: Pt[] | null, dark = 0, cell?: [number, number]): void {
   const pen = penFor(ctx, F, b.cx, b.cy, q, sc, skin.ink, sx)
@@ -476,6 +491,17 @@ function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: n
   ctx.beginPath()
   ctx.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
   ctx.clip()
+  // Every panel is the picture its life is in: a wall of every kind of film at once (`film.ts`).
+  const look = dark < 0.5 ? PANEL_LOOKS[skin.key] : undefined
+  const pic = look && pictureOf(look, v.x1 - v.x0, v.y1 - v.y0, PANEL_BARS)
+  if (pic) {
+    // The bars first, and the world only between them.
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
+    ctx.beginPath()
+    ctx.rect(v.x0, v.y0 + pic.top, v.x1 - v.x0, pic.bottom - pic.top)
+    ctx.clip()
+  }
   backdrop(pen, skin, mc.m, v)
   seesaw(pen, skin, mc)
   dust(pen, skin, mc)
@@ -487,11 +513,9 @@ function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: n
   // In the dark her ring is the dark's own ink, as it was in the bagel.
   evelyn(pen, mc.e, back, dark > 0 ? mix(skin.ink, VOID_THEME.ink, dark) : skin.ink)
   if (skin.front && dark < 0.5) skin.front(pen, mc.m, v)
-  // Every panel is the picture its life is in: a wall of every kind of film at once (`film.ts`).
-  const look = PANEL_LOOKS[skin.key]
   // Each panel's print runs on its own clock, kept by its cell as the wall goes back round it.
   const clock = cell ? hash(cell[0], cell[1], 7) : 0
-  if (look && dark < 0.5) paintPicture(ctx, look, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0, mc.m.t + clock, prefersCalm(), pixelOf(ctx), 0.6, pen.lod >= 1)
+  if (look) paintPicture(ctx, look, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0, mc.m.t + clock, prefersCalm(), pixelOf(ctx), PANEL_BARS, pen.lod >= 1)
   ctx.restore()
 }
 
