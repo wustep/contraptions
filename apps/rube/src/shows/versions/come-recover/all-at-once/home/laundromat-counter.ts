@@ -163,7 +163,12 @@ export function tapeOut(t: number): number {
   return n
 }
 
-/** The tape's path: out of the machine's left face, over the counter's end, down its face, and in loops on the floor. */
+/** The coil it lies in on the floor: how wide and deep a turn is, seen from a little above, and how each lies on the last. */
+const COIL = { rx: 0.2, ry: 0.075, over: 0.02, up: 0.052 }
+const TURN_N = 48
+/** Where in its path it comes to the floor. */
+let TAPE_FLOOR = 0
+/** The tape's path: out of the machine's left face, over the counter's end, down its face, and in a coil on the floor. */
 const TAPE_PATH: Pt[] = (() => {
   const pts: Pt[] = []
   const x0 = MACHINE.x0
@@ -177,15 +182,14 @@ const TAPE_PATH: Pt[] = (() => {
   }
   // Down the counter's end, swaying as it falls.
   for (let y = y0 + 0.2; y < FLOOR - 0.16; y += 0.08) pts.push([COUNTER.x0 - 0.1 + 0.035 * Math.sin(y * 7), y])
-  // On the floor, in loops that pile up as more comes: each loop a curl, the pile spreading left and rising.
-  for (let i = 0; i < 16; i++) {
-    const cx = COUNTER.x0 - 0.16 - 0.055 * i
-    const cyc = FLOOR - 0.14 - Math.min(0.2, 0.018 * i)
-    const r = 0.12 + 0.05 * hash(i, 4)
-    for (let j = 0; j <= 10; j++) {
-      const a = Math.PI / 2 + (j / 10) * Math.PI * 2 * (i % 2 ? 1 : -1)
-      pts.push([cx + Math.cos(a) * r * 1.1, cyc + Math.sin(a) * r * 0.8])
-    }
+  // On the floor, in one slack coil, turn on turn, each lying a little higher and further over than the last.
+  TAPE_FLOOR = pts.length - 1
+  const [fx] = pts[TAPE_FLOOR]
+  for (let i = 1; i <= TURN_N * 6; i++) {
+    const turn = i / TURN_N
+    const a = turn * Math.PI * 2
+    const rx = COIL.rx * (1 + 0.1 * Math.sin(turn * 2.4))
+    pts.push([fx - COIL.rx - COIL.over * turn + Math.cos(a) * rx, FLOOR - 0.045 - COIL.ry - COIL.up * turn + Math.sin(a) * COIL.ry])
   }
   return pts
 })()
@@ -209,16 +213,33 @@ function drawTape(pen: Pen, t: number): void {
     }
     pts.push(TAPE_PATH[i])
   }
-  // A strip of paper: ink round it, paper in it. It trembles a little each time it is fed.
+  // A strip of paper: ink round it, paper in it. It trembles a little each time it is fed. Laid half a turn at a time on
+  // the floor, each over the last, so the coil keeps its turns and is not one white lump; joined at the middle of its
+  // near and far sides, where it runs straight.
   const feed = KEYSTROKES.reduce((m, [at]) => Math.max(m, knock(t - at, 0.08)), 0) + knock(t - THE_TOTAL, 0.15)
-  for (const [col, wt] of [[ink, 0.075], [HOME.paper, 0.045]] as [string, number][]) {
-    p.noFill()
-    p.stroke(col)
-    p.strokeWeight(Math.max(1.5, wt * k))
-    p.beginShape()
-    pts.forEach(([x, y], i) => p.vertex((x - (i < 4 ? feed * 0.01 : 0)) * k, y * k))
-    p.endShape()
+  const ctx = p.drawingContext as CanvasRenderingContext2D
+  ctx.save()
+  ctx.lineJoin = 'round'
+  const lay = (from: number, to: number, col: string, wt: number) => {
+    ctx.strokeStyle = col
+    ctx.lineWidth = Math.max(1.5, wt * k)
+    ctx.beginPath()
+    for (let i = from; i <= to; i++) {
+      const x = (pts[i][0] - (i < 4 ? feed * 0.01 : 0)) * k
+      if (i === from) ctx.moveTo(x, pts[i][1] * k)
+      else ctx.lineTo(x, pts[i][1] * k)
+    }
+    ctx.stroke()
   }
+  const end = pts.length - 1
+  for (let from = 0; from < end; ) {
+    const to = Math.min(end, from < TAPE_FLOOR ? TAPE_FLOOR + TURN_N / 4 : from + TURN_N / 2)
+    ctx.lineCap = to === end || from === 0 ? 'round' : 'butt'
+    lay(Math.max(0, from - 1), to, ink, 0.075)
+    lay(Math.max(0, from - 2), to, HOME.paper, 0.045)
+    from = to
+  }
+  ctx.restore()
 }
 
 /* ------------------------------------------------------------------ the receipts, the spike, the letter */

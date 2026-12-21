@@ -143,18 +143,6 @@ const RISER = STRING.a[0] - 0.02
 export function drawSwitch(pen: Pen, t: number): void {
   const { p, k, ink, w } = pen
   const { x, w: W, h } = SWITCH
-  // The wall socket in the kick plate under the window, the plug in it, and the short cord down to the switch.
-  const sock: Pt = [x - 0.42, -0.16]
-  outline(p, CORD, Math.max(1, w * 0.9))
-  p.noFill()
-  p.beginShape()
-  p.vertex(sock[0] * k, (sock[1] + 0.06) * k)
-  p.bezierVertex(sock[0] * k, (SKIRT - 0.02) * k, (x - W / 2 - 0.1) * k, SKIRT * k, (x - W / 2 + 0.03) * k, (FLOOR - h * 0.4) * k)
-  p.endShape()
-  solid(p, ink, w * 0.6, HOME.enamel)
-  p.rect(sock[0] * k, sock[1] * k, 0.13 * k, 0.17 * k, 0.03 * k)
-  solid(p, ink, w * 0.5, IRON)
-  p.rect(sock[0] * k, (sock[1] + 0.02) * k, 0.07 * k, 0.07 * k, 0.015 * k)
   // The cord out of its right side: along the floor under the tripod, up the wall to the string.
   outline(p, CORD, Math.max(1, w * 0.9))
   p.line((x + W / 2 - 0.02) * k, SKIRT * k, (RISER - 0.1) * k, SKIRT * k)
@@ -417,9 +405,12 @@ export function drawPhoto(pen: Pen, t: number): void {
 
 const BURST_COLOR = { gold: HOME.gold, rose: HOME.rose, light: HOME.light }
 
+/** How long a burst's sparks burn, seconds. */
+const SPARK_LIFE = 1.35
+
 /** Painted into the storefront's glass by the room, over the night street (`STREET`). */
 export function fireworks(p: p5, k: number, t: number): void {
-  const live = BURSTS.filter((b) => t > b.at - 0.55 && t < b.at + 2.4)
+  const live = BURSTS.filter((b) => t > b.at - 0.55 && t < b.at + SPARK_LIFE)
   if (!live.length) return
   const ctx = p.drawingContext as CanvasRenderingContext2D
   ctx.save()
@@ -442,9 +433,12 @@ export function fireworks(p: p5, k: number, t: number): void {
     p.noStroke()
     p.fill(alpha(p, col, 0.32 * Math.exp(-u / 0.14)))
     p.rect(-6.4 * k, -2.2 * k, 4 * k, 5 * k)
-    // The sparks: out fast, slowing, falling, fading, each with a short tail; a ring of them, and a few inside.
+    // The sparks: out fast, slowing, starting to fall, each with a short tail; a ring of them, and a few inside. They
+    // burn down small and are out while they are still a burst, not left to sink over the street as grey specks.
     const n = 34
-    const fade = clamp(1 - u / 2.5) ** 1.6
+    const left = clamp(1 - u / SPARK_LIFE)
+    const fade = Math.min(1, 1.6 * left)
+    const burn = 0.35 + 0.65 * left
     for (let i = 0; i < n; i++) {
       const inner = i >= 26
       const a = (i / (inner ? 8 : 26)) * Math.PI * 2 + hash(i, 3, b.at * 10) * 0.25
@@ -457,11 +451,11 @@ export function fireworks(p: p5, k: number, t: number): void {
       const [x0, y0] = at(Math.max(0, u - 0.1))
       const tw = 0.7 + 0.3 * Math.sin(u * 28 + i * 2.3)
       p.stroke(alpha(p, col, 0.8 * fade * tw))
-      p.strokeWeight(Math.max(1, 0.035 * k))
+      p.strokeWeight(Math.max(1, 0.035 * burn * k))
       p.line(x0 * k, y0 * k, x * k, y * k)
       p.noStroke()
       p.fill(alpha(p, i % 3 === 0 ? HOME.light : col, fade * tw))
-      p.circle(x * k, y * k, 0.07 * k)
+      p.circle(x * k, y * k, 0.07 * burn * k)
     }
   }
   ctx.restore()
