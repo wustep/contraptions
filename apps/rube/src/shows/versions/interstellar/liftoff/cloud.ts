@@ -10,14 +10,18 @@ import { alpha, frame, hash, scenery, smooth } from './kit'
  * flat white, in both. That is when the stage changes universe, so the
  * change of ink never shows.
  *
- * It is a deck of cumulus in three layers, one behind another, each a run of
- * puffs of every size over a flat base, drifting slowly at its own pace.
- * Only the outside of each layer is inked, once, so the puffs read as one
- * body. Their tops catch the light; their bases are in shade.
+ * From below it is a deck of cumulus in three layers, one behind another,
+ * each a run of puffs of every size, drifting slowly at its own pace, over a
+ * base that hangs in soft shade. Only the outside of each layer is inked,
+ * once, so the puffs read as one body. The rocket bores a hole in it, which
+ * opens as the nose meets the base.
  *
- * The rocket bores a hole in it: the hole opens as the nose meets the base,
- * a collar of vapour rolls up and out round it as the rocket goes through,
- * and it closes again slowly behind, over seconds.
+ * From above, past the punch, there is no underside and no hole to see
+ * through: it is a sea of cloud, row in front of row, the near ones lower,
+ * larger and further into the shade, that the rocket comes up out of. It
+ * heaves up round him as he goes, and once he is clear it falls away and the
+ * Earth's edge comes up from behind it. The two are swapped while
+ * the frame is white.
  */
 export interface CloudState {
   /** The middle of the deck, in world cells. */
@@ -56,6 +60,113 @@ const LAYERS: Layer[] = [
   { dy: 0.42, size: 0.8, drift: 0.1, tone: BODY, seed: 37, base: DEPTH },
 ]
 
+/** The sea of cloud from above, back to front: how far down each row's top is, the size of its domes, its drift, its seed. */
+const ROWS: { dy: number; size: number; drift: number; seed: number }[] = [
+  { dy: -0.3, size: 1.2, drift: 0.035, seed: 11 },
+  { dy: 0.2, size: 1.0, drift: 0.05, seed: 23 },
+  { dy: 0.95, size: 1.2, drift: 0.07, seed: 37 },
+  { dy: 1.95, size: 1.5, drift: 0.09, seed: 41 },
+  { dy: 3.2, size: 1.9, drift: 0.12, seed: 53 },
+  { dy: 4.8, size: 2.4, drift: 0.15, seed: 67 },
+  { dy: 6.9, size: 3.0, drift: 0.19, seed: 79 },
+]
+type Tones = [light: string, body: string, shade: string]
+/** The rows' tones, from the far ones in the sun, by the sky's own light, down into the dark of the near ones. */
+const SUNLIT: Tones = [LIT, BODY, '#DAD6CF']
+const SKYLIT: Tones = ['#DCE2EE', '#B4C0DA', '#94A3C6']
+const DUSK: Tones = ['#8094C2', '#50659A', '#384B7C']
+const tonesAt = (q: number): Tones => {
+  const [a, b, u] = q < 0.5 ? [SUNLIT, SKYLIT, q * 2] : [SKYLIT, DUSK, q * 2 - 1]
+  return [mixHex(a[0], b[0], u), mixHex(a[1], b[1], u), mixHex(a[2], b[2], u)]
+}
+
+interface Dome {
+  x: number
+  y: number
+  r: number
+}
+/** A row's domes between `x0` and `x1`: a few big ones and smaller between, jittered, breathing a little. */
+function domes(row: { size: number; drift: number; seed: number }, top: number, x0: number, x1: number, t: number): Dome[] {
+  const step = 0.62 * row.size
+  const out: Dome[] = []
+  const i1 = Math.ceil((x1 - t * row.drift) / step) + 1
+  for (let i = Math.floor((x0 - t * row.drift) / step) - 1; i <= i1; i++) {
+    const big = hash(i, row.seed, 4) > 0.72
+    const r = row.size * (big ? 0.62 + 0.2 * hash(i, row.seed) : 0.34 + 0.24 * hash(i, row.seed) ** 1.4) * (1 + 0.035 * Math.sin(t * 0.45 + i * 1.7))
+    const x = i * step + t * row.drift + (hash(i, row.seed, 2) - 0.5) * step * 0.7
+    out.push({ x, y: top + r * 0.9 + (hash(i, row.seed, 3) - 0.5) * 0.14, r })
+  }
+  return out
+}
+
+/**
+ * Domes in three flat tones, the light from up on the left: light along the outside of the lot, the body, and the shade low
+ * down, which runs together from one dome into the next (smaller, it was a dark disc in the middle of each).
+ */
+function billows(p: p5, k: number, all: Dome[], [light, body, shade]: Tones): void {
+  p.noStroke()
+  p.fill(light)
+  for (const q of all) p.circle(q.x * k, q.y * k, 2 * q.r * k)
+  p.fill(body)
+  for (const q of all) p.circle((q.x + 0.05 * q.r) * k, (q.y + 0.13 * q.r) * k, 2 * q.r * 0.88 * k)
+  p.fill(shade)
+  for (const q of all) {
+    p.circle((q.x + 0.08 * q.r) * k, (q.y + 0.72 * q.r) * k, 2 * q.r * 0.9 * k)
+    // (And wider under that, or a splinter of light is left low down where two domes meet.)
+    p.circle(q.x * k, (q.y + 1.1 * q.r) * k, 2 * q.r * 1.15 * k)
+  }
+}
+
+/** The deck from above (see the top of this file). */
+function seaOfCloud(p: p5, s: CloudState, k: number, t: number): void {
+  const f = frame(p, k)
+  const ctx = p.drawingContext as CanvasRenderingContext2D
+  const { nose, clear } = passage(s)
+  const { base, lean } = s.rocket(Math.min(t, clear))
+  // Once he is clear of it, it falls away under him, faster and faster, and the Earth is there: a tall frame, which sees a
+  // long way down, had cloud where the Earth is for the whole of the docking.
+  const top = s.deck - DEPTH + 3 * Math.max(0, t - clear - 0.05) ** 2
+  if (top - 2 > f.y1) return
+  const hx = base[0] + Math.tan(lean) * (base[1] - top)
+  const x0 = f.x0 - 1.5
+  const x1 = f.x1 + 1.5
+  // The heave round him: up as he comes through, and slowly down again once he is clear.
+  const heave = smooth(t, nose + 0.2, s.punch + 0.35) * (1 - 0.85 * smooth(t, clear + 0.1, clear + 3))
+  const climb = Math.max(0, top - f.cy)
+  ROWS.forEach((row, n) => {
+    // The nearer rows drop away quicker as the camera climbs.
+    const y = top + row.dy + climb * 0.035 * n
+    if (y - row.size > f.y1) return
+    const q = n / (ROWS.length - 1)
+    const tones = tonesAt(q)
+    // Behind the first row he comes up through a gap, and in front of it the cloud stands up either side of him.
+    const all = domes(row, y, x0, x1, t).filter((d) => n > 0 || Math.abs(d.x - hx) > 0.5 + d.r)
+    if (n === 1) {
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 4; j++) {
+          const r = (0.62 - 0.09 * j) * (0.85 + 0.3 * hash(j, side > 0 ? 71 : 72))
+          all.push({ x: hx + side * (0.72 + 0.62 * j), y: y + r * 0.9 + 0.35 - heave * (0.95 - 0.24 * j), r })
+        }
+      }
+    }
+    // (From behind the smallest domes' tops, so nothing shows between them.)
+    const foot = y + 0.5 * row.size
+    ctx.fillStyle = tones[2]
+    const under = y + 2.2 * row.size
+    ctx.fillRect(x0 * k, foot * k, (x1 - x0) * k, (under - foot) * k)
+    billows(p, k, all, tones)
+    if (n < ROWS.length - 1) return
+    // Under the nearest row it is all shade, down to the bottom of a tall frame, and thinning away under that in one that
+    // sees the whole of space (Overview), where its foot was a ruled line across the night.
+    const g = ctx.createLinearGradient(0, (top + 22) * k, 0, (top + 30) * k)
+    g.addColorStop(0, tones[2])
+    g.addColorStop(1, alpha(p, tones[2], 0).toString())
+    ctx.fillStyle = g
+    const from = y + 1.3 * row.size
+    ctx.fillRect(x0 * k, from * k, (x1 - x0) * k, (Math.min(f.y1 + 0.5, top + 30) - from) * k)
+  })
+}
+
 /** When the rocket's nose meets the deck's base, and when its base clears the top: found once, from its flight. */
 let timesFor: { nose: number; clear: number; key: string } | null = null
 function passage(s: CloudState): { nose: number; clear: number } {
@@ -91,17 +202,17 @@ export const cloud = scenery<CloudState>({
     const f = frame(p, k)
     const X = (x: number) => x * k
     const near = f.y1 > s.deck - DEPTH - 1.5 && f.y0 < s.deck + DEPTH + 1
-    if (near) {
-      // The hole the rocket bores: where, how wide, and its collar of vapour.
-      const { nose, clear } = passage(s)
-      const at = s.rocket(Math.min(Math.max(t, nose), clear))
+    if (t >= s.punch) seaOfCloud(p, s, k, t)
+    else if (near) {
+      // The hole the rocket bores: where, and how wide.
+      const { nose } = passage(s)
+      const at = s.rocket(Math.max(t, nose))
       // The hole runs along the rocket's axis, so it leans as the rocket does: its middle at a height y.
       const slope = Math.max(-1.5, Math.min(1.5, Math.tan(at.lean)))
       const hx0 = at.base[0] + slope * (at.base[1] - s.deck)
       const hxAt = (y: number) => hx0 + slope * (s.deck - y)
       const open = smooth(t, nose - 0.05, nose + 0.3)
-      const closing = 1 - 0.8 * smooth(t, clear + 0.4, clear + 5)
-      const hw = 0.72 * open * closing
+      const hw = 0.72 * open
       const x0 = Math.floor(f.x0) - 2
       const x1 = Math.ceil(f.x1) + 2
       const top = s.deck - DEPTH
@@ -112,31 +223,20 @@ export const cloud = scenery<CloudState>({
         p.endShape(p.CLOSE)
       }
       for (const L of LAYERS) {
-        // The puffs along its top: a few big domes and smaller ones between, jittered, breathing a little; none inside the hole.
-        const step = 0.62 * L.size
-        const puffs: { x: number; y: number; r: number }[] = []
-        const i0 = Math.floor((x0 - t * L.drift) / step) - 1
-        const i1 = Math.ceil((x1 - t * L.drift) / step) + 1
-        for (let i = i0; i <= i1; i++) {
-          const big = hash(i, L.seed, 4) > 0.72
-          const r = L.size * (big ? 0.62 + 0.2 * hash(i, L.seed) : 0.34 + 0.24 * hash(i, L.seed) ** 1.4) * (1 + 0.035 * Math.sin(t * 0.45 + i * 1.7))
-          const x = i * step + t * L.drift + (hash(i, L.seed, 2) - 0.5) * step * 0.7
-          const y = top + L.dy + r * 0.9 + (hash(i, L.seed, 3) - 0.5) * 0.14
-          if (Math.abs(x - hxAt(y)) < hw + r * 0.4) continue
-          puffs.push({ x, y, r })
-        }
+        // The puffs along its top, none inside the hole.
+        const puffs = domes(L, top + L.dy, x0, x1, t).filter((d) => Math.abs(d.x - hxAt(d.y)) >= hw + d.r * 0.4)
         const baseY = s.deck + L.base
         const bodyTop = top + L.dy + 0.45 * L.size
         // The hole's walls are cloud too: billows of every size down each side of it, bulging a little into it.
-        const rims: { x: number; y: number; r: number }[] = []
+        const rims: Dome[] = []
         if (hw > 0.02) {
           for (const side of [-1, 1]) {
             let y = bodyTop
             for (let j = 0; j < 12; j++) {
-              const r = L.size * (0.2 + 0.2 * hash(j, L.seed, side > 0 ? 5 : 6))
+              const r = L.size * (0.26 + 0.34 * hash(j, L.seed, side > 0 ? 5 : 6))
               y += r * (j === 0 ? 0.3 : 0.8)
               if (y > baseY - r * 0.5) break
-              const x = hxAt(y) + side * (hw + r * (0.05 + 0.25 * hash(j, L.seed, 7)))
+              const x = hxAt(y) + side * (hw + r * (0.45 + 0.3 * hash(j, L.seed, 7)))
               rims.push({ x, y, r })
               y += r * 0.8
             }
@@ -158,17 +258,16 @@ export const cloud = scenery<CloudState>({
           }
           for (const q of all) p.circle(X(q.x), X(q.y), X(2 * (q.r + grow)))
         }
-        // The outline, once, round the whole layer: everything drawn a hair bigger in ink, then the body over it.
+        // The outline, once, round the whole layer: everything drawn a hair bigger in ink, then the light along the
+        // outside of it, and the body.
         p.noStroke()
         p.fill(alpha(p, ink, L === LAYERS[0] ? 0.26 : 0.42))
         shape(Math.max(0.012, (weight * 0.7) / k))
-        p.fill(L.tone)
+        p.fill(L === LAYERS[0] ? mixHex(LIT, L.tone, 0.4) : LIT)
         shape(0)
-        // The light on the domes' tops (the walls of the hole are in their own shade), and the shade along the base.
-        p.fill(alpha(p, LIT, L === LAYERS[0] ? 0.5 : 0.85))
-        for (const q of puffs) p.circle(X(q.x - q.r * 0.12), X(q.y - q.r * 0.18), X(2 * q.r * 0.74))
-        p.fill(alpha(p, SHADE, 0.55))
-        for (const q of rims) p.circle(X(q.x - Math.sign(q.x - hxAt(q.y)) * q.r * 0.25), X(q.y + q.r * 0.2), X(2 * q.r * 0.6))
+        p.fill(L.tone)
+        for (const q of pieces) quad(q.map(([x, y], n) => [x, y + (n < 2 ? 0.1 * L.size : 0)]))
+        for (const q of all) p.circle(X(q.x + q.r * 0.05), X(q.y + q.r * 0.13), X(2 * q.r * 0.88))
         ctx.save()
         const sy = baseY - 0.55 * L.size
         const g = ctx.createLinearGradient(0, X(sy), 0, X(baseY))
@@ -189,14 +288,13 @@ export const cloud = scenery<CloudState>({
         }
         ctx.restore()
       }
-      // From below, before the punch, the deck's base is not a ruled line: it hangs in soft scallops of shade, uninked,
+      // The deck's base is not a ruled line: it hangs in soft scallops of shade, uninked,
       // over a little haze that thins down into the dust. Its flat inked base had hung over the countdown as a white
       // bar, plainest in a tall frame, which sees the deck for the whole countdown.
-      const below = 1 - smooth(t, s.punch - 0.3, s.punch)
-      if (below > 0) {
+      {
         const by = s.deck + DEPTH
         const g = ctx.createLinearGradient(0, X(by), 0, X(by + 0.9))
-        g.addColorStop(0, `rgba(213, 206, 192, ${0.35 * below})`)
+        g.addColorStop(0, 'rgba(213, 206, 192, 0.35)')
         g.addColorStop(1, 'rgba(213, 206, 192, 0)')
         ctx.fillStyle = g
         const gaps: [number, number][] = hw > 0.02 ? [[x0, hxAt(by) - hw], [hxAt(by) + hw, x1]] : [[x0, x1]]
@@ -211,46 +309,11 @@ export const cloud = scenery<CloudState>({
           if (Math.abs(x - hxAt(by)) < hw + r) continue
           // Each hangs a little under the base, the big ones no further than the small: a gentle lumpiness, not beads.
           const y = by - r + 0.1 + 0.08 * hash(i, 93)
-          p.fill(alpha(p, under, below))
+          p.fill(under)
           p.circle(X(x), X(y), X(2 * r))
         }
-        ctx.fillStyle = alpha(p, under, below).toString()
+        ctx.fillStyle = under
         for (const [a, b] of gaps) if (b > a) ctx.fillRect(X(a), X(by - 0.15), X(b - a), X(0.23))
-      }
-      // From above, past the punch, the deck has no underside to see: it thins down into the air over the Earth. Its
-      // flat base had hung in the dark as a white bar with night under it, plainest in a tall frame.
-      const above = smooth(t, s.punch, s.punch + 0.3)
-      if (above > 0) {
-        const by = s.deck + DEPTH
-        const g = ctx.createLinearGradient(0, X(by - 0.3), 0, X(by + 2.4))
-        g.addColorStop(0, `rgba(236, 230, 218, ${0.9 * above})`)
-        g.addColorStop(0.35, `rgba(236, 230, 218, ${0.4 * above})`)
-        g.addColorStop(1, 'rgba(236, 230, 218, 0)')
-        ctx.fillStyle = g
-        ctx.fillRect(X(x0), X(by - 0.3), X(x1 - x0), X(2.7))
-      }
-      // The vapour collar: soft billows thrown up and out from the hole's rim as the rocket goes through, swelling
-      // and thinning as they settle back over the deck. Vapour, so no ink.
-      if (hw > 0.05) {
-        const age = t - nose
-        const roll = smooth(age, 0, 0.9)
-        const thin = 1 - smooth(age, 0.8, 4.5)
-        if (thin > 0) {
-          p.noStroke()
-          for (const side of [-1, 1]) {
-            for (let j = 0; j < 3; j++) {
-              const r = (0.3 + 0.14 * hash(j, side > 0 ? 71 : 72)) * (1 + 0.7 * smooth(age, 0, 3))
-              const out = hw + roll * (0.2 + 0.35 * j) + 0.25 * smooth(age, 0.6, 4)
-              const up = (0.25 + 0.2 * hash(j, 73)) * roll * (1 - 0.7 * smooth(age, 1, 4.5))
-              const y = top - up + j * 0.1 + r * 0.3
-              const x = hxAt(y) + side * out
-              p.fill(alpha(p, WHITE, 0.55 * thin * closing))
-              p.circle(X(x), X(y), X(2 * r * 1.15))
-              p.fill(alpha(p, LIT, 0.8 * thin * closing))
-              p.circle(X(x), X(y), X(2 * r))
-            }
-          }
-        }
       }
       // Thin wisps, drifting ahead of the deck along its top. (Along its base they were dashes under the scallops.)
       p.noStroke()
@@ -274,10 +337,14 @@ export const cloud = scenery<CloudState>({
       const { base, lean } = s.rocket(t)
       const ux = Math.sin(lean)
       const uy = -Math.cos(lean)
-      p.stroke(alpha(p, '#8E8A80', 0.42 * white))
-      p.strokeWeight(X(0.62))
-      p.strokeCap(p.ROUND)
-      p.line(X(base[0] + ux * 0.35), X(base[1] + uy * 0.35), X(base[0] + ux * (s.length - 0.45)), X(base[1] + uy * (s.length - 0.45)))
+      // His own outline, foot to nose: the stages, the wider fairing, and its point.
+      const at = (across: number, up: number): [number, number] => [X(base[0] + ux * up - uy * across), X(base[1] + uy * up + ux * across)]
+      p.fill(alpha(p, '#8E8A80', 0.42 * white))
+      p.beginShape()
+      const side: [number, number][] = [[0.37, 0.3], [0.37, 4.4], [0.3, 4.4], [0.3, 6.3], [0.47, 6.6], [0.47, 7.6], [0.42, 7.9], [0.28, 8.25], [0.1, 8.5], [0, s.length]]
+      for (const [w, h] of side) p.vertex(...at(-w, h))
+      for (const [w, h] of [...side].reverse()) p.vertex(...at(w, h))
+      p.endShape(p.CLOSE)
       p.pop()
     }
   },
