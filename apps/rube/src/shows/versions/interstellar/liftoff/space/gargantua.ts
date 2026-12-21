@@ -649,8 +649,10 @@ const BEFORE_LIGHT = '#170D12'
 /** How much of the disk's light there is behind a point of the hole's plane, 0..1: the arches, and the blade across the dark. */
 function lightBehind([x, y]: Pt): number {
   const d = Math.hypot(x, y)
-  const arch = smooth(d, 0.86, 0.98) * (1 - (y < 0.05 ? smooth(d, 1.55, 1.8) : smooth(d, 1.35, 1.6)))
-  const blade = (1 - smooth(Math.abs(x), 2.4, 3)) * smooth(y, -0.14, -0.02) * (1 - smooth(y, 0.24, 0.36))
+  // Over the dark a ring half as wide again as it; under it a crescent, as deep as it is far down.
+  const out = y < 0.05 ? 0 : Math.min(1, y / d)
+  const arch = smooth(d, 0.86, 0.98) * (1 - (y < 0.05 ? smooth(d, 1.36, 1.56) : smooth(d, 1.02 + 0.12 * out, 1.08 + 0.2 * out)))
+  const blade = (1 - smooth(Math.abs(x), 2.8, 3.5)) * smooth(y, -0.1, -0.02) * (1 - smooth(y, 0.08, 0.18))
   return Math.max(arch, blade)
 }
 /** The ink of what flies round it, with the hole's light behind it or not. */
