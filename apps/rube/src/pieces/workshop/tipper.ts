@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad, easeInOutSine } from '../../../../../src/core/ease'
-import { FAST, FLOOR, R, ROLL, arcPts, arrive, arriveAt, burst, catchBend, chain, definePiece, over, rail, ramp, trace, type Lane, type Pt, type Seg } from '../../parts'
+import { FAST, FLOOR, R, ROLL, arcPts, arrive, arriveAt, catchBend, chain, definePiece, over, rail, ramp, trace, type Lane, type Pt, type Seg } from '../../parts'
 
 /**
  * A tipping tray. The ball rolls off the rail onto a tray hinged at its
@@ -33,7 +33,8 @@ const OVER = 1.95
 const ARC = 0.18
 /** Where the catch's bend begins, under the tray's mouth. */
 const CATCH = 0.24
-const STOP_Y = 0.62
+/** The peg the tray's mouth comes down on, short of the ball's way into the bend. */
+const STOP: Pt = [0.02, 0.595]
 const RESET = 2.6
 
 const tipAt = (since: number) =>
@@ -81,10 +82,9 @@ export const tipper = definePiece<{ color: string }>({
     outline(p, ink, weight)
     p.line(HEEL[0] * k, HEEL[1] * k, HEEL[0] * k, 1.5 * k)
     p.line((HEEL[0] - 0.08) * k, 1.5 * k, (HEEL[0] + 0.08) * k, 1.5 * k)
-    p.line(HEEL[0] * k, STOP_Y * k, 0.12 * k, STOP_Y * k)
-    p.line(0.12 * k, STOP_Y * k, 0.12 * k, (STOP_Y - 0.06) * k)
+    p.line(HEEL[0] * k, STOP[1] * k, STOP[0] * k, STOP[1] * k)
     // The catch below: a quarter-pipe onto the rail out.
-    const squash = since < 0.55 ? 0 : 1 - over(since, 0.55, 0.9)
+    const squash = over(since, SLIDE + 0.2, SLIDE + 0.24) * (1 - over(since, SLIDE + 0.3, SLIDE + 0.65))
     p.push()
     p.translate(CATCH * k, 1 * k)
     catchBend(p, k, ink, weight, s.color, 1, ARC, squash, 0.5 - CATCH)
@@ -112,15 +112,5 @@ export const tipper = definePiece<{ color: string }>({
     p.pop()
     solid(p, ink, weight, bg)
     p.circle(HEEL[0] * k, HEEL[1] * k, 0.05 * k)
-
-    // The clack: out and gone in 0.2 s, not eased to hang at its widest.
-    if (since > TIP && since < TIP + 0.2) {
-      const f = over(since, TIP, TIP + 0.2)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      burst(p, 0.04 * k, 0.6 * k, (0.06 + 0.12 * f) * k, (0.1 + 0.16 * f) * k, 5, 3.4)
-      p.pop()
-    }
   },
 })
