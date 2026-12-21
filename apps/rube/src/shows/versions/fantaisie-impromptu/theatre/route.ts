@@ -121,7 +121,9 @@ const up1 = track([
   [at(33), 0.95], [at(34), Math.PI * 2 + 0.9], [OPEN, Math.PI * 4],
 ])
 const up2 = track([
-  [INTO_DRUM2, -0.66], [INTO_DRUM2 + 0.5, 1.0], [INTO_DRUM2 + 1.1, 0.5], [at(87), 0.7], [at(88, 2), 0.66], [at(89, 2), 1.0], [CUE.thunder2 - FLUNG, Math.PI * 2 + 2.6],
+  [INTO_DRUM2, -0.66], [INTO_DRUM2 + 0.5, 1.0], [INTO_DRUM2 + 1.1, 0.5], [at(87), 0.7], [at(88, 2), 0.66], [at(89, 2), 1.0], [CUE.thunder2 - FLUNG, Math.PI * 2 + 3.75],
+  // It leaves at a run.
+  [CUE.thunder2 - FLUNG + 0.3, Math.PI * 2 + 4.95],
 ])
 /** The drum hangs on a spring; the ball's weight brings it down onto its driving belt. */
 export const sag = (t: number): number => 0.26 * (settle2(t, INTO_DRUM, OPEN) + settle2(t, INTO_DRUM2, CUE.thunder2 - FLUNG))
@@ -257,7 +259,7 @@ export function route(duration: number): BallPath {
   r.ride(INTO_DRUM2 - 0.36, along(2, [], CUE.presto, 2.3, INTO_DRUM2 - 0.36, RUN[2].to[0]), 'roll')
   r.fly(INTO_DRUM2, inDrum(-0.66))
   r.ride(CUE.thunder2 - FLUNG, (t) => inDrum(up2(t) + wobble(t) * smooth(t, INTO_DRUM2 + 0.6, INTO_DRUM2 + 1.6) * (1 - smooth(t, at(89), at(89, 2))), sag(t) * smooth(t, INTO_DRUM2, INTO_DRUM2 + 0.1)), spinning)
-  r.fly(CUE.thunder2, RUN[1].from)
+  r.fly(CUE.thunder2, RUN[1].from, 20)
   r.ride(LOUD2[15], along(1, again, CUE.thunder2, RUN[1].from[0], LOUD2[15], RUN[1].to[0]), 'roll')
   r.fly(struck(94, 3.75, 'R'), RUN[2].from)
   r.ride(AT_PEG, along(2, soft3, r.now, RUN[2].from[0], AT_PEG, PEG.x), 'roll')

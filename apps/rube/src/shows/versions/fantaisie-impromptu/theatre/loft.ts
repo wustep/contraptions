@@ -2,7 +2,7 @@ import type { Pt } from '../../../../parts'
 import { BR, CORDS, DRUM, GRID, HOUSE, PEG, RUN, cordX, runY } from './geo'
 import { tones, type Tones } from './look'
 import { turns } from './drive'
-import { LINE, TAU, at as set, box, curve, disc, frame, glide, line, mix, pin, poly, ring, rod, seen, settle, smooth, wash, type Pen } from './pen'
+import { LINE, TAU, at as set, box, curve, disc, frame, glide, lerp, line, mix, pin, poly, ring, rod, seen, settle, smooth, wash, type Pen } from './pen'
 import { CUE } from './music'
 import { DRUM_OUT, INTO_DRUM, INTO_DRUM2, KNOCKS, PEG_HITS, PEG_OUT, STOPS, drumTurns, sag } from './route'
 import { belt } from './works'
@@ -144,6 +144,12 @@ function drawPeg(b: Pen, c: Tones, t: number): void {
 
 /* ------------------------------------------------------------------ the wind */
 
+/** How far out the drum's two hangers are, left and right. */
+const YOKE = { [-1]: -4.15, 1: 4.55 } as const
+/** Where the canvas begins, round from the right: a little short of the top. */
+const CANVAS = { from: -Math.PI * 0.6 }
+/** A place on the canvas, `q` round from the right, `out` further than it lies at rest. */
+const canvasAt = (y: number, q: number, out = 0): Pt => [DRUM.x + Math.cos(q) * (DRUM.r + 0.31 + out), y + Math.sin(q) * (DRUM.r + 0.31 + out)]
 const running = (t: number): number => Math.max(...[[INTO_DRUM, DRUM_OUT[0]], [INTO_DRUM2, DRUM_OUT[1]]].map(([a, e]) => smooth(t, a, a + 0.4) * (1 - glide(t, e, e + 3))))
 
 /** The wind drum's far side: hoops, slats, and the pulley over it. The ball's weight tightens its belt. */
@@ -153,19 +159,22 @@ export function drawDrum(b: Pen, t: number): void {
   if (!seen(b, x - 6, -33.5, x + 6, -19)) return
   const c = tones(t)
   const a = -drumTurns(t) * TAU
-  // It hangs in a yoke, on springs.
+  // It hangs in a yoke, on springs: the left one close in, clear of the end of the first trough.
   belt(b, x, -32.35, 0.55, x, y, 0.9, -drumTurns(t) * TAU * 0.9, c.woodDark, c.ink, false, 0.32 * (1 - running(t)))
-  for (const s of [-1, 1]) {
+  for (const s of [-1, 1] as const) {
+    const px = x + YOKE[s]
     const pts: Pt[] = []
     const top = HOUSE.eave + 0.1
-    const foot = y - 0.4
-    pts.push([x + s * 4.55, top])
+    pts.push([px, top])
     const L = 2.6
-    for (let k = 0; k <= 12; k++) pts.push([x + s * 4.55 + (k === 0 || k === 12 ? 0 : k % 2 ? 0.24 : -0.24), top + 0.4 + (k / 12) * (L + sag(t))])
+    for (let k = 0; k <= 12; k++) pts.push([px + (k === 0 || k === 12 ? 0 : k % 2 ? 0.24 : -0.24), top + 0.4 + (k / 12) * (L + sag(t))])
     curve(b, pts, c.ink, 0.07)
-    rod(b, x + s * 4.55, top + 0.4 + L + sag(t), x + s * 4.55, foot + 0.4, 0.24, c.woodDark, c.ink)
-    rod(b, x + s * 4.55, foot + 0.4, x, y, 0.24, c.woodDark, c.ink)
+    rod(b, px, top + 0.4 + L + sag(t), px, y, 0.24, c.woodDark, c.ink)
+    rod(b, px, y, x, y, 0.24, c.woodDark, c.ink)
   }
+  // The cord that holds the canvas's near end to the yoke, over the mouth.
+  const [tx, ty] = canvasAt(y, CANVAS.from)
+  line(b, x + YOKE[-1], y - 5.1, tx, ty, c.ink, 0.06)
   disc(b, x, y, r - 0.12, mix(c.room, c.ink, 0.17), c.ink)
   for (let i = 0; i < 6; i++) {
     const q = a + (i * TAU) / 6
@@ -191,20 +200,20 @@ export function drawDrumFront(b: Pen, t: number): void {
   b.g.arc(x, y, r - 0.08, Math.PI / 2 + gap, Math.PI / 2 - gap + TAU)
   wash(b, null, c.ink, 0.28)
   wash(b, null, mix(c.wood, c.cream, 0.15), 0.19)
-  // The canvas: a strap over the top, held down by a weight at its end, and shaking when they beat it.
+  // The canvas: over the top and down the far side, tied at the near end, held down by a weight at the other, and lifted
+  // by every slat that goes under it. The near side is the drum's mouth: the ball comes in there and goes out there.
   const w = running(t)
   const pts: Pt[] = []
   for (let k = 0; k <= 64; k++) {
-    const q = -Math.PI * (1.02 - (k / 64) * 1.04)
-    const rr = r + 0.31 + 0.07 * w * Math.sin(q * slats * 0.5 + turns(t) * TAU * 8)
-    pts.push([x + Math.cos(q) * rr, y + Math.sin(q) * rr])
+    const q = lerp(CANVAS.from, 0.05, k / 64)
+    pts.push(canvasAt(y, q, 0.07 * w * (0.5 + 0.5 * Math.cos((q - a) * slats))))
   }
-  pts.unshift([x - r - 0.32, y + 1.9])
-  pts.push([x + r + 0.32, y + 1.9])
+  // The drum drags at it, and the weight is drawn up.
+  const foot = y + 1.9 - 0.45 * w
+  pts.push([x + r + 0.32, foot])
   curve(b, pts, c.ink, 0.24)
   curve(b, pts, c.cream, 0.15)
-  for (const s of [-1, 1]) {
-    const px = x + s * (r + 0.32)
-    box(b, px - 0.3, y + 1.9, px + 0.3, y + 2.9, mix(c.iron, c.ink, 0.25), c.ink)
-  }
+  const [tx, ty] = pts[0]
+  set(b, tx, ty, CANVAS.from, () => box(b, -0.2, -0.13, 0.24, 0.13, c.woodDark, c.ink))
+  box(b, x + r + 0.02, foot, x + r + 0.62, foot + 1.1, mix(c.iron, c.ink, 0.25), c.ink)
 }
