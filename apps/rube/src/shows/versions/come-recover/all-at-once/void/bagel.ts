@@ -402,6 +402,21 @@ const across = (g: Geo, phi: number, rho: number): number => {
   return (o + g.h) / 2 + ((o - g.h) / 2) * rho
 }
 
+/**
+ * The last of a band past its whole step `j`, going `way`: steps (in parts of a step) out to where it runs out, close
+ * together at the very end, where it turns.
+ */
+function bandEnd(range: (phi: number) => [number, number] | null, j: number, way: 1 | -1, N: number): number[] {
+  let lo = 0
+  let hi = 1
+  for (let n = 0; n < 14; n++) {
+    const mid = (lo + hi) / 2
+    if (range(((j + way * mid) / N) * TAU)) lo = mid
+    else hi = mid
+  }
+  return [0.3, 0.55, 0.75, 0.88, 0.96, 0.99, 1].map((u) => j + way * lo * u)
+}
+
 /** The path of a band of the tube where `range(phi)` says it covers (in sin beta), round the whole ring. */
 function bandPath(ctx: CanvasRenderingContext2D, g: Geo, range: (phi: number) => [number, number] | null): boolean {
   const N = 160
@@ -432,19 +447,16 @@ function bandPath(ctx: CanvasRenderingContext2D, g: Geo, range: (phi: number) =>
   const flush = () => {
     if (run.length >= 2) {
       any = true
-      // The ends taper to a point half a step out.
-      const first = run[0]
-      const last = run[run.length - 1]
-      const [x0, y0] = at(first - 0.5, (rs[first]![0] + rs[first]![1]) / 2)
-      ctx.moveTo(x0, y0)
-      for (const j of run) {
-        const [x, y] = at(j, rs[j]![1])
-        ctx.lineTo(x, y)
-      }
-      const [x1, y1] = at(last + 0.5, (rs[last]![0] + rs[last]![1]) / 2)
-      ctx.lineTo(x1, y1)
-      for (let q = run.length - 1; q >= 0; q--) {
-        const [x, y] = at(run[q], rs[run[q]]![0])
+      // The ends come round to where the band runs out, found between the steps: seen close they are curves.
+      const js = [...bandEnd(range, run[0], -1, N).reverse(), ...run, ...bandEnd(range, run[run.length - 1], 1, N)]
+      const edge = js.map((j) => range((j / N) * TAU)!)
+      js.forEach((j, q) => {
+        const [x, y] = at(j, edge[q][1])
+        if (q === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      })
+      for (let q = js.length - 1; q >= 0; q--) {
+        const [x, y] = at(js[q], edge[q][0])
         ctx.lineTo(x, y)
       }
       ctx.closePath()
@@ -630,16 +642,6 @@ export function drawBagel(p: p5, k: number, ink: string, weight: number, pose: B
   // The seeds, turning with it, each lit as its place on the tube is.
   drawSeeds(ctx, pose, S, h)
 
-  // The things crusted in.
-  for (const [thing, phi0, rho, size, ang, variant] of CRUST) {
-    const phi = phi0 - (pose.turn - CRUST_TURN)
-    const r = across(g, phi, rho) / k
-    // (Only the real light shows them: the far glint of the hush does not.)
-    const light = lightOn({ ...pose, glint: 0 }, phi, r * k * Math.cos(phi), r * k * Math.sin(phi), S) * (0.3 + 0.7 * facing(phi, rho))
-    if (light < 0.03) continue
-    drawThing(p, k, ink, weight, thing, r * Math.cos(phi), r * Math.sin(phi), size * pose.scale, phi + Math.PI / 2 + ang, 1 - light * 0.9, variant)
-  }
-
   if (seen > 0.001) {
     // The glaze: a long hard gloss along the top of the ring.
     const top = (phi: number) => {
@@ -656,6 +658,16 @@ export function drawBagel(p: p5, k: number, ink: string, weight: number, pose: B
     streak(ctx, g, -Math.PI * 0.8, 0.2, () => -0.28, 0.03)
     ctx.fillStyle = conic(ctx, pose, VOID.rimLight, 0.4)
     ctx.fill()
+  }
+
+  // The things crusted in, over the gloss: they stand out of the dough.
+  for (const [thing, phi0, rho, size, ang, variant] of CRUST) {
+    const phi = phi0 - (pose.turn - CRUST_TURN)
+    const r = across(g, phi, rho) / k
+    // (Only the real light shows them: the far glint of the hush does not.)
+    const light = lightOn({ ...pose, glint: 0 }, phi, r * k * Math.cos(phi), r * k * Math.sin(phi), S) * (0.3 + 0.7 * facing(phi, rho))
+    if (light < 0.03) continue
+    drawThing(p, k, ink, weight, thing, r * Math.cos(phi), r * Math.sin(phi), size * pose.scale, phi + Math.PI / 2 + ang, 1 - light * 0.9, variant)
   }
 
   // The hole: a well. Its wall in two steps going down, darker, and the dark at the bottom of it.

@@ -71,33 +71,11 @@ export const pull = part<PullState>(
       const t = c.t + s.begin
       if (t < T0 - 0.5 || t > T1 + 1) return
       const { k, ink, weight } = c
-      const ctx = p.drawingContext as CanvasRenderingContext2D
       const pose = bagelPose(t)
       drawStrata(p, k, t)
       drawDust(p, k, t, pose)
       drawCatch(p, k, t, pose)
-      // Joy's light: a narrow beam from far above onto the crown, struck on 133.79.
-      if (pose.pool > 0.001) {
-        const [jx, jy] = toPart(joyAt(t))
-        const top = jy - 11
-        // Soft at its edges, as light in haze is: a few nested beams, each fainter and wider, so seen close (Jobu's
-        // shots) it has no hard side.
-        for (let n = 0; n < 10; n++) {
-          const wide = 1.3 - 0.1 * n
-          const a = 0.0135
-          const g = ctx.createLinearGradient(0, top * k, 0, (jy + 0.4) * k)
-          g.addColorStop(0, rgba(VOID.rimLight, 0))
-          g.addColorStop(1, rgba(VOID.rimLight, a * pose.pool))
-          ctx.beginPath()
-          ctx.moveTo((jx - 0.25 * wide) * k, top * k)
-          ctx.lineTo((jx + 0.25 * wide) * k, top * k)
-          ctx.lineTo((jx + 0.9 * wide) * k, (jy + 0.3) * k)
-          ctx.lineTo((jx - 0.9 * wide) * k, (jy + 0.3) * k)
-          ctx.closePath()
-          ctx.fillStyle = g
-          ctx.fill()
-        }
-      }
+      if (pose.pool > 0.001) drawBeam(p, k, t, pose)
       // The things from every world: floating in the dark round it, then taken, each on its beat.
       const lit = pose.lit
       SWALLOWED.forEach((w, i) => {
@@ -204,7 +182,48 @@ function cut(t: number, cells: number, hold: Pt): PartShot[] {
   return [{ t: t + 0.001, cells, hold, w: 1 }]
 }
 
-/* ------------------------------------------------------------------ her catch-light, and the heavy swallows' kick */
+/* ------------------------------------------------------------------ Joy's light, her catch-light, and the heavy swallows' kick */
+
+/** How bright the beam is across itself, from its middle (0) to its side (1): soft, as light in haze is. */
+const BEAM_ACROSS: [number, number][] = [[0, 1], [0.3, 0.97], [0.45, 0.84], [0.6, 0.6], [0.75, 0.32], [0.88, 0.1], [1, 0]]
+/**
+ * Joy's light: a narrow beam from far above onto the crown, struck on 133.79. It is haze, in the air behind her and no
+ * lower: it stops on the crown's own edge, and what it lights of the dough is the bagel's to draw (its `pool`). Laid
+ * in slices, each soft across, so seen close (Jobu's shots) it has no side, no stripe and no foot.
+ */
+function drawBeam(p: p5, k: number, t: number, pose: BagelPose): void {
+  const ctx = p.drawingContext as CanvasRenderingContext2D
+  const [jx, jy] = toPart(joyAt(t))
+  const [cx, cy] = toPart([pose.dx, pose.dy])
+  const top = jy - 11
+  const foot = jy + 0.6
+  ctx.save()
+  // The air over the bagel: all of it down to the crown's edge.
+  ctx.beginPath()
+  ctx.moveTo((jx - 2) * k, top * k)
+  ctx.lineTo((jx + 2) * k, top * k)
+  for (let n = 0; n <= 24; n++) {
+    const phi = -Math.PI / 2 + 0.4 * (1 - n / 12)
+    const e = edgeAt(pose, phi)
+    ctx.lineTo((cx + e * Math.cos(phi)) * k, (cy + e * Math.sin(phi)) * k)
+  }
+  ctx.closePath()
+  ctx.clip()
+  const N = 48
+  for (let n = 0; n < N; n++) {
+    const u = (n + 0.5) / N
+    const half = 0.33 + 0.84 * u
+    const g = ctx.createLinearGradient((jx - half) * k, 0, (jx + half) * k, 0)
+    for (const [v, b] of BEAM_ACROSS) {
+      const col = rgba(VOID.rimLight, 0.135 * u * b * pose.pool)
+      g.addColorStop(0.5 - v / 2, col)
+      g.addColorStop(0.5 + v / 2, col)
+    }
+    ctx.fillStyle = g
+    ctx.fillRect((jx - half) * k, (top + ((foot - top) * n) / N) * k, 2 * half * k, ((foot - top) / N) * k)
+  }
+  ctx.restore()
+}
 
 /**
  * The great light, caught on the crust where she is: a small, faint warmth on the dough under her as she goes round,
