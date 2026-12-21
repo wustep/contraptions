@@ -105,7 +105,7 @@ const SHADE_DRIFT = 3
 /**
  * The shadows of the cloud going over the far walls on the same wind: wide, rounded patches of shade, laid on each
  * slice in its own cells and sliding at the same speed over each, so a nearer wall's shadows cross the frame faster than
- * a farther one's and the canyon's depth shows in how they move. Thin shade, flat, with a paler rim for the soft edge
+ * a farther one's and the canyon's depth shows in how they move. Thin shade, flat, with two paler rims for the soft edge
  * a shadow has from so high; under the haze, so the far ones are fainter. As the sun goes low the walls go into their
  * own shade and the shadows go with the light. `paintSlices` clips it to the slice (`map`, scale `s`).
  */
@@ -130,11 +130,12 @@ export function paintShade(p: p5, k: number, f: Frame, t: number, i: number, s: 
     const cx = drift + (n + 0.5 * hash(n, i, 81)) * SHADE_PERIOD
     const cy = 6 + 22 * hash(n, i, 83)
     const L = 26 + 22 * hash(n, i, 87)
-    const H = 5 + 5 * hash(n, i, 89)
+    // Always several times as wide as it is deep: a round one on the near mesa reads as a stain, not a cloud.
+    const H = 2.8 + 2.2 * hash(n, i, 89)
     if (cx + L < lx0 || cx - L > lx1 || cy + 2 * H < ly0 || cy - 2 * H > ly1) continue
     const p1 = 6.3 * hash(n, i, 91)
     const p2 = 6.3 * hash(n, i, 93)
-    for (const [grow, alpha] of [[1.18, 0.45], [1, 1]] as const) {
+    for (const [grow, alpha] of [[1.3, 0.3], [1.15, 0.4], [1, 0.65]] as const) {
       ctx.beginPath()
       for (let j = 0; j < 36; j++) {
         // A rounded, lumpy patch, as the cloud that casts it: a few slow swells round its edge.
