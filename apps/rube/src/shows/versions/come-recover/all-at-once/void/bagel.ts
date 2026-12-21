@@ -4,7 +4,7 @@ import { mixHex, type Pt } from '../../../../../parts'
 import { frame, hash, knock, scenery } from '../kit'
 import { fight } from '../music'
 import { VOID } from '../worlds'
-import { drawThing, type Thing } from './bagelThings'
+import type { Thing } from './bagelThings'
 import { BRINK, CENTRE, evelyn, FIRST_IN, HOLE, JOY_LIGHT, REVEAL, TIP_IN } from './pullPath'
 
 export { drawThing, THING_WORLD, type Thing } from './bagelThings'
