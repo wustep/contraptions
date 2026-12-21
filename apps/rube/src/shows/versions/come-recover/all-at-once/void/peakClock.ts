@@ -489,6 +489,57 @@ function clearOfMachine(dir: number, at: number): number {
   return dir + (d >= 0 ? 0.42 - d : -0.42 - d)
 }
 
+/** How much bigger than it went in each thing comes out: it is coming toward us. */
+const BIG = 1.7
+/** And one that stays, at the bagel's own distance: a little less. */
+const HANG = 1.45
+
+/** Where one that stays is, `x` seconds after it came out (rel), but for its slow bob. */
+function hungAt(g: Given, x: number): Pt {
+  const c = centreAt(g.at)
+  const r = RO1 * scaleAt(g.at) * g.reach * (1 - Math.exp(-x / 0.4)) + 0.08 * x
+  const a = g.dir + 0.3 * (1 - Math.exp(-x / 0.6)) + 0.015 * x
+  return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]
+}
+
+/** How much dark there is between two that hang, in their own sizes: under 1 they lie over one another. */
+function apart(a: Given, b: Given): number {
+  const from = Math.max(a.at, b.at) + 0.5
+  let least = Infinity
+  for (let n = 0; n <= 4; n++) {
+    const t = from + n * 0.7
+    const [ax, ay] = hungAt(a, t - a.at)
+    const [bx, by] = hungAt(b, t - b.at)
+    least = Math.min(least, Math.hypot(ax - bx, ay - by))
+  }
+  return least / (0.62 * HANG * (a.size + b.size))
+}
+
+/**
+ * A place for `g` among those already hanging: its own if there is room, and if not the nearest that has it, a little
+ * round or in or out, still on the open side and clear of the two of them at the bottom. So the dark fills with
+ * things, each by itself with its eye, and never with a heap of them.
+ */
+function withRoom(g: Given, hung: Given[]): Given {
+  let best = g
+  let bestCost = Infinity
+  for (let i = -14; i <= 14; i++) {
+    for (let j = -6; j <= 6; j++) {
+      const dir = Math.atan2(Math.sin(g.dir), Math.cos(g.dir)) + 0.1 * i
+      const reach = g.reach + 0.12 * j
+      if (dir < -1.77 || dir > 0.55 || reach < 1.2 || reach > 2.3) continue
+      const it = { ...g, dir, reach }
+      const room = Math.min(1, ...hung.map((h) => apart(it, h)))
+      const cost = Math.hypot(0.1 * i, 0.12 * j) + 12 * (1 - room)
+      if (cost < bestCost) {
+        best = it
+        bestCost = cost
+      }
+    }
+  }
+  return best
+}
+
 export const GIVEN: Given[] = (() => {
   const back = [...SWALLOWED].reverse()
   const n = Math.min(back.length, OUT_BEATS.length)
@@ -505,7 +556,7 @@ export const GIVEN: Given[] = (() => {
     // turned across to the other.
     let dir = clearOfMachine(lo + span * f, at)
     if (hangs && Math.cos(dir) < -0.2) dir = Math.PI - dir
-    out.push({
+    const g: Given = {
       thing: w.thing,
       at,
       size: w.size,
@@ -516,15 +567,13 @@ export const GIVEN: Given[] = (() => {
       turn0: ((i * 2.399) % (2 * Math.PI)),
       hangs,
       reach: 1.2 + 1.0 * ((i * 0.7548 + 0.3) % 1),
-    })
+    }
+    // The last, after the line has run out, are taken back almost at once, with the camera close: they keep their own
+    // way, up and off the two of them.
+    out.push(hangs && at < RELEASE ? withRoom(g, out.filter((h) => h.hangs)) : g)
   }
   return out
 })()
-
-/** How much bigger than it went in each thing comes out: it is coming toward us. */
-const BIG = 1.7
-/** And one that stays, at the bagel's own distance: a little less. */
-const HANG = 1.45
 
 /** How far the dark has taken back what hangs in it, 0..1: from a little after the line runs out to the jump. */
 export const hungGone = (t: number): number => ss((t - (RELEASE + 1.2)) / (T_OUT - 0.3 - (RELEASE + 1.2)))
@@ -534,21 +583,19 @@ export const OUT_TIMES = GIVEN.map((g) => g.at)
 
 /** Where a given thing is `x` seconds after it came out (rel), how big, how turned, and how dark (still in the hole). */
 export function givenAt(g: Given, x: number): { p: Pt; size: number; angle: number; dark: number } {
-  const c = centreAt(g.at)
   if (g.hangs) {
     // Thrown as hard, but the dark drags it to a stop past the rim, where it hangs, drifting a little further out and
     // round, its spin slowed to a tumble. The bagel shrinks and climbs away from it; it stays where it was left.
-    const R0 = RO1 * scaleAt(g.at) * g.reach
-    const r = R0 * (1 - Math.exp(-x / 0.4)) + 0.08 * x
-    const a = g.dir + 0.3 * (1 - Math.exp(-x / 0.6)) + 0.015 * x
+    const [px, py] = hungAt(g, x)
     const settle = 1 - Math.exp(-x / 0.5)
     return {
-      p: [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a) + 0.05 * Math.sin(1.3 * x + g.turn0) * settle],
+      p: [px, py + 0.05 * Math.sin(1.3 * x + g.turn0) * settle],
       size: g.size * HANG * (0.08 + 0.92 * ss(x / 0.22)),
       angle: g.turn0 + g.spin * 0.5 * settle + 0.22 * Math.sign(g.spin) * x,
       dark: Math.max(0.6 * (1 - ss(x / 0.18)), hungGone(g.at + x)),
     }
   }
+  const c = centreAt(g.at)
   // Burst out of the hole's heart: thrown hard, dragged, and still coming (toward us: it grows as it comes).
   const r = g.speed * 0.3 * (1 - Math.exp(-x / 0.3)) + 4.2 * x
   const a = g.dir + 0.45 * (1 - Math.exp(-x / 0.5))
