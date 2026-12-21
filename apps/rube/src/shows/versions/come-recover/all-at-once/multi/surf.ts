@@ -118,6 +118,13 @@ const thrown = (vx: number, vy: number, x: number, g = 12, drag = 0): Pt => {
   return [(vx / drag) * e, vt * x + ((vy - vt) / drag) * e]
 }
 
+/**
+ * How far down a world's ground goes, and how far up its ropes are tied: out of the tallest frame, a phone held up,
+ * where a street a few cells deep was a strip in the air.
+ */
+const DEEP = 26
+const HIGH = -26
+
 /* ------------------------------------------------------------------ 1. the piñata */
 
 const PINK = STAR.neonPink
@@ -150,20 +157,20 @@ function pinata(s: Scene): void {
   })
   // The garden.
   layer(s, 1, () => {
-    rect(pen, -6, 2.3, 14, 4, HOTDOG.relish)
+    rect(pen, -6, 2.3, 14, DEEP, HOTDOG.relish)
     line(pen, -6, 2.3, 8, 2.3, pen.ink, pen.lw)
   })
   // The star, where she comes through it: whole before, in pieces after.
   layer(s, 1, () => {
     if (x < 0) {
       const sw = 0.08 * Math.sin(s.t * 2.3)
-      line(pen, 0, -4, Math.sin(sw) * 0.5, -0.5, pen.ink, pen.lw)
+      line(pen, 0, HIGH, Math.sin(sw) * 0.5, -0.5, pen.ink, pen.lw)
       at(pen, 0, 0, sw, 1, () => star(pen, 1))
       return
     }
     // The rope, cut, springs up.
     const up = easeOut(x / 0.35) * 1.6
-    line(pen, 0, -4, 0, -0.5 - up, pen.ink, pen.lw)
+    line(pen, 0, HIGH, 0, -0.5 - up, pen.ink, pen.lw)
     // The five points, and the body in pieces, flying apart and turning as they fall.
     for (let i = 0; i < 11; i++) {
       const a = -Math.PI / 2 + (i * Math.PI * 2) / 11 + 0.3
@@ -212,12 +219,12 @@ function spinner(s: Scene): void {
   layer(s, 0.2, () => {
     const c = mixHex(HOME.glass, HOME.glassDeep, 0.55)
     const tops = [1.1, 0.2, 0.7, -0.4, 0.5, 1.3, -0.1, 0.8]
-    tops.forEach((y, i) => rect(pen, -5 + i * 1.3, y, 1.25, 4, c, 0))
+    tops.forEach((y, i) => rect(pen, -5 + i * 1.3, y, 1.25, DEEP, c, 0))
     if (pen.lod === 0) tops.forEach((y, i) => { for (let r = 0; r < 3; r++) rect(pen, -4.8 + i * 1.3, y + 0.3 + r * 0.5, 0.85, 0.16, mixHex(c, HOME.glass, 0.45), 0) })
   })
   // The kerb he stands on.
   layer(s, 1, () => {
-    rect(pen, -6, 2.4, 14, 3, HOME.steel)
+    rect(pen, -6, 2.4, 14, DEEP, HOME.steel)
     rect(pen, -6, 2.4, 14, 0.12, HOME.steelDark, 0)
     line(pen, -6, 2.4, 8, 2.4, pen.ink, pen.lw)
   })
@@ -273,12 +280,16 @@ function irs(s: Scene): void {
   // Blinds on a window, far, and a strip light.
   layer(s, 0.25, () => {
     rect(pen, -4.2, -2.2, 2.4, 2.6, mixHex(ROCKS.sky, HOME.glass, 0.6), 1)
-    if (pen.lod <= 1) for (let i = 1; i < 10; i++) line(pen, -4.2, -2.2 + i * 0.26, -1.8, -2.2 + i * 0.26, HOME.steel, pen.lw * 1.4)
+    if (pen.lod <= 1) for (let i = 1; i < 10; i++) line(pen, -4.14, -2.2 + i * 0.26, -1.86, -2.2 + i * 0.26, HOME.steel, pen.lw * 1.4)
     round(pen, -0.6, -2.9, 3.4, 0.14, 0.07, HOME.light, 1)
   })
-  // The auditor's desk under her: her in-tray, her trophies, her stamp, and the receipts.
-  layer(s, 1, () => {
+  // The auditor's desk under her: her in-tray, her trophies, her stamp, and the receipts. She climbs away from it as
+  // the stamp goes up again, and it keeps up with her enough to stay in the frame under it.
+  layer(s, 0.5, () => {
     const top = 1.2
+    // The floor it stands on, seen only in a tall frame.
+    rect(pen, -9, top + 1.76, 20, DEEP, mixHex(ROCKS.sky, HOME.steel, 0.5))
+    line(pen, -9, top + 1.76, 11, top + 1.76, pen.ink, pen.lw)
     rect(pen, -2.4, top, 5.4, 0.16, HOME.wood)
     rect(pen, -2.2, top + 0.16, 1.4, 1.6, mixHex(HOME.wood, LAUNDROMAT.ink, 0.15))
     if (pen.lod <= 1) for (let i = 1; i < 3; i++) {
@@ -361,7 +372,7 @@ function karaoke(s: Scene): void {
       const c = i % 2 ? TEAL : PINK
       beam(pen, bx, by, bx + Math.cos(a) * 6, by + 2 + Math.sin(a) * 3.4, 0.08, 1.4, c, (0.18 + 0.4 * flare) * on)
     }
-    line(pen, bx, -4, bx, by - 0.62, pen.ink, pen.lw)
+    line(pen, bx, HIGH, bx, by - 0.62, pen.ink, pen.lw)
     circle(pen, bx, by, 0.62, HIBACHI.steel, 1)
     if (pen.lod <= 1) {
       const g = pen.ctx
@@ -392,7 +403,10 @@ function karaoke(s: Scene): void {
   layer(s, 1, () => {
     const floor = 2.2
     beam(pen, -1.9, -4, -1.9, floor, 0.3, 1.8, STAR.spot, 0.25 * on)
-    rect(pen, -6, floor, 14, 3, STAR.wet)
+    // The spot's lamp, over the frame but in a tall one.
+    line(pen, -1.9, HIGH, -1.9, -4.4, pen.ink, pen.lw)
+    poly(pen, [[-2.08, -4.5], [-1.72, -4.5], [-1.58, -4], [-2.22, -4]], HOTDOG.piano, 1)
+    rect(pen, -6, floor, 14, DEEP, STAR.wet)
     rect(pen, -6, floor, 14, 0.1, STAR.brass, 0)
     line(pen, -6, floor, 8, floor, pen.ink, pen.lw)
     line(pen, -1.9, floor, -1.9, floor - 2.1, HIBACHI.steel, 0.07)
@@ -424,15 +438,15 @@ function canyon(s: Scene): void {
   const { pen } = s
   // The plateau far off, flat, with mesas and a spire stood on it.
   layer(s, 0.04, () => {
-    poly(pen, [[-9, 0.55], [-7.2, 0.55], [-6.9, 0.05], [-5.4, 0.05], [-5.1, 0.55], [-2.6, 0.55], [-2.5, -0.35], [-2.3, -0.42], [-2.15, -0.35], [-2.05, 0.55], [1.6, 0.55], [1.9, -0.1], [3.6, -0.12], [3.9, 0.55], [6.3, 0.55], [6.4, -0.6], [6.62, -0.66], [6.8, -0.58], [6.9, 0.55], [11, 0.55], [11, 6], [-9, 6]], FAR_MESAS, 0)
+    poly(pen, [[-9, 0.55], [-7.2, 0.55], [-6.9, 0.05], [-5.4, 0.05], [-5.1, 0.55], [-2.6, 0.55], [-2.5, -0.35], [-2.3, -0.42], [-2.15, -0.35], [-2.05, 0.55], [1.6, 0.55], [1.9, -0.1], [3.6, -0.12], [3.9, 0.55], [6.3, 0.55], [6.4, -0.6], [6.62, -0.66], [6.8, -0.58], [6.9, 0.55], [11, 0.55], [11, DEEP], [-9, DEEP]], FAR_MESAS, 0)
   })
   // Nearer, a broken rim of buttes, still pale.
   layer(s, 0.12, () => {
-    poly(pen, [[-9, 0.95], [-6.3, 0.95], [-6.0, 0.5], [-4.4, 0.45], [-4.1, 0.9], [-0.4, 0.9], [-0.1, 0.25], [0.15, 0.2], [0.35, 0.85], [2.6, 0.82], [2.9, 0.4], [5.2, 0.38], [5.5, 0.8], [11, 0.78], [11, 6], [-9, 6]], NEAR_MESAS, 0)
+    poly(pen, [[-9, 0.95], [-6.3, 0.95], [-6.0, 0.5], [-4.4, 0.45], [-4.1, 0.9], [-0.4, 0.9], [-0.1, 0.25], [0.15, 0.2], [0.35, 0.85], [2.6, 0.82], [2.9, 0.4], [5.2, 0.38], [5.5, 0.8], [11, 0.78], [11, DEEP], [-9, DEEP]], NEAR_MESAS, 0)
   })
   // The canyon's far wall, across the gulf, in its strata, and the gulf's shadow going down and down.
   layer(s, 0.3, () => {
-    const face: Pt[] = [[2.1, 7], [2.3, 1.05], [3.0, 0.8], [4.6, 0.85], [5.3, 0.6], [10, 0.65], [10, 7]]
+    const face: Pt[] = [[2.1, DEEP], [2.3, 1.05], [3.0, 0.8], [4.6, 0.85], [5.3, 0.6], [10, 0.65], [10, DEEP]]
     poly(pen, face, FAR_STRATA[0].c, 0)
     const { ctx } = pen
     ctx.save()
@@ -441,7 +455,7 @@ function canyon(s: Scene): void {
     ctx.closePath()
     ctx.clip()
     for (const [i, band] of FAR_STRATA.entries()) {
-      const next = FAR_STRATA[i + 1]?.y ?? 7
+      const next = FAR_STRATA[i + 1]?.y ?? DEEP
       ctx.fillStyle = band.c
       ctx.beginPath()
       ctx.moveTo(2, band.y + 0.04)
@@ -455,8 +469,11 @@ function canyon(s: Scene): void {
     if (pen.lod <= 1) for (const band of FAR_STRATA.slice(1)) line(pen, 2.2, band.y, 10, band.y - 0.1, rgba(ROCKS.canyonShade, 0.45), pen.lw * 0.8)
     ctx.restore()
     poly(pen, face, null, 1)
-    poly(pen, [[-0.6, 1.6], [2.3, 1.05], [2.1, 7], [-0.6, 7]], ROCKS.canyonShade, 0)
-    poly(pen, [[0.4, 3.0], [2.2, 2.2], [2.1, 7], [0.2, 7]], mixHex(ROCKS.canyonShade, ROCKS_THEME.ink, 0.25), 0)
+    // Its end, turned from the sun, going down to the gulf's floor in the same steps the rocks will take: the ledge
+    // slides off it as she goes, so it has an outline of its own.
+    const flank: Pt[] = [[2.3, 1.05], [1.75, 1.14], [1.66, 1.62], [1.6, 1.72], [1.02, 1.84], [0.94, 2.5], [0.84, 2.62], [0.2, 2.76], [0.12, 3.5], [0, 3.64], [-0.7, 3.8], [-0.8, DEEP], [2.1, DEEP]]
+    poly(pen, flank, ROCKS.canyonShade, 0)
+    poly(pen, [[2.24, 2.0], [1.7, 2.3], [1.62, 3.1], [1.0, 3.3], [0.9, 4.2], [0.2, 4.4], [0.1, DEEP], [2.1, DEEP]], mixHex(ROCKS.canyonShade, ROCKS_THEME.ink, 0.25), 0)
   })
   // The ledge, near, in the foreground low on the left, and the two rocks sitting on its lip, side by side: hers,
   // and Joy's nearer the edge. They are the rocks of the rocks leg (200 s), before anything has happened to them.
@@ -464,8 +481,8 @@ function canyon(s: Scene): void {
     at(pen, -0.8, 1.3, 0, 2.6, () => {
       const lw = pen.lw
       pen.lw = lw / 2.6
-      poly(pen, [[-9, 0], [0.35, 0], [0.43, 0.12], [0.34, 0.34], [0.46, 0.7], [0.3, 3], [-9, 3]], ROCKS.stone, 1)
-      poly(pen, [[0.35, 0], [0.43, 0.12], [0.34, 0.34], [0.46, 0.7], [0.3, 3], [0.2, 3], [0.26, 0.6], [0.2, 0.2]], ROCKS.stoneDeep, 0)
+      poly(pen, [[-9, 0], [0.35, 0], [0.43, 0.12], [0.34, 0.34], [0.46, 0.7], [0.3, DEEP / 2.6], [-9, DEEP / 2.6]], ROCKS.stone, 1)
+      poly(pen, [[0.35, 0], [0.43, 0.12], [0.34, 0.34], [0.46, 0.7], [0.3, DEEP / 2.6], [0.2, DEEP / 2.6], [0.26, 0.6], [0.2, 0.2]], ROCKS.stoneDeep, 0)
       if (pen.lod <= 1) line(pen, -3, 0.2, -0.3, 0.23, ROCKS.stoneDeep, pen.lw * 1.2)
       stone(pen, -0.46, 0, 0.46, 0.34, EVELYN_STONE, 3, false)
       stone(pen, 0.03, 0, 0.34, 0.27, JOY_STONE, 8, true)
