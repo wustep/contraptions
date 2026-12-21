@@ -2,7 +2,7 @@ import type { Pt } from '../../../../parts'
 import { BARREL, CORDS, GRID, STAGE, cordX } from './geo'
 import { storm, turns } from './drive'
 import { DAWN, GALE, NIGHT, tones, type Tones } from './look'
-import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, smooth, wash, type Pen } from './pen'
+import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, settle, smooth, wash, type Pen } from './pen'
 import { CUE, at, struck, tune } from './music'
 import { KNOCKS } from './route'
 import { STRUCK } from './ship'
@@ -285,19 +285,42 @@ export const STARS: readonly Star[] = (() => {
   const back = tune(75, 83)
   // The call goes across on one side of the moon and the answer on the other: the tune itself leaves the gap.
   const half = at(55)
-  const along = (t: number) => (t < half ? lerp(-14.3, -3.9, (t - down[0].t) / (struck(54, 2) - down[0].t)) : lerp(3.9, 14.4, (t - struck(55, 2.23)) / (down[down.length - 1].t - struck(55, 2.23))))
-  return down.map((n, i): Star => ({
+  const along = (t: number) => (t < half ? lerp(-14.1, -3.9, (t - down[0].t) / (struck(54, 2) - down[0].t)) : lerp(3.9, 14.1, (t - struck(55, 2.23)) / (down[down.length - 1].t - struck(55, 2.23))))
+  const stars = down.map((n, i): Star => ({
     t: n.t,
-    gone: back[i]?.t ?? CUE.presto - 0.9 + 0.12 * (i - back.length),
+    // The last two are not sung again: they go when the barrel comes round to them.
+    gone: back[i]?.t ?? at(75, round(n.t) * 32),
     x: along(n.t),
     y: -10.9 - ((n.p - 67) / 14) * 5.7,
     r: 0.27 + 0.16 * clamp((n.e - n.t) / 1.4),
   }))
+  // Quick notes come close together: each star is moved along till it hangs clear of the others, in the order they were sung.
+  for (const [from, to, x0, x1] of [[0, stars.filter((s) => s.t < half).length, -14.1, -3.9], [stars.filter((s) => s.t < half).length, stars.length, 3.9, 14.1]] as const) {
+    for (let pass = 0; pass < 400; pass++) for (let i = from; i < to; i++) {
+      for (let j = i + 1; j < to; j++) {
+        const [a, b] = [stars[i], stars[j]]
+        const need = a.r + b.r + 0.2
+        const dy = Math.abs(a.y - b.y)
+        const gap = Math.max(j === i + 1 ? 0.36 : 0, dy < need ? Math.sqrt(need * need - dy * dy) : 0)
+        const short = gap - (b.x - a.x)
+        if (short <= 0) continue
+        a.x = Math.max(x0, a.x - short / 2)
+        b.x = Math.min(x1, b.x + short / 2)
+      }
+      // The ship's topsail is in front of one place, at the height of its foot.
+      const s = stars[i]
+      if (s.y > -12 && Math.abs(s.x + 9.5) < 1.6) s.x = -7.9
+    }
+  }
+  return stars
 })()
 
-/** The barrel's angle: once round for the eight bars, and back again to take them up. */
-export const barrelA = (t: number): number => TAU * (glideTurns(t, CUE.stars, CUE.turn) - glideTurns(t, CUE.last, CUE.presto - 1))
-const glideTurns = (t: number, a: number, b: number): number => clamp((t - a) / (b - a))
+/** How far round the barrel a note of the song is: its eight bars are once round, by the shaft. */
+function round(t: number): number {
+  return (turns(t) - turns(CUE.stars)) / 8
+}
+/** The barrel's angle: once round for the eight bars, and round again to take them up. */
+export const barrelA = (t: number): number => TAU * (clamp(round(t)) + clamp((turns(t) - turns(CUE.last)) / 8))
 
 /** How far a star is let down, 0 to 1. */
 function starDown(s: Star, t: number): number {
@@ -331,7 +354,9 @@ export function drawStars(b: Pen, t: number): void {
     }
   })
 }
-/** The barrel in the loft, a pin in it for each star, and the thread each pin lets go. */
+/** Whether star `s`'s latch is over: tripped by its pin on the note that lets the star down, and back again on the one that takes it up. */
+const tripped = (s: Star, t: number): number => settle(t, s.t, 4, 9) - settle(t, s.gone, 4, 9)
+/** The barrel in the loft, dark, with a bright pin in it for each star. A pin comes down the face of it and gets to the latch below on its star's note. */
 export function drawBarrel(b: Pen, t: number): void {
   const { y, r, x0, x1 } = BARREL
   if (!seen(b, x0 - 1.5, y - 1.2, x1 + 1.5, GRID.y1)) return
@@ -339,18 +364,22 @@ export function drawBarrel(b: Pen, t: number): void {
   const a = barrelA(t)
   for (const x of [x0 - 0.5, x1 + 0.5]) poly(b, [[x - 0.55, GRID.y0], [x - 0.2, y - 0.3], [x + 0.2, y - 0.3], [x + 0.55, GRID.y0]], c.woodDark, c.ink)
   rod(b, x0 - 0.8, y, x1 + 0.8, y, 0.2, c.iron, c.ink)
-  box(b, x0, y - r, x1, y + r, c.brass, c.ink)
+  // One line of pins, once round it as it goes along: the tune, wound on. Those going up the back show over the top.
+  const pins = (front: boolean) => {
+    for (const s of STARS) {
+      const q = a - TAU * round(s.t) + Math.PI / 2
+      if (Math.cos(q) > -0.05 !== front) continue
+      disc(b, s.x, y + Math.sin(q) * (r + 0.05), 0.1, c.moon, c.ink, 0.04)
+    }
+  }
+  pins(false)
+  box(b, x0, y - r, x1, y + r, c.woodDark, c.ink)
+  line(b, x0, y + r * 0.5, x1, y + r * 0.5, mix(c.woodDark, c.ink, 0.4), 0.04)
   for (const x of [x0, x1 - 0.3]) box(b, x, y - r - 0.12, x + 0.3, y + r + 0.12, c.wood, c.ink)
-  line(b, x0, y + r * 0.55, x1, y + r * 0.55, mix(c.brass, c.ink, 0.35), 0.05)
-  line(b, x0, y - r * 0.6, x1, y - r * 0.6, mix(c.brass, c.cream, 0.5), 0.05)
-  // One line of pins, once round it as it goes along: the tune, wound on.
+  pins(true)
   for (const s of STARS) {
-    const q = a - TAU * glideTurns(s.t, CUE.stars, CUE.turn)
-    const h = Math.cos(q)
-    if (h > 0) disc(b, s.x, y + Math.sin(q) * r, 0.05 + 0.06 * h, c.ink)
-    // Its latch on the bed below, tripped as the pin goes by.
-    const trip = Math.exp(-Math.max(0, t - s.t) * 5) * (t >= s.t ? 1 : 0) + Math.exp(-Math.max(0, t - s.gone) * 5) * (t >= s.gone ? 1 : 0)
-    set(b, s.x + 0.16, GRID.y0 - 0.12, -0.5 - 0.7 * trip, () => rod(b, 0, 0, 0, -0.52, 0.1, c.iron, c.ink, 0.03))
-    if (t > s.t - 0.01 && t < s.gone + 1.5) line(b, s.x, y + r * 0.9, s.x, GRID.y1, rgba(c.cream, 0.7), 0.025)
+    const over = tripped(s, t)
+    if (t > s.t && t < s.gone + 1.5) line(b, s.x, GRID.y0 - 0.1, s.x, GRID.y1, rgba(c.cream, 0.8), 0.03)
+    set(b, s.x, GRID.y0 - 0.1, lerp(-0.62, 0.62, over), () => rod(b, 0, 0, 0, -0.44, 0.1, over > 0.5 ? c.moon : c.iron, c.ink, 0.03))
   }
 }
