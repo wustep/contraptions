@@ -35,8 +35,9 @@ import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCAL
  * top it opens the claw on the downbeat (188) and burns away. The ball falls
  * in, slows, and stops at the centre on 189; the dark opens round it.
  *
- * The dark opens and he is a ghost, in a lattice of frames going on every
- * way, and he goes looking. Out of its depth rooms come at him and go round
+ * The dark opens and he is a ghost, in a lattice of rooms going on every
+ * way, each a shaft running back in time, and all but hers bare, lit by
+ * their hour; and he goes looking. Out of its depth rooms come at him and go round
  * him, each Murph's bookcase from behind at another time and another way up:
  * on its side in moonlight after the books have gone (190), upside down in
  * the sepia of years before, on the last hit (191). Then Murph's own comes
@@ -50,9 +51,10 @@ import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCAL
  * watch, with her beyond it, and its second hand, still until then, starts
  * to tick its Morse.
  *
- * Then the tesseract lets him go. The back of the case falls away above him
- * and he falls back, slowly, through the lattice, its lines streaming up past
- * him and away into the dark; he drifts on through the black toward a small
+ * Then the frame draws back until her lit room is one among all of the hours,
+ * and holds. The tesseract lets him go: the back of the case falls away above
+ * him and he falls back, slowly, out of the lattice, gold threads streaming
+ * up past him and away into the dark; he drifts on through the black toward a small
  * warm light, and the light opens round him into a room: Murph's room,
  * rebuilt as the museum on Cooper Station, at night, and he settles down into
  * the pillow of the bed under its window. He wakes a ball again, the quilt
@@ -1001,11 +1003,17 @@ function drawShafts(p: p5, c: Ctx, T: number, on: number): void {
   depths.push(SHAFT)
   const rooms: { i: number; j: number; lit: number }[] = []
   const reach = 2 + Math.round(3 * wide)
+  // As many rows as the frame has room for, going out into the dark on their own: a set few ended in a tall frame as the
+  // ruled edge of a block.
+  const f = frame(p, k)
+  const row = PITCH[1] * depthScale(dv)
+  const above = Math.min(7, Math.max(1 + Math.round(3 * wide), Math.ceil((eye[1] - f.y0) / row)))
+  const below = Math.min(7, Math.max(2 + Math.round(2 * far), Math.ceil((f.y1 - eye[1]) / row)))
   for (let i = -reach; i <= reach; i++) {
-    for (let j = -1 - Math.round(3 * wide); j <= 2 + Math.round(2 * far); j++) {
+    for (let j = -above; j <= below; j++) {
       if (i === 0 && j === 0) continue
       const dist = Math.hypot(i, j * 1.25)
-      const lit = (0.92 / (1 + 0.42 * dist * dist)) * (dist <= 2.6 ? 1 : wide)
+      const lit = (0.92 / (1 + 0.42 * dist * dist)) * (Math.abs(i) <= 2 ? 1 : wide)
       if (lit > 0.012) rooms.push({ i, j, lit })
     }
   }
