@@ -1,4 +1,4 @@
-import { R, type Lane, type Pt, type Seg } from '../../../../../parts'
+import { mixHex, R, type Lane, type Pt, type Seg } from '../../../../../parts'
 import { alpha, box, carried, part, route, smooth, type PartShot, type Way } from '../kit'
 import { JUMPS, level } from '../music'
 import { G, hop } from '../physics'
@@ -18,7 +18,7 @@ import { PANEL_LOOKS, paintPicture, pixelOf, prefersCalm } from '../film'
  * (38.75, 49.31). The camera comes in slowly the whole time until the round window is the screen.
  *
  * From 46 the glass starts to show other worlds: between the drum's lifters, turning with it, a red carpet under a
- * flash, a dojo's lacquer red, hot dog pink, a raccoon's mask, the bagel's black. More and faster. The shop's lights
+ * flash, a dojo's gong on lacquer red, hot dog pink, a raccoon's mask, the bagel's black. More and faster. The shop's lights
  * sag as the dryer draws on them, and in the last seconds the drum spins her right round, pinned to its wall, the
  * worlds a blur behind her. In the hush before the jump she is carried up the rising side, and on 57.95 the door
  * bursts open and she flies out through the circle: the first jump.
@@ -379,14 +379,22 @@ function glimpse(pen: Pen, world: World, cx: number, cy: number, r: number, a0: 
     p.arc(0.105 * r * k, -r * 0.24 * k, r * 0.26 * k, r * 0.26 * k, Math.PI, 2 * Math.PI)
     p.pop()
   } else if (world === 'dojo') {
+    // The gong she will ring there (95.42), hung on its cords against the lacquer: a gong is a gong whichever way up
+    // the drum has it.
     fill(DOJO.lacquer)
-    p.noFill()
+    p.push()
+    p.translate(mx * k, my * k)
+    p.rotate(mid + Math.PI / 2)
     p.stroke(DOJO_THEME.ink)
-    p.strokeWeight(r * 0.13 * k)
-    p.arc(mx * k, my * k, r * 0.8 * k, r * 0.8 * k, mid + 1.2, mid + 4.2)
-    p.noStroke()
+    p.strokeWeight(Math.max(1, r * 0.03 * k))
+    for (const e of [-1, 1]) p.line(e * r * 0.14 * k, -r * 0.2 * k, e * r * 0.2 * k, -r * 0.6 * k)
     p.fill(DOJO.gold)
-    p.circle((mx + Math.cos(mid) * r * 0.2) * k, (my + Math.sin(mid) * r * 0.2) * k, r * 0.14 * k)
+    p.circle(0, 0, r * 0.56 * k)
+    p.strokeWeight(Math.max(1, r * 0.018 * k))
+    p.circle(0, 0, r * 0.42 * k)
+    p.fill(mixHex(DOJO.gold, DOJO.screen, 0.35))
+    p.circle(0, 0, r * 0.15 * k)
+    p.pop()
   } else if (world === 'hotdog') {
     fill(HOTDOG_THEME.bg)
     p.push()
@@ -493,6 +501,8 @@ export const DRYER_HITS: number[] = [STOP, LAND, ...DROPS, BURST]
 
 /** Washing tumbling with her. */
 const LOAD = [HOME.rose, HOME.paper, HOME.denim]
+/** While she is in the basket or the drum, or about to be: their fronts go over her. */
+const hasHer = (t: number): boolean => t > STOP - 5 && t < BURST + 1
 
 export const dryer = part<DryerState>(
   {
@@ -501,6 +511,7 @@ export const dryer = part<DryerState>(
     draw: (p, _s, c) => {
       const t = c.t + STOP
       const pen = penOf(p, c)
+      const busy = hasHer(t)
       p.push()
       p.translate(-O[0] * c.k, -O[1] * c.k)
       const turn = drumTurn(t)
@@ -513,10 +524,16 @@ export const dryer = part<DryerState>(
         (x, y, lk) => lantern(pen, x, y, lk),
         (i, tt) => lanternLit(i, tt),
       )
+      // Empty, its door and the basket are the room's, and under the room's light: at the end they go dark with it.
+      if (!busy) {
+        portDoor(pen, C[0], C[1], BIG_DRYER.glass, BIG_DRYER.rim, doorAt(t), 0.16, 1)
+        basketFront(pen, t)
+      }
       p.pop()
     },
     over: (p, _s, c) => {
       const t = c.t + STOP
+      if (!hasHer(t)) return
       const pen = penOf(p, c)
       p.push()
       p.translate(-O[0] * c.k, -O[1] * c.k)
