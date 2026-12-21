@@ -11,6 +11,7 @@ import { drawWatch, WATCH_ON_SHELF } from '../earth/watch'
 import { BALL, DARK, DUST, FARM, MURPH_SMALL, MURPH_YOUNG, VOID } from '../worlds'
 import { drawRoom, IN_BED, nightOver, overRoom, ROOM_CELLS, ROOM_HOLD, WAKE } from '../act2/replica'
 import { BED_REST } from '../act2/station'
+import { drawDisk, type Ripple } from './disk'
 import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCALE, rangerHood } from './miller'
 
 /**
@@ -25,7 +26,8 @@ import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCAL
  * so there is never a second Ranger in the frame. The clamp springs open on
  * 182 and TARS goes in first (183½). Then the slingshot,
  * two turns round the hole, spiralling in and faster as it goes: down through
- * the disk on 183, behind the dark on 184 (the ball's light wraps the rim),
+ * the disk on 183, under it and round behind the dark's limb on 184 (the
+ * ball's light wraps the rim),
  * up through the disk on 185 while the camera stands back for the whole of
  * it, the disk and its halo; over the top close in on 186, the lensed halo
  * filling the frame; down through the disk on 186½, behind on 187, up through
@@ -84,12 +86,12 @@ const BEHIND2 = beat(187)
 /** Up through the disk on the left, close in, the engine lit: the loudest eighth. */
 const NODE_B2 = beat(187.5)
 const RELEASE = beat(188)
-/** Where the ball goes through the disk: when, how hard it rings, and a seed for its spray. */
-const NODES: [number, number, number][] = [
-  [NODE_A, 0.7, 1],
-  [NODE_B, 0.75, 2],
-  [NODE_A2, 0.85, 3],
-  [NODE_B2, 1, 4],
+/** Where the ball goes through the disk: when, and how hard it rings. */
+const NODES: [number, number][] = [
+  [NODE_A, 0.7],
+  [NODE_B, 0.75],
+  [NODE_A2, 0.85],
+  [NODE_B2, 1],
 ]
 /** At the centre; the dark opens. */
 const HORIZON = beat(189)
@@ -130,6 +132,9 @@ const CLOSE = PULL0 + 0.85
 const GLOW_ON = CLOSE + 0.5
 const OPEN0 = CLOSE + 0.9
 
+/** From the claw to the stop at the centre: nothing trails him through it (`LiftoffShow.trailOff`). */
+export const SLINGSHOT: readonly [number, number] = [CATCH, HORIZON + 0.4]
+
 /** The strikes, on the music. */
 export const GARGANTUA_HITS = [CATCH, LATCH, NODE_A, SWALLOW, BEHIND, NODE_B, CREST, NODE_A2, BEHIND2, NODE_B2, RELEASE, HORIZON, PASS_A, PASS_B, LAND, TOUCH]
 
@@ -139,11 +144,9 @@ export const GARGANTUA_HITS = [CATCH, LATCH, NODE_A, SWALLOW, BEHIND, NODE_B, CR
 const C: Pt = [0.95, -0.85]
 /** The dark's radius: as Miller draws it far off, and as big as it gets. */
 const S0 = 0.3
-const S1 = 1.25
-/** The disk's tilt, as Miller has it. */
-const TILT = -0.07
-/** In units of the dark's radius: the disk's reach. */
-const DISK = 4.7
+const S1 = 1.7
+/** The disk's tilt. */
+const TILT = -0.1
 
 /** How big the dark is (cells) at `T`: Miller's size until the catch, then it swells as the ball is carried in. */
 const sizeAt = (T: number): number => S0 + (S1 - S0) * easeInOutSine(clamp((T - (CATCH - 0.2)) / (beat(184.5) - CATCH + 0.2)))
@@ -164,8 +167,9 @@ const onStage = (v: Pt, T: number): Pt => {
  * (behind the dark), and it passes through the disk's plane on the right and
  * the left. Clockwise on the screen, spiralling in.
  */
-const QT = 0.46
-const QB = 0.3
+const QT = 0.5
+/** Deep enough that he comes out below the disk's near side and is seen the whole way under, but for the punch through it. */
+const QB = 0.54
 const squash = (th: number) => QB + (QT - QB) * (1 + Math.sin(th)) / 2
 const TH_CATCH = Math.PI - 0.3
 const TH_REL = -3.5 * Math.PI
@@ -488,14 +492,14 @@ export const gargantua = part<GargState>(
       // Miller's last framing, then out to the hole as the Ranger comes round.
       { t: slot.begin, cells: 8, hold: [-1.44, 0.43], w: 0.85 },
       { t: CATCH, cells: 5.4, hold: [C[0] + 0.55, C[1] + 0.1], w: 0.75 },
-      { t: NODE_A, cells: 6.4, hold: [C[0] + 0.25, C[1] + 0.1], w: 0.85 },
+      { t: NODE_A, cells: 7, hold: [C[0] + 0.25, C[1] + 0.1], w: 0.85 },
       // Stand back for the whole of it: the disk end to end, the dark, the halo over it.
-      { t: BEHIND + 0.3, cells: 7.2, hold: [C[0], C[1] - 0.1], w: 1 },
-      { t: NODE_B, cells: 6.8, hold: [C[0], C[1] - 0.1], w: 1 },
+      { t: BEHIND + 0.3, cells: 8.6, hold: [C[0], C[1] - 0.2], w: 1 },
+      { t: NODE_B, cells: 8.2, hold: [C[0], C[1] - 0.2], w: 1 },
       // The second pass, close in over the top: the lensed halo fills the frame.
-      { t: CREST, cells: 4.3, hold: [C[0], C[1] - 0.35], w: 0.92 },
-      { t: NODE_B2, cells: 4.3, hold: [C[0], C[1] - 0.05], w: 0.95 },
-      { t: RELEASE, cells: 4.6, hold: [C[0], C[1]], w: 0.95 },
+      { t: CREST, cells: 5.6, hold: [C[0], C[1] - 0.45], w: 0.92 },
+      { t: NODE_B2, cells: 5.6, hold: [C[0], C[1] - 0.1], w: 0.95 },
+      { t: RELEASE, cells: 5.8, hold: [C[0], C[1]], w: 0.95 },
       { t: HORIZON, cells: 3.4, hold: F, w: 1 },
       // Into the lattice with him, the rooms coming at us round him; Murph's comes up, the whole row from behind, the lander
       // at its right-hand end, for the sweep.
@@ -598,125 +602,35 @@ function holeLook(T: number): HoleLook {
   return { cx: F[0] + (C[0] - F[0]) * g, cy: F[1] + (C[1] - F[1]) * g, r }
 }
 
+/** What has gone through the disk, and when: it rings from there, and the ring runs on round it with the gas. */
+const ripplesAt = (T: number): Ripple[] =>
+  NODES.filter(([at]) => T >= at && T < at + 1.1).map(([at, power]) => {
+    const th = theta.at(at)
+    return { side: Math.cos(th) > 0 ? 0 : Math.PI, r: rOrbit(th), ago: T - at, power }
+  })
+
 /**
- * The hole's hard parts, flat, as Miller draws it far off: the disk edge on,
- * a line of amber and gold; the dark; the far side of the disk bent up over
- * the top and down under the bottom; and the near side of the disk crossing
- * in front of the dark, hottest at the middle. Drawn again over the ball
- * when the ball is behind. `bright` is a flash along the disk; `fade` is how
- * much of the light is left while the dark opens.
+ * The hole: the disk as light bends round it (`disk.ts`), turning, and the
+ * dark. Drawn again over the ball when the ball is behind. `fade` is how much
+ * of the light is left while the dark opens; the dark is blacker than the sky
+ * until then, when it is what he falls into.
  */
-function holeSolid(p: p5, c: Ctx, h: HoleLook, bright = 0, fade = 1): void {
-  const { k } = c
-  const X = (v: number) => v * k
-  const r = h.r
+function holeSolid(p: p5, c: Ctx, h: HoleLook, T: number, fade = 1): void {
   const ctx = p.drawingContext as CanvasRenderingContext2D
-  // Light, not lines, at every size: small in Miller's sky, filling the frame near. `A` is how much of it is left.
-  const A = fade
-  const WHITE = '#FFF1D2'
-  p.push()
-  p.translate(X(h.cx), X(h.cy))
-  p.rotate(TILT)
-  p.noFill()
-  // The far side of the disk, bent over the top of the dark and under it by the lensing: broad bands of light in flat
-  // steps, white where they hug the dark, then gold, then a thin amber at the outside. Crisp edges, no haze.
-  const band = (a0: number, a1: number, steps: [number, number, string, number][], peak: number) => {
-    if (peak <= 0.004) return
-    for (const [r0, r1, hex, a] of steps) {
-      ctx.fillStyle = rgba(hex, a * peak)
-      ctx.beginPath()
-      ctx.arc(0, 0, X(r1 * r), a0, a1)
-      ctx.arc(0, 0, X(r0 * r), a1, a0, true)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-  band(Math.PI + 0.01, TAU - 0.01, [[1.0, 1.04, WHITE, 1], [1.04, 1.14, DARK.gold, 0.88], [1.14, 1.3, DARK.gold, 0.5], [1.3, 1.4, DARK.amber, 0.18]], Math.min(1, 0.95 * A * (1 + 0.4 * bright)))
-  band(0.01, Math.PI - 0.01, [[1.0, 1.03, WHITE, 0.9], [1.03, 1.11, DARK.gold, 0.7], [1.11, 1.22, DARK.amber, 0.28]], Math.min(1, 0.5 * A * (1 + 0.4 * bright)))
-  // Ribbons within the lensed disk resolve its curve through the glow. The approaching side is hotter.
-  if (A > 0.004) {
-    ctx.save()
-    const ribbon = ctx.createLinearGradient(X(-1.5 * r), 0, X(1.5 * r), 0)
-    ribbon.addColorStop(0, rgba(DARK.amber, 0))
-    ribbon.addColorStop(0.22, rgba(WHITE, 0.65 * A))
-    ribbon.addColorStop(0.52, rgba(DARK.gold, 0.48 * A))
-    ribbon.addColorStop(0.85, rgba(DARK.amber, 0.15 * A))
-    ribbon.addColorStop(1, rgba(DARK.amber, 0))
-    ctx.strokeStyle = ribbon
-    for (let i = 0; i < 4; i++) {
-      const rr = X(r * (1.065 + i * 0.068))
-      ctx.lineWidth = X(r * (0.013 - i * 0.002))
-      ctx.beginPath()
-      ctx.ellipse(X(-0.018 * i * r), 0, rr, rr * (1 + i * 0.025), 0, Math.PI + 0.07, TAU - 0.07)
-      ctx.stroke()
-    }
-    ctx.globalAlpha *= 0.4
-    ctx.lineWidth = X(r * 0.012)
-    ctx.beginPath()
-    ctx.ellipse(0, 0, X(1.075 * r), X(1.1 * r), 0, 0.08, Math.PI - 0.08)
-    ctx.stroke()
-    ctx.restore()
-  }
-  // The dark.
-  p.noStroke()
-  p.fill(VOID.bg)
-  p.circle(0, 0, X(2 * r))
-  p.noFill()
-  // The photon ring: a crisp hair of light right at the edge of the dark.
-  if (A > 0.004) {
-    p.stroke(alpha(p, WHITE, 0.8 * A))
-    p.strokeWeight(Math.max(1, X(0.016 * r)))
-    p.circle(0, 0, X(2 * 1.015 * r))
-  }
-  // The near side of the disk, across the front of the dark: near and big, a band of light, thickest and whitest at
-  // the middle, tapering to nothing out along it, its left side (coming at us) the brighter.
-  if (A > 0.004) {
-    const L = DISK * r
-    const half = 0.11 * r
-    ctx.save()
-    const g = ctx.createLinearGradient(X(-L), 0, X(L), 0)
-    const a = Math.min(1, A * (1 + 0.5 * bright))
-    g.addColorStop(0, rgba(DARK.amber, 0))
-    g.addColorStop(0.2, rgba(DARK.amber, 0.6 * a))
-    g.addColorStop(0.4, rgba(DARK.gold, a))
-    g.addColorStop(0.5, rgba(WHITE, a))
-    g.addColorStop(0.6, rgba(DARK.gold, 0.75 * a))
-    g.addColorStop(0.8, rgba(DARK.amber, 0.35 * a))
-    g.addColorStop(1, rgba(DARK.amber, 0))
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.moveTo(X(-L), 0)
-    ctx.quadraticCurveTo(0, X(-2 * half), X(L), 0)
-    ctx.quadraticCurveTo(0, X(2 * half), X(-L), 0)
-    ctx.closePath()
-    ctx.fill()
-    ctx.restore()
-    // A few narrow streams keep the hot band from reading as one solid stripe.
-    ctx.save()
-    const streams = ctx.createLinearGradient(X(-L), 0, X(L), 0)
-    streams.addColorStop(0, rgba(WHITE, 0))
-    streams.addColorStop(0.34, rgba(WHITE, 0.85 * a))
-    streams.addColorStop(0.6, rgba(WHITE, 0.4 * a))
-    streams.addColorStop(1, rgba(DARK.gold, 0))
-    ctx.strokeStyle = streams
-    ctx.lineWidth = Math.max(0.5, X(0.009 * r))
-    for (let i = -1; i <= 1; i++) {
-      ctx.beginPath()
-      ctx.moveTo(X(-L * 0.9), 0)
-      ctx.quadraticCurveTo(X(-r * 0.35), X(i * half * 1.05), X(L * 0.85), 0)
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-  p.pop()
+  ctx.save()
+  ctx.translate(h.cx * c.k, h.cy * c.k)
+  ctx.rotate(TILT)
+  drawDisk(ctx, { px: h.r * c.k, t: T, light: fade, dark: mixHex('#04060D', VOID.bg, smooth(T, HORIZON - 0.1, HORIZON + 0.35)), ripples: ripplesAt(T), flare: knock(T - SWALLOW, 0.22) }, () => {
+    const sw = swingAt(T)
+    if (sw.behind && T > NODE_A) einstein(ctx, c, h, sw.p)
+  })
+  ctx.restore()
 }
 
 /** In Miller's sky it is a quiet thing until the ball comes off the crest at it: then it is the only thing. */
 const presentAt = (T: number): number => 0.42 + 0.58 * smooth(T, beat(179.2), beat(180.2))
 
 function drawGargantua(p: p5, _s: GargState, c: Ctx, T: number): void {
-  const { k } = c
-  const X = (v: number) => v * k
   const ctx0 = p.drawingContext as CanvasRenderingContext2D
   const was = ctx0.globalAlpha
   ctx0.globalAlpha = was * presentAt(T)
@@ -731,64 +645,37 @@ function drawGargantua(p: p5, _s: GargState, c: Ctx, T: number): void {
   if (shipBehind) full(() => drawRanger(p, c, T))
 
   // The disk rings when something goes through it.
-  let bright = 0
-  for (const [at, power] of NODES) bright = Math.max(bright, power * knock(T - at, 0.22))
-  holeSolid(p, c, h, bright, fade)
+  holeSolid(p, c, h, T, fade)
 
-  // Where the claw went through the disk: a burst of disk-stuff, flung along its way.
-  for (const [at, power, seed] of NODES) {
-    const since = T - at
-    if (since < 0 || since > 0.7) continue
-    const [bx, by] = swingPt(at)
-    const [vx, vy] = vel(swingPt, at)
-    const a0 = Math.atan2(vy, vx)
-    p.noStroke()
-    for (let i = 0; i < 9; i++) {
-      const a = a0 + (hash(i, seed, 3) - 0.5) * 1.6
-      const sp = 0.6 + 1.4 * hash(i, seed, 5)
-      const d = sp * 0.35 * (1 - Math.exp(-since / 0.35))
-      p.fill(alpha(p, i % 3 === 0 ? VOID.ink : DARK.gold, power * (1 - since / 0.7)))
-      p.circle(X(bx + Math.cos(a) * d), X(by + Math.sin(a) * d), X(0.035 * (1 - since / 0.7) + 0.01))
-    }
-  }
-
-  // Behind the dark, the ball's own light wraps its rim: two arcs that close into a ring as it passes the middle.
-  if (sw.behind && T > NODE_A) einstein(p, c, h, sw.p)
-
-  // TARS, gone in: the rim flickers once where it went.
-  const sw2 = T - SWALLOW
-  if (sw2 >= 0 && sw2 < 0.5) {
-    p.noFill()
-    p.stroke(alpha(p, VOID.ink, 0.7 * (1 - sw2 / 0.5)))
-    p.strokeWeight(Math.max(1, k * 0.02))
-    p.circle(X(h.cx), X(h.cy), X(2 * h.r * (1.02 + 0.25 * sw2)))
-  }
   // (The dark opens past the frame on its own: `swellAt`; the photon ring goes with the light.)
   full(() => drawTars(p, c, T))
   if (!shipBehind) full(() => drawRanger(p, c, T))
   ctx0.globalAlpha = was
 }
 
-/** The lensed image of the ball behind the dark. */
-function einstein(p: p5, c: Ctx, h: HoleLook, at: Pt): void {
-  const { k } = c
-  const X = (v: number) => v * k
+/**
+ * Behind the dark, the ball's own light wraps its rim: two arcs that close into a ring as it passes the middle. Drawn
+ * about the hole's middle, its plane level, under the near side of the disk.
+ */
+function einstein(ctx: CanvasRenderingContext2D, c: Ctx, h: HoleLook, at: Pt): void {
   const dx = at[0] - h.cx
   const dy = at[1] - h.cy
   const d = Math.hypot(dx, dy) / h.r
-  const e = clamp(1 - (d - 0.3) / 1.2)
+  const e = clamp(1 - (d - 0.55) / 1.1)
   if (e <= 0) return
-  const phi = Math.atan2(dy, dx)
+  const phi = Math.atan2(dy, dx) - TILT
   const wide = Math.PI * 0.92 * Math.pow(e, 0.8)
-  const rr = X(2 * h.r * 1.07)
-  p.noFill()
-  // A soft underlayer, then the bright line.
-  for (const [w, a] of [[0.09, 0.28], [0.035, 1]] as Pt[]) {
-    p.stroke(alpha(p, BALL, a * e))
-    p.strokeWeight(Math.max(1, k * w))
-    p.arc(X(h.cx), X(h.cy), rr, rr, phi - wide, phi + wide)
-    const back = wide * Math.pow(e, 0.7) - 0.25
-    if (back > 0.02) p.arc(X(h.cx), X(h.cy), rr, rr, phi + Math.PI - back, phi + Math.PI + back)
+  const back = wide * Math.pow(e, 0.7) - 0.25
+  ctx.strokeStyle = rgba(BALL, Math.min(1, 1.6 * e ** 1.5))
+  ctx.lineWidth = Math.max(1, c.k * h.r * 0.032)
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.arc(0, 0, h.r * 1.085 * c.k, phi - wide, phi + wide)
+  ctx.stroke()
+  if (back > 0.02) {
+    ctx.beginPath()
+    ctx.arc(0, 0, h.r * 1.085 * c.k, phi + Math.PI - back, phi + Math.PI + back)
+    ctx.stroke()
   }
 }
 
@@ -1662,10 +1549,7 @@ function drawOver(p: p5, s: GargState, c: Ctx): void {
         ctx.arc(X(b.x), X(b.y), X(R + 0.02), 0, TAU)
       }
       ctx.clip()
-      let bright = 0
-      for (const [t, power] of NODES) bright = Math.max(bright, power * knock(T - t, 0.22))
-      holeSolid(p, c, holeLook(T), bright)
-      einstein(p, c, holeLook(T), sw.p)
+      holeSolid(p, c, holeLook(T), T)
       ctx.restore()
     }
     return

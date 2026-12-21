@@ -6,6 +6,7 @@ import type { World } from '../../../../worlds'
 import type { Theme } from '../../../../../../../src/core/themes'
 import { BALL, BRAND, BRAND_ID, MURPH, MURPH_ID } from './worlds'
 import { IN_FLIGHT } from './act2/ballpark'
+import { SLINGSHOT } from './space/gargantua'
 
 /**
  * Liftoff as a `Show`: four universes on one clock (the farm, the dark, the
@@ -83,10 +84,11 @@ export class LiftoffShow extends Show {
   /**
    * No trail behind him across the axis, bat to window. The flight is fast, so the stage's fading discs spread out
    * behind him into a string of sand-coloured ghosts; he is a speck with his halo there, and the ring turning under
-   * him is the gag.
+   * him is the gag. Nor round the black hole, claw to centre (`SLINGSHOT`), for the same reason: two turns of it in five
+   * seconds, and the discs hung behind him on the disk's light like more balls.
    */
   override trailOff(t: number): boolean {
-    return t > IN_FLIGHT[0] && t < IN_FLIGHT[1]
+    return [IN_FLIGHT, SLINGSHOT].some(([a, b]) => t > a && t < b)
   }
 
   clamp(t: number): number {
