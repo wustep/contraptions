@@ -1,0 +1,341 @@
+import type { Pt } from '../../../../parts'
+import { BARREL, CORDS, GRID, STAGE, cordX } from './geo'
+import { storm, turns } from './drive'
+import { DAWN, GALE, NIGHT, tones, type Tones } from './look'
+import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, smooth, track, wash, type Pen } from './pen'
+import { CUE, at, tune } from './music'
+import { KNOCKS } from './route'
+import { STRUCK } from './ship'
+
+/** The skies: three painted cloths on rollers, one behind another, and what is let down in front of them on cords. */
+
+const TOP = STAGE.y0 - 0.3
+const FOOT = -4.6
+/** How far down each cloth is, 1 all the way: the storm's, struck at the Largo and let fall at the Presto; the night's behind it. */
+export const stormCloth = (t: number): number => 1 - glide(t, CUE.largo + 0.15, CUE.song + 2.4) + (t > CUE.presto - 2 ? drop(t, CUE.presto + 0.05, 1.15) : 0) - (t > CUE.coda ? glide(t, at(124), at(130)) : 0)
+const nightCloth = (t: number): number => 1 - glide(t, at(88), at(92))
+/** Let go at `t0`: it falls, and fetches up with a bounce. */
+function drop(t: number, t0: number, T: number): number {
+  const u = (t - t0) / T
+  if (u <= 0) return 0
+  return u < 1 ? u * u : 1 - 0.045 * Math.abs(Math.sin((u - 1) * 5)) * Math.exp(-(u - 1) * 3)
+}
+
+/** The stage's opening, and nothing outside it. */
+export function onStage(b: Pen, fn: () => void): void {
+  if (!seen(b, STAGE.x0, STAGE.y0, STAGE.x1, STAGE.y1)) return
+  b.g.save()
+  b.g.beginPath()
+  b.g.rect(STAGE.x0 - 0.3, STAGE.y0 - 0.3, STAGE.x1 - STAGE.x0 + 0.6, STAGE.y1 - STAGE.y0 + 0.6)
+  b.g.clip()
+  fn()
+  b.g.restore()
+}
+
+/** A cloth down as far as `f`, rolled up on its own batten: `painted` paints it hanging straight. */
+function cloth(b: Pen, c: Tones, f: number, painted: () => void): void {
+  if (f <= 0.001) return
+  const y = lerp(TOP - 1.2, FOOT, f)
+  b.g.save()
+  b.g.beginPath()
+  b.g.rect(STAGE.x0 - 1, TOP - 1, STAGE.x1 - STAGE.x0 + 2, y - TOP + 1)
+  b.g.clip()
+  painted()
+  b.g.restore()
+  if (f < 0.999) {
+    // What is off the wall is on the roller.
+    const r = 0.16 + 0.42 * Math.sqrt(1 - f)
+    box(b, STAGE.x0 - 1, y - r, STAGE.x1 + 1, y + r, mix(c.cream, c.woodDark, 0.25), c.ink)
+    line(b, STAGE.x0 - 1, y + r * 0.35, STAGE.x1 + 1, y + r * 0.35, mix(c.cream, c.ink, 0.5), 0.03)
+    line(b, STAGE.x0 - 1, y - r * 0.4, STAGE.x1 + 1, y - r * 0.4, mix(c.cream, c.ink, 0.25), 0.03)
+  }
+}
+/** Sheets of paper, each lower and laid over the last: `edge(i, x)` is where sheet `i` begins. */
+function strata(b: Pen, papers: readonly string[], ink: string, edge: (i: number, x: number) => number, step = 0.8): void {
+  box(b, STAGE.x0 - 1, TOP - 1, STAGE.x1 + 1, 0, papers[0])
+  for (let i = 1; i < papers.length; i++) {
+    const pts: Pt[] = []
+    for (let x = STAGE.x0 - 1; x <= STAGE.x1 + 1; x += step) pts.push([x, edge(i, x)])
+    curve(b, pts.map(([x, y]): Pt => [x, y - 0.09]), rgba(ink, 0.13), 0.3)
+    poly(b, [...pts, [STAGE.x1 + 1, 0], [STAGE.x0 - 1, 0]], papers[i])
+    curve(b, pts, mix(papers[i], '#FFFFFF', 0.16), 0.05)
+  }
+}
+
+export function drawSkies(b: Pen, t: number): void {
+  const c = tones(t)
+  onStage(b, () => {
+    if (t > at(86)) strata(b, DAWN.sky, DAWN.ink, (i, x) => -15.7 + i * 2.25 + 0.5 * Math.sin(x * 0.23 + i * 1.9) + 0.22 * Math.sin(x * 0.61 + i * 3.1))
+    const n = nightCloth(t)
+    if (t > CUE.largo - 1 && n > 0) cloth(b, c, n, () => {
+      // Rings of paper round where the moon will hang: the deeper the farther.
+      box(b, STAGE.x0 - 1, TOP - 1, STAGE.x1 + 1, 0, NIGHT.sky[0])
+      const rs = [15.5, 11.4, 7.7, 4.4]
+      rs.forEach((r, i) => {
+        disc(b, 0.1, -12.62, r + 0.12, rgba('#0B1220', 0.2))
+        disc(b, 0, -12.5, r, NIGHT.sky[i + 1], mix(NIGHT.sky[i + 1], '#FFFFFF', 0.1), 0.045)
+      })
+    })
+  })
+}
+
+export function drawStormCloth(b: Pen, t: number): void {
+  const f = stormCloth(t)
+  if (f <= 0) return
+  const c = tones(t)
+  const wash1 = (i: number) => mix(GALE.sky[i], c.sky[i], 0.35)
+  onStage(b, () => cloth(b, c, f, () => {
+    const dy = lerp(TOP - 1.2, FOOT, f) - FOOT
+    b.g.save()
+    b.g.translate(0, dy * 0)
+    // Long sheets of cloud driven aslant.
+    strata(b, [0, 1, 2, 3, 4].map(wash1), GALE.ink, (i, x) => -17.6 + i * 2.75 - x * 0.085 + (0.75 + i * 0.08) * Math.sin(x * 0.27 + i * 2.2) + 0.28 * Math.sin(x * 0.66 + i))
+    b.g.restore()
+  }))
+}
+
+/* ------------------------------------------------------------------ the bolts */
+
+/** How far down bolt `i` is: struck down by the ball overhead, held a moment, and sprung back. */
+export function boltAt(i: number, t: number): number {
+  let d = 0
+  for (const k of KNOCKS) {
+    if (k.i !== i) continue
+    const u = t - k.t
+    if (u < 0 || u > 1.6) continue
+    // A soft blow only shows its point under the clouds.
+    const far = k === STRUCK ? 1.12 : lerp(0.34, 1, smooth(k.hard, 0.45, 0.68))
+    const down = clamp(u / 0.07)
+    const up = glide(u, k === STRUCK ? 0.35 : 0.16, k === STRUCK ? 1.4 : 0.85)
+    d = Math.max(d, far * (down * (2 - down) - 0.05 * Math.sin(clamp((u - 0.07) / 0.1) * Math.PI)) * (1 - up))
+  }
+  return d
+}
+/** A bolt, its point at the origin, cut from one sheet. Three patterns. */
+const BOLTS: Pt[][] = [
+  [[0, 0], [0.62, -2.5], [0.12, -2.35], [0.95, -4.7], [0.32, -4.5], [1.2, -7.4], [0.7, -7.2], [1.3, -10.5], [-0.1, -10.5], [-0.35, -6.9], [0.1, -7.05], [-0.62, -4.1], [-0.12, -4.3], [-0.55, -1.95], [-0.16, -2.1]],
+  [[0, 0], [-0.6, -2.2], [-0.05, -2.05], [-1.0, -4.9], [-0.35, -4.72], [-0.95, -7.7], [-0.3, -7.5], [-0.8, -10.5], [0.75, -10.5], [0.72, -7.1], [0.28, -7.25], [0.62, -4.3], [0.2, -4.45], [0.5, -1.8], [0.14, -1.95]],
+  [[0, 0], [0.5, -1.7], [0.06, -1.6], [0.85, -3.6], [0.2, -3.42], [0.5, -5.6], [-0.05, -5.45], [0.75, -8.2], [0.25, -8.1], [0.5, -10.5], [-0.85, -10.5], [-0.75, -7.7], [-0.32, -7.8], [-0.95, -5.05], [-0.42, -5.2], [-0.62, -3.0], [-0.2, -3.15], [-0.42, -1.4], [-0.12, -1.5]],
+]
+export function drawBolts(b: Pen, t: number): void {
+  if (t < CUE.thunder - 1 || (t > CUE.largo && t < CUE.presto) || t > CUE.sun) return
+  const c = tones(t)
+  onStage(b, () => {
+    for (let i = 0; i < CORDS; i++) {
+      const d = boltAt(i, t)
+      const x = cordX(i)
+      const tip = lerp(STAGE.y0 - 0.6, -7.6 + 0.5 * hash(i, 5), d)
+      if (d <= 0.02 || Math.abs(x) > 16.5) continue
+      const shape = BOLTS[i % 3]
+      line(b, x, STAGE.y0 - 1, x, tip - 10, mix(c.iron, c.ink, 0.4), 0.05)
+      poly(b, shape.map(([px, py]): Pt => [x + px + 0.16, tip + py - 0.1]), rgba(c.ink, 0.22))
+      poly(b, shape.map(([px, py]): Pt => [x + px, tip + py]), mix(c.brass, '#FFF3CF', 0.62), c.ink, 0.055)
+      // A crease down it, so it is card.
+      line(b, x + 0.1, tip - 1.6, x + 0.25, tip - 10, mix(c.brass, c.ink, 0.12), 0.035)
+    }
+  })
+}
+
+/* ------------------------------------------------------------------ the clouds */
+
+interface Flat {
+  x: number
+  /** Where it hangs in the storm, and in the calm (out of sight unless it says). */
+  y: number
+  s: number
+  back: boolean
+  seed: number
+  /** When it comes in, bars after the storm begins. */
+  late: number
+}
+const FLATS: Flat[] = [
+  { x: -11.5, y: -13.6, s: 1.15, back: true, seed: 3, late: 0 },
+  { x: 2.6, y: -14.7, s: 1.3, back: true, seed: 7, late: 0.5 },
+  { x: 12.4, y: -13.9, s: 1.05, back: true, seed: 11, late: 1 },
+  { x: -5.2, y: -15.9, s: 1.35, back: false, seed: 2, late: 1.5 },
+  { x: 8.2, y: -16.2, s: 1.45, back: false, seed: 5, late: 2 },
+  { x: -15.2, y: -16.0, s: 1.2, back: false, seed: 9, late: 2.5 },
+]
+/** A cloud's outline: lobes along the top and a longer, flatter foot. */
+function cloudPath(b: Pen, seed: number, s: number): void {
+  const { g } = b
+  const n = 6
+  const w = 4.6 * s
+  g.beginPath()
+  g.moveTo(-w, 0)
+  let px = -w
+  for (let i = 0; i < n; i++) {
+    const f1 = (i + 1) / n
+    const x1 = -w + 2 * w * f1
+    const mid = 1 - Math.abs((i + 0.5) / n - 0.5) * 1.5
+    const h = s * (0.8 + 1.7 * mid) * (0.8 + 0.4 * hash(seed, i))
+    const y1 = i === n - 1 ? 0 : -s * (0.35 + 1.1 * (1 - Math.abs(f1 - 0.5) * 1.9)) * (0.7 + 0.5 * hash(seed, i, 9))
+    g.bezierCurveTo(px - 0.35 * s, -h, x1 + 0.35 * s, -h - 0.3 * s, x1, y1)
+    px = x1
+  }
+  for (let i = 0; i < 4; i++) {
+    const x1 = w - (2 * w * (i + 1)) / 4
+    g.quadraticCurveTo((px + x1) / 2, s * (0.55 + 0.35 * hash(seed, i, 4)), x1, i === 3 ? 0 : 0.08 * s)
+    px = x1
+  }
+  g.closePath()
+}
+function drawFlats(b: Pen, t: number, back: boolean): void {
+  const c = tones(t)
+  const inStorm = (late: number) => {
+    const first = glide(t, at(6) + late * 0.7, at(9) + late * 0.9) * (1 - glide(t, CUE.largo + late * 0.35, CUE.largo + 5 + late * 0.4))
+    const again = glide(t, CUE.presto + 0.6 + late * 0.2, at(85) + late * 0.3) * (1 - glide(t, at(125) + late * 0.35, at(129) + late * 0.5))
+    return first + again
+  }
+  onStage(b, () => {
+    FLATS.forEach((f, i) => {
+      if (f.back !== back) return
+      const down = inStorm(f.late)
+      if (down <= 0) return
+      const s = storm(t)
+      const x = f.x + 1.3 * Math.sin(turns(t) * 0.7 + i * 1.7) * s + 1.8 * (glide(t, CUE.wind, at(28)) - glide(t, CUE.flaps, CUE.largo))
+      const y = lerp(-23, f.y, down) + 0.22 * Math.sin(turns(t) * 1.9 + i * 2.1) * s
+      const paper = back ? c.cloudBack : c.cloud
+      // Its cords.
+      for (const dx of [-2.2 * f.s, 2.2 * f.s]) line(b, x + dx, y - 0.6, x + dx, -19, mix(c.ink, paper, 0.35), 0.035)
+      set(b, x + 0.2, y - 0.2, 0, () => {
+        cloudPath(b, f.seed, f.s)
+        wash(b, rgba(c.ink, 0.17), null)
+      })
+      set(b, x, y, 0, () => {
+        cloudPath(b, f.seed, f.s)
+        wash(b, paper, mix(paper, c.ink, 0.55), 0.045)
+        // Scrolls cut in it.
+        b.g.beginPath()
+        for (let k = 0; k < 4; k++) {
+          const cx = (-2.9 + k * 1.95) * f.s
+          const cy = -(0.65 + 0.7 * hash(f.seed, k, 2)) * f.s
+          const r = (0.42 + 0.3 * hash(f.seed, k, 3)) * f.s
+          b.g.moveTo(cx - r, cy + r * 0.2)
+          b.g.arc(cx, cy, r, Math.PI, TAU + 0.6)
+          b.g.arc(cx + r * 0.16, cy + r * 0.1, r * 0.58, 0.5, -2.4, true)
+        }
+        wash(b, null, mix(paper, c.cream, 0.34), 0.05)
+      })
+    })
+  })
+}
+export const drawCloudsBack = (b: Pen, t: number): void => drawFlats(b, t, true)
+export const drawCloudsFront = (b: Pen, t: number): void => drawFlats(b, t, false)
+
+/* ------------------------------------------------------------------ the rain */
+
+/** The rain: an endless gauze between two rollers, printed with strokes, run round by the sixteen. */
+export function drawRain(b: Pen, t: number): void {
+  const down = glide(t, at(7), at(9)) * (1 - glide(t, CUE.largo + 0.4, CUE.largo + 3.4)) + glide(t, CUE.presto + 0.5, at(84, 3)) * (1 - glide(t, at(123), at(127)))
+  if (down <= 0) return
+  const c = tones(t)
+  onStage(b, () => {
+    const f = frame(b)
+    const foot = lerp(-19.5, 0.4, down)
+    const { g } = b
+    g.beginPath()
+    const run = turns(t) * 9.5
+    const gap = 1.05
+    const H = 4.2
+    for (let i = Math.floor(Math.max(STAGE.x0 - 4, f.x0 - 5) / gap); i * gap < Math.min(STAGE.x1 + 2, f.x1 + 1); i++) {
+      for (let j = -1; j < 6; j++) {
+        const y = STAGE.y0 - H + ((((run + hash(i, 1) * H) % H) + H) % H) + j * H
+        if (y > foot || y < f.y0 - 2 || y > f.y1 + 1) continue
+        const L = 0.7 + 0.8 * hash(i, 7)
+        const x = i * gap + (hash(i, 3) - 0.5) * 0.7 + (y + 9) * -0.16
+        const e = Math.min(foot, y + L)
+        g.moveTo(x, y)
+        g.lineTo(x - 0.16 * (e - y), e)
+      }
+    }
+    wash(b, null, rgba(c.foam, 0.42), 0.04)
+    if (down < 0.999) rod(b, STAGE.x0 - 1, foot, STAGE.x1 + 1, foot, 0.2, c.wood, c.ink)
+  })
+}
+
+/* ------------------------------------------------------------------ the stars */
+
+export interface Star {
+  /** Let down on this note, and drawn up on that. */
+  t: number
+  gone: number
+  x: number
+  y: number
+  r: number
+}
+/** The song's second time, a star a note: across the stage as it goes along, as high as it goes high. Its last time takes them away again, note for note. */
+export const STARS: readonly Star[] = (() => {
+  const down = tune(51, 59)
+  const back = tune(75, 83)
+  const a = down[0].t
+  const z = CUE.turn
+  return down.map((n, i): Star => ({
+    t: n.t,
+    gone: back[i]?.t ?? CUE.presto - 0.9 + 0.12 * (i - back.length),
+    x: lerp(-14.2, 14.6, (n.t - a) / (z - a)),
+    y: -9.3 - ((n.p - 67) / 14) * 6.6,
+    r: 0.27 + 0.16 * clamp((n.e - n.t) / 1.4),
+  }))
+})()
+
+/** The barrel's angle: once round for the eight bars, and back again to take them up. */
+export const barrelA = (t: number): number => TAU * (glideTurns(t, CUE.stars, CUE.turn) - glideTurns(t, CUE.last, CUE.presto - 1))
+const glideTurns = (t: number, a: number, b: number): number => clamp((t - a) / (b - a))
+
+/** How far a star is let down, 0 to 1. */
+function starDown(s: Star, t: number): number {
+  const u = t - s.t
+  if (u <= 0) return 0
+  const down = 1 - Math.exp(-2.6 * u) * (1 + 2.6 * u)
+  const up = glide(t, s.gone, s.gone + 1.5)
+  return down * (1 - up)
+}
+export function starShape(x: number, y: number, r: number, a: number): Pt[] {
+  const out: Pt[] = []
+  for (let i = 0; i < 10; i++) {
+    const q = a - Math.PI / 2 + (i * Math.PI) / 5
+    const rr = i % 2 ? r * 0.42 : r
+    out.push([x + Math.cos(q) * rr, y + Math.sin(q) * rr])
+  }
+  return out
+}
+export function drawStars(b: Pen, t: number): void {
+  if (t < CUE.stars || t > CUE.presto + 1) return
+  onStage(b, () => {
+    for (const [i, s] of STARS.entries()) {
+      const d = starDown(s, t)
+      if (d <= 0) continue
+      const y = lerp(-18.8, s.y, d)
+      const sway = 0.1 * Math.sin((t - s.t) * 1.9 + i) * Math.exp(-(t - s.t) * 0.12) + ring(t, s.t, 0.05, 0.9, 0.8)
+      const x = s.x + sway * d
+      line(b, s.x, -18.4, x, y - s.r * 0.9, rgba(NIGHT.foam, 0.45), 0.022)
+      poly(b, starShape(x + 0.07, y - 0.07, s.r, sway), rgba('#0B1220', 0.3))
+      poly(b, starShape(x, y, s.r, sway), NIGHT.moon, mix(NIGHT.moon, NIGHT.ink, 0.45), 0.03)
+    }
+  })
+}
+/** The barrel in the loft, a pin in it for each star, and the thread each pin lets go. */
+export function drawBarrel(b: Pen, t: number): void {
+  const { y, r, x0, x1 } = BARREL
+  if (!seen(b, x0 - 1.5, y - 1.2, x1 + 1.5, GRID.y1)) return
+  const c = tones(t)
+  const a = barrelA(t)
+  for (const x of [x0 - 0.5, x1 + 0.5]) poly(b, [[x - 0.55, GRID.y0], [x - 0.2, y - 0.3], [x + 0.2, y - 0.3], [x + 0.55, GRID.y0]], c.woodDark, c.ink)
+  rod(b, x0 - 0.8, y, x1 + 0.8, y, 0.2, c.iron, c.ink)
+  box(b, x0, y - r, x1, y + r, c.brass, c.ink)
+  for (const x of [x0, x1 - 0.3]) box(b, x, y - r - 0.12, x + 0.3, y + r + 0.12, c.wood, c.ink)
+  line(b, x0, y + r * 0.55, x1, y + r * 0.55, mix(c.brass, c.ink, 0.35), 0.05)
+  line(b, x0, y - r * 0.6, x1, y - r * 0.6, mix(c.brass, c.cream, 0.5), 0.05)
+  // One line of pins, once round it as it goes along: the tune, wound on.
+  for (const s of STARS) {
+    const q = a - TAU * glideTurns(s.t, CUE.stars, CUE.turn)
+    const h = Math.cos(q)
+    if (h > 0) disc(b, s.x, y + Math.sin(q) * r, 0.05 + 0.06 * h, c.ink)
+    // Its latch on the bed below, tripped as the pin goes by.
+    const trip = Math.exp(-Math.max(0, t - s.t) * 5) * (t >= s.t ? 1 : 0) + Math.exp(-Math.max(0, t - s.gone) * 5) * (t >= s.gone ? 1 : 0)
+    set(b, s.x + 0.16, GRID.y0 - 0.12, -0.5 - 0.7 * trip, () => rod(b, 0, 0, 0, -0.52, 0.1, c.iron, c.ink, 0.03))
+    if (t > s.t - 0.01 || trip) line(b, s.x, y + r * 0.9, s.x, GRID.y1, rgba(c.cream, 0.7), 0.025)
+  }
+}
+void track
