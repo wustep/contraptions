@@ -3,6 +3,7 @@ import { STAGE } from './geo'
 import { curtain } from './drive'
 import { tones } from './look'
 import { box, curve, disc, lerp, line, mix, poly, wash, type Pen } from './pen'
+import { crescentPath } from './lift'
 import { onStage } from './sky'
 
 /** The curtain: a painted drop with a roller in its foot, that winds itself up as it is hauled. */
@@ -44,10 +45,7 @@ export function drawCurtain(b: Pen, t: number): void {
     box(b, STAGE.x0, -2.7, STAGE.x1, -2.35, c.brass, c.ink)
     box(b, STAGE.x0, -2.15, STAGE.x1, -2.03, c.brass, null)
     // A crescent in the middle, lying on its back, and rays over it: what the evening will come to.
-    b.g.beginPath()
-    b.g.arc(0, -8.7, 2.5, -0.2, Math.PI + 0.2)
-    b.g.arc(0, -10.4, 2.95, Math.PI - 0.42, 0.42, true)
-    b.g.closePath()
+    crescentPath(b, 0, -8.7, 2.5, 2.95, 1.7)
     wash(b, c.brass, c.ink, 0.06)
     for (let i = -4; i <= 4; i++) {
       const q = -Math.PI / 2 + i * 0.27

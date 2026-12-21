@@ -213,11 +213,11 @@ const riding = (t: number): Pt => inCradle([HEAVEN.x, heavenY(t)], cradleTip(t))
 /** It stops on the board that the peg holds. */
 export const AT_PEG = SOFT3[TO_PEG]
 export const PEG_OUT = CUE.ship - Math.sqrt((2 * 16.9) / G)
-/** The hops from wave to wave, and where. */
+/** The hops from wave to wave: each on a crest of the third row, where the cranks have it on that note. */
 export const TOSSES: readonly { t: number; p: Pt }[] = [
-  { t: struck(113, 2, 'R'), p: [9.6, -4.9] },
-  { t: struck(114, 0, 'R'), p: [12.4, -4.6] },
-  { t: struck(114, 2, 'R'), p: [15.1, -4.4] },
+  { t: struck(113, 2, 'R'), p: [10.6, -5.6] },
+  { t: struck(114, 0, 'R'), p: [12.6, -4.4] },
+  { t: struck(114, 2, 'R'), p: [15.0, -5.7] },
 ]
 
 /** The steps are on springs: each throws the ball up and out, over its own nosing, to come down on the next. */

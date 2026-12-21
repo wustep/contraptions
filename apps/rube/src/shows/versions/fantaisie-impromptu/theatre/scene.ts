@@ -4,7 +4,7 @@ import { drawCurtain } from './curtain'
 import { drawHouse, drawRooms, drawSetting, drawSheet } from './house'
 import { drawLift, drawRays } from './lift'
 import { drawDrum, drawDrumFront, drawLoft, drawTroughFront } from './loft'
-import { drawRow, drawSpray } from './sea'
+import { drawRow } from './sea'
 import { drawShip, drawShipFront } from './ship'
 import { drawBarrel, drawBolts, drawCloudsBack, drawCloudsFront, drawRain, drawSkies, drawStars, drawStormCloth, onStage } from './sky'
 import { drawDish, drawFlaps, drawGutter, drawGutterFront, drawSteps } from './stairs'
@@ -38,7 +38,6 @@ export const LAYERS: readonly Layer[] = [
   // The ball on deck.
   ['ship front', (b, t) => onStage(b, () => drawShipFront(b, t))],
   ['row 2', (b, t) => onStage(b, () => drawRow(b, t, 2))],
-  ['spray', (b, t) => onStage(b, () => drawSpray(b, t))],
   // The ball among the waves.
   ['row 3', (b, t) => onStage(b, () => drawRow(b, t, 3))],
   ['row 4', (b, t) => onStage(b, () => drawRow(b, t, 4))],

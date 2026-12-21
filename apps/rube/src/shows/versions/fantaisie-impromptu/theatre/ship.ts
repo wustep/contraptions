@@ -43,7 +43,7 @@ export function drawShip(b: Pen, t: number): void {
     // The mainmast, and its topmast.
     rod(b, -1.15, -1.3, -1.15, -6.6, 0.25, c.wood, c.ink)
     topmast(b, t, () => {
-      rod(b, 0, 0.35, 0, -2.75, 0.17, c.wood, c.ink)
+      rod(b, 0, 0, 0, -2.75, 0.17, c.wood, c.ink)
       yard(b, 0, -2.15, 0.95, c.wood, c.ink)
       cloth([[-0.82, -2.12], [0.82, -2.12], [1.12, -0.3], [-1.12, -0.3]], 0.45 * wind + flap)
       pennant(b, t, c.brass, c.ink)
