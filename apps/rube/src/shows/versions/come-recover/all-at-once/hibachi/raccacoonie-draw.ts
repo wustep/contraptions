@@ -6,7 +6,7 @@ import { alpha, frame, hash, lastOf } from '../kit'
 import { level } from '../music'
 import { HIBACHI, HIBACHI_THEME } from '../worlds'
 import * as rig from './raccacoonie-rig'
-import { backWall, hood } from './raccacoonie-room'
+import { HOOD_LIP, backWall, hood } from './raccacoonie-room'
 
 /**
  * Raccacoonie's kitchen, drawn: the room, the griddle, the chef of steel with the raccoon under its hat, and the
@@ -956,6 +956,12 @@ export function drawVolcano(pen: Pen): void {
   const hCol = columnHeight(t)
   if (hCol > 0.02) {
     const top = ringAt(rig.RING_W.length - 1, t).y
+    // It goes up into the hood, not up its front.
+    const ctx = p.drawingContext as CanvasRenderingContext2D
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(X(pen, rig.VX - 4), X(pen, HOOD_LIP), X(pen, 8), X(pen, top - HOOD_LIP + 1))
+    ctx.clip()
     // The blast itself: a fireball out of the top on the hit, rolling up into the column.
     const b = e / 0.42
     if (b < 1) {
@@ -967,6 +973,7 @@ export function drawVolcano(pen: Pen): void {
     drawFlameTongue(pen, rig.VX, top + 0.02, hCol, 0.34, 1, H.flame)
     drawFlameTongue(pen, rig.VX, top + 0.01, hCol * 0.78, 0.2, 2.3, H.flameHot)
     drawFlameTongue(pen, rig.VX, top, hCol * 0.45, 0.08, 4.1, H.onion, 0.05)
+    ctx.restore()
   }
   if (hCol > 0.02) {
     const r = ringAt(rig.RING_W.length - 1, t)

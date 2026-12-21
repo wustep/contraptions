@@ -245,6 +245,8 @@ function tools(pen: Pen, fx0: number, fx1: number, hot: number): void {
 
 /** The extractor hood over the griddle's right half, where the volcano stands: its mouth, its throat, its duct. */
 const HOOD = { x0: 0.85, x1: 4.75, mouth: -2.12, throat: -3.0, d0: 2.3, d1: 3.3 }
+/** The under edge of its lip: what rises under it goes in there. */
+export const HOOD_LIP = HOOD.mouth + 0.1
 
 export function hood(pen: Pen): void {
   const { p, k, t } = pen
