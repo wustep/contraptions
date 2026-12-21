@@ -1,26 +1,19 @@
 import type p5 from 'p5'
 import { mixHex, type Pt } from '../../../../../parts'
-import { hash, smooth, type Frame } from '../kit'
+import { hash, type Frame } from '../kit'
 import { ROCKS } from '../worlds'
 import { rgba } from './ledgeLand'
 import type { Light } from './ledgeLight'
 
 /**
  * What the wind moves in the canyon, the one thing that is never still in the silence: a bank of cloud lower and
- * nearer than the high streaks, sliding across slower than they drift, as far things do; the cloud's shadows going
- * over the far walls; and sand lifting off a far rim in the gusts and blowing out over the drop. Nothing else moves
- * here: this is the universe where life never formed, so no bird crosses its sky and nothing grows at its rim.
+ * nearer than the high streaks, sliding across slower than they drift, as far things do; and the cloud's shadows going
+ * over the far walls. Nothing else moves here: this is the universe where life never formed, so no bird crosses its sky and nothing grows at its rim.
  *
  * They are in the canyon's own perspective (`paintSlices`), so they keep their distance when the camera draws back.
  */
 
 type Ctx2D = CanvasRenderingContext2D
-
-/** The wind's strength at `t`, 0..1: a slow swell with gusts in it, the same everywhere in the canyon. */
-export function wind(t: number): number {
-  const v = 0.5 + 0.28 * Math.sin(t * 0.37 + 0.6) + 0.16 * Math.sin(t * 0.91 + 1.3) + 0.06 * Math.sin(t * 2.3)
-  return Math.max(0, Math.min(1, v))
-}
 
 /* ------------------------------------------------------------------ cloud banks */
 
@@ -103,10 +96,10 @@ const SHADE_PERIOD = 60
 const SHADE_DRIFT = 3
 
 /**
- * The shadows of the cloud going over the far walls on the same wind: wide, rounded patches of shade, laid on each
+ * The shadows of the cloud going over the far walls on the same wind: wide patches of shade, drawn out to points, laid on each
  * slice in its own cells and sliding at the same speed over each, so a nearer wall's shadows cross the frame faster than
- * a farther one's and the canyon's depth shows in how they move. Thin shade, flat, with two paler rims for the soft edge
- * a shadow has from so high; under the haze, so the far ones are fainter. As the sun goes low the walls go into their
+ * a farther one's and the canyon's depth shows in how they move. Thin shade, one flat lens each as the clouds
+ * themselves are (paler rims round it were contour lines on the near mesa); under the haze, so the far ones are fainter. As the sun goes low the walls go into their
  * own shade and the shadows go with the light. `paintSlices` clips it to the slice (`map`, scale `s`).
  */
 export function paintShade(p: p5, k: number, f: Frame, t: number, i: number, s: number, map: (q: Pt) => Pt, light: Light): void {
@@ -135,60 +128,18 @@ export function paintShade(p: p5, k: number, f: Frame, t: number, i: number, s: 
     if (cx + L < lx0 || cx - L > lx1 || cy + 2 * H < ly0 || cy - 2 * H > ly1) continue
     const p1 = 6.3 * hash(n, i, 91)
     const p2 = 6.3 * hash(n, i, 93)
-    for (const [grow, alpha] of [[1.3, 0.3], [1.15, 0.4], [1, 0.65]] as const) {
-      ctx.beginPath()
-      for (let j = 0; j < 36; j++) {
-        // A rounded, lumpy patch, as the cloud that casts it: a few slow swells round its edge.
-        const th = (j / 36) * Math.PI * 2
-        const r = grow * (1 + 0.16 * Math.sin(3 * th + p1) + 0.08 * Math.sin(5 * th + p2))
-        const [x, y] = map([cx + Math.cos(th) * L * 0.5 * r, cy + Math.sin(th) * H * r])
-        if (j === 0) ctx.moveTo(x * k, y * k)
-        else ctx.lineTo(x * k, y * k)
-      }
-      ctx.closePath()
-      ctx.fillStyle = rgba(col, a * alpha)
-      ctx.fill()
+    ctx.beginPath()
+    const n2 = 48
+    for (let j = 0; j < 2 * n2; j++) {
+      // Along its top and back along its flatter foot, a slow swell or two in each, to a point at both ends.
+      const u = j < n2 ? j / n2 : 2 - j / n2
+      const swell = 1 + 0.2 * Math.sin(5 * u + (j < n2 ? p1 : p2))
+      const [x, y] = map([cx + (u - 0.5) * 1.3 * L, cy + (j < n2 ? -1 : 0.6) * H * Math.sin(Math.PI * u) ** 1.2 * swell])
+      if (j === 0) ctx.moveTo(x * k, y * k)
+      else ctx.lineTo(x * k, y * k)
     }
-  }
-}
-
-/* ------------------------------------------------------------------ dust off a far rim */
-
-/** The far rim the sand blows off: slice 2's near rim (`buildLand`), in its own cells. */
-const DUST_RIM: Pt = [16, -0.1]
-const DUST_PERIOD = 6.5
-
-/**
- * Sand lifting off the far rim in the gusts and going out over the drop on the wind: thin streamers that rise a
- * little, lengthen and thin away. In the slice's perspective (`map`, scale `s`). Only while the camera is up on the
- * rim, where the wind is; down in the gorge it is still.
- */
-export function paintDust(p: p5, k: number, f: Frame, t: number, s: number, map: (q: Pt) => Pt): void {
-  const up = 1 - smooth(f.cy, 2, 4)
-  if (up <= 0) return
-  const ctx = p.drawingContext as Ctx2D
-  const col = mixHex(ROCKS.sand, ROCKS.canyon, 0.25)
-  const n = 7
-  for (let i = 0; i < n; i++) {
-    const born = t - ((i / n) * DUST_PERIOD + hash(i, 61) * 0.6)
-    const cycle = Math.floor(born / DUST_PERIOD)
-    const a = born / DUST_PERIOD - cycle
-    // How hard it was blowing when this one lifted.
-    const g = wind(t - a * DUST_PERIOD)
-    const strength = Math.max(0, (g - 0.35) / 0.65)
-    if (strength <= 0.02) continue
-    const j = hash(i, cycle, 62)
-    const x = DUST_RIM[0] - 0.5 + j * 1.5 + a * (16 + 8 * g)
-    const y = DUST_RIM[1] - a * (2.2 + 1.6 * j) + 0.8 * Math.sin(a * 3 + i)
-    const [px, py] = map([x, y])
-    const rx = (2 + 11 * a) * s
-    const ry = (0.28 + 0.9 * a) * s
-    const alpha = 0.34 * Math.sin(Math.PI * a) * strength * up
-    ctx.fillStyle = rgba(col, alpha)
-    for (let q = 0; q < 3; q++) {
-      ctx.beginPath()
-      ctx.ellipse((px - q * rx * 0.55) * k, (py + q * ry * 0.3) * k, rx * (1 - 0.2 * q) * k, ry * (1 - 0.2 * q) * k, -0.08, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    ctx.closePath()
+    ctx.fillStyle = rgba(col, a)
+    ctx.fill()
   }
 }
