@@ -3,12 +3,12 @@ import { hash, smooth } from '../kit'
 /**
  * The black hole's disk, from the way light bends rather than from a compass.
  *
- * A thin disk of gas turns round a mass, seen from a hand's breadth over its plane. Its light does not come to us
+ * A thin disk of gas turns round a mass, seen from all but in its plane. Its light does not come to us
  * straight, so we see the disk three times over:
  *
  * - its near side crosses in front of the dark, a blade of light that runs out level either way;
- * - its far side is bent up over the dark, an arch that stands on the dark's edge;
- * - its far side again, the under face of it, is bent down beneath: the same arch the other way up, and less of it.
+ * - its far side is bent up over the dark, a ring that stands on the dark's edge;
+ * - its far side again, the under face of it, is bent down beneath: a thin crescent, nothing where it leaves the blade.
  *
  * The gas turns nearly as fast as anything can, so it comes in all but to the dark and there is no gap between the
  * arches and the dark's edge: the dark is a hole in the light. The curves are worked out once, here, by following light
@@ -23,18 +23,22 @@ const TAU = Math.PI * 2
 /** The dark's edge, in masses: light that passes closer is not seen again. */
 const EDGE = Math.sqrt(27)
 /**
- * How far over the disk's plane we are looking from (radians from its axis). The far side is taken from a hair nearer
- * the plane than the near: its arches stand up round, and the blade across the dark still has some breadth.
+ * How far over the disk's plane we are looking from (radians from its axis), for each picture of it. All but in the
+ * plane, so the near side is a blade across the dark's middle. The far side is taken from nearer the plane still: from
+ * there the light of a whole circle of it comes up out of the blade and round the dark at one height, a ring, where from
+ * any higher it comes down to the blade in a long slope either side, a bell. The arch beneath is taken from higher: it is
+ * nothing at the blade and swells to its most at the foot, a crescent.
  */
-const FAR = 1.525
-const NEAR = 1.48
+const INCLINE = { near: 1.54, far: 1.566, under: 1.3 }
 /** The disk's inner edge, all but on the dark's, and its outer, in masses. */
 const INNER = 3.3
-const OUTER = 18
+const OUTER = 23
 /** The arches stand on the dark's edge, this far off its middle at the least. */
 const RIM = 1.012
-/** How much the arches are brought in on the dark from where the light puts them: the one beneath more, so the one over it leads. */
-const DRAWN_IN = { over: 0.14, under: 0.42 }
+/** How much the arches are brought in on the dark from where the light puts them, once they are clear of the blade. */
+const DRAWN_IN = { far: 0.58, under: 0.73 }
+/** How soon the ring is drawn in, going up from the blade (the height, in the dark's radii, at which it is half done). */
+const EASE = 0.012
 
 /** The step along each path of light (radians). */
 const STEP = 0.02
@@ -76,7 +80,8 @@ let traced: Paths | null = null
 function paths(): Paths {
   if (traced) return traced
   const bs: number[] = []
-  for (let b = 0.05; b < 5; b += 0.1) bs.push(b)
+  for (let b = 0.01; b < 0.6; b *= 1.12) bs.push(b)
+  for (let b = 0.6; b < 5; b += 0.1) bs.push(b)
   for (let b = 5; b < 5.7; b += 0.008) bs.push(b)
   for (let b = 5.7; b < 10; b += 0.06) bs.push(b)
   for (let b = 10; b < OUTER * 1.35; b += 0.5) bs.push(b)
@@ -112,7 +117,7 @@ type Side = 'near' | 'far' | 'under'
  * the far side, and back round the near).
  */
 function place(r: number, a: number, side: Side): [number, number] {
-  const incline = side === 'near' ? NEAR : FAR
+  const incline = INCLINE[side]
   const turn = Math.acos(-Math.sin(a) * Math.sin(incline))
   const face = Math.atan2(Math.sin(a) * Math.cos(incline), Math.cos(a))
   const up = Math.sin(face)
@@ -121,10 +126,15 @@ function place(r: number, a: number, side: Side): [number, number] {
     const b = seenAt(r, turn)
     return [b * Math.cos(face) * Math.max(1, RIM / seenAt(r, Math.PI / 2)), -b * up]
   }
-  const over = side === 'far'
-  const b = Math.max(RIM, seenAt(r, over ? turn : TAU - turn))
-  const d = RIM + (b - RIM) * (1 - DRAWN_IN[over ? 'over' : 'under'] * up * up)
-  return [d * Math.cos(face) * (over ? 1 : -1), -d * up * (over ? 1 : -1)]
+  if (side === 'under') {
+    // As deep, all along, as the light puts it at the foot, but for how far down it is: the crescent between the dark and
+    // a circle a little lower, round at the foot and nothing at the blade.
+    const d = RIM + Math.max(0, seenAt(r, Math.PI * 1.5 - incline) - RIM) * (1 - DRAWN_IN.under) * up
+    return [-d * Math.cos(face), d * up]
+  }
+  // The ring is drawn in as it leaves the blade, soonest at the blade, so that it goes into it in a curve and not at a corner.
+  const d = RIM + (Math.max(RIM, seenAt(r, turn)) - RIM) * (1 - (DRAWN_IN.far * up * (1 + EASE)) / (up + EASE))
+  return [d * Math.cos(face), -d * up]
 }
 
 /**
@@ -221,7 +231,7 @@ function across(ctx: CanvasRenderingContext2D, s: number, reach: number, twice: 
 /** The light of the arch beneath, `s` of the way down: it comes up out of the shade under the near side, full by its foot. */
 function beneath(ctx: CanvasRenderingContext2D, s: number): CanvasGradient {
   const g = ctx.createLinearGradient(0, 0.05, 0, 0.85)
-  for (const [at, off] of [[0, 0.34], [0.3, 0.22], [0.65, 0.1], [1, 0.04]]) g.addColorStop(at, lightAt(s + off, true))
+  for (const [at, off] of [[0, 0.5], [0.3, 0.26], [0.65, 0.1], [1, 0.04]]) g.addColorStop(at, lightAt(s + off, true))
   return g
 }
 
@@ -233,23 +243,26 @@ function layRings(ctx: CanvasRenderingContext2D, side: Side, px: number): void {
   const curves = side === 'under' ? under : round
   // Far off it is a mark in the sky: fewer rings make it, and fewer steps.
   const skip = px < 40 ? 4 : px < 110 ? 2 : 1
-  const from = side === 'near' ? ALONG_FAR : 0
-  const to = side === 'far' ? ALONG_FAR : curves[0].length / 2 - 1
-  // The near half is cut from the far at the disk's two ends, and laps it there by a hair.
-  const lap = side === 'near' ? -0.8 / px : 0
-  const edge = (c: Curve, i0: number, i1: number) => {
-    const d = i1 > i0 ? skip : -skip
-    ctx.lineTo(c[2 * i0], c[2 * i0 + 1] + lap)
-    for (let i = i0 + d; d > 0 ? i < i1 : i > i1; i += d) ctx.lineTo(c[2 * i], c[2 * i + 1])
-    ctx.lineTo(c[2 * i1], c[2 * i1 + 1] + lap)
+  const last = curves[0].length / 2 - 1
+  const along: number[] = []
+  for (let i = side === 'near' ? ALONG_FAR : 0, to = side === 'far' ? ALONG_FAR : last; i < to; i += skip) along.push(i)
+  along.push(side === 'far' ? ALONG_FAR : last)
+  // At the disk's two ends the far half goes on round under the near by a hair: only touching, they showed a crease.
+  if (side === 'far') {
+    along.unshift(last - 2, last - 1)
+    along.push(ALONG_FAR + 1, ALONG_FAR + 2)
+  }
+  const back = [...along].reverse()
+  const edge = (c: Curve, steps: number[]) => {
+    for (const i of steps) ctx.lineTo(c[2 * i], c[2 * i + 1])
   }
   for (let b = RINGS - skip; b >= 0; b -= skip) {
     // A little unevenness in it from ring to ring, fixed, as grooves are.
     const s = downAt((radii[b] + radii[b + skip]) / 2) + 0.014 * Math.sin(b * 2.4) * Math.sin(b * 0.9)
     ctx.fillStyle = side === 'under' ? beneath(ctx, s) : across(ctx, s, radii[b + skip] / EDGE, true)
     ctx.beginPath()
-    edge(curves[b + skip], from, to)
-    edge(curves[Math.max(0, b - skip)], to, from)
+    edge(curves[b + skip], along)
+    edge(curves[Math.max(0, b - skip)], back)
     ctx.closePath()
     ctx.fill()
   }
@@ -413,7 +426,7 @@ export function drawDisk(ctx: CanvasRenderingContext2D, o: DiskLook, rim?: () =>
     if (lit) {
       // Light that has gone right round: a hair at the dark's edge, out of the shade under the near side as the arch is.
       const hair = ctx.createLinearGradient(0, -1, 0, 1)
-      for (const [at, s] of [[0.52, 0], [0.54, 0.45], [0.8, 0]]) hair.addColorStop(at, lightAt(s, false))
+      for (const [at, s] of [[0.52, 0], [0.53, 0.9], [0.575, 0.45], [0.645, 0.26], [0.785, 0.1], [0.92, 0]]) hair.addColorStop(at, lightAt(s, false))
       const was = ctx.globalAlpha
       ctx.globalAlpha = was * light
       ctx.strokeStyle = hair
