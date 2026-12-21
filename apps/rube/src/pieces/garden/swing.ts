@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeOutQuad, lerp } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, gallows, over, post, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
+import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, gallows, laneAt, over, post, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
 import { soil, tuft } from './green'
 
 /**
@@ -69,6 +69,9 @@ const STOP: Pt = (() => {
   return [c[0] + SEAT * Math.cos(A_STOP), c[1] - SEAT * Math.sin(A_STOP)]
 })()
 
+/** How far the tipped seat's middle is from where the ropes alone would hang it. */
+const OFF_ROPES: Pt = [STOP[0] - SEAT * Math.cos(TIPPED) - hang(A_STOP)[0], STOP[1] + SEAT * Math.sin(TIPPED) - hang(A_STOP)[1]]
+
 function poseAt(t: number): Pose {
   if (t < FIRE) {
     const dip = t > ARRIVE ? 0.02 * easeOutQuad(over(t, ARRIVE, FIRE)) : 0
@@ -89,8 +92,11 @@ function poseAt(t: number): Pose {
   // Falling back off the stop: a pendulum from the stop's angle with what the stop gave back, dying away.
   const tau = t - T_TIPPED
   const a = Math.exp(-tau * 0.55) * (A_STOP * Math.cos(OMEGA * tau) + (REBOUND / OMEGA) * Math.sin(OMEGA * tau))
-  const tilt = lerp(TIPPED, a, easeInOutSine(over(tau, 0, 0.35)))
-  return { a, tilt, c: hang(a) }
+  const home = easeInOutSine(over(tau, 0, 0.35))
+  // It comes off the stop from where it was tipped to, and drops square into its ropes on the way down: put back on
+  // them at once, the seat jumped a third of its own length in a frame.
+  const [hx, hy] = hang(a)
+  return { a, tilt: lerp(TIPPED, a, home), c: [hx + OFF_ROPES[0] * (1 - home), hy + OFF_ROPES[1] * (1 - home)] }
 }
 
 /** The ball on the seat: over its middle, off it along its normal; sliding forward as it tips. */
@@ -125,6 +131,8 @@ export const swing = definePiece<{ color: string }>({
   },
   draw: (p, s, { k, t, since, ink, bg, weight }) => {
     const { tilt, c } = poseAt(t)
+    // While it dips, the seat is where the ball's lane has it: under the ball.
+    if (t > ARRIVE && t < FIRE) c[1] = laneAt(LANE, t).y + R + TH / 2
     const railEnd = HANG0[0] - SEAT - 0.02
 
     // The path in to its last stake, the ground under the gap, and the path out from the far post.

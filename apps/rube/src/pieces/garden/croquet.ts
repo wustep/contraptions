@@ -147,28 +147,6 @@ export const croquet = definePiece<{ color: string }>({
     p.pop()
     solid(p, ink, weight, bg)
     p.circle(PIVOT[0] * k, PIVOT[1] * k, 0.045 * k)
-
-    // The tock, and the clip off the peg.
-    if (since > 0 && since < 0.16) {
-      const f = over(since, 0, 0.16)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const a of [-2.25, -1.65, -1.05]) {
-        p.line((SEAT - R + Math.cos(a) * (0.17 + 0.06 * f)) * k, Math.sin(a) * (0.17 + 0.06 * f) * k, (SEAT - R + Math.cos(a) * (0.23 + 0.09 * f)) * k, Math.sin(a) * (0.23 + 0.09 * f) * k)
-      }
-      p.pop()
-    }
-    if (knock > 0 && knock < 0.16) {
-      const f = over(knock, 0, 0.16)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      for (const a of [-2.2, -1.7, -1.2]) {
-        p.line((PEG + Math.cos(a) * (0.1 + 0.06 * f)) * k, (-0.2 + Math.sin(a) * (0.1 + 0.06 * f)) * k, (PEG + Math.cos(a) * (0.15 + 0.1 * f)) * k, (-0.2 + Math.sin(a) * (0.15 + 0.1 * f)) * k)
-      }
-      p.pop()
-    }
   },
   over: (p, _s, { k, since, ink, weight }) => {
     // The near legs of the hoops stand before the ball: it goes through them.

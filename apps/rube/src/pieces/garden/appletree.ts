@@ -1,13 +1,12 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeOutQuad } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, ball, definePiece, fly, over, rail, ramp, roll, wait, type BallChange, type Lane, type Pt } from '../../parts'
+import { R, ROLL, ball, definePiece, fly, over, rail, ramp, roll, wait, type BallChange, type Lane, type Pt } from '../../parts'
 import { leaf, tuft } from './green'
 
 /**
  * A dwarf apple tree with its trunk on the path. The ball runs into the
- * trunk and stops dead; the knock goes up the tree, the crown shudders, a
- * leaf or two comes down — and the one ripe apple on the far bough lets
- * go, drops, bounces once on the path and rolls on with the thread. The
+ * trunk and stops dead; the knock goes up the tree, the crown shudders —
+ * and the one ripe apple on the far bough lets go, drops, bounces once on the path and rolls on with the thread. The
  * ball that arrived stays where the trunk stopped it, for good. Newton.
  *
  * The apple is a ball, the size of the one that came: the piece draws it
@@ -34,13 +33,6 @@ const CROWN: [number, number, number][] = [
   [0.14, -0.33, 0.125],
   [-0.03, -0.35, 0.145],
 ]
-/** Where the falling leaves start in the crown, where they lie after, how they lean, and how long after the knock they let go. */
-const LEAVES: { from: Pt; to: Pt; lean: number; at: number }[] = [
-  { from: [-0.3, -0.24], to: [-0.27, 0.47], lean: 2.7, at: 0.05 },
-  { from: [0.06, -0.2], to: [0.13, 0.47], lean: 0.5, at: 0.2 },
-]
-const LEAF_FALL = 1.5
-
 /** How light a colour is. */
 const luminance = (hex: string) => {
   const n = parseInt(hex.slice(1), 16)
@@ -80,7 +72,6 @@ export const appletree = definePiece<{ color: string; fruit: string }>({
   draw: (p, s, { k, since, ink, bg, weight, color, spin }) => {
     // The knock: the crown shudders and the trunk with it, less.
     const shake = since < 0 ? 0 : 0.02 * Math.sin(since * 46) * Math.exp(-since * 5)
-    const landed = since - LOOSE - DROP
 
     // The path either side of the trunk, the ground, and a tuft at the tree's foot.
     rail(p, k, ink, weight, -0.5, TRUNK_X - TRUNK_W / 2)
@@ -120,16 +111,6 @@ export const appletree = definePiece<{ color: string; fruit: string }>({
     for (const [x, y, r] of CROWN) p.circle(x * k, y * k, (r * 2 - weight / k) * k)
     p.pop()
 
-    // The leaves the knock brings down: side to side on the way, then lying where they landed.
-    for (const l of LEAVES) {
-      const f = over(since, l.at, l.at + LEAF_FALL)
-      if (f <= 0) continue
-      const x = l.from[0] + (l.to[0] - l.from[0]) * f + 0.06 * Math.sin(f * Math.PI * 3) * (1 - f)
-      const y = l.from[1] + (l.to[1] - l.from[1]) * (0.35 * f + 0.65 * f * f)
-      const a = l.lean + 0.9 * Math.sin(f * Math.PI * 3) * (1 - f)
-      leaf(p, k, ink, weight * 0.7, s.color, x, y, 0.13, a, 0.5)
-    }
-
     // The apple on its twig until the knock; the show draws it from then on.
     // Both balls change hands at the knock, and neither turns its face to do it.
     if (since < 0) ball(p, k, ink, weight, s.fruit, HANG[0] * k, HANG[1] * k, spin(HANG[0]))
@@ -137,32 +118,6 @@ export const appletree = definePiece<{ color: string; fruit: string }>({
     if (since >= 0) {
       const x = SEAT + (REST - SEAT) * easeOutQuad(over(since, 0, 0.16))
       ball(p, k, ink, weight, color, x * k, 0, spin(x))
-    }
-
-    // The knock on the bark, and the apple's bounce on the path.
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.2)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      // It comes out of the trunk's far side: the jolt went through.
-      const cx = TRUNK_X + TRUNK_W / 2
-      for (const a of [-0.6, 0, 0.6]) {
-        const r0 = 0.04 + 0.07 * f
-        p.line((cx + Math.cos(a) * r0) * k, Math.sin(a) * r0 * k, (cx + Math.cos(a) * (r0 + 0.05 * (1 - f))) * k, Math.sin(a) * (r0 + 0.05 * (1 - f)) * k)
-      }
-      p.pop()
-    }
-    if (landed > 0 && landed < 0.2) {
-      const f = over(landed, 0, 0.2)
-      p.push()
-      p.stroke(s.fruit)
-      p.strokeWeight(weight)
-      for (const a of [-2.7, -0.45]) {
-        const r0 = 0.15 + 0.08 * f
-        p.line((LAND[0] + Math.cos(a) * r0) * k, (FLOOR + Math.sin(a) * r0 * 0.5) * k, (LAND[0] + Math.cos(a) * (r0 + 0.05)) * k, (FLOOR + Math.sin(a) * (r0 + 0.05) * 0.5) * k)
-      }
-      p.pop()
     }
   },
   over: (p, s, { k, since, ink, weight }) => {

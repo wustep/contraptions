@@ -26,21 +26,32 @@ export function leaf(p: p5, k: number, ink: string, weight: number, color: strin
   p.pop()
 }
 
-/** A bloom at (x, y): `n` petals round a centre, the centre in `heart`, `open` from 0 (bud) to 1. */
+/**
+ * A bloom at (x, y): `n` petals round a centre, the centre in `heart`, `open` from 0 (bud) to 1. The petals are one
+ * shape in one line, and the line thins with a small bloom: with a full-weight line round every petal and the heart
+ * as well, a flower on the path was all line, a black clover.
+ */
 export function bloom(p: p5, k: number, ink: string, weight: number, color: string, heart: string, x: number, y: number, r: number, n = 6, open = 1, phase = 0): void {
+  const spread = 0.35 + 0.65 * open
+  const w = Math.min(weight, r * spread * k * 0.3)
+  const petals = (d: number) => {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      p.circle(Math.cos(a) * r * 0.62 * spread * k, Math.sin(a) * r * 0.62 * spread * k, d)
+    }
+  }
+  const d = (n > 5 ? 0.76 : 0.86) * r * spread * k
   p.push()
   p.translate(x * k, y * k)
   p.rotate(phase)
-  solid(p, ink, weight, color)
-  const spread = 0.35 + 0.65 * open
-  for (let i = 0; i < n; i++) {
-    p.push()
-    p.rotate((i / n) * Math.PI * 2)
-    p.ellipse(r * 0.55 * spread * k, 0, r * 0.9 * spread * k, r * 0.5 * k)
-    p.pop()
-  }
-  solid(p, ink, weight, heart)
-  p.circle(0, 0, r * 0.6 * k)
+  solid(p, ink, w, color)
+  petals(d)
+  p.noStroke()
+  p.fill(color)
+  petals(d - w)
+  p.circle(0, 0, r * 0.9 * spread * k)
+  p.fill(heart)
+  p.circle(0, 0, r * 0.62 * spread * k)
   p.pop()
 }
 
