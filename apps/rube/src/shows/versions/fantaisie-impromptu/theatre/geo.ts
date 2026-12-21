@@ -82,10 +82,12 @@ export const BARREL = { y: -21.35, r: 0.62, x0: -14.5, x1: 14.5 }
 
 /** The flaps: thirty, one for every note of the long fall after its first. */
 export const FLAPS = 30
-export const flapAt = (i: number): Pt => [25.2 + ((20.6 - 25.2) * i) / (FLAPS - 1) + (i % 2 ? 0.5 : -0.5), -20.3 + ((-3.4 + 20.3) * i) / (FLAPS - 1)]
+export const flapAt = (i: number): Pt => [25.2 + ((20.6 - 25.2) * i) / (FLAPS - 1) + (i % 2 ? 0.5 : -0.5), -20.3 + ((-4.15 + 20.3) * i) / (FLAPS - 1)]
 /** The nine great steps, one for every octave of the left hand. */
 export const STEPS = 9
 export const stepAt = (k: number): Pt => [20.4 + k * 1.05, -2.3 + k * 1.69]
+/** A tread, from where the ball lands on it: how far back it goes, how far forward, and how thick it is. */
+export const TREAD = { back: 0.95, front: 0.38, thick: 0.52 }
 /** The rocker at the foot of the steps. */
 export const DISH = { x: 29.2, y: 13.1, r: 2.2 }
 

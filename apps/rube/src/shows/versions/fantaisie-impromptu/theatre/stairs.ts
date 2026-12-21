@@ -1,5 +1,5 @@
 import type { Pt } from '../../../../parts'
-import { BR, DISH, FLAPS, GUTTER, HEAVEN, PIER, STEPS, flapAt, stepAt } from './geo'
+import { BR, DISH, FLAPS, GUTTER, HEAVEN, PIER, STEPS, TREAD, flapAt, stepAt } from './geo'
 import { tones } from './look'
 import { LINE, at as set, box, curve, hatch, lerp, line, mix, pin, poly, ring, rod, seen, wash, type Pen } from './pen'
 import { FLAP_HITS, STEP_HITS, lean } from './route'
@@ -67,9 +67,9 @@ export function drawSteps(b: Pen, t: number): void {
     const d = give(k, t)
     // The tread: a baulk of timber, its nosing shod with iron, that gives under the ball.
     const tread = () => {
-      box(b, x - 0.95, top, x + 0.34, top + 0.5, c.wood, c.ink, 0.06)
-      if (b.k > 11) for (const f of [0.18, 0.33]) line(b, x - 0.8, top + f, x + 0.2, top + f, mix(c.wood, c.ink, 0.35), 0.025)
-      box(b, x + 0.3, top - 0.02, x + 0.48, top + 0.52, c.iron, c.ink, 0.045)
+      box(b, x - TREAD.back, top, x + TREAD.front - 0.14, top + 0.5, c.wood, c.ink, 0.06)
+      if (b.k > 11) for (const f of [0.18, 0.33]) line(b, x - 0.8, top + f, x + 0.1, top + f, mix(c.wood, c.ink, 0.35), 0.025)
+      box(b, x + TREAD.front - 0.18, top - 0.02, x + TREAD.front, top + TREAD.thick, c.iron, c.ink, 0.045)
     }
     if (k === STEPS - 1) {
       // The last has the rocker under it: it is hinged on the end of the string.

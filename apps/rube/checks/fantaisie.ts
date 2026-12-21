@@ -8,12 +8,12 @@ import plan from '../../../scripts/shows/plans/fantaisie-performance.json'
 import { BEATS, CUE, NOTES, RECORDING, at, quarters, struck, tune } from '../src/shows/versions/fantaisie-impromptu/theatre/music'
 import { CARDS, CREDITS_AT, DURATION, LAST_GONE, creditsAt } from '../src/shows/versions/fantaisie-impromptu/theatre/credits'
 import { CLICKS12, CLICKS16, STOP, curtain, spent, storm, turns, weightY } from '../src/shows/versions/fantaisie-impromptu/theatre/drive'
-import { BR, HEAVEN, WEIGHT } from '../src/shows/versions/fantaisie-impromptu/theatre/geo'
+import { BR, CORDS, HEAVEN, STAGE, STEPS, TREAD, UNIT, WEIGHT, boltX, stepAt } from '../src/shows/versions/fantaisie-impromptu/theatre/geo'
 import { camera, show } from '../src/shows/versions/fantaisie-impromptu/theatre/index'
 import { RAY_NOTES } from '../src/shows/versions/fantaisie-impromptu/theatre/lift'
 import { AT_PEG, FLAP_HITS, INTO_DRUM, INTO_DRUM2, KNOCKS, LETGO, PEG_HITS, STEP_HITS, STOPS, TOSSES, heavenY } from '../src/shows/versions/fantaisie-impromptu/theatre/route'
 import { STRUCK } from '../src/shows/versions/fantaisie-impromptu/theatre/ship'
-import { STARS, STORM_AGAIN, stormCloth } from '../src/shows/versions/fantaisie-impromptu/theatre/sky'
+import { STARS, STORM_AGAIN, barrelA, stormCloth } from '../src/shows/versions/fantaisie-impromptu/theatre/sky'
 import { DECK_HITS } from '../src/shows/versions/fantaisie-impromptu/theatre/voyage'
 import { BREATH, reach } from '../src/shows/versions/fantaisie-impromptu/theatre/whale'
 
@@ -97,6 +97,28 @@ export function checkFantaisie(perf: Performance, version: ShowVersion, check: C
     STARS.length === song.length && STARS.every((s, i) => near(s.t, song[i].t) && s.gone > CUE.last - 0.05) &&
     STARS.every((s, i) => STARS.every((r, j) => song[i].p <= song[j].p || s.y < r.y)))
 
+  check('fantaisie: no star touches another', STARS.every((s, i) => STARS.every((r, j) => j <= i || Math.hypot(s.x - r.x, s.y - r.y) > s.r + r.r)))
+  // A pin is at its latch on its star's note, coming down and, the second time round, going up.
+  const lap = (s: (typeof STARS)[number]) => Math.abs((barrelA(s.gone) - barrelA(s.t)) / (2 * Math.PI) - 1)
+  check('fantaisie: the star barrel goes round once for the tune and once to take it back, and each pin is at its latch both times', STARS.slice(0, -2).every((s) => lap(s) < 0.004),
+    `worst ${Math.max(...STARS.slice(0, -2).map(lap)).toFixed(4)} of a turn`)
+  check('fantaisie: every cord in the loft has its bolt inside the frame', Array.from({ length: CORDS }, (_, i) => boltX(i)).every((x) => x > STAGE.x0 && x < STAGE.x1) && new Set(KNOCKS.map((k) => k.i)).size === CORDS)
+
+  // The ball goes round the steps' corners, not through them.
+  let clip = 0
+  for (const hits of STEP_HITS) for (let t = hits[0]; t < hits[STEPS]; t += 1 / 240) {
+    const [x, y] = show.where(t)
+    for (let k = 0; k < STEPS; k++) {
+      // The one it is on gives under it.
+      if (Math.abs(t - hits[k]) < 0.05) continue
+      const [sx, sy] = stepAt(k)
+      const dx = Math.max(sx - TREAD.back - x, 0, x - sx - TREAD.front)
+      const dy = Math.max(sy + BR - y, 0, y - sy - BR - TREAD.thick)
+      clip = Math.max(clip, BR - Math.hypot(dx, dy))
+    }
+  }
+  check('fantaisie: it clears every tread on its way down the steps', clip < 0.02, `${clip.toFixed(3)} into one at the worst`)
+
   // One ball, one path, no jumps.
   let jump = 0
   let worst = 0
@@ -130,6 +152,9 @@ export function checkFantaisie(perf: Performance, version: ShowVersion, check: C
   const cam = perf.camera!
   check('fantaisie: it opens and closes on the whole house, and the last picture is still before the last chord',
     near(cam(0).cells, cam(perf.duration).cells, 1e-3) && near(cam(CUE.final - 0.2).cells, cam(perf.duration).cells, 1e-3) && near(cam(CUE.final - 0.2).x, cam(perf.duration).x, 1e-3))
+  const held = (t: number) => { const f = cam(t); return Math.abs(WEIGHT.x * UNIT - f.x) + (WEIGHT.w / 2) * UNIT < (f.cells * 16) / 18 && Math.abs(weightY(t) * UNIT - f.y) + (WEIGHT.h / 2) * UNIT < f.cells / 2 }
+  check('fantaisie: the weight is seen on its way down: at the top, half way, nearly there, and on the floor', [1, at(14), at(72), at(74), at(124), CUE.final].every(held),
+    [1, at(14), at(72), at(74), at(124), CUE.final].filter((t) => !held(t)).map((t) => t.toFixed(1)).join(', '))
   const out: string[] = []
   for (let t = LETGO + 0.6; t < perf.duration; t += 0.05) {
     const f = cam(t)

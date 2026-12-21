@@ -25,7 +25,10 @@ of the right, and they fall together where the hands do.
 A weight hangs at the top of the left wing. The ball falls the height of the house onto a treadle, on the opening
 octave; that lifts the brake; and the weight begins to go down. Its rope turns the great wheel, that the second wheel,
 that by a belt the shaft, and the shaft everything else. The weight goes down the whole height of the house in the
-length of the piece and touches the floor on the last chord. Then nothing moves.
+length of the piece and touches the floor on the last chord. Its rope goes slack, and then nothing moves.
+
+It is the darkest thing in the house, solid iron, and it is seen four times on its way: at the top as the
+ball lets it go, half way down at the end of the song, nearly down as the storm cloth goes up, and on the floor.
 
 ## The machines, and what each is for
 
@@ -37,16 +40,16 @@ All of them are new, made for this piece.
 | **Twelve against sixteen**: two ratchets on one shaft, a pawl to each | the two hands. Each pawl is let down when its hand comes in and lifted when that hand stops |
 | **The sea**: five boards of waves, each on two crank discs, the discs in mesh | the bar: a wave a bar. Each crank's pin is thrown out as the music grows, so the sea runs as high as the playing |
 | **The lift of cups** | bars 5 to 12, the first theme: the ball goes up as the theme does |
-| **The thunder run**: three long troughs in the loft, fourteen cords through them | the accents. The thumb has the tune in bars 13 to 24, one note a beat; the ball meets a paddle on each, and the cord lets a paper bolt down under it, as far as the note is loud |
-| **The wind drum**: slats turning under a strap of canvas | bars 25 to 34, the theme again; the ball runs in it, and on bar 33 goes round with it twice |
+| **The thunder run**: three long troughs in the loft, fourteen cords through them | the accents. The thumb has the tune in bars 13 to 24, one note a beat; the ball meets a paddle on each, and the cord lets a paper bolt down under it, as far as the note is loud. The two end cords come down over the piers, and are led in to the stage over sheaves |
+| **The wind drum**: slats turning under a strap of canvas, that hangs down the far side; the near side is its mouth | bars 25 to 34, the theme again; the ball runs in it, and on bar 33 goes round with it twice |
 | **The thirty flaps** | bars 35 and 36, the long chromatic fall: the first note throws the ball out of the drum, and there is a flap for every note after it |
-| **The nine great steps**, on springs, and the rocker at their foot | bars 37 to 40, fortissimo: the left hand's octaves, a step each, and the last of them rock it |
+| **The nine great steps**, on springs, on one cut string, and the rocker at their foot | bars 37 to 40, fortissimo: the left hand's octaves, a step each. Each throws the ball up and over its own nosing onto the next, and the last of them rock it |
 | **The cradle**: a crescent of card on a lift | the song. With the ball in it, it is the moon |
-| **The star barrel**: a brass barrel with a pin for every star | bars 51 to 58, the song's second time: a star for each note of the tune, as high as the note is. Bars 75 to 82 take them up again, note for note |
+| **The star barrel**: a dark barrel with a bright pin for every star | bars 51 to 58, the song's second time: a star for each note of the tune, as high as the note is. The barrel goes round once in the eight bars, and each pin comes down to its latch on its note. Bars 75 to 82 take it round again, and the stars up, note for note |
 | **The whale**: on a trolley and a pair of lazy tongs, jointed with split pins | bars 63 to 70, the song from the heart. It breathes on bar 68's high note |
 | **The peg and the trap** | bars 95 to 102, the echoes: each works the peg out a little, and on bar 103 the ball is through the floor and on the ship |
 | **The ship**, on a post between two rows of waves | rides on both, so it pitches with the difference between them. The hardest blow of bars 91 to 94, the last beat of 92, has its topmast down |
-| **The fan of rays**, shut up behind the cradle | bars 129 to 136, the song in the bass: the ball comes up again as the sun, and each note opens a ray each way |
+| **The fan of rays**, shut up behind the cradle | bars 129 to 136, the song in the bass: the ball comes up again as the sun, the first note puts the fan out, and each opens a ray each way |
 
 The cloths (the storm, the night, the rain's gauze, the curtain) are on rollers, and go up and come down by them.
 
@@ -54,7 +57,8 @@ The cloths (the storm, the night, the rain's gauze, the curtain) are on rollers,
 
 One ball, one path, 304 seconds, never hidden and never cut. It is thrown, carried, rolled and dropped; every landing is
 on a note. Which layer of the drawing it is behind changes as it goes: before the sky and behind the sea as the moon,
-behind the bulwark on deck, among the waves when it is washed overboard.
+behind the bulwark on deck, among the waves when it is washed overboard. It goes round things and not through them: in at
+the drum's mouth and out of it, over the corner of every step, and from the top of one crest to the top of the next.
 
 ## The performance
 
@@ -132,6 +136,8 @@ clipped samples; 463 clear attacks found in it are a median 3 ms from where the 
   two that go ahead to where the ball is about to land, and holds long takes where the ball does: the fall from the
   peg to the ship to the waves to the steps is one shot. The pull-back ends before the last chord, so that the weight
   lands in a still picture.
+- **One thing for one job.** What did not do anything has been taken out: the cords' weights, a second weight on the
+  drum's canvas, eight of the nine posts under the steps, the spray where the ball met the waves.
 - **Zoom** sits closer on what each shot is of, which is not always the ball: on the ship's shots the ball is in the
   loft. It eases out for the credits.
 
@@ -140,7 +146,9 @@ cuts to the notes, the pawls to the hands, the weight to the last chord, the bal
 
 ## Measured
 
-- **Every frame, at 30 a second**, compared with the one before it: the only jumps in the picture are the cuts.
-- **Save video**, pressed on the page in a headless Chromium and played through at 1×: 304 s of 1080p VP9 and Opus,
+- **Every frame, at 60 a second** (18,240 of them), compared with the ones either side of it: the only jumps in the
+  picture are the 21 cuts.
+- **A frame** costs a median 4.5 ms at 1280 × 800 in a headless Chromium, 7.5 ms at 95%, about 10 ms at the worst.
+- **Save video** (on the first cut of the show, before the polish), pressed on the page in a headless Chromium and played through at 1×: 304 s of 1080p VP9 and Opus,
   14,734 frames. Its sound is the recording's (correlation 0.999 at five places, 12 ms late at all of them). The credits
   are painted in and nothing else is written on any frame looked at.
