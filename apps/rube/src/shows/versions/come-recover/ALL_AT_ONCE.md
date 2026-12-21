@@ -116,8 +116,8 @@ blow and letting go (`CRASHES`). The movie star's picture throws no lens flares:
 alone, each falling off from where it is. The alley, the film's
 "in another life", is step-printed as Wong Kar-wai's pictures are (the film's movie-star life borrows from them): while
 she floats down the steps to Waymond, and again as the drain takes her from him, the picture goes at six steps a
-second, smeared. The rain falls in held steps with two fading echoes, and she and Waymond leave stepped ghosts where
-they have moved from; it comes out sharp, in real time, for the touch. Nothing that strikes is moved: the ball and
+second, smeared. The rain falls in held steps with two fading echoes, and she and Waymond are each drawn out into one
+smear, its tail held on the step; it comes out sharp, in real time, for the touch. Nothing that strikes is moved: the ball and
 every part keep real time. The romance and the
 cartoon end their scenes as their pictures do: the hot dog life closes on her in a heart-shaped iris as the finger
 snaps (105.85 to the jump), and Raccacoonie's kitchen opens on her in a round iris that blooms out to the frame
@@ -773,9 +773,8 @@ watched whole between them. Their order is in git; here they are by what they di
   and fine grain. Its lens flares: every press flash throws a blue-white streak, and the alley's lamp and neon flare
   faintly (`flare` in `star/premiere-light.ts`). The alley, which the life borrows from Wong Kar-wai, is step-printed
   at six steps a second while she floats down to Waymond and as the drain takes her: the rain in held steps with two
-  fading echoes, and stepped ghosts where the two of them have moved from (`stepPrint` in `star/premiere-alley.ts`,
-  `paintGhosts` in `film.ts`). It comes out
-  sharp for the touch.
+  fading echoes, and each of the two of them drawn out into one tapered smear whose tail holds on the step
+  (`stepPrint` in `star/premiere-alley.ts`, `paintSmears` in `film.ts`). It comes out sharp for the touch.
 - **The kung fu picture** (the dojo) is a faded old scope print: lifted blacks, heavy grain changing 24 times a
   second, a scratch and dust. It crash-zooms on its five hardest blows, the gong deepest (`CRASHES` in `score.ts`).
 - **The hot dog life** is a soft-focus romance, its edges a pink haze, and ends as a romance does, closing on her in a
@@ -1471,6 +1470,45 @@ frames before it.
 
 Looked at closely and left: the heart's cleft coming into the frame before its sides (a heart that wide does), and the
 square ends of the sand on the bench and on the canyon's floor.
+
+### Fewer things, each one clear
+
+A pass from the first frame to the last again, on a desktop frame and a phone's, asking of each beat what in it was in
+the way. Most of it is taking out. No beat, strike, cut, camera move, subtitle or credit changed.
+
+**Taken out.**
+- The small things pressed in the bagel's crust. They were dim copies of the things going into it, so the real ones
+  were lost among them. Only seeds are in the crust now, and its gloss is half as strong with one glint, not two
+  (`void/bagel.ts`).
+- The alley's stepped ghosts, which read as more balls. Each of the two is one tapered smear (`paintSmears` in `film.ts`).
+- The party's couplet scrolls and its paper-cut window flowers, which stood behind her all through the jumpers and
+  under the arm's lattice. The luck card, the festoons and the lanterns are enough (`home/kindness-draw.ts`).
+- Half the kitchen's hanging tools, so the rail behind the hat is clear, and all but three ribbons of its smoke, each
+  over something that is cooking (`hibachi/raccacoonie-room.ts`).
+- The sand blown off the canyon's rim, and the paler rims on the cloud's shadows: each shadow is one flat shape
+  (`rocks/ledgeWind.ts`).
+- The wall socket that hung on the shop's glass in the finale, and its lead (`home/finale-draw.ts`).
+
+**Made clearer.**
+- One thing at a time goes to the bagel's lip. Each has its own way round (`CLEAR` in `void/bagel.ts`), so none crosses
+  another, her or Joy, and the beats they go over on are the same. The dark near seeds are out before Joy is lit
+  (`void/pull.ts`).
+- The last things the bagel gave back faded to grey ghosts as it closed into the window. They go small and dark, back
+  into it, and are gone before the cut (`void/peakClock.ts`).
+- The big dryer shows one world to a bay, solid, where two had shown through each other. Its washing is in the drum
+  from the first frame, not from when she lands (`home/dryer.ts`).
+- The dark before the tubes was a grey wash over the room for three seconds. It is the room's own moonlight, multiplied
+  as its light map does it, and the black lifts off it (`multi/mosaic.ts`).
+- The adding machine's tape came to the floor as a white lump. It lies in one slack coil, turn on turn
+  (`home/laundromat-counter.ts`).
+- The sun goes down beside the tall spire, not behind it, and the sand drifts up into the cliffs' feet, where its ends
+  had been square (`rocks/ledgeLand.ts`).
+- The fireworks' sparks burn out while they are still a burst. The cat sits clear of the tripod's leg, its tail round
+  its feet.
+- The heart's lobes are round where they had shown corners, and the auditor's stamp stays under her as it lifts.
+
+The share card (255.75 s) falls in the peak, so its frame has changed again (no things in the crust). It is outside the
+show's folder and was not regenerated.
 
 ## The looks
 
