@@ -40,7 +40,8 @@ export function makeCamera(where: (t: number) => Pt): Camera {
     { from: struck(59, 0, 'R'), frame: move([CUE.turn, 7.6, 7.8, 15], [at(60, 2), 6.8, 7.8, 15], [CUE.whale - 0.05, 3.2, 7.4, 15.5]), focus: 'middle' },
     // The whale.
     { from: struck(63, 0, 'R'), frame: move([CUE.whale, 3.8, 3.6, 21], [at(64, 1), 2.6, -4.2, 21], [at(66), 0.4, -8.8, 18.6], [CUE.turn2, 0, -8.9, 17.6]), focus: 'middle' },
-    { from: struck(71, 0, 'R'), frame: move([CUE.turn2, 1.2, -1.0, 32.5], [at(74, 3), 3.0, -0.6, 31.5]), focus: 'middle' },
+    // The play and what works it, with the weight half way down.
+    { from: struck(71, 0, 'R'), frame: move([CUE.turn2, -3.6, -1.0, 32.5], [at(74, 3), -3.2, -0.8, 32.0]), focus: 'middle' },
     // The last of it: the whole picture, while the night is taken down star by star; and up after the moon.
     { from: struck(75, 0, 'R'), frame: blend(move([CUE.last, 0, -9, 18], [at(80), 0, -9.6, 18.6]), move([at(80), 0, -10.4, 18.6], [at(82), 0, -17.6, 17], [CUE.presto - 0.1, 0.6, -23.6, 14.5]), at(80), at(81, 2)), focus: lift },
     // The storm again.
@@ -53,7 +54,8 @@ export function makeCamera(where: (t: number) => Pt): Camera {
     { from: struck(99, 0.25, 'R'), frame: blend(move([at(99), 5.6, -23.0, 9.5], [PEG_OUT - 0.2, 5.7, -22.8, 8]), move([PEG_OUT, 5.2, -15.4, 17.5], [CUE.ship + 0.1, 4.0, -9.2, 15], [at(105), 3.4, -8.4, 13], [at(108), 2.6, -8.6, 14.5], [at(111), 3.0, -8.4, 15.5], [CUE.overboard, 5.6, -7.0, 15], [at(114, 1), 11.4, -5.2, 14.5], [CUE.stairs2, 18.2, -1.4, 17], [at(116), 18.6, 4.6, 19.5], [CUE.coda - 0.1, 21.4, 7.0, 17]), PEG_OUT - 0.15, CUE.ship - 0.1) },
     // The coda: the ship alone.
     { from: struck(119, 0, 'R'), frame: move([CUE.coda, -2.6, -9, 17.4], [at(123), -5.4, -8.6, 14.5]), focus: 'middle' },
-    { from: struck(123, 0, 'R'), frame: move([at(123), 2.0, 1.2, 31], [at(126, 2), 0.6, -0.4, 29], [CUE.sun - 0.6, 0, -8.0, 20], [at(131), 0, -9, 18.2], [at(134), 0, -9, 18.2], [at(136), -0.6, -9.8, 23], [CUE.final - 0.25, -17.5, -13, 62]), close: (t) => 1 - glide(t, at(136), CUE.final - 0.25) },
+    // And again, with the weight nearly at the floor; and up with the ball.
+    { from: struck(123, 0, 'R'), frame: move([at(123), -3.4, 1.0, 31.5], [at(126, 2), -1.6, -0.4, 29], [CUE.sun - 0.6, 0, -8.0, 20], [at(131), 0, -9, 18.2], [at(134), 0, -9, 18.2], [at(136), -0.6, -9.8, 23], [CUE.final - 0.25, -17.5, -13, 62]), close: (t) => 1 - glide(t, at(136), CUE.final - 0.25) },
   ]
   return new Camera(shots, where)
 }

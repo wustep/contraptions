@@ -29,8 +29,8 @@ export const TREADLE = { x: -19.9, pivot: [-21.4, 13.6] as Pt, len: 3.1, up: 0.4
 /** The lift of cups: an endless chain between two wheels, up on its left side and over the top. */
 export const CUPS = { x: -23.4, r: 1.05, reach: 1.6, top: -30.3, foot: 12.65, n: 18 }
 /** The great weight that drives it all, in its own corner, and the sheave its rope goes over. */
-export const WEIGHT = { x: -29.35, top: -26.4, floor: 15.0, h: 3.2, w: 1.7 }
-export const SHEAVE = { x: -28.4, y: -30.6, r: 0.95 }
+export const WEIGHT = { x: -29.5, top: -26.4, floor: 15.0, h: 3.9, w: 2.2 }
+export const SHEAVE = { x: -28.5, y: -30.6, r: 1.0 }
 /** The great wheel, whose drum the rope comes off, and the second wheel it drives. */
 export const GREAT = { x: -26.6, y: 5.9, r: 2.35, drum: 0.85 }
 export const SECOND = { x: -25.45, y: 8.45, r: 1.9, pinion: 0.45, pulley: 1.55 }

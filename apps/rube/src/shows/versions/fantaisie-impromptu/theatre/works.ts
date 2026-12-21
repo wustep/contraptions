@@ -1,8 +1,8 @@
 import type { Pt } from '../../../../parts'
 import { BR, BRAKE, CRANK, CUPS, FLOOR, GREAT, HOUSE, PERCH, SECOND, SHAFT, SHEAVE, TREADLE, WEIGHT, crankX } from './geo'
-import { pawl12, pawl16, spent, surge, turns, weightY } from './drive'
+import { STOP, pawl12, pawl16, spent, surge, turns, weightY } from './drive'
 import { tones, type Tones } from './look'
-import { LINE, TAU, at as set, box, clamp, curve, disc, frame, gear, hatch, lerp, line, mix, pin, poly, ring, rod, rope, seen, shade, smooth, wash, type Pen } from './pen'
+import { LINE, TAU, at as set, box, clamp, curve, disc, frame, gear, lerp, line, mix, pin, poly, ring, rod, rope, seen, settle, shade, smooth, wash, type Pen } from './pen'
 import { CUE } from './music'
 import { crankAngle, rowAt } from './voyage'
 import { LETGO, LOOP, chain, onChain, treadleAngle } from './route'
@@ -89,6 +89,14 @@ export function belt(b: Pen, x0: number, y0: number, r0: number, x1: number, y1:
 
 /* ------------------------------------------------------------------ the great weight */
 
+/** How slack the weight's rope is, 0 to 1: the weight stands on the floor, and the rope goes out of true and settles. */
+const slack = (t: number): number => settle(t, STOP, 1.1, 2.6)
+/** A rope between two points, bowed out by `bow` at the middle. */
+const hang = (p: Pt, q: Pt, bow: number): Pt[] => (Math.abs(bow) < 0.004 ? [p, q] : Array.from({ length: 25 }, (_, i): Pt => {
+  const f = i / 24
+  return [lerp(p[0], q[0], f) + bow * Math.sin(f * Math.PI), lerp(p[1], q[1], f)]
+}))
+
 /** The weight, its rope, the great wheel and the second, and the brake that holds them until the ball lands. */
 export function drawGreat(b: Pen, t: number): void {
   if (!seen(b, -31, -33, -20, 15.2)) return
@@ -97,16 +105,19 @@ export function drawGreat(b: Pen, t: number): void {
   const { x, h, w } = WEIGHT
   // The guides it slides between, all the way down.
   for (const s of [-1, 1]) line(b, x + s * (w / 2 + 0.16), -29.6, x + s * (w / 2 + 0.16), WEIGHT.floor, mix(c.room, c.ink, 0.55), 0.06)
-  // The rope: up from the weight, over the sheave, down to the drum.
-  rope(b, [[SHEAVE.x - SHEAVE.r, y - h / 2 - 0.5], [SHEAVE.x - SHEAVE.r, SHEAVE.y]], c.rope, c.ink, 0.14)
-  rope(b, [[SHEAVE.x + SHEAVE.r, SHEAVE.y], [SHEAVE.x + SHEAVE.r, 1], [GREAT.x - GREAT.drum, GREAT.y]], c.rope, c.ink, 0.14)
+  // The rope: up from the weight, over the sheave, down to the drum. It is bar-tight all the way, until there is nothing on it.
+  const loose = slack(t)
+  const left = SHEAVE.x - SHEAVE.r
+  const right = SHEAVE.x + SHEAVE.r
+  rope(b, hang([left, y - h / 2 - 0.5], [left, SHEAVE.y], 0.5 * loose), c.rope, c.ink, 0.14)
+  rope(b, [...hang([right, SHEAVE.y], [right, 1], 1.1 * loose), [GREAT.x - GREAT.drum, GREAT.y]], c.rope, c.ink, 0.14)
   wheel(b, SHEAVE.x, SHEAVE.y, SHEAVE.r + 0.12, greatA(t) * (GREAT.drum / SHEAVE.r), 5, c.wood, c.ink, 0.26, 0.24)
   rod(b, SHEAVE.x, SHEAVE.y, SHEAVE.x, HOUSE.eave, 0.3, c.woodDark, c.ink)
-  // The weight itself: iron, in courses, with a ring.
-  poly(b, [[x - w / 2, y - h / 2 + 0.3], [x - w / 2 + 0.3, y - h / 2], [x + w / 2 - 0.3, y - h / 2], [x + w / 2, y - h / 2 + 0.3], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], mix(c.iron, c.ink, 0.28), c.ink, 0.07)
-  for (let i = 1; i < 4; i++) line(b, x - w / 2, y - h / 2 + (h * i) / 4, x + w / 2, y - h / 2 + (h * i) / 4, c.ink, 0.04)
-  hatch(b, x + 0.25, y - h / 2 + 0.3, x + w / 2, y + h / 2, 0.24, c.ink, 0.025)
-  disc(b, SHEAVE.x - SHEAVE.r, y - h / 2 - 0.28, 0.26, null, c.ink, 0.1)
+  // The weight itself: iron, in courses, with a ring. Nothing else in the house is as dark, or as heavy.
+  const iron = mix(c.iron, c.ink, 0.52)
+  poly(b, [[x - w / 2, y - h / 2 + 0.4], [x - w / 2 + 0.4, y - h / 2], [x + w / 2 - 0.4, y - h / 2], [x + w / 2, y - h / 2 + 0.4], [x + w / 2, y + h / 2], [x - w / 2, y + h / 2]], iron, c.ink, 0.08)
+  for (let i = 1; i < 4; i++) line(b, x - w / 2, y - h / 2 + (h * i) / 4, x + w / 2, y - h / 2 + (h * i) / 4, mix(c.iron, c.ink, 0.12), 0.05)
+  disc(b, left, y - h / 2 - 0.28, 0.26, null, c.ink, 0.1)
   // The bed it will stand on.
   box(b, x - w / 2 - 0.2, WEIGHT.floor - 0.12, x + w / 2 + 0.2, WEIGHT.floor, c.woodDark, c.ink)
 
@@ -127,6 +138,8 @@ export function drawGreat(b: Pen, t: number): void {
   const [px, py] = BRAKE.pivot
   const by = (qx: number) => lerp(py, BRAKE.tip[1] - up, (qx - px) / (BRAKE.tip[0] - px))
   poly(b, [[BRAKE.shoe - 0.75, by(BRAKE.shoe) + 0.15], [BRAKE.shoe + 0.75, by(BRAKE.shoe) + 0.15], [BRAKE.shoe + 0.85, by(BRAKE.shoe) + 0.92], [BRAKE.shoe, by(BRAKE.shoe) + 0.74], [BRAKE.shoe - 0.85, by(BRAKE.shoe) + 0.92]], c.woodDark, c.ink)
+  // Its bracket, off the outer wall.
+  poly(b, [[HOUSE.x0, py - 0.2], [px + 0.3, py - 0.2], [px + 0.3, py + 0.2], [HOUSE.x0, py + 1.3]], c.woodDark, c.ink)
   rod(b, px, py, BRAKE.tip[0], BRAKE.tip[1] - up, 0.32, c.wood, c.ink)
   pin(b, px, py, 0.22, c.iron, c.ink)
 }
@@ -239,11 +252,8 @@ export function drawWheels(b: Pen, t: number): void {
   const { x, y, r12, r16 } = SHAFT
   const c = tones(t)
   const run = turns(t)
-  // The belts are long: up from the second wheel, and on to the sea's middle disc.
-  if (seen(b, SECOND.x - 2, 3, 2, 15)) {
-    belt(b, SECOND.x, SECOND.y, SECOND.pulley, x, y, SHAFT.small, -run * TAU * SHAFT.small, c.woodDark, c.ink)
-    belt(b, x, y, SHAFT.pulley, 0, CRANK.y, SHAFT.pulley, -run * TAU * SHAFT.pulley, c.woodDark, c.ink)
-  }
+  // Its belt is long: right across from the second wheel. The one that goes on from it to the sea is behind the lift, with the middle disc.
+  if (seen(b, SECOND.x - 2, 3, x + 2, 15)) belt(b, SECOND.x, SECOND.y, SECOND.pulley, x, y, SHAFT.small, -run * TAU * SHAFT.small, c.woodDark, c.ink)
   if (!seen(b, x - 6, y - 6, x + 6, y + 6)) return
   const a = shaftA(t)
   // The bearers.
@@ -298,10 +308,11 @@ function drawPawl(b: Pen, c: Tones, x: number, y: number, q: number, r: number, 
 
 /* ------------------------------------------------------------------ the sea's cranks */
 
-/** The middle disc, set back: the lift goes up in front of it. */
+/** The middle disc, and the belt that turns it, set back: the lift goes up in front of them. */
 export function drawMiddleDisc(b: Pen, t: number): void {
-  if (!seen(b, -2, 2, 2, 7)) return
+  if (!seen(b, SHAFT.x - 1, 2, 2, SHAFT.y + 1)) return
   const c = tones(t)
+  belt(b, SHAFT.x, SHAFT.y, SHAFT.pulley, 0, CRANK.y, SHAFT.pulley, -turns(t) * TAU * SHAFT.pulley, c.woodDark, c.ink)
   crankDisc(b, c, 0, shaftA(t), null, 0)
 }
 function crankDisc(b: Pen, c: Tones, x: number, a: number, throwAt: number | null, phase: number): void {
