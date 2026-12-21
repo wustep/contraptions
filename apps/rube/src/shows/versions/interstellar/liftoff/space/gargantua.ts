@@ -1,7 +1,7 @@
 import type p5 from 'p5'
 import { outline, solid } from '../../../../../../../../src/core/draw'
 import { clamp, easeInOutSine, easeInQuad, easeOutCubic } from '../../../../../../../../src/core/ease'
-import { FLOOR, R, laneAt, mixHex, type Lane, type Pt } from '../../../../../parts'
+import { FLOOR, R, mixHex, type Lane, type Pt } from '../../../../../parts'
 import type { ShowBall } from '../../../../../show'
 import { alpha, box, carried, frame, hash, knock, part, route, smooth, type Ctx, type PartShot } from '../kit'
 import { ACT1_END, ACT2, beat, LAST } from '../music'
@@ -230,26 +230,37 @@ const theta = pchip(
   [TH_CATCH, Math.PI / 2, 0, -Math.PI / 2, -Math.PI, -1.5 * Math.PI, -2 * Math.PI, -2.5 * Math.PI, -3 * Math.PI, TH_REL],
 )
 
-/** Let go over the top, the ball goes on round and in, slower and slower, and stops: the far end of time. */
-const TH_F = TH_REL - 2.0
-const R_REL = rOrbit(TH_REL)
-const R_F = 1.0
+/**
+ * Let go over the top, he goes on over the edge and in: out across the dark at the claw's own speed, down past the
+ * near side of the disk, slower and slower, and he stops in the empty dark beneath it, the far end of time. The path
+ * is in the hole's own plane; he covers it by its length, so that he leaves the claw at its speed and arrives at none.
+ */
 const DRAIN = HORIZON - RELEASE
-const M_REL = Math.max(theta.slope(RELEASE), (2.6 * (TH_F - TH_REL)) / DRAIN)
-function drainTheta(T: number): number {
-  const u = clamp((T - RELEASE) / DRAIN)
-  const h10 = u ** 3 - 2 * u * u + u
-  const h01 = -2 * u ** 3 + 3 * u * u
-  return TH_REL * (2 * u ** 3 - 3 * u * u + 1) + h10 * DRAIN * M_REL + h01 * TH_F
+const IN: Pt[] = (() => {
+  const from = orbitPt(rOrbit(TH_REL), TH_REL)
+  return [from, [0.98, from[1] + 0.04], [1.02, 0.68], [0.16, 0.6]]
+})()
+const inAt = (u: number): Pt => {
+  const v = 1 - u
+  const w = [v * v * v, 3 * u * v * v, 3 * u * u * v, u * u * u]
+  return [IN.reduce((sum, q, i) => sum + q[0] * w[i], 0), IN.reduce((sum, q, i) => sum + q[1] * w[i], 0)]
 }
-function drainR(th: number): number {
-  const s = clamp((th - TH_REL) / (TH_F - TH_REL))
-  const a = -R_SLOPE * (TH_REL - TH_F)
-  return R_REL + a * s + (R_F - R_REL - a) * s * s
+const IN_LEN = Array.from({ length: 65 }, () => 0)
+for (let i = 1; i <= 64; i++) {
+  const [a, b] = [inAt((i - 1) / 64), inAt(i / 64)]
+  IN_LEN[i] = IN_LEN[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])
+}
+/** How sharply he slows: what makes his first speed the claw's. */
+const IN_SLOW = Math.max(1.2, (rOrbit(TH_REL) * -theta.slope(RELEASE - 1e-3) * DRAIN) / IN_LEN[64])
+function fallIn(T: number): Pt {
+  const s = IN_LEN[64] * (1 - (1 - clamp((T - RELEASE) / DRAIN)) ** IN_SLOW)
+  let i = 1
+  while (i < 64 && IN_LEN[i] < s) i++
+  return inAt((i - 1 + (s - IN_LEN[i - 1]) / (IN_LEN[i] - IN_LEN[i - 1] || 1)) / 64)
 }
 
-/** Where the ball freezes: the centre it falls from into the lattice. */
-const F: Pt = onStage(orbitPt(R_F, TH_F), HORIZON)
+/** Where the ball freezes: in the dark, where it falls from into the lattice. */
+const F: Pt = onStage(IN[3], HORIZON)
 
 /** The ball as the swing has it (claw included), on the stage, and whether it is on the far side. */
 function swingAt(T: number): { p: Pt; behind: boolean } {
@@ -257,8 +268,7 @@ function swingAt(T: number): { p: Pt; behind: boolean } {
     const th = theta.at(T)
     return { p: onStage(orbitPt(rOrbit(th), th), T), behind: Math.sin(th) < -1e-6 && T >= CATCH }
   }
-  const th = drainTheta(T)
-  return { p: onStage(orbitPt(drainR(th), th), T), behind: false }
+  return { p: onStage(fallIn(T), T), behind: false }
 }
 
 const vel = (fn: (T: number) => Pt, T: number): Pt => {
@@ -466,8 +476,9 @@ export const gargantua = part<GargState>(
       const pull = smooth(t, RELEASE + 0.25, HORIZON) * (1 - smooth(t, HORIZON + 0.05, HORIZON + 0.4))
       if (pull > 0) {
         const angle = Math.atan2(C[1] - hero.y, C[0] - hero.x)
-        return [{ ...hero, stretch: 1 + 0.55 * pull, angle, scale: (hero.scale ?? 1) * (1 - 0.18 * pull) }]
+        return [{ ...hero, stretch: 1 + 0.55 * pull, angle, scale: (hero.scale ?? 1) * (1 - 0.18 * pull), rim: inkOver(VOID.ink, [hero.x, hero.y], t) }]
       }
+      if (t > CATCH - 0.3 && t < HORIZON) return [{ ...hero, rim: inkOver(VOID.ink, [hero.x, hero.y], t) }]
       // In the room he wears the room's ink, as the room does, from the moment he comes down into the pillow. In the
       // dark's bone ink, under the room's night, he had read as a ghost for the whole wake, and then his outline and
       // mark turned dark all at once on the cut to Act II.
@@ -587,7 +598,7 @@ const roomAt = (T: number): number => (T >= IN_BED + 0.1 ? 1 : T > OPEN0 ? 0.999
 
 function drawAll(p: p5, s: GargState, c: Ctx): void {
   const T = s.begin + c.t
-  if (T < HORIZON + 0.62) drawGargantua(p, s, c, T)
+  if (T < HORIZON + 0.62) drawGargantua(p, c, T)
   if (T > HORIZON + 0.1) drawInside(p, s, c, T)
 }
 
@@ -615,81 +626,88 @@ const ripplesAt = (T: number): Ripple[] =>
   })
 
 /**
- * The hole: the disk as light bends round it (`disk.ts`), turning, and the
- * dark. Drawn again over the ball when the ball is behind. `fade` is how much
- * of the light is left while the dark opens; the dark is blacker than the sky
- * until then, when it is what he falls into.
+ * The hole: the disk as light bends round it (`disk.ts`), turning, and the dark. `only` half of it, when he is behind
+ * it: the arches beyond him, then him, then the dark and the near side of the disk before him. `fade` is how much of
+ * the light is left while the dark opens; the dark is blacker than the sky until then, when it is what he falls into.
  */
-function holeSolid(p: p5, c: Ctx, h: HoleLook, T: number, fade = 1): void {
+function holeSolid(p: p5, c: Ctx, T: number, only?: 'beyond' | 'before'): void {
   const ctx = p.drawingContext as CanvasRenderingContext2D
+  const h = holeLook(T)
+  // The dark opens past the frame on every side, and takes the light with it.
+  const light = presentAt(T) * (1 - smooth(T, HORIZON + 0.2, HORIZON + 0.38))
   ctx.save()
   ctx.translate(h.cx * c.k, h.cy * c.k)
   ctx.rotate(TILT)
-  drawDisk(ctx, { px: h.r * c.k, t: T, light: fade, dark: mixHex('#04060D', VOID.bg, smooth(T, HORIZON - 0.1, HORIZON + 0.35)), ripples: ripplesAt(T), flare: knock(T - SWALLOW, 0.22) }, () => {
+  drawDisk(ctx, { px: h.r * c.k, t: T, light, dark: mixHex('#04060D', VOID.bg, smooth(T, HORIZON - 0.1, HORIZON + 0.35)), ripples: ripplesAt(T), flare: knock(T - SWALLOW, 0.22), only }, () => {
     const sw = swingAt(T)
-    if (sw.behind && T > NODE_A) einstein(ctx, c, h, sw.p)
+    if (sw.behind && T > NODE_A) einstein(ctx, inHole(sw.p, T))
   })
   ctx.restore()
 }
+/** The dark a thing before the disk's light is outlined in: the stage's pale ink is lost on it. */
+const BEFORE_LIGHT = '#170D12'
+/** How much of the disk's light there is behind a point of the hole's plane, 0..1: the arches, and the blade across the dark. */
+function lightBehind([x, y]: Pt): number {
+  const d = Math.hypot(x, y)
+  const arch = smooth(d, 0.86, 0.98) * (1 - (y < 0.05 ? smooth(d, 1.55, 1.8) : smooth(d, 1.35, 1.6)))
+  const blade = (1 - smooth(Math.abs(x), 2.4, 3)) * smooth(y, -0.14, -0.02) * (1 - smooth(y, 0.24, 0.36))
+  return Math.max(arch, blade)
+}
+/** The ink of what flies round it, with the hole's light behind it or not. */
+const inkOver = (ink: string, q: Pt, T: number): string => {
+  const on = lightBehind(inHole(q, T)) * smooth(T, CATCH - 0.3, CATCH) * (1 - smooth(T, HORIZON - 0.1, HORIZON))
+  return on > 0.004 ? mixHex(ink, BEFORE_LIGHT, on) : ink
+}
+/** Whether he is behind it, on the claw. */
+const behindAt = (T: number): boolean => T >= CATCH && T <= RELEASE && swingAt(T).behind
+/** A point of the stage in the hole's own plane, in its dark's radii. */
+const inHole = (q: Pt, T: number): Pt => {
+  const s = sizeAt(T)
+  return rot((q[0] - C[0]) / s, (q[1] - C[1]) / s, -TILT)
+}
 
-/** In Miller's sky it is a quiet thing until the ball comes off the crest at it: then it is the only thing. */
-const presentAt = (T: number): number => 0.42 + 0.58 * smooth(T, beat(179.2), beat(180.2))
+/** In Miller's sky its light is quiet until the ball comes off the crest at it: then it is the only thing. */
+const presentAt = (T: number): number => 0.7 + 0.3 * smooth(T, beat(179.2), beat(180.2))
 
-function drawGargantua(p: p5, _s: GargState, c: Ctx, T: number): void {
-  const ctx0 = p.drawingContext as CanvasRenderingContext2D
-  const was = ctx0.globalAlpha
-  ctx0.globalAlpha = was * presentAt(T)
-  const h = holeLook(T)
-  // Its light goes first as the dark opens.
-  const fade = 1 - smooth(T, HORIZON - 0.02, HORIZON + 0.22)
-  // Behind the hole: the Ranger and the ball's tether when they are on the far side.
-  const sw = swingAt(T)
-  const shipBehind = T >= CATCH && T <= RELEASE && sw.behind
-  // The Ranger and TARS are not the hole: they keep their full strength.
-  const full = (fn: () => void) => { ctx0.globalAlpha = was; fn(); ctx0.globalAlpha = was * presentAt(T) }
-  if (shipBehind) full(() => drawRanger(p, c, T))
-
-  // The disk rings when something goes through it.
-  holeSolid(p, c, h, T, fade)
-
-  // (The dark opens past the frame on its own: `swellAt`; the photon ring goes with the light.)
-  full(() => drawTars(p, c, T))
-  if (!shipBehind) full(() => drawRanger(p, c, T))
-  ctx0.globalAlpha = was
+function drawGargantua(p: p5, c: Ctx, T: number): void {
+  // Behind it: the arches, then the Ranger; what is before them goes over the ball (`drawOver`).
+  const behind = behindAt(T)
+  holeSolid(p, c, T, behind ? 'beyond' : undefined)
+  if (!behind) drawTars(p, c, T)
+  drawRanger(p, c, T)
 }
 
 /**
- * Behind the dark, the ball's own light wraps its rim: two arcs that close into a ring as it passes the middle. Drawn
- * about the hole's middle, its plane level, under the near side of the disk.
+ * Behind the dark, the ball's own light wraps its rim: a crescent on his side of it and a thinner one across from it,
+ * running round to meet as he passes the middle. Just inside the hair of the disk's own light. (In the hole's plane and
+ * its dark's radii.)
  */
-function einstein(ctx: CanvasRenderingContext2D, c: Ctx, h: HoleLook, at: Pt): void {
-  const dx = at[0] - h.cx
-  const dy = at[1] - h.cy
-  const d = Math.hypot(dx, dy) / h.r
-  const e = clamp(1 - (d - 0.55) / 1.1)
+function einstein(ctx: CanvasRenderingContext2D, at: Pt): void {
+  const e = clamp(1 - (Math.hypot(at[0], at[1]) - 0.55) / 1.1)
   if (e <= 0) return
-  const phi = Math.atan2(dy, dx) - TILT
-  const wide = Math.PI * 0.92 * Math.pow(e, 0.8)
-  const back = wide * Math.pow(e, 0.7) - 0.25
-  ctx.strokeStyle = rgba(BALL, Math.min(1, 1.6 * e ** 1.5))
-  ctx.lineWidth = Math.max(1, c.k * h.r * 0.032)
-  ctx.lineCap = 'round'
+  const phi = Math.atan2(at[1], at[0])
+  const near = Math.PI * 1.25 * Math.pow(e, 0.8)
+  const across = near * Math.pow(e, 0.7) - 0.25
+  const lobe = (from: number, wide: number) => (wide <= 0.05 ? 0 : Math.max(0, 1 - (Math.abs(Math.atan2(Math.sin(from), Math.cos(from))) / wide) ** 2))
+  ctx.fillStyle = BALL
   ctx.beginPath()
-  ctx.arc(0, 0, h.r * 1.085 * c.k, phi - wide, phi + wide)
-  ctx.stroke()
-  if (back > 0.02) {
-    ctx.beginPath()
-    ctx.arc(0, 0, h.r * 1.085 * c.k, phi + Math.PI - back, phi + Math.PI + back)
-    ctx.stroke()
+  ctx.arc(0, 0, 1, 0, TAU)
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * TAU
+    const r = 1 - 0.052 * Math.min(1, 1.5 * e) * Math.min(1, lobe(a - phi, near) + 0.8 * lobe(a - phi - Math.PI, across))
+    if (i) ctx.lineTo(r * Math.cos(a), r * Math.sin(a))
+    else ctx.moveTo(r, 0)
   }
+  ctx.fill('evenodd')
 }
 
 /** The Ranger, the tether and the claw's mount; the claw's jaws are drawn over the ball. */
 function drawRanger(p: p5, c: Ctx, T: number): void {
   if (T < LIFT || T > RELEASE + 3) return
+  const sp = shipAt(T)
+  c = { ...c, ink: inkOver(c.ink, sp, T) }
   const { k, ink, weight } = c
   const X = (v: number) => v * k
-  const sp = shipAt(T)
   const v = vel(shipAt, T)
   const vs = Math.hypot(v[0], v[1]) || 1
   const f: Pt = [v[0] / vs, v[1] / vs]
@@ -823,8 +841,9 @@ function clawAt(T: number): { base: Pt; dir: Pt; open: number; ball: Pt; reel: n
 /** The jaws, over the ball. */
 function drawJaws(p: p5, c: Ctx, T: number): void {
   if (T < CATCH - 2.5 || T > RELEASE + 3) return
-  const { k, ink, weight } = c
+  const { k, weight } = c
   const { base, dir, open, reel } = clawAt(T)
+  const ink = inkOver(c.ink, base, T)
   if (reel < 0.02) return
   const nx = -dir[1]
   const ny = dir[0]
@@ -908,7 +927,7 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
   const f = frame(p, k)
   const ctx = p.drawingContext as CanvasRenderingContext2D
   // Inside the dark: nothing but what the lattice is made of.
-  const dark = smooth(T, HORIZON + 0.1, HORIZON + 0.36)
+  const dark = smooth(T, HORIZON + 0.18, HORIZON + 0.36)
   if (dark > 0) {
     p.noStroke()
     p.fill(alpha(p, VOID.bg, dark))
@@ -1490,22 +1509,10 @@ function drawOver(p: p5, s: GargState, c: Ctx): void {
   const X = (v: number) => v * k
   if (T < HORIZON) {
     drawJaws(p, c, T)
-    // Behind the hole, the dark and the disk stand in front of the ball and the claw.
-    const sw = swingAt(T)
-    if (sw.behind && T >= CATCH) {
-      const ctx = p.drawingContext as CanvasRenderingContext2D
-      const at = laneAt(s.lane, c.t)
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(X(at.x), X(at.y), X(R + 0.14), 0, TAU)
-      for (let i = 1; i <= 4; i++) {
-        const b = laneAt(s.lane, c.t - i * 0.022)
-        ctx.moveTo(X(b.x) + X(R + 0.02), X(b.y))
-        ctx.arc(X(b.x), X(b.y), X(R + 0.02), 0, TAU)
-      }
-      ctx.clip()
-      holeSolid(p, c, holeLook(T), T)
-      ctx.restore()
+    // Behind the hole, the dark and the near side of the disk stand in front of the ball and the claw.
+    if (behindAt(T)) {
+      holeSolid(p, c, T, 'before')
+      drawTars(p, c, T)
     }
     return
   }

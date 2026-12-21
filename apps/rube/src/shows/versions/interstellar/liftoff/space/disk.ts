@@ -1,16 +1,20 @@
-import { mixHex } from '../../../../../parts'
 import { hash, smooth } from '../kit'
-import { DARK } from '../worlds'
 
 /**
  * The black hole's disk, from the way light bends rather than from a compass.
  *
- * A thin disk of gas turns round a mass, seen from a little above its plane. Light from it does not come to us
- * straight: the far side's is bent over the top of the dark, the near side's crosses in front of it, and a little goes
- * right round and comes back as a hair of light at the dark's edge. So a circle of the disk is seen as a closed curve,
- * low across the front and arched over the back. Those curves are worked out once, here, by following light back from
- * the eye (u'' = 3u² - u, the path of light round a mass of 1), and everything the disk is made of lies on them: its
- * bands, its dark lanes and its bright filaments, which go round at the pace of their orbits, the inner ones fastest.
+ * A thin disk of gas turns round a mass, seen from a hand's breadth over its plane. Its light does not come to us
+ * straight, so we see the disk three times over:
+ *
+ * - its near side crosses in front of the dark, a blade of light that runs out level either way;
+ * - its far side is bent up over the dark, an arch that stands on the dark's edge;
+ * - its far side again, the under face of it, is bent down beneath: the same arch the other way up, and less of it.
+ *
+ * The gas turns nearly as fast as anything can, so it comes in all but to the dark and there is no gap between the
+ * arches and the dark's edge: the dark is a hole in the light. The curves are worked out once, here, by following light
+ * back from the eye (u'' = 3u² - u, the path of light round a mass of 1). The disk is laid along them in fine rings,
+ * white at its inner edge and through gold and amber down into nothing, with no step in it and no blur; the wisps that
+ * ride it go round at the pace of their orbits, the inner ones fastest.
  *
  * Lengths here are in the dark's own radius: 1 is the edge of the dark, and `r` of the disk is in masses.
  */
@@ -18,28 +22,28 @@ import { DARK } from '../worlds'
 const TAU = Math.PI * 2
 /** The dark's edge, in masses: light that passes closer is not seen again. */
 const EDGE = Math.sqrt(27)
-/** How far over the disk's plane we are looking from (radians from its axis). */
-const INCLINE = 1.45
-/** The disk's inner edge (nothing holds an orbit closer) and its outer, in masses. */
-export const INNER = 6
-export const OUTER = 21
+/**
+ * How far over the disk's plane we are looking from (radians from its axis). The far side is taken from a hair nearer
+ * the plane than the near: its arches stand up round, and the blade across the dark still has some breadth.
+ */
+const FAR = 1.525
+const NEAR = 1.48
+/** The disk's inner edge, all but on the dark's, and its outer, in masses. */
+const INNER = 3.3
+const OUTER = 18
+/** The arches stand on the dark's edge, this far off its middle at the least. */
+const RIM = 1.012
+/** How much the arches are brought in on the dark from where the light puts them: the one beneath more, so the one over it leads. */
+const DRAWN_IN = { over: 0.14, under: 0.42 }
 
-/** The step along each path of light (radians), and the steps round each circle of the disk. */
+/** The step along each path of light (radians). */
 const STEP = 0.02
-const AROUND = 216
-/** The step (and part of one) at `a` radians round the disk. */
-function stepAt(a: number): number {
-  const TURNS = turns()
-  const x = ((a % TAU) + TAU) % TAU
-  let lo = 0
-  let hi = AROUND
-  while (hi - lo > 1) {
-    const mid = (lo + hi) >> 1
-    if (TURNS[mid] <= x) lo = mid
-    else hi = mid
-  }
-  return lo + (x - TURNS[lo]) / (TURNS[hi] - TURNS[lo])
-}
+/** The steps along the far half of each circle of the disk, along the near half, and along the arch beneath. */
+const ALONG_FAR = 136
+const ALONG_NEAR = 72
+const ALONG_UNDER = 88
+/** The rings the disk is laid in. */
+const RINGS = 72
 
 /** The path of light that would miss the mass by `b`: 1/r at each step round it, big once it has gone in. */
 function path(b: number): Float64Array {
@@ -72,15 +76,15 @@ let traced: Paths | null = null
 function paths(): Paths {
   if (traced) return traced
   const bs: number[] = []
-  for (let b = 0.2; b < 5; b += 0.16) bs.push(b)
-  for (let b = 5; b < 5.6; b += 0.012) bs.push(b)
-  for (let b = 5.6; b < 9; b += 0.08) bs.push(b)
-  for (let b = 9; b < OUTER * 1.35; b += 0.6) bs.push(b)
+  for (let b = 0.05; b < 5; b += 0.1) bs.push(b)
+  for (let b = 5; b < 5.7; b += 0.008) bs.push(b)
+  for (let b = 5.7; b < 10; b += 0.06) bs.push(b)
+  for (let b = 10; b < OUTER * 1.35; b += 0.5) bs.push(b)
   traced = { bs, us: bs.map(path) }
   return traced
 }
 
-/** How far off the middle we see what is `r` masses out, `turn` radians round the mass from us. */
+/** How far off the middle we see what is `r` masses out, `turn` radians round the mass from us, in the dark's radii. */
 function seenAt(r: number, turn: number): number {
   const { bs, us } = paths()
   const i = Math.min(us[0].length - 2, Math.floor(turn / STEP))
@@ -97,105 +101,261 @@ function seenAt(r: number, turn: number): number {
   const a = at(lo)
   const b = at(hi)
   const u = a === b ? 0 : Math.max(0, Math.min(1, (a - want) / (a - b)))
-  return bs[lo] + (bs[hi] - bs[lo]) * u
+  return (bs[lo] + (bs[hi] - bs[lo]) * u) / EDGE
 }
 
-/** Where we see the place `r` masses out and `a` radians round the disk: from the right-hand side, over the far side, and back round the near. */
-function place(r: number, a: number): [number, number] {
-  const turn = Math.acos(-Math.sin(a) * Math.sin(INCLINE))
-  const face = Math.atan2(Math.sin(a) * Math.cos(INCLINE), Math.cos(a))
-  const b = seenAt(r, turn) / EDGE
-  return [b * Math.cos(face), -b * Math.sin(face)]
-}
+/** The three pictures of the disk: its near side, its far side bent up over the dark, and its far side bent down beneath. */
+type Side = 'near' | 'far' | 'under'
 
-let spaced: Float64Array | null = null
 /**
- * Where round the disk each step is: even steps of the picture, not of the disk. The bending spreads the far side's few
- * degrees over the whole arch, so even steps of the disk leave the arch in facets. The same steps for every circle,
- * spaced by what the inner and the outer one measure as we see them.
+ * Where a picture of the disk shows the place `r` masses out and `a` radians round it (from the right-hand side, over
+ * the far side, and back round the near).
  */
-function turns(): Float64Array {
-  if (spaced) return spaced
-  const N = 1440
+function place(r: number, a: number, side: Side): [number, number] {
+  const incline = side === 'near' ? NEAR : FAR
+  const turn = Math.acos(-Math.sin(a) * Math.sin(incline))
+  const face = Math.atan2(Math.sin(a) * Math.cos(incline), Math.cos(a))
+  const up = Math.sin(face)
+  if (side === 'near') {
+    // The gas nearest in would end inside the dark at either side: it is drawn out to the dark's edge, where the arches stand.
+    const b = seenAt(r, turn)
+    return [b * Math.cos(face) * Math.max(1, RIM / seenAt(r, Math.PI / 2)), -b * up]
+  }
+  const over = side === 'far'
+  const b = Math.max(RIM, seenAt(r, over ? turn : TAU - turn))
+  const d = RIM + (b - RIM) * (1 - DRAWN_IN[over ? 'over' : 'under'] * up * up)
+  return [d * Math.cos(face) * (over ? 1 : -1), -d * up * (over ? 1 : -1)]
+}
+
+/**
+ * Where round the disk each step of its far half is: most of them even steps of the picture, not of the disk. The
+ * bending spreads the few degrees straight behind the dark over the whole arch, so even steps of the disk leave the
+ * arch in facets; and some of them even steps of the disk, for its two ends, where a circle turns back on itself. The
+ * same steps for every circle, spaced by what the inner and the outer one measure as we see them.
+ */
+function farSteps(steps: number, side: 'far' | 'under'): number[] {
+  const N = 2400
   const run = new Float64Array(N + 1)
   for (const r of [INNER, OUTER]) {
     const each = new Float64Array(N + 1)
-    let [px, py] = place(r, 0)
+    let [px, py] = place(r, 0, side)
     for (let i = 1; i <= N; i++) {
-      const [x, y] = place(r, (i / N) * TAU)
+      const [x, y] = place(r, (i / N) * Math.PI, side)
       each[i] = each[i - 1] + Math.hypot(x - px, y - py)
       px = x
       py = y
     }
-    for (let i = 0; i <= N; i++) run[i] += each[i] / each[N] / 2
+    for (let i = 0; i <= N; i++) run[i] += 0.36 * (each[i] / each[N])
   }
-  spaced = new Float64Array(AROUND + 1)
-  for (let i = 1, j = 0; i < AROUND; i++) {
-    while (run[j + 1] < i / AROUND) j++
-    spaced[i] = ((j + (i / AROUND - run[j]) / (run[j + 1] - run[j])) / N) * TAU
+  for (let i = 0; i <= N; i++) run[i] += 0.28 * (i / N)
+  const out = [0]
+  for (let i = 1, j = 0; i < steps; i++) {
+    while (run[j + 1] < i / steps) j++
+    out.push(((j + (i / steps - run[j]) / (run[j + 1] - run[j])) / N) * Math.PI)
   }
-  spaced[AROUND] = TAU
-  return spaced
-}
-
-/** A circle of the disk as it is seen: x, y pairs, a pair a step. */
-type Curve = Float64Array
-function circle(r: number): Curve {
-  const at = turns()
-  const out = new Float64Array((AROUND + 1) * 2)
-  for (let i = 0; i <= AROUND; i++) {
-    const [x, y] = place(r, at[i])
-    out[2 * i] = x
-    out[2 * i + 1] = y
-  }
+  out.push(Math.PI)
   return out
 }
 
-const HOT = '#FFF1D2'
-const RUST = '#6E3420'
-/** What the disk's light goes down into at its edge, and on the side going away from us. */
-const EMBER = '#1B1218'
-/** The disk's bands, inner to outer: where each begins (masses), and its colour. Flat and solid: nothing shows through it. */
-const BANDS: [number, string][] = [
-  [INNER, HOT],
-  [6.7, mixHex(HOT, DARK.gold, 0.6)],
-  [7.7, DARK.gold],
-  [9.2, mixHex(DARK.gold, DARK.amber, 0.65)],
-  [11, mixHex(DARK.amber, RUST, 0.35)],
-  [13.2, mixHex(DARK.amber, RUST, 0.8)],
-  [15.6, mixHex(RUST, EMBER, 0.4)],
-  [18.2, mixHex(RUST, EMBER, 0.78)],
-  [OUTER, EMBER],
-]
-/** The circles the lanes and filaments ride on. */
-const LANES = [6.35, 7.2, 8.1, 9.2, 10.4, 11.8, 13.2, 14.6, 16.4, 18.2, 19.8]
-
-interface Shape { edges: Curve[]; lanes: Curve[] }
+/** A circle of the disk, or half of one, as it is seen: x, y pairs, a pair a step. */
+type Curve = Float64Array
+interface Shape {
+  /** Where round the disk each step of a whole circle is: over the far side, then back round the near. */
+  turns: number[]
+  /** The rings' edges, inner to outer (masses), and how each is seen: all the way round; and the far half again, from beneath. */
+  radii: number[]
+  round: Curve[]
+  under: Curve[]
+}
 let shaped: Shape | null = null
-const shape = (): Shape => (shaped ??= { edges: BANDS.map(([r]) => circle(r)), lanes: LANES.map(circle) })
+function shape(): Shape {
+  if (shaped) return shaped
+  const far = farSteps(ALONG_FAR, 'far')
+  const near = Array.from({ length: ALONG_NEAR }, (_, i) => Math.PI * (1 + (i + 1) / ALONG_NEAR))
+  const down = farSteps(ALONG_UNDER, 'under')
+  const curve = (pts: [number, number][]): Curve => Float64Array.from(pts.flat())
+  const radii = Array.from({ length: RINGS + 1 }, (_, i) => INNER + (OUTER - INNER) * (i / RINGS) ** 1.25)
+  shaped = {
+    turns: [...far, ...near],
+    radii,
+    round: radii.map((r) => curve([...far.map((a) => place(r, a, 'far')), ...near.map((a) => place(r, a, 'near'))])),
+    under: radii.map((r) => curve(down.map((a) => place(r, a, 'under')))),
+  }
+  return shaped
+}
 
-/** Radians a second round the disk, `r` masses out: a turn in 3.2 s at the inner edge, about 24 s at the outer. */
-const paceAt = (r: number): number => (TAU / 3.2) * (INNER / r) ** 1.5
+/* ------------------------------------------------------------------ its light */
 
-/** What rides the lanes: filaments (light) and gaps (dark), each a stretch of one circle. */
-const RIDERS = LANES.flatMap((r, lane) =>
-  Array.from({ length: 4 }, (_, i) => ({
-    r,
-    lane,
-    from: ((i + 0.7 * hash(lane, i, 81)) / 4) * TAU,
-    len: 0.45 + 0.75 * hash(lane, i, 82),
-    dark: hash(lane, i, 83) < 0.42,
-    wide: 0.6 + 0.8 * hash(lane, i, 84),
-  })),
-)
+/** The disk's light, from its inner edge (0) out to where there is none (1): its colour, and how solid it is. */
+const LIGHT: [number, [number, number, number], number][] = [
+  [0, [255, 246, 226], 1],
+  [0.12, [255, 232, 186], 1],
+  [0.28, [250, 200, 112], 1],
+  [0.45, [238, 154, 66], 1],
+  [0.62, [212, 108, 48], 1],
+  [0.76, [176, 76, 40], 0.86],
+  [0.89, [140, 54, 38], 0.4],
+  [1, [122, 44, 40], 0],
+]
+/** The light `s` of the way down, as a colour. Each ring laps the next one in, so there what is not solid is laid down twice. */
+function lightAt(s: number, twice: boolean): string {
+  const x = Math.max(0, Math.min(1, s))
+  let i = 0
+  while (i < LIGHT.length - 2 && x > LIGHT[i + 1][0]) i++
+  const [a, ca, oa] = LIGHT[i]
+  const [b, cb, ob] = LIGHT[i + 1]
+  const u = (x - a) / (b - a)
+  const [r, g, bl] = ca.map((v, n) => Math.round(v + (cb[n] - v) * u))
+  const solid = oa + (ob - oa) * u
+  return `rgba(${r}, ${g}, ${bl}, ${twice ? 1 - Math.sqrt(1 - solid) : solid})`
+}
+/** How far down its light has gone at `r` masses out. */
+const downAt = (r: number): number => ((r - INNER) / (OUTER - INNER)) ** 0.6
 
-const rgba = (hex: string, a: number): string => {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${Math.max(0, Math.min(1, a))})`
+/** The light across the picture, `s` of the way down, out to `reach`: the side coming at us (the left) a little hotter, the side going away a little less. */
+function across(ctx: CanvasRenderingContext2D, s: number, reach: number, twice: boolean): CanvasGradient {
+  const g = ctx.createLinearGradient(-reach, 0, reach, 0)
+  for (const [at, off] of [[0, -0.05], [0.4, -0.02], [0.7, 0.05], [1, 0.12]]) g.addColorStop(at, lightAt(s + off, twice))
+  return g
+}
+/** The light of the arch beneath, `s` of the way down: it comes up out of the shade under the near side, full by its foot. */
+function beneath(ctx: CanvasRenderingContext2D, s: number): CanvasGradient {
+  const g = ctx.createLinearGradient(0, 0.05, 0, 0.85)
+  for (const [at, off] of [[0, 0.34], [0.3, 0.22], [0.65, 0.1], [1, 0.04]]) g.addColorStop(at, lightAt(s + off, true))
+  return g
+}
+
+/* ------------------------------------------------------------------ its rings */
+
+/** One of the disk's pictures laid down, from the outside in, each ring lapping the next one in, so there is no seam between them. */
+function layRings(ctx: CanvasRenderingContext2D, side: Side, px: number): void {
+  const { radii, round, under } = shape()
+  const curves = side === 'under' ? under : round
+  // Far off it is a mark in the sky: fewer rings make it, and fewer steps.
+  const skip = px < 40 ? 4 : px < 110 ? 2 : 1
+  const from = side === 'near' ? ALONG_FAR : 0
+  const to = side === 'far' ? ALONG_FAR : curves[0].length / 2 - 1
+  // The near half is cut from the far at the disk's two ends, and laps it there by a hair.
+  const lap = side === 'near' ? -0.8 / px : 0
+  const edge = (c: Curve, i0: number, i1: number) => {
+    const d = i1 > i0 ? skip : -skip
+    ctx.lineTo(c[2 * i0], c[2 * i0 + 1] + lap)
+    for (let i = i0 + d; d > 0 ? i < i1 : i > i1; i += d) ctx.lineTo(c[2 * i], c[2 * i + 1])
+    ctx.lineTo(c[2 * i1], c[2 * i1 + 1] + lap)
+  }
+  for (let b = RINGS - skip; b >= 0; b -= skip) {
+    // A little unevenness in it from ring to ring, fixed, as grooves are.
+    const s = downAt((radii[b] + radii[b + skip]) / 2) + 0.014 * Math.sin(b * 2.4) * Math.sin(b * 0.9)
+    ctx.fillStyle = side === 'under' ? beneath(ctx, s) : across(ctx, s, radii[b + skip] / EDGE, true)
+    ctx.beginPath()
+    edge(curves[b + skip], from, to)
+    edge(curves[Math.max(0, b - skip)], to, from)
+    ctx.closePath()
+    ctx.fill()
+  }
+}
+
+/** What is beyond the dark (the two arches), and what is before it (the near side), painted once at a size and laid down at any near it. */
+type Plate = 'beyond' | 'before'
+interface Painted { canvas: HTMLCanvasElement; x: number; y: number; w: number; h: number }
+const plates = new Map<string, Painted>()
+/** The sizes they are painted at, each half as big again as the last, and the biggest there is. */
+const SIZES = Array.from({ length: 9 }, (_, i) => Math.round(20 * 1.5 ** i))
+const KEPT = 8
+function plate(which: Plate, px: number): Painted {
+  const size = SIZES.find((n) => n >= px) ?? SIZES[SIZES.length - 1]
+  const key = `${which}${size}`
+  const had = plates.get(key)
+  if (had) {
+    // The last to be used is the last to go.
+    plates.delete(key)
+    plates.set(key, had)
+    return had
+  }
+  const { round, under } = shape()
+  const most = round[RINGS]
+  const seen = which === 'beyond' ? [...most.slice(0, 2 * ALONG_FAR + 2), ...under[RINGS]] : [...most.slice(2 * ALONG_FAR), most[0], most[1]]
+  const xs = seen.filter((_, i) => i % 2 === 0)
+  const ys = seen.filter((_, i) => i % 2 === 1)
+  const pad = 2 / size
+  const x = Math.min(...xs) - pad
+  const y = Math.min(...ys) - pad
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.ceil((Math.max(...xs) + pad - x) * size)
+  canvas.height = Math.ceil((Math.max(...ys) + pad - y) * size)
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(size, size)
+  ctx.translate(-x, -y)
+  if (which === 'beyond') {
+    layRings(ctx, 'under', size)
+    layRings(ctx, 'far', size)
+  } else layRings(ctx, 'near', size)
+  const made = { canvas, x, y, w: canvas.width / size, h: canvas.height / size }
+  plates.set(key, made)
+  if (plates.size > KEPT) plates.delete(plates.keys().next().value!)
+  return made
+}
+function layPlate(ctx: CanvasRenderingContext2D, which: Plate, o: DiskLook): void {
+  const q = plate(which, o.px)
+  const was = ctx.globalAlpha
+  ctx.globalAlpha = was * o.light
+  ctx.drawImage(q.canvas, q.x, q.y, q.w, q.h)
+  ctx.globalAlpha = was
+}
+
+/* ------------------------------------------------------------------ what rides it */
+
+/** Radians a second round the disk, `r` masses out: a turn in 6 s at the inner edge, slower and slower going out. */
+const paceAt = (r: number): number => (TAU / 6) * (INNER / r) ** 1.2
+
+/** Long thin wisps of it, a little hotter or cooler than what they lie in, drawn out to nothing at either end. */
+const WISPS = Array.from({ length: 22 }, (_, i) => {
+  const r = INNER + 0.4 + 7.6 * ((i + 0.6 * hash(i, 81)) / 22) ** 1.2
+  return { r, from: hash(i, 82) * TAU, len: 1 + 1.6 * hash(i, 83), wide: 0.05 + 0.02 * r * hash(i, 84), tone: hash(i, 85) < 0.55 ? -0.09 : 0.07 }
+})
+
+/** Where in the steps round the disk `a` radians is (with a part of a step). */
+function stepAt(a: number): number {
+  const { turns } = shape()
+  const x = ((a % TAU) + TAU) % TAU
+  let lo = 0
+  let hi = turns.length - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (turns[mid] <= x) lo = mid
+    else hi = mid
+  }
+  return lo + (x - turns[lo]) / (turns[hi] - turns[lo])
+}
+/** Where we see step `f` round the circle `r` masses out, between the rings' own edges. */
+function spot(r: number, f: number): [number, number] {
+  const { radii, round, turns } = shape()
+  let k = 0
+  while (k < RINGS - 1 && radii[k + 1] < r) k++
+  const w = Math.max(0, Math.min(1, (r - radii[k]) / (radii[k + 1] - radii[k])))
+  const n = turns.length - 1
+  const g = ((f % n) + n) % n
+  const i = Math.min(n - 1, Math.floor(g))
+  const at = (c: Curve, xy: number) => c[2 * i + xy] + (c[2 * i + 2 + xy] - c[2 * i + xy]) * (g - i)
+  return [at(round[k], 0) * (1 - w) + at(round[k + 1], 0) * w, at(round[k], 1) * (1 - w) + at(round[k + 1], 1) * w]
+}
+/** A wisp: from `a` for `len` radians along the circle at `r`, `wide` masses either way at its middle and nothing at its ends. */
+function wisp(ctx: CanvasRenderingContext2D, r: number, a: number, len: number, wide: number): void {
+  const from = stepAt(a)
+  let to = stepAt(a + len)
+  if (to < from) to += shape().turns.length - 1
+  const n = Math.max(6, Math.ceil(to - from))
+  ctx.beginPath()
+  ctx.moveTo(...spot(r, from))
+  for (let i = 1; i <= n; i++) ctx.lineTo(...spot(r + wide * Math.sin((Math.PI * i) / n), from + ((to - from) * i) / n))
+  for (let i = n - 1; i > 0; i--) ctx.lineTo(...spot(r - wide * Math.sin((Math.PI * i) / n), from + ((to - from) * i) / n))
+  ctx.closePath()
 }
 
 /** Something gone through the disk: which side (0 the right, π the left), how far out (in the dark's radii), how long ago, how hard. */
 export interface Ripple { side: number; r: number; ago: number; power: number }
+/** How long the disk rings where something has gone through it, seconds. */
+const RING = 1.1
 
 export interface DiskLook {
   /** The dark's radius, pixels. */
@@ -209,116 +369,72 @@ export interface DiskLook {
   ripples?: Ripple[]
   /** A flare of the hair of light at the dark's edge, 0..1: something has gone in. */
   flare?: number
+  /** Only what is beyond the dark, or only the dark and what is before it: to draw something between them. */
+  only?: Plate
 }
 
-/** A whole circle of the disk, added to the path. */
-function round(ctx: CanvasRenderingContext2D, c: Curve, px: number): void {
-  ctx.moveTo(c[0] * px, c[1] * px)
-  for (let i = 1; i < AROUND; i++) ctx.lineTo(c[2 * i] * px, c[2 * i + 1] * px)
-  ctx.closePath()
-}
-
-/** A stretch of a circle of the disk, from `a` for `len` radians, added to the path: its two ends and every step between. */
-function stretch(ctx: CanvasRenderingContext2D, c: Curve, px: number, a: number, len: number): void {
-  const at = (f: number): [number, number] => {
-    const g = ((f % AROUND) + AROUND) % AROUND
-    const i = Math.min(AROUND - 1, Math.floor(g))
-    const w = g - i
-    return [(c[2 * i] + (c[2 * i + 2] - c[2 * i]) * w) * px, (c[2 * i + 1] + (c[2 * i + 3] - c[2 * i + 1]) * w) * px]
-  }
-  const from = stepAt(a)
-  let to = stepAt(a + len)
-  if (to < from) to += AROUND
-  ctx.moveTo(...at(from))
-  for (let i = Math.ceil(from + 1e-6); i < to; i++) ctx.lineTo(...at(i))
-  ctx.lineTo(...at(to))
-}
-
-/**
- * The disk itself: its bands, then what rides them. One ring, drawn once: the far side is bent clear over the dark and
- * never meets it, so the whole of the ring can lie over the dark, and there is no join between its far half and its near.
- */
-function ring(ctx: CanvasRenderingContext2D, o: DiskLook): void {
+/** What rides the disk. */
+function drawWisps(ctx: CanvasRenderingContext2D, o: DiskLook): void {
   const { px, t, light } = o
-  const { edges, lanes } = shape()
-  // As its light goes it goes down through ember, not out through grey.
-  const cool = (hex: string) => (light < 1 ? mixHex(EMBER, hex, light) : hex)
-  // The side coming at us (the left) is the brighter: the gas there is moving at a good part of the speed of light.
-  const lit = (hex: string, a: number, reach: number): CanvasGradient => {
-    const g = ctx.createLinearGradient(-reach * px, 0, reach * px, 0)
-    const away = mixHex(mixHex(hex, DARK.amber, 0.42), RUST, 0.45)
-    g.addColorStop(0, rgba(cool(mixHex(hex, HOT, 0.16)), a))
-    g.addColorStop(0.42, rgba(cool(hex), a))
-    g.addColorStop(0.75, rgba(cool(away), a))
-    g.addColorStop(1, rgba(cool(mixHex(away, EMBER, 0.55)), a))
-    return g
+  const near = smooth(px, 26, 80)
+  const was = ctx.globalAlpha
+  ctx.globalAlpha = was * light
+  if (near > 0.01) {
+    for (const q of WISPS) {
+      ctx.fillStyle = across(ctx, downAt(q.r) + q.tone * near, q.r / EDGE, false)
+      wisp(ctx, q.r, q.from + paceAt(q.r) * t, q.len, q.wide)
+      ctx.fill()
+    }
   }
-  // From the outside in, each band laid over the ones outside it, down to the disk's inner edge: no seams.
-  for (let b = BANDS.length - 2; b >= 0; b--) {
-    ctx.fillStyle = lit(BANDS[b][1], light, edges[b + 1][0])
-    ctx.beginPath()
-    round(ctx, edges[b + 1], px)
-    round(ctx, edges[0], px)
-    ctx.fill('evenodd')
-  }
-  // Far off it is a mark in the sky; near, it is made of something, and turning.
-  const close = smooth(px, 26, 70) * light
-  if (close <= 0.01) return
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  for (const q of RIDERS) {
-    ctx.strokeStyle = q.dark ? rgba(EMBER, 0.42 * close) : lit(q.r < 10 ? HOT : DARK.gold, 0.6 * close * (1 - (q.r - INNER) / 26), q.r / EDGE)
-    ctx.lineWidth = Math.max(0.6, px * 0.013 * q.wide)
-    ctx.beginPath()
-    stretch(ctx, lanes[q.lane], px, q.from + paceAt(q.r) * t, q.len)
-    ctx.stroke()
-  }
-  // Something has gone through it: the lane it crossed lights from there, and the light runs on round with the gas.
+  // Something has gone through it: the gas it crossed lights from there, and the light runs on round with it as it cools.
   for (const w of o.ripples ?? []) {
     if (w.ago < 0 || w.ago > RING) continue
     const r = w.r * EDGE
-    let lane = 0
-    for (let i = 0; i < LANES.length; i++) if (Math.abs(LANES[i] - r) < Math.abs(LANES[lane] - r)) lane = i
-    const u = w.ago / RING
-    ctx.strokeStyle = rgba(HOT, 0.95 * w.power * light * (1 - u) ** 1.4)
-    ctx.lineWidth = Math.max(1, px * 0.03 * (1 - 0.5 * u))
-    ctx.beginPath()
-    stretch(ctx, lanes[lane], px, w.side - 0.18, 0.25 + 2.6 * (1 - Math.exp(-w.ago / 0.5)))
-    ctx.stroke()
-  }
-}
-/** How long the disk rings where something has gone through it, seconds. */
-const RING = 1.1
-
-/** The whole of it, about the canvas's origin, its plane level: the dark, the hair of light at its edge (and `rim`, whatever else shines round it), and the disk over them. */
-export function drawDisk(ctx: CanvasRenderingContext2D, o: DiskLook, rim?: () => void): void {
-  const { px, light } = o
-  if (px <= 0) return
-  ctx.save()
-  if (light > 0.004) {
-    // Between the disk's inner edge and the dark is sky seen through the worst of the bending: no star of ours keeps
-    // its place there, so none shows.
-    ctx.fillStyle = rgba(mixHex(o.dark, '#0B1020', 0.7), light)
-    ctx.beginPath()
-    round(ctx, shape().edges[0], px)
+    ctx.fillStyle = across(ctx, downAt(r) - 0.6 * w.power * (1 - w.ago / RING) ** 1.5, w.r, false)
+    wisp(ctx, r, w.side - 0.18, 0.25 + 2.6 * (1 - Math.exp(-w.ago / 0.5)), 0.32 * (1 - w.ago / RING))
     ctx.fill()
   }
-  ctx.fillStyle = o.dark
-  ctx.beginPath()
-  ctx.arc(0, 0, px * 1.02, 0, TAU)
-  ctx.fill()
-  if (light > 0.004) {
-    // Light that has gone right round: a hair at the dark's edge, brighter on the side that comes at us.
-    const g = ctx.createLinearGradient(-px, 0, px, 0)
-    g.addColorStop(0, rgba(HOT, light))
-    g.addColorStop(1, rgba(DARK.gold, 0.55 * light))
-    ctx.strokeStyle = g
-    ctx.lineWidth = Math.max(0.9, px * (0.02 + 0.035 * (o.flare ?? 0)))
+  ctx.globalAlpha = was
+}
+
+/** The whole of it, about the canvas's origin, its plane level (and `rim`, whatever else shines at the dark's edge, in the dark's radii). */
+export function drawDisk(ctx: CanvasRenderingContext2D, o: DiskLook, rim?: () => void): void {
+  const { px, light, only } = o
+  if (px <= 0) return
+  const lit = light > 0.004
+  ctx.save()
+  ctx.scale(px, px)
+  if (lit && only !== 'before') layPlate(ctx, 'beyond', o)
+  if (only !== 'beyond') {
+    ctx.fillStyle = o.dark
     ctx.beginPath()
-    ctx.arc(0, 0, px * 1.03, 0, TAU)
-    ctx.stroke()
-    rim?.()
-    ring(ctx, o)
+    ctx.arc(0, 0, 1.004, 0, TAU)
+    ctx.fill()
+    if (lit) {
+      // Light that has gone right round: a hair at the dark's edge, out of the shade under the near side as the arch is.
+      const hair = ctx.createLinearGradient(0, -1, 0, 1)
+      for (const [at, s] of [[0.52, 0], [0.54, 0.45], [0.8, 0]]) hair.addColorStop(at, lightAt(s, false))
+      const was = ctx.globalAlpha
+      ctx.globalAlpha = was * light
+      ctx.strokeStyle = hair
+      ctx.lineWidth = Math.max(0.9 / px, 0.018 + 0.03 * (o.flare ?? 0))
+      ctx.beginPath()
+      ctx.arc(0, 0, 1.006, 0, TAU)
+      ctx.stroke()
+      ctx.globalAlpha = was
+      rim?.()
+      layPlate(ctx, 'before', o)
+      // The near side's own inner edge, ruled over the plate's: the sharpest line in it.
+      const edge = shape().round[0]
+      ctx.globalAlpha = was * light
+      ctx.strokeStyle = across(ctx, 0.02, 1, false)
+      ctx.lineWidth = Math.max(0.8 / px, 0.012)
+      ctx.beginPath()
+      for (let i = ALONG_FAR + 1; i < ALONG_FAR + ALONG_NEAR; i++) ctx.lineTo(edge[2 * i], edge[2 * i + 1])
+      ctx.stroke()
+      ctx.globalAlpha = was
+      drawWisps(ctx, o)
+    }
   }
   ctx.restore()
 }
