@@ -174,7 +174,7 @@ function waveS(t: number): number {
 function waveH(t: number): number {
   if (t <= FOOT) return H0
   if (t <= FLING) return H0 + 0.35 * Math.pow((t - FOOT) / (FLING - FOOT), 1.5)
-  return H0 + 0.35 - 1.8 * smooth(t, FLING, FLING + 1.3)
+  return H0 + 0.35 - 2.3 * smooth(t, FLING, FLING + 1.3)
 }
 
 /** Its crest's x in the ball's plane. It holds still while it is a mountain. */
@@ -431,7 +431,7 @@ function drawMiller(p: p5, s: MillerState, c: Ctx): void {
   ctx.globalAlpha = on
   drawSea(p, c, f, t)
   const s0 = waveS(t)
-  drawWave(p, c, f, t)
+  drawWave(p, c, f, t, on)
   // The things on the water, their reflections first.
   p.push()
   ctx.beginPath()
@@ -676,7 +676,61 @@ function drawSea(p: p5, c: Ctx, f: Frame, t: number): void {
 
 /* ------------------------------------------------------------------ the wave */
 
-function drawWave(p: p5, c: Ctx, f: Frame, t: number): void {
+/** A point of the wave's line: where, how high (0..1), how far along from the crest, and how near the lip's tip it is (0..1; -1 under the lip). */
+interface Crest { x: number; y: number; F: number; d: number; tip: number }
+
+/** Where the lip leaves the face, and where it comes back into the top behind: cells from the crest. */
+const LIP_FACE = -1.3
+const LIP_BACK = 1.1
+
+/**
+ * The lip, once it has thrown him: the top of the wave pitched out forward over its own face, and coming down. It is the
+ * same line as the rest of the wave, up the face, out along the underside to the tip and back over the top, so the wave
+ * breaks in one piece. At `pitch` 0 it is the crest as it stood.
+ */
+function lipLine(t: number, pitch: number): Crest[] {
+  const H = waveH(t)
+  const xc = waveX(t)
+  const drop = smooth(t, FLING + 0.4, FLING + 1.2)
+  const on = (d: number): Pt => [xc + d, NEAR - H * profile(d, 1)]
+  const heading = (d: number, way: number): Pt => {
+    const [ax, ay] = on(d - 0.02)
+    const [bx, by] = on(d + 0.02)
+    const l = Math.hypot(bx - ax, by - ay)
+    return [(way * (bx - ax)) / l, (way * (by - ay)) / l]
+  }
+  // It comes down on the face and no further.
+  const tx = xc - 1.55 * pitch - 0.1 * drop
+  const T: Pt = [tx, Math.min(on(tx - xc)[1], NEAR - H - 0.1 * Math.sin(Math.PI * Math.min(1, pitch * 1.3)) + 0.52 * pitch * pitch + 0.9 * drop)]
+  // The way each side comes into the tip: level into the crest at first; both down and forward once it is over.
+  const under = (-196 * Math.PI * smooth(pitch, 0, 0.75)) / 180
+  const over = Math.PI - (58 * Math.PI * pitch) / 180
+  const side = (from: Pt, out: Pt, reach: number, angle: number, back: number, u: number): Pt => {
+    const b: Pt = [from[0] + out[0] * reach, from[1] + out[1] * reach]
+    const e: Pt = [T[0] - Math.cos(angle) * back, T[1] - Math.sin(angle) * back]
+    const v = 1 - u
+    const w = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u]
+    return [w[0] * from[0] + w[1] * b[0] + w[2] * e[0] + w[3] * T[0], w[0] * from[1] + w[1] * b[1] + w[2] * e[1] + w[3] * T[1]]
+  }
+  const w = smooth(pitch, 0, 0.14)
+  const line: Crest[] = []
+  const N = 26
+  const put = (d: number, q: Pt, tip: number): void => {
+    const [x, y] = on(d)
+    line.push({ x: x + (q[0] - x) * w, y: y + (q[1] - y) * w, F: profile(d, 1), d, tip })
+  }
+  for (let i = 0; i <= N; i++) {
+    const u = i / N
+    put(LIP_FACE * (1 - u), side(on(LIP_FACE), heading(LIP_FACE, 1), 0.5 + 0.62 * pitch, under, 0.42 + 0.78 * pitch, u), -1)
+  }
+  for (let i = N - 1; i >= 0; i--) {
+    const u = i / N
+    put(LIP_BACK * (1 - u), side(on(LIP_BACK), heading(LIP_BACK, -1), 0.42 + 0.35 * pitch, over, 0.42 + 0.12 * pitch, u), u)
+  }
+  return line
+}
+
+function drawWave(p: p5, c: Ctx, f: Frame, t: number, on: number): void {
   const { k, ink, weight } = c
   const X = (v: number) => v * k
   const ctx = p.drawingContext as CanvasRenderingContext2D
@@ -687,182 +741,158 @@ function drawWave(p: p5, c: Ctx, f: Frame, t: number): void {
   const near = smooth(s, 0.25, 0.95)
   const x0 = f.x0 - 0.5
   const x1 = f.x1 + 0.5
-  const pts: Pt[] = []
-  const fr: number[] = []
+  // It is solid water for as long as there is anything to see of it: as Miller goes it goes down into the dark by its
+  // colours, and thins only at the very end. (Thinned all the way, it was a glass wave with its own lines showing through.)
+  const night = (hex: string): string => mixHex(VOID.bg, hex, on)
+  const haze = night(HAZE)
+  const white = night(DARK.hull)
+  ctx.save()
+  ctx.globalAlpha = Math.min(1, on * 3)
+  // Its line against the sky, left to right.
+  const pitch = s >= 1 ? smooth(t, FLING - 0.05, FLING + 0.72) : 0
+  const lip = pitch > 0 ? lipLine(t, pitch) : []
+  const pts: Crest[] = []
+  let broken = lip.length === 0
   for (let sx = x0; sx <= x1 + 1e-6; sx += 0.035) {
     const d = VPX + (sx - VPX) / s - xc
+    if (!broken && d >= LIP_FACE) {
+      pts.push(...lip)
+      broken = true
+    }
+    if (lip.length && d >= LIP_FACE && d <= LIP_BACK) continue
     const F = profile(d, s)
-    fr.push(F)
-    pts.push([sx, base - s * H * F])
+    pts.push({ x: sx, y: base - s * H * F, F, d, tip: 0 })
   }
   // Its reflection in the sheet of water in front of it.
-  ctx.fillStyle = rgba(DARK.slate, 0.4 - 0.2 * near)
+  ctx.fillStyle = rgba(night(DARK.slate), 0.4 - 0.2 * near)
   ctx.beginPath()
   ctx.moveTo(X(x0), X(base))
-  for (const [x, y] of pts) ctx.lineTo(X(x), X(base + (base - y) * 0.55))
+  for (const q of pts) if (q.tip === 0) ctx.lineTo(X(q.x), X(base + (base - q.y) * 0.55))
   ctx.lineTo(X(x1), X(base))
   ctx.closePath()
   ctx.fill()
-  // The body: far off it is the blue of hills in haze; near, the dark of deep water.
+  // The body: far off it is the blue of hills in haze; near, water, with the light coming down through the thin of it at
+  // the crest and the dark of the deep under that, going at its foot into the sea it stands up out of.
   const far = mixHex(DARK.slate, HAZE, 0.42)
-  const body = mixHex(far, mixHex(DARK.deep, HAZE, 0.24), near)
-  // It breaks the moment it has thrown: the lip pitches out forward and comes down in white. Drawn behind the body, so it
-  // grows out of the crest: over it, its root lay on the face like a separate piece.
-  const pitch = smooth(t, FLING - 0.05, FLING + 0.75)
-  if (s >= 1 && pitch > 0) {
-    const cy = NEAR - H
-    const L = 1.25 * pitch
-    const drop = smooth(t, FLING + 0.45, FLING + 1.3)
-    const lipPts: Pt[] = [
-      [xc + 0.9, NEAR - H * profile(0.9, 1) + 0.04],
-      [xc + 0.3, cy - 0.03 * pitch + 0.2 * drop],
-      [xc - 0.15, cy - 0.12 * pitch + 0.5 * drop],
-      [xc - 0.6 * L, cy - 0.05 * pitch + 0.9 * drop],
-      [xc - 0.95 * L, cy + 0.14 * L + 1.2 * drop],
-      [xc - 1.05 * L, cy + 0.42 * L + 1.4 * drop],
-      [xc - 0.85 * L, cy + 0.32 * L + 1.1 * drop],
-      [xc - 0.45 * L, cy + 0.26 * L + 0.7 * drop],
-      [xc + 0.1, cy + 0.5],
-    ]
-    solid(p, ink, weight * 0.8, mixHex(body, HAZE, 0.25))
-    p.beginShape()
-    p.curveVertex(X(lipPts[0][0]), X(lipPts[0][1]))
-    for (const [x, y] of lipPts) p.curveVertex(X(x), X(y))
-    p.curveVertex(X(lipPts[lipPts.length - 1][0]), X(lipPts[lipPts.length - 1][1]))
-    p.endShape(p.CLOSE)
-    // White along the top of it, running back into the crest's.
-    p.noFill()
-    p.stroke(DARK.hull)
-    p.strokeWeight(X(0.05 + 0.08 * drop))
-    p.beginShape()
-    p.curveVertex(X(lipPts[0][0]), X(lipPts[0][1] + 0.03))
-    for (const [x, y] of lipPts.slice(0, 5)) p.curveVertex(X(x), X(y + 0.03))
-    p.curveVertex(X(lipPts[5][0]), X(lipPts[5][1]))
-    p.endShape()
-  }
-  ctx.fillStyle = body
-  ctx.beginPath()
-  ctx.moveTo(X(x0), X(base + 0.01))
-  for (const [x, y] of pts) ctx.lineTo(X(x), X(y))
-  ctx.lineTo(X(x1), X(base + 0.01))
-  ctx.closePath()
-  ctx.fill()
-  // Near, it is water: light through the top of the face, lines running with it, white on the crest, spray blown back off it.
+  const tone = (hex: string): string => night(mixHex(far, hex, near))
+  const g = ctx.createLinearGradient(0, X(base - s * H - 0.1), 0, X(base))
+  g.addColorStop(0, tone(mixHex(DARK.deep, HAZE, 0.6)))
+  g.addColorStop(0.16, tone(mixHex(DARK.deep, HAZE, 0.46)))
+  g.addColorStop(0.48, tone(mixHex(DARK.deep, HAZE, 0.25)))
+  g.addColorStop(1, tone(mixHex(SEA, DARK.deep, 0.2)))
+  const water = new Path2D()
+  water.moveTo(X(x0), X(base + 0.01))
+  for (const q of pts) water.lineTo(X(q.x), X(q.y))
+  water.lineTo(X(x1), X(base + 0.01))
+  water.closePath()
+  ctx.fillStyle = g
+  ctx.fill(water)
+  // Lines that run with the water inside it, up the face and away back under the top, further apart the deeper they are.
   const broke = smooth(t, FLING, FLING + 0.9)
   if (near > 0.05) {
-    // The normal at each sample, pointing into the water.
-    const nrm: Pt[] = pts.map((_, i) => {
-      const a = pts[Math.max(0, i - 1)]
-      const b = pts[Math.min(pts.length - 1, i + 1)]
-      const dx = b[0] - a[0]
-      const dy = b[1] - a[1]
-      const l = Math.hypot(dx, dy) || 1
-      return [-dy / l, dx / l]
-    })
-    const dOf = (i: number) => VPX + (pts[i][0] - VPX) / s - xc
-    // Light through the face under the crest.
-    ctx.fillStyle = rgba(HAZE, 0.26 * near)
-    ctx.beginPath()
-    let first = true
-    const band: Pt[] = []
-    for (let i = 0; i < pts.length; i++) {
-      const d = dOf(i)
-      const w = s * H * 0.22 * fr[i] * smooth(d, -L_FACE * 0.85, -L_FACE * 0.3) * (1 - smooth(d, 0.2, 1.6))
-      if (first) ctx.moveTo(X(pts[i][0]), X(pts[i][1]))
-      else ctx.lineTo(X(pts[i][0]), X(pts[i][1]))
-      first = false
-      band.push([pts[i][0] + nrm[i][0] * w, pts[i][1] + nrm[i][1] * w])
-    }
-    for (let i = band.length - 1; i >= 0; i--) ctx.lineTo(X(band[i][0]), X(band[i][1]))
-    ctx.closePath()
-    ctx.fill()
-    // Lines that run with the face, inside it.
-    ctx.lineCap = 'round'
-    for (const [off, al] of [[0.16, 0.3], [0.34, 0.22], [0.56, 0.14]] as Pt[]) {
-      ctx.strokeStyle = rgba(HAZE, al * near)
-      ctx.lineWidth = Math.max(0.6, k * 0.02)
+    ctx.save()
+    ctx.clip(water)
+    const sx = (d: number) => VPX + (xc + d - VPX) * s
+    // Each is the wave again, a little lower and further back inside it.
+    for (const [off, al] of [[0.17, 0.36], [0.4, 0.28], [0.72, 0.2], [1.15, 0.13]] as Pt[]) {
+      const from = -L_FACE * 0.9 + off
+      const to = 6.4 - off * 1.6
+      const fade = ctx.createLinearGradient(X(sx(from)), 0, X(sx(to)), 0)
+      fade.addColorStop(0, rgba(haze, 0))
+      fade.addColorStop(0.22, rgba(haze, al * near))
+      fade.addColorStop(0.45, rgba(haze, al * near))
+      fade.addColorStop(1, rgba(haze, 0))
+      ctx.strokeStyle = fade
+      ctx.lineWidth = Math.max(0.6, k * 0.022)
       ctx.beginPath()
-      let pen = false
-      for (let i = 0; i < pts.length; i++) {
-        const d = dOf(i)
-        const keep = d > -L_FACE * 0.75 + off && d < 1.4 - off * 1.5 && fr[i] > 0.25
-        if (!keep) {
-          pen = false
-          continue
-        }
-        const o = off * s * (H / 3)
-        const x = X(pts[i][0] + nrm[i][0] * o)
-        const y = X(pts[i][1] + nrm[i][1] * o)
-        if (!pen) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
-        pen = true
-      }
+      for (let d = from; d <= to; d += 0.08) ctx.lineTo(X(sx(d)), X(base - s * H * (1 - 0.22 * off) * profile(d - off * 0.95, s) + 0.06 * off * s))
       ctx.stroke()
     }
+    ctx.restore()
   }
-  // The outline of it against the sky.
-  outline(p, ink, weight * (0.45 + 0.45 * near))
-  p.stroke(alpha(p, ink, 0.45 + 0.4 * near))
-  p.beginShape()
-  for (const [x, y] of pts) if (y < base - 0.002) p.vertex(X(x), X(y))
-  p.endShape()
-  // Snow on the peaks far off; whitewater along the crest near, heavier as it breaks.
-  // One shape a crest, hung from its line: thickest at the top, running down to nothing at both ends, its foot torn into
-  // long uneven runs down the water. (Stroked a piece at a time with round ends, it was a string of discs.)
-  const foam = (): void => {
-    const deep = (i: number): number => {
-      const hi = smooth(fr[i], 0.55 + 0.33 * near, 0.9 + 0.08 * near)
-      if (hi <= 0) return 0
-      const u = pts[i][0] - xc
-      const run = 0.62 + 0.22 * Math.sin(u * 5.3 + 0.8) + 0.2 * Math.sin(u * 2.1 + 2.4) + 0.12 * Math.sin(u * 11.7)
-      return hi * (0.03 + 0.07 * near + 0.26 * broke) * Math.max(0.25, run)
-    }
-    ctx.fillStyle = rgba(DARK.hull, 0.94)
-    for (let i = 0; i < pts.length; i++) {
-      if (deep(i) <= 0) continue
-      const from = i
-      while (i + 1 < pts.length && deep(i + 1) > 0) i++
-      ctx.beginPath()
-      for (let j = from; j <= i; j++) ctx.lineTo(X(pts[j][0]), X(pts[j][1]))
-      for (let j = i; j >= from; j--) ctx.lineTo(X(pts[j][0]), X(pts[j][1] + deep(j)))
-      ctx.closePath()
-      ctx.fill()
-    }
+  // The outline of it against the sky: up the face, under the lip (until it has come down on the water), and over the top.
+  p.noFill()
+  p.strokeWeight(weight * (0.45 + 0.45 * near))
+  p.strokeJoin(p.ROUND)
+  const down = smooth(t, FLING + 0.64, FLING + 0.86)
+  const line = (from: number, to: number, a: number): void => {
+    if (a <= 0.01) return
+    p.stroke(alpha(p, night(ink), (0.45 + 0.4 * near) * a))
+    p.beginShape()
+    for (let i = from; i <= to; i++) if (pts[i].y < base - 0.002) p.vertex(X(pts[i].x), X(pts[i].y))
+    p.endShape()
+  }
+  const root = lip.length ? pts.indexOf(lip[0]) : -1
+  if (root < 0 || down <= 0) line(0, pts.length - 1, 1)
+  else {
+    const tip = root + (lip.length - 1) / 2
+    let land = root
+    while (land > 0 && pts[land].x > pts[tip].x) land--
+    line(0, land, 1)
+    line(land, tip, 1 - down)
+    line(tip, pts.length - 1, 1)
   }
   if (near > 0.5) {
     // Spray, always coming off the top and blown back the way it came from.
     p.noStroke()
-    const peak = xc
     for (let i = 0; i < 18; i++) {
       const period = 0.9 + 0.5 * hash(i, 31)
       const age = (t / period + hash(i, 32)) % 1
       const d0 = (hash(i, 33) - 0.35) * 3
       const F = profile(d0, 1)
       const y0 = base - H * F * s
-      const x = depthX(peak + d0, s) + age * (0.5 + 0.4 * hash(i, 34))
+      const x = depthX(xc + d0, s) + age * (0.5 + 0.4 * hash(i, 34))
       const y = y0 - age * (0.35 + 0.35 * hash(i, 35)) + 0.3 * age * age
-      p.fill(alpha(p, DARK.hull, 0.6 * (1 - age) * smooth(F, 0.6, 0.9) * smooth(near, 0.5, 1)))
+      p.fill(alpha(p, white, 0.6 * (1 - age) * smooth(F, 0.6, 0.9) * smooth(near, 0.5, 1)))
       p.circle(X(x), X(y), X(0.022 + 0.026 * hash(i, 36)))
     }
   }
-  foam()
-  // Where it meets the sea, a line of white.
+  // Snow on the peaks far off; whitewater along the crest near, heavier as it breaks.
+  // One shape a crest, hung from its line: thickest at the top, running down to nothing at both ends, its foot torn into
+  // long uneven runs down the water. (Stroked a piece at a time with round ends, it was a string of discs.) On the lip it
+  // thins away out to the tip, and there is none on the underside.
+  const deep = (q: Crest): number => {
+    if (q.tip < 0) return 0
+    const hi = smooth(q.F, 0.55 + 0.33 * near, 0.9 + 0.08 * near)
+    if (hi <= 0) return 0
+    const u = q.d
+    const run = 0.62 + 0.22 * Math.sin(u * 5.3 + 0.8) + 0.2 * Math.sin(u * 2.1 + 2.4) + 0.12 * Math.sin(u * 11.7)
+    return hi * (0.03 + 0.07 * near + 0.2 * broke) * Math.max(0.25, run) * (1 - 0.85 * q.tip * pitch)
+  }
+  ctx.save()
+  ctx.clip(water)
+  ctx.fillStyle = rgba(white, 0.94)
+  for (let i = 0; i < pts.length; i++) {
+    if (deep(pts[i]) <= 0) continue
+    const from = i
+    while (i + 1 < pts.length && deep(pts[i + 1]) > 0) i++
+    ctx.beginPath()
+    for (let j = from; j <= i; j++) ctx.lineTo(X(pts[j].x), X(pts[j].y))
+    for (let j = i; j >= from; j--) {
+      const a = pts[Math.max(from, j - 1)]
+      const b = pts[Math.min(i, j + 1)]
+      const l = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const o = deep(pts[j])
+      ctx.lineTo(X(pts[j].x - ((b.y - a.y) / l) * o), X(pts[j].y + ((b.x - a.x) / l) * o))
+    }
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+  // Where its foot meets the sea, a line of white, going back along it into the water.
   if (s > 0.2) {
-    ctx.strokeStyle = rgba(DARK.hull, 0.35 * near)
+    const toe = VPX + (xc - L_FACE - VPX) * s
+    const run = ctx.createLinearGradient(X(toe), 0, X(toe + 3.4 * s), 0)
+    run.addColorStop(0, rgba(white, 0.5 * near))
+    run.addColorStop(1, rgba(white, 0))
+    ctx.strokeStyle = run
     ctx.lineWidth = X(0.03)
     ctx.beginPath()
-    let pen = false
-    for (let i = 0; i < pts.length; i++) {
-      if (fr[i] <= 0.001) {
-        pen = false
-        continue
-      }
-      if (!pen) ctx.moveTo(X(pts[i][0]), X(base))
-      else ctx.lineTo(X(pts[i][0]), X(base))
-      pen = true
-    }
+    ctx.moveTo(X(toe), X(base))
+    ctx.lineTo(X(toe + 3.4 * s), X(base))
     ctx.stroke()
   }
+  ctx.restore()
 }
 
 /* ------------------------------------------------------------------ ripples */
