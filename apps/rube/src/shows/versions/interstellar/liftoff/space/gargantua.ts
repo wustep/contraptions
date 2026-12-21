@@ -127,10 +127,10 @@ const AT_WATCH = LAST_BOOK + 0.5
 /** He touches the watch, on an eighth: until then its second hand is still at 45; from then it ticks the message. */
 const TOUCH = beat(196.5)
 /** The grand pull-back from the watch, once its hand has started, out to the rooms going on every way; and there it holds. */
-const PULL0 = TOUCH + 0.38
-const PULL1 = PULL0 + 0.85
+const PULL0 = TOUCH + 0.3
+const PULL1 = PULL0 + 0.83
 /** Then it lets him go: the bridge, the fall back through it and the dark into the bed (IN_BED), and the wake (WAKE). */
-const CLOSE = PULL1 + 0.4
+const CLOSE = PULL1 + 0.5
 /** The warm light he drifts toward, and the room opening out of it round him. */
 const GLOW_ON = CLOSE + 0.42
 const OPEN0 = CLOSE + 0.8
@@ -587,7 +587,6 @@ const insideAt = (T: number): number => smooth(T, HORIZON + 0.25, HORIZON + 0.7)
  * the dark, and the warm light ahead, and the room opening out of the light.
  */
 const closeAt = (T: number): number => smooth(T, CLOSE - 0.05, CLOSE + 1.05)
-const backAt = (T: number): number => insideAt(T) * (1 - smooth(T, CLOSE + 0.1, CLOSE + 0.75))
 const latticeAt = (T: number): number => insideAt(T) * (1 - smooth(T, CLOSE + 0.35, CLOSE + 1.15))
 /** How far the room has opened round the warm light, as a radius (cells): shut, then out past the frame by the time he is down. */
 const openAt = (T: number): number => (T <= OPEN0 ? 0 : 7.12 * easeInQuad(clamp((T - OPEN0) / (IN_BED + 0.1 - OPEN0))))
@@ -933,23 +932,18 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
     p.fill(alpha(p, VOID.bg, dark))
     p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
   }
-  // It comes up solid, out from under the dark (below), and only goes away by thinning: come up by thinning too, every room
-  // showed through the one in front of it.
-  const up = insideAt(T)
-  const solidly = T < CLOSE - 0.1 && up > 0.002
-  const lat = solidly ? 1 : latticeAt(T)
-  const bk = solidly ? 1 : backAt(T)
-  // Murph's case, as deep in as it still is (all of it, the lattice round it included, scaled toward the one point).
-  const dv = diveAt(T)
-  const deep = depthScale(dv)
-  if (lat > 0.002) drawShafts(p, c, T, lat)
-  if (bk > 0.002) {
+  // Solid the whole time it is there: it comes up out from under the dark, and goes back under it as he falls away. Come
+  // up and gone by thinning, every room showed through the one in front of it.
+  const lit = latticeAt(T)
+  if (lit > 0.002) {
+    // Murph's case, as deep in as it still is (all of it, the lattice round it included, scaled toward the one point).
+    const dv = diveAt(T)
+    const deep = depthScale(dv)
+    drawShafts(p, c, T)
     // The back of the case, falling away above him as he goes: smaller, and gone.
-    const away = 1 - 0.5 * smooth(T, CLOSE, CLOSE + 0.75)
+    const away = 1 - 0.5 * smooth(T, CLOSE, CLOSE + 1.1)
     const cx = back(0.78)
     const cy = BK[1] - 0.65
-    ctx.save()
-    ctx.globalAlpha = bk
     p.push()
     p.translate(X(VP[0]), X(VP[1]))
     p.scale(deep)
@@ -959,13 +953,12 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
     p.translate(-X(cx), -X(cy))
     drawCaseBack(p, c, T)
     p.pop()
-    ctx.restore()
-  }
-  if (dv > 0 && lat > 0.002) drawPassing(p, c, T, lat)
-  if (solidly && up < 0.998) {
-    p.noStroke()
-    p.fill(alpha(p, VOID.bg, 1 - up))
-    p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
+    if (dv > 0) drawPassing(p, c, T)
+    if (lit < 0.998) {
+      p.noStroke()
+      p.fill(alpha(p, VOID.bg, 1 - lit))
+      p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
+    }
   }
   drawStreaks(p, c, T, f)
   drawWarmth(p, c, T)
@@ -1000,7 +993,7 @@ const RIB = 0.52
  * its end (`hourCell`), and the dark between. Brightest beside Murph's, and going out into the dark with distance; the
  * pull-back after the watch shows how far they go.
  */
-function drawShafts(p: p5, c: Ctx, T: number, on: number): void {
+function drawShafts(p: p5, c: Ctx, T: number): void {
   const { k } = c
   const X = (v: number) => v * k
   const ctx = p.drawingContext as CanvasRenderingContext2D
@@ -1032,7 +1025,7 @@ function drawShafts(p: p5, c: Ctx, T: number, on: number): void {
     for (let j = -above; j <= below; j++) {
       if (i === 0 && j === 0) continue
       const dist = Math.hypot(i, j * 1.25)
-      const lit = (0.92 / (1 + 0.42 * dist * dist)) * (Math.abs(i) <= 2 ? 1 : wide)
+      const lit = (0.98 / (1 + 0.24 * dist * dist)) * (Math.abs(i) <= 2 ? 1 : wide)
       if (lit > 0.012) rooms.push({ i, j, lit })
     }
   }
@@ -1040,8 +1033,6 @@ function drawShafts(p: p5, c: Ctx, T: number, on: number): void {
   rooms.sort((a, b) => Math.hypot(b.i, b.j) - Math.hypot(a.i, a.j))
   // As it lets him go it folds in behind him, and away.
   const fold = 1 - 0.8 * closeAt(T)
-  ctx.save()
-  ctx.globalAlpha *= on
   p.push()
   p.translate(X(BY_WATCH[0]), X(BY_WATCH[1]))
   p.scale(fold)
@@ -1056,18 +1047,18 @@ function drawShafts(p: p5, c: Ctx, T: number, on: number): void {
     const side = ix < eye[0] || ix > eye[0] ? (eye[0] >= x0 + ox && eye[0] <= x1 + ox ? 0 : 1) : 0
     const level = eye[1] >= y0 + oy && eye[1] <= y1 + oy ? 0 : 1
     const seen = lit * (dv > 0 ? 1 - 0.35 * clamp(dv / DIVE0) : 1)
-    const wall = mixHex(hourOf(i, j).hex, VOID.bg, 0.25)
+    const wall = hourOf(i, j)
     for (let n = depths.length - 2; n >= 0; n--) {
       const s0 = scales[n]
       const s1 = scales[n + 1]
       const deep = depths[n] / SHAFT
       const tone = seen * (1 - deep) ** 1.6
-      const quad = (a: Pt, b: Pt, hex: string, amount: number) => {
+      const quad = (a: Pt, b: Pt, amount: number) => {
         const [ax, ay] = toward(a, s0)
         const [bx, by] = toward(b, s0)
         const [cx, cy] = toward(b, s1)
         const [dx, dy] = toward(a, s1)
-        ctx.fillStyle = mixHex(VOID.bg, hex, amount)
+        ctx.fillStyle = dimmed(wall, amount)
         ctx.beginPath()
         ctx.moveTo(X(ax), X(ay))
         ctx.lineTo(X(bx), X(by))
@@ -1076,31 +1067,30 @@ function drawShafts(p: p5, c: Ctx, T: number, on: number): void {
         ctx.closePath()
         ctx.fill()
       }
-      if (level) quad([x0 + ox, iy], [x1 + ox, iy], wall, tone * 0.55)
-      if (side) quad([ix, y0 + oy], [ix, y1 + oy], wall, tone * 0.85)
-      // The rib round it there.
-      if (n > 0) {
-        ctx.strokeStyle = rgba(DARK.gold, Math.min(1, 1.5 * tone))
-        ctx.lineWidth = Math.max(0.6, X(0.018 * s0))
-        ctx.beginPath()
-        const line = (a: Pt, b: Pt) => {
-          const [ax, ay] = toward(a, s0)
-          const [bx, by] = toward(b, s0)
-          ctx.moveTo(X(ax), X(ay))
-          ctx.lineTo(X(bx), X(by))
-        }
-        if (level) line([x0 + ox, iy], [x1 + ox, iy])
-        if (side) line([ix, y0 + oy], [ix, y1 + oy])
-        ctx.stroke()
+      if (level) quad([x0 + ox, iy], [x1 + ox, iy], tone * 0.42)
+      if (side) quad([ix, y0 + oy], [ix, y1 + oy], tone * 0.62)
+      // The rib round it there, and the threads its corners draw back to the next: the lines of it all run to her room.
+      ctx.strokeStyle = rgba(THREAD, Math.min(1, 1.25 * tone))
+      ctx.lineWidth = Math.max(0.6, X(0.014 * s0))
+      ctx.beginPath()
+      const line = (a: Pt, sa: number, b: Pt, sb: number) => {
+        const [ax, ay] = toward(a, sa)
+        const [bx, by] = toward(b, sb)
+        ctx.moveTo(X(ax), X(ay))
+        ctx.lineTo(X(bx), X(by))
       }
+      if (n > 0 && level) line([x0 + ox, iy], s0, [x1 + ox, iy], s0)
+      if (n > 0 && side) line([ix, y0 + oy], s0, [ix, y1 + oy], s0)
+      for (const x of [x0 + ox, x1 + ox]) if (level || x === ix) line([x, iy], s0, [x, iy], s1)
+      if (side) for (const y of [y0 + oy, y1 + oy]) if (y !== iy || !level) line([ix, y], s0, [ix, y], s1)
+      ctx.stroke()
     }
     const [ax, ay] = toward([x0 + ox, y0 + oy], scales[0])
     const [bx, by] = toward([x1 + ox, y1 + oy], scales[0])
     if (offCanvas(ctx, X(ax), X(ay), X(bx), X(by))) continue
-    hourCell(ctx, X(ax), X(ay), X(bx), X(by), seen, i, j, Math.max(0.8, X(0.02 * scales[0])))
+    hourCell(ctx, X(ax), X(ay), X(bx), X(by), seen, i, j, Math.max(0.8, X(0.018 * scales[0])))
   }
   p.pop()
-  ctx.restore()
 }
 /** Whether a box in the current drawing's coordinates lands wholly off the canvas, as it is transformed now. */
 function offCanvas(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): boolean {
@@ -1123,46 +1113,59 @@ function offCanvas(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: nu
 
 /**
  * The light of each hour, a room at a time along the row: Murph's lamplit now in the middle, the day going back from it
- * to its night on the left and on from it on the right. Amber through rust into slate one way, through ice the other.
+ * through sunset to its night on the left, and on from it through a clear morning to the next on the right.
  */
-const HOURS: string[] = ['#2C3558', '#5A3F63', '#B4532B', '#E8913C', '#F2BE66', '#F0D08C', '#93C3CC', '#5F9CC0', '#3C5C92', '#2A3052']
+const HOURS: string[] = ['#33306E', '#6A3F86', '#B84B6C', '#E8744A', '#F4AC52', '#FAE0A6', '#C2E4F0', '#78BEE0', '#4C86C4', '#30509A']
+/** What each hour's light goes down through on its way to the dark: its own dusk. Straight into the dark, gold went to mud. */
+const DUSKS: string[] = ['#1C1B45', '#3A2156', '#6B2A50', '#8A3A3E', '#96552F', '#9C7650', '#5484AA', '#3A6E96', '#284F8C', '#1C2F66']
+interface Hour { light: string; dusk: string }
 const NOON = 4.6
 /** The hour at `i` rooms along and `j` down: a row down is a little later. */
-function hourOf(i: number, j: number): { hex: string; sun: number } {
-  const h = Math.max(0, Math.min(HOURS.length - 1.001, NOON + i * 0.95 + j * 0.3))
+function hourOf(i: number, j: number): Hour {
+  const h = Math.max(0, Math.min(HOURS.length - 1.001, NOON + i * 1.1 + j * 0.3))
   const n = Math.floor(h)
-  return { hex: mixHex(HOURS[n], HOURS[n + 1], h - n), sun: (h - NOON) / NOON }
+  return { light: mixHex(HOURS[n], HOURS[n + 1], h - n), dusk: mixHex(DUSKS[n], DUSKS[n + 1], h - n) }
 }
+/** An hour's light, `lit` of it. */
+const dimmed = ({ light, dusk }: Hour, lit: number): string =>
+  lit >= 0.5 ? mixHex(dusk, light, Math.min(1, lit * 2 - 1)) : mixHex(VOID.bg, dusk, Math.max(0, lit * 2))
+/** The threads of light the lattice is strung on. */
+const THREAD = '#F3C169'
+
+/** Her case and what stands in it, as shares of a cell of the lattice, in one flat shape: what every hour of her room has in it. */
+const CASE: { always: [number, number, number, number][]; row: [number, number, number, number][] } = (() => {
+  const top = SHELF_TOP - 0.665
+  const at = (x0: number, y0: number, x1: number, y1: number): [number, number, number, number] =>
+    [(2.05 - x1) / 2.55, (y0 - top) / (FLOOR - top), (2.05 - x0) / 2.55, (y1 - top) / (FLOOR - top)]
+  const mid = SHELF_TOP + 0.46
+  const always = [
+    at(-0.5, SHELF_TOP - 0.665, 2.05, SHELF_TOP - 0.6), at(-0.45, SHELF_TOP, 2, SHELF_TOP + 0.05), at(-0.45, mid, 2, mid + 0.05), at(-0.5, FLOOR - 0.08, 2.05, FLOOR),
+    at(-0.5, SHELF_TOP - 0.6, -0.4, FLOOR), at(1.95, SHELF_TOP - 0.6, 2.05, FLOOR),
+    at(1.46, mid - 0.2, 1.64, mid),
+    at(-0.35, FLOOR - 0.35, 0.15, FLOOR - 0.08), at(0.65, FLOOR - 0.34, 1.05, FLOOR - 0.08),
+  ]
+  for (const [i, h] of [0.3, 0.32, 0.28, 0.3, 0.34, 0.3, 0.26, 0.33].entries()) always.push(at(-0.35 + i * 0.108, mid - h, -0.25 + i * 0.108, mid))
+  for (let i = 0; i < 5; i++) always.push(at(1.255 + i * 0.1, FLOOR - 0.36 + (i % 2) * 0.03, 1.345 + i * 0.1, FLOOR - 0.08))
+  return { always, row: ROW.map((b) => at(b.x - b.w / 2, SHELF_TOP - b.h, b.x + b.w / 2, SHELF_TOP)) }
+})()
 
 /**
- * One of the lattice's cells, across the end of its shaft (its corners given): nothing in it but the light of its hour, and
- * the patch the sun throws on the wall, which leans and slides with the hour, so along a row it is one patch of light
- * crossing a day. The cells beside Murph's are plain on purpose: hers is the only one with anything in it.
+ * One of the lattice's cells, across the end of its shaft (its corners given): her room again, at its own hour. Two flat
+ * tones, the light on its wall and the case that stands before it, with no ink and no colour but the hour's: hers is the
+ * only one with anything to look at in it. The hours before now still have her row of books; the hours after do not.
  */
 function hourCell(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, lit: number, i: number, j: number, line: number): void {
   const w = x1 - x0
   const h = y1 - y0
-  const { hex, sun } = hourOf(i, j)
-  ctx.fillStyle = mixHex(VOID.bg, hex, lit)
+  const hour = hourOf(i, j)
+  ctx.fillStyle = dimmed(hour, lit)
   ctx.fillRect(x0, y0, w, h)
-  // The sun's patch: a leaning pane, high and upright at noon, low and long toward either end of the day.
-  const up = Math.max(0, 1 - Math.abs(sun) * 1.15)
-  if (up > 0.02) {
-    const mid = x0 + w * (0.5 - 0.19 * sun)
-    const half = w * (0.12 + 0.05 * (1 - up))
-    const lean = w * 0.2 * sun
-    const top = y0 + h * (0.14 + 0.22 * (1 - up))
-    const foot = y1 - h * 0.12
-    ctx.fillStyle = mixHex(VOID.bg, mixHex(hex, DUST.light, 0.55 * up), Math.min(1, lit * 1.25))
-    ctx.beginPath()
-    ctx.moveTo(mid - half + lean, top)
-    ctx.lineTo(mid + half + lean, top)
-    ctx.lineTo(mid + half - lean, foot)
-    ctx.lineTo(mid - half - lean, foot)
-    ctx.closePath()
-    ctx.fill()
-  }
-  ctx.strokeStyle = mixHex(VOID.bg, DARK.gold, Math.min(1, lit * 1.15))
+  ctx.fillStyle = dimmed(hour, lit * 0.45)
+  ctx.beginPath()
+  for (const [a, b, c, d] of CASE.always) ctx.rect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
+  if (i < 0 || (i === 0 && j < 0)) for (const [a, b, c, d] of CASE.row) ctx.rect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
+  ctx.fill()
+  ctx.strokeStyle = rgba(THREAD, Math.min(1, lit * 1.15))
   ctx.lineWidth = line
   ctx.strokeRect(x0, y0, w, h)
 }
@@ -1222,7 +1225,7 @@ function drawWarmth(p: p5, c: Ctx, T: number): void {
   // A light, not a thing: wide and soft, no bright core the size of a ball beside him. (The one soft light left in the
   // dark, kept because it is the story here: the room he falls into opens out of it. Drawn flat, it read as a disc.)
   const ctx = p.drawingContext as CanvasRenderingContext2D
-  for (const [r, hex, a] of [[0.4 + 1.6 * grow, DUST.light, 0.5 * on], [0.3 + 0.5 * grow, '#FFF6DE', 0.35 * on]] as [number, string, number][]) {
+  for (const [r, hex, a] of [[0.4 + 1.6 * grow, '#F2C681', 0.55 * on], [0.3 + 0.5 * grow, '#FFF2D0', 0.4 * on]] as [number, string, number][]) {
     const x = X(OPENING[0])
     const y = X(OPENING[1])
     const g = ctx.createRadialGradient(x, y, 0, x, y, X(r))
@@ -1394,10 +1397,10 @@ function washOver(p: p5, k: number, look: Look, L: number, Rr: number, CAP: numb
  */
 const PASSING: { at: number; turn: number; look: Look; hit: number; ring: number }[] = [
   { at: -2, turn: Math.PI / 2, look: { wash: ['#3E5A86', 0.42], row: false, lander: false, watch: true }, hit: PASS_A, ring: 1 },
-  { at: -1, turn: Math.PI, look: { wash: ['#7A5C3E', 0.46], row: true, lander: true, watch: false }, hit: PASS_B, ring: 0.6 },
+  { at: -1, turn: Math.PI, look: { wash: ['#7A5C3E', 0.46], row: true, lander: true, watch: false }, hit: PASS_B, ring: 0.8 },
 ]
 
-function drawPassing(p: p5, c: Ctx, T: number, on: number): void {
+function drawPassing(p: p5, c: Ctx, T: number): void {
   const { k } = c
   const X = (v: number) => v * k
   const ctx = p.drawingContext as CanvasRenderingContext2D
@@ -1413,13 +1416,12 @@ function drawPassing(p: p5, c: Ctx, T: number, on: number): void {
   for (const room of [...PASSING].sort((a, b) => b.at - a.at)) {
     // Once he is through it, it goes on past him at its own pace, out of the frame, whatever the dive is doing.
     const through = room.at + dv
-    const rel = through >= 0 ? through : Math.min(through, -(T - room.hit) * 2.2)
-    if (rel < -0.75 || rel > 3.2) continue
-    const a = on * (1 - smooth(-rel, 0, 0.45)) * (1 - smooth(rel, 1.7, 2.8))
+    const since = T - room.hit
+    const rel = since <= 0 ? through : Math.min(through, -since * 2.2)
+    if (rel > 3.2 || since > 0.5) continue
+    const a = 1 - smooth(rel, 1.7, 2.8)
     if (a <= 0.004) continue
     const sc = depthScale(rel)
-    // Going through it: its frame rings.
-    const ring = room.ring * knock(T - room.hit, 0.35)
     // Centred on him as it goes round him, at its own depth toward the one point.
     const g: Pt = [approachX.at(room.hit), approachY.at(room.hit)]
     p.push()
@@ -1427,22 +1429,36 @@ function drawPassing(p: p5, c: Ctx, T: number, on: number): void {
     p.scale(sc)
     p.translate(-X(VP[0]), -X(VP[1]))
     p.translate(X(g[0]), X(g[1]))
+    // He goes through it: on the hit it opens round him, as the dark did, and what is left of it goes out past the frame.
+    // Solid to its edge, so the next room is seen through the opening and nowhere else.
+    const hole = since <= 0 ? 0 : (0.24 + since + 38 * since * since) / sc
+    const him: Pt = [VP[0] + (approachX.at(T) - VP[0]) / sc - g[0], VP[1] + (approachY.at(T) - VP[1]) / sc - g[1]]
+    ctx.save()
+    if (hole > 0) {
+      ctx.beginPath()
+      ctx.rect(X(-6), X(-6), X(12), X(12))
+      ctx.moveTo(X(him[0] + hole), X(him[1]))
+      ctx.arc(X(him[0]), X(him[1]), X(hole), 0, TAU)
+      ctx.clip('evenodd')
+    }
     p.rotate(room.turn)
     p.translate(-X(mid[0]), -X(mid[1]))
     // The room itself, solid from the first we see of it: it comes up out of the dark, not through it.
-    ctx.save()
-    ctx.globalAlpha = on * (1 - smooth(-rel, 0, 0.45)) * (1 - smooth(rel, 2.5, 2.8))
+    ctx.globalAlpha = 1 - smooth(rel, 2.5, 2.8)
     p.noStroke()
     p.fill(VOID.bg)
     p.rect(X((x0 + x1) / 2), X((y0 + y1) / 2), X(x1 - x0 + 0.04), X(y1 - y0 + 0.04))
     ctx.globalAlpha = a
     drawCaseBack(p, c, T, room.look)
     ctx.restore()
-    if (ring > 0.01) {
-      p.noFill()
-      p.stroke(alpha(p, DARK.gold, 0.8 * ring * a))
-      p.strokeWeight(Math.max(1, (k * 0.03) / Math.max(0.6, sc)))
-      p.rect(X((x0 + x1) / 2), X((y0 + y1) / 2), X(x1 - x0 + 0.1), X(y1 - y0 + 0.1))
+    // The edge of the opening rings.
+    const ringing = room.ring * (hole > 0 ? 1 - smooth(hole * sc, 1, 1.9) : 0)
+    if (ringing > 0.01) {
+      ctx.strokeStyle = rgba(THREAD, ringing)
+      ctx.lineWidth = Math.max(1, X(0.035 / sc))
+      ctx.beginPath()
+      ctx.arc(X(him[0]), X(him[1]), X(hole), 0, TAU)
+      ctx.stroke()
     }
     p.pop()
   }
