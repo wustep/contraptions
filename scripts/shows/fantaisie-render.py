@@ -688,14 +688,11 @@ def main():
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', tmp, '-codec:a', 'libmp3lame', '-b:a', '160k', OUT_AUDIO], check=True)
     os.remove(tmp)
 
-    hop = SR // 10
-    rms = np.sqrt((mix[: len(mix) // hop * hop].reshape(-1, hop, 2) ** 2).mean((1, 2)))
     plan = {
         'about': 'Chopin, Fantaisie-Impromptu, Op. 66, played for the show by scripts/shows/fantaisie-render.py from the Mutopia Project engraving. Show seconds, which are the seconds of chopin-fantaisie-impromptu.mp3. t: when the hammer lands; p: MIDI pitch; v: velocity; h: hand; r: voice; b, q: bar, and quarters into it.',
         'duration': length,
         'lead': LEAD,
         'beats': [round(LEAD + clock(x), 4) for x in range(0, BARS * 4 + 1)],
-        'rms': [round(float(v), 4) for v in rms],
         'notes': [{'t': round(n['t'], 4), 'e': round(n['end'], 3), 'p': n['p'], 'v': n['v'], 'h': n['hand'], 'r': n['role'], 'b': n['bar'], 'q': round(n['beat'], 4)} for n in notes],
     }
     with open(OUT_PLAN, 'w') as f:

@@ -50,7 +50,6 @@ export const GUTTER: { from: Pt; to: Pt } = { from: [28.0, 13.55], to: [2.25, 14
 
 /** The five rows of waves, back to front: where each one's still water is. */
 export const rowY = (row: number): number => -6.0 + row * 1.34
-export const HORIZON = -6.4
 
 /* ------------------------------------------------------------------ the loft */
 
@@ -65,11 +64,11 @@ export function runY(n: number, x: number): number {
   const { from, to } = RUN[n]
   return from[1] + ((x - from[0]) / (to[0] - from[0])) * (to[1] - from[1])
 }
-/** The sixteen cords let down through the loft, one for each beat of four bars: a paddle in every trough, a bolt below. */
-export const CORDS = 16
-export const cordX = (i: number): number => -17.25 + i * 2.3
+/** The fourteen cords let down through the loft, a paddle on each in every trough and a bolt below. Four bars are sixteen beats: the ball lands on the first, and fetches up at the trough's end on the last. */
+export const CORDS = 14
+export const cordX = (i: number): number => -17.55 + i * 2.7
 /** The peg in the third trough that works loose, and the board it holds. */
-export const PEG = { x: 4.4, x0: 3.3, x1: 5.5 }
+export const PEG = { x: 5.4, x0: 4.45, x1: 6.35 }
 /** The wind drum: slats round two hoops, under a strap of canvas. */
 export const DRUM = { x: 25.2, y: -24.6, r: 3.75, slats: 16 }
 /** Where a ball sits in it, `a` round from the bottom, toward the right. */

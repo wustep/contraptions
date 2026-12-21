@@ -28,7 +28,7 @@ const WATER = (rowY(1) + rowY(2)) / 2 - 0.2
 /** The ship's middle along the stage. */
 export const shipX = track([
   [0, -9], [CUE.right, -9], [CUE.thunder, -7], [at(17), -5.4], [CUE.wind, -6.8], [at(30), -3.6], [CUE.flaps, -2], [CUE.stairs, -3], [CUE.largo, -4.6], [CUE.song, -6.8],
-  [at(47), -8.0], [CUE.stars, -8.5], [CUE.whale, -8.6], [CUE.last, -8.2], [CUE.presto, -6.4], [CUE.thunder2, -1.2], [at(92, 3), 1.35], [at(95), 2.6], [at(99), 4.4], [at(104), 4.4], [CUE.overboard, 2.2], [CUE.coda, -1.5], [at(123), -6.6], [CUE.sun, -9.2], [at(133), -7.2], [CUE.final, -6.3], [CUE.final + 8, -6.1],
+  [at(47), -8.0], [CUE.stars, -8.5], [CUE.whale, -8.6], [CUE.last, -8.2], [CUE.presto, -6.4], [CUE.thunder2, -0.8], [at(92, 3), 2.45], [at(95), 3.4], [at(99), 5.0], [at(104), 5.0], [CUE.overboard, 2.4], [CUE.coda, -1.5], [at(123), -6.6], [CUE.sun, -9.2], [at(133), -7.2], [CUE.final, -6.3], [CUE.final + 8, -6.1],
 ])
 
 /** Where the ball is along the deck, from the middle, the bow's end positive: from end to end, a bar each way. */

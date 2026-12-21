@@ -75,13 +75,13 @@ export function hash(a: number, b = 0, s = 0): number {
 
 /**
  * A smooth curve through `[t, v]` keys that never overshoots them (a monotone cubic): how a thing that is hauled, let
- * down or drifting moves between the places the music puts it.
+ * down or drifting moves between the places the music puts it. It starts and stops at rest, unless it is `running`.
  */
-export function track(keys: readonly (readonly [number, number])[]): (t: number) => number {
+export function track(keys: readonly (readonly [number, number])[], running = false): (t: number) => number {
   const n = keys.length
   const d: number[] = []
   for (let i = 0; i < n - 1; i++) d.push((keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0]))
-  const m: number[] = [0]
+  const m: number[] = [running ? d[0] : 0]
   for (let i = 1; i < n - 1; i++) {
     const a = d[i - 1]
     const b = d[i]
@@ -92,7 +92,7 @@ export function track(keys: readonly (readonly [number, number])[]): (t: number)
       m.push((wa + wb) / (wa / a + wb / b))
     }
   }
-  m.push(0)
+  m.push(running ? d[n - 2] : 0)
   return (t) => {
     if (t <= keys[0][0]) return keys[0][1]
     if (t >= keys[n - 1][0]) return keys[n - 1][1]
@@ -257,12 +257,6 @@ export function gear(x: number, y: number, r: number, n: number, d: number, a: n
     for (const [f, rr] of [[-0.27, r], [-0.15, r + d], [0.15, r + d], [0.27, r]] as const) out.push([x + Math.cos(c + f * s) * rr, y + Math.sin(c + f * s) * rr])
   }
   return out
-}
-/** A shape turned by `a` about the origin and set down at `[x, y]`. */
-export function put(pts: readonly Pt[], x: number, y: number, a = 0, s = 1): Pt[] {
-  const c = Math.cos(a) * s
-  const n = Math.sin(a) * s
-  return pts.map(([px, py]) => [x + px * c - py * n, y + px * n + py * c])
 }
 /** `fn` drawn in axes moved to `[x, y]` and turned by `a`. */
 export function at(b: Pen, x: number, y: number, a: number, fn: () => void): void {

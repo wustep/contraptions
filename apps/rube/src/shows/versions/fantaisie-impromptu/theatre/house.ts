@@ -1,6 +1,6 @@
-import { BARREL, CORDS, DRUM, FLOOR, GRID, HOUSE, PEG, PERCH, PIER, STAGE, cordX } from './geo'
+import { FLOOR, GRID, HOUSE, PEG, PIER, STAGE } from './geo'
 import { tones } from './look'
-import { LINE, box, centre, curve, frame, hatch, line, mix, poly, rod, seen, type Pen } from './pen'
+import { box, centre, curve, frame, hatch, line, mix, poly, rod, seen, type Pen } from './pen'
 
 /** The sheet the house is drawn on, and the ground it stands in. */
 export function drawSheet(b: Pen, t: number): void {
@@ -170,9 +170,7 @@ export function drawSetting(b: Pen, t: number): void {
   const f = frame(b)
   if (f.x1 - f.x0 < 62) return
   centre(b, 0, HOUSE.ridge - 1.4, 0, HOUSE.ridge - 4.4, ink)
-  for (const s of [-1, 1]) for (const y of [HOUSE.eave, GRID.y0, 0, HOUSE.cellar]) {
-    if (y === 0) continue
+  for (const s of [-1, 1]) for (const y of [HOUSE.eave, GRID.y0, HOUSE.cellar]) {
     centre(b, s * (HOUSE.x1 + HOUSE.wall + 2.2), y, s * (HOUSE.x1 + HOUSE.wall + 6.4), y, ink)
   }
-  void [BARREL, CORDS, DRUM, PERCH, cordX, LINE]
 }

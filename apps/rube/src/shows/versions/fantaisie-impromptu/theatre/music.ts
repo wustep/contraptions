@@ -35,7 +35,6 @@ interface Played {
   duration: number
   lead: number
   beats: number[]
-  rms: number[]
   notes: Note[]
 }
 const m = played as unknown as Played
@@ -99,15 +98,6 @@ export function quarters(t: number): number {
   const u2 = u * u
   const u3 = u2 * u
   return lo * (2 * u3 - 3 * u2 + 1) + slope[lo] * h * (u3 - 2 * u2 + u) + (lo + 1) * (3 * u2 - 2 * u3) + slope[lo + 1] * h * (u3 - u2)
-}
-
-/** Loudness at `t`, 0 to 1, between the tenths of a second measured. */
-const TOP = Math.max(...m.rms)
-export function loud(t: number): number {
-  const f = Math.max(0, t) * 10
-  const i = Math.floor(f)
-  if (i >= m.rms.length - 1) return m.rms[m.rms.length - 1] / TOP
-  return (m.rms[i] + (m.rms[i + 1] - m.rms[i]) * (f - i)) / TOP
 }
 
 /** The last index of `list` (times, in order) at or before `t`; -1 before the first. */

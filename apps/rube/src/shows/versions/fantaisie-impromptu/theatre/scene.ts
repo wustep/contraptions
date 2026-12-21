@@ -76,6 +76,6 @@ export function depth(t: number, x: number, y: number): number {
   if (t >= PEG_OUT && t < CUE.ship) return y > -17.1 ? DECK : WORKS
   if (t >= CUE.ship && t < CUE.overboard + 0.12) return DECK
   if (t >= CUE.overboard && t < CUE.stairs2) return x < 18.45 ? WAVES : WORKS
-  if (t > CUE.sun - 8 + 0.0 && y < 12.6) return SKY
+  if (t > CUE.sun - 8 && y < 12.6) return SKY
   return WORKS
 }

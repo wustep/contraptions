@@ -1,11 +1,11 @@
 import type { Pt } from '../../../../parts'
 import { BR, BRAKE, CRANK, CUPS, FLOOR, GREAT, HOUSE, PERCH, SECOND, SHAFT, SHEAVE, TREADLE, WEIGHT, crankX } from './geo'
-import { CLICKS12, CLICKS16, pawl12, pawl16, since, spent, surge, turns, weightY } from './drive'
+import { pawl12, pawl16, spent, surge, turns, weightY } from './drive'
 import { tones, type Tones } from './look'
-import { LINE, TAU, at as set, box, clamp, curve, disc, frame, gear, hash, hatch, lerp, line, mix, pin, poly, ring, rod, rope, seen, shade, smooth, wash, type Pen } from './pen'
+import { LINE, TAU, at as set, box, clamp, curve, disc, frame, gear, hatch, lerp, line, mix, pin, poly, ring, rod, rope, seen, shade, smooth, wash, type Pen } from './pen'
 import { CUE } from './music'
 import { crankAngle, rowAt } from './voyage'
-import { LETGO, LOOP, chain, onChain, onTreadle, treadleAngle } from './route'
+import { LETGO, LOOP, chain, onChain, treadleAngle } from './route'
 
 /** The works: what the great weight turns. Everything here goes round with the one shaft, a turn a bar. */
 
@@ -170,12 +170,10 @@ export function drawTreadle(b: Pen, t: number): void {
   b.g.arc(CUPS.x, CUPS.foot, CUPS.reach + BR + 0.08, Math.PI * 0.3, Math.PI * 0.86)
   wash(b, null, c.ink, 0.22)
   wash(b, null, c.iron, 0.12)
-  void onTreadle
 }
 
 /* ------------------------------------------------------------------ the lift of cups */
 
-const cups = (t: number) => Array.from({ length: CUPS.n }, (_, i) => onChain(chain(t) + (i * LOOP) / CUPS.n, 1))
 /** The chain and its wheels, and the backs of the cups. */
 export function drawCupsBack(b: Pen, t: number): void {
   if (!seen(b, CUPS.x - 3, CUPS.top - 3, CUPS.x + 3, CUPS.foot + 3)) return
@@ -193,7 +191,7 @@ export function drawCupsBack(b: Pen, t: number): void {
   for (const s of [-1, 1]) {
     const cx = x + s * r
     line(b, cx, top, cx, foot, chainInk, 0.09)
-    if (b.k > 12) for (let y = Math.max(top, Math.floor(f.y0)) + ((((-s * run) % 0.6) + 0.6) % 0.6) * (s < 0 ? 1 : 1); y < Math.min(foot, f.y1); y += 0.6) box(b, cx - 0.09, y, cx + 0.09, y + 0.3, c.iron, c.ink, 0.03)
+    if (b.k > 12) for (let y = Math.max(top, Math.floor(f.y0)) + ((((-s * run) % 0.6) + 0.6) % 0.6); y < Math.min(foot, f.y1); y += 0.6) box(b, cx - 0.09, y, cx + 0.09, y + 0.3, c.iron, c.ink, 0.03)
   }
   for (const [y, a0] of [[top, Math.PI], [foot, 0]] as const) {
     b.g.beginPath()
@@ -205,7 +203,6 @@ export function drawCupsBack(b: Pen, t: number): void {
 export function drawCupsFront(b: Pen, t: number): void {
   if (!seen(b, CUPS.x - 3, CUPS.top - 3, CUPS.x + 3, CUPS.foot + 3)) return
   const c = tones(t)
-  for (const { a } of cups(t)) void a
   for (let i = 0; i < CUPS.n; i++) {
     const s = chain(t) + (i * LOOP) / CUPS.n
     const at0 = onChain(s, CUPS.reach)
@@ -277,13 +274,13 @@ export function drawWheels(b: Pen, t: number): void {
   // The pawls. Each lies on its wheel, goes up every tooth, and drops off it on a note.
   const u12 = (((run * 12) % 1) + 1) % 1
   const on12 = pawl12(t)
-  drawPawl(b, c, x, y, -Math.PI / 2, r12 - d12 + d12 * toe(u12) * on12 + (1 - on12) * 1.5, 2.9, c.cream, since(CLICKS12, t))
+  drawPawl(b, c, x, y, -Math.PI / 2, r12 - d12 + d12 * toe(u12) * on12 + (1 - on12) * 1.5, 2.9, c.cream)
   const u16 = (((run * 16) % 1) + 1) % 1
   const on16 = pawl16(t)
-  drawPawl(b, c, x, y, -Math.PI / 4 + 0.0, r16 - d16 + d16 * toe(u16) * on16 + (1 - on16) * 0.95, 2.2, mix(c.iron, c.cream, 0.45), since(CLICKS16, t))
+  drawPawl(b, c, x, y, -Math.PI / 4, r16 - d16 + d16 * toe(u16) * on16 + (1 - on16) * 0.95, 2.2, mix(c.iron, c.cream, 0.45))
 }
 /** A pawl: an arm on a pivot to the left as it lies, its toe `r` out from the wheel's middle at angle `q`, and a tail with a weight on. */
-function drawPawl(b: Pen, c: Tones, x: number, y: number, q: number, r: number, len: number, fill: string, ago: number): void {
+function drawPawl(b: Pen, c: Tones, x: number, y: number, q: number, r: number, len: number, fill: string): void {
   set(b, x, y, q + Math.PI / 2, () => {
     // Its axes: the toe straight up at -r; the pivot stands to the right, a little higher, fixed.
     const py = -(len === 2.9 ? 3.55 : 2.28)
@@ -294,7 +291,6 @@ function drawPawl(b: Pen, c: Tones, x: number, y: number, q: number, r: number, 
       disc(b, -1.0, 0, 0.3, fill, c.ink, 0.05)
     })
     pin(b, len, py, 0.2, c.brass, c.ink)
-    void ago
   })
 }
 
@@ -357,5 +353,4 @@ export function drawBed(b: Pen, t: number): void {
   }
   box(b, -16, 6.35, 16, 6.8, c.wood, c.ink)
   for (const x of [-13.5, 7.5, 13.5]) rod(b, x, 6.8, x, 13.0, 0.4, c.woodDark, c.ink)
-  void hash
 }

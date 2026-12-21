@@ -1,9 +1,8 @@
 import type { Pt } from '../../../../parts'
-import { BR, CUPS, DISH, FLAPS, GUTTER, HEAVEN, HOUSE, PIER, STEPS, flapAt, stepAt } from './geo'
+import { BR, DISH, FLAPS, GUTTER, HEAVEN, PIER, STEPS, flapAt, stepAt } from './geo'
 import { tones } from './look'
 import { LINE, at as set, box, hatch, lerp, line, mix, pin, poly, ring, rod, seen, wash, type Pen } from './pen'
 import { FLAP_HITS, STEP_HITS, lean } from './route'
-import { lastBefore } from './music'
 
 /** The right wing: thirty flaps for the long chromatic fall, nine great steps for the octaves, and the rocker at their foot. */
 
@@ -64,7 +63,6 @@ export function drawSteps(b: Pen, t: number): void {
   const [x0, y0] = stepAt(0)
   // The first is let into the pier.
   box(b, PIER.out, y0 + BR + 0.12, x0 - 0.95, y0 + BR + 0.4, c.iron, c.ink)
-  void lastBefore
 }
 
 /** The rocker: half a barrel on its own round bottom. */
@@ -88,7 +86,6 @@ export function drawDish(b: Pen, t: number): void {
   })
   box(b, x - 1.1, y + BR + 0.42, x + 1.1, 15, c.woodDark, c.ink)
   hatch(b, x - 1.1, y + BR + 0.42, x + 1.1, 15, 0.3, mix(c.woodDark, c.ink, 0.5), 0.025)
-  void [HOUSE, CUPS]
 }
 
 /** The gutter, from the rocker back along under everything to the middle of the house. */

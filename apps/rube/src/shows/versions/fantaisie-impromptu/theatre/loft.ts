@@ -2,9 +2,9 @@ import type { Pt } from '../../../../parts'
 import { BR, CORDS, DRUM, GRID, HOUSE, PEG, RUN, cordX, runY } from './geo'
 import { tones, type Tones } from './look'
 import { turns } from './drive'
-import { LINE, TAU, at as set, box, curve, disc, frame, glide, line, mix, pin, poly, rod, seen, settle, smooth, wash, type Pen } from './pen'
+import { LINE, TAU, at as set, box, curve, disc, frame, glide, line, mix, pin, poly, ring, rod, seen, settle, smooth, wash, type Pen } from './pen'
 import { CUE } from './music'
-import { DRUM_OUT, INTO_DRUM, INTO_DRUM2, KNOCKS, PEG_HITS, PEG_OUT, drumTurns, sag } from './route'
+import { DRUM_OUT, INTO_DRUM, INTO_DRUM2, KNOCKS, PEG_HITS, PEG_OUT, STOPS, drumTurns, sag } from './route'
 import { belt } from './works'
 
 /**
@@ -81,7 +81,7 @@ function drawTrough(b: Pen, c: Tones, run: number, t: number): void {
   if (!seen(b, lo - 1, Math.min(from[1], to[1]) - 1.2, hi + 1, Math.max(from[1], to[1]) + 1.2)) return
   const y = (x: number) => runY(run, x) + BR
   // The hangers.
-  for (const x of [-15.0, -7.6, 0.6, 8.2, 15.4]) rod(b, x, y(x) + 0.1, x, run === 0 ? HOUSE.eave : runY(run - 1, x) + BR + T, 0.13, c.woodDark, c.ink, LINE * 0.8)
+  for (const x of [-15.9, -7.8, 0.3, 8.4, 16.3]) rod(b, x, y(x) + 0.1, x, run === 0 ? HOUSE.eave : runY(run - 1, x) + BR + T, 0.13, c.woodDark, c.ink, LINE * 0.8)
   // The paddles, on their pins under the floor of it: the ball lays them over the way it is going.
   for (let i = 0; i < CORDS; i++) {
     const x = cordX(i)
@@ -97,9 +97,10 @@ function drawTrough(b: Pen, c: Tones, run: number, t: number): void {
     board(lo, PEG.x0)
     board(PEG.x1, hi)
   } else board(lo, hi)
-  // The stop at its end, and the board at its head.
+  // The board at its end, that it fetches up against.
   const stop = run === 1 ? lo : hi
-  if (run !== 2) box(b, stop - 0.14, y(stop) - 1.05, stop + 0.14, y(stop) + T, c.woodDark, c.ink)
+  const jar = STOPS.reduce((a, s) => (s.run === run ? a + ring(t, s.t, 0.2, 5, 9) : a), 0) * (run === 1 ? -1 : 1)
+  if (run !== 2) set(b, stop, y(stop) + T, jar, () => box(b, -0.14, -1.05 - T, 0.14, 0, c.woodDark, c.ink))
 }
 /** The near side of each trough: a low lip in front of the ball. */
 export function drawTroughFront(b: Pen, t: number): void {

@@ -7,7 +7,7 @@ import { deckY, shipAt } from './voyage'
 import { KNOCKS } from './route'
 
 /** The bolt that brings the topmast down: the loudest of the second storm, straight over the ship. */
-export const STRUCK = KNOCKS.filter((k) => k.t > CUE.thunder2 - 0.1 && k.run === 1).reduce((a, k) => (k.hard > a.hard ? k : a))
+export const STRUCK = KNOCKS.filter((k) => k.t > CUE.thunder2 - 0.1 && k.run === 1).reduce((a, k) => (k.hard >= a.hard ? k : a))
 /** The sails' set, 0 furled to 1 full: reefed in the storm, let out in the calm and at sunrise. */
 const set1 = (t: number): number => {
   const calm = glide(t, CUE.song + 2, CUE.song + 9) * (1 - glide(t, at(82), CUE.presto + 1))

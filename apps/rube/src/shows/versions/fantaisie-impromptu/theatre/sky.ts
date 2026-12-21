@@ -2,7 +2,7 @@ import type { Pt } from '../../../../parts'
 import { BARREL, CORDS, GRID, STAGE, cordX } from './geo'
 import { storm, turns } from './drive'
 import { DAWN, GALE, NIGHT, tones, type Tones } from './look'
-import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, smooth, track, wash, type Pen } from './pen'
+import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, smooth, wash, type Pen } from './pen'
 import { CUE, at, struck, tune } from './music'
 import { KNOCKS } from './route'
 import { STRUCK } from './ship'
@@ -87,12 +87,8 @@ export function drawStormCloth(b: Pen, t: number): void {
   const c = tones(t)
   const wash1 = (i: number) => mix(GALE.sky[i], c.sky[i], 0.35)
   onStage(b, () => cloth(b, c, f, () => {
-    const dy = lerp(TOP - 1.2, FOOT, f) - FOOT
-    b.g.save()
-    b.g.translate(0, dy * 0)
     // Long sheets of cloud driven aslant.
     strata(b, [0, 1, 2, 3, 4].map(wash1), GALE.ink, (i, x) => -17.6 + i * 2.75 - x * 0.085 + (0.75 + i * 0.08) * Math.sin(x * 0.27 + i * 2.2) + 0.28 * Math.sin(x * 0.66 + i))
-    b.g.restore()
   }))
 }
 
@@ -147,7 +143,7 @@ interface Flat {
   s: number
   back: boolean
   seed: number
-  /** When it comes in, bars after the storm begins. */
+  /** How late it goes up, and comes down again: they are not all on one winch. */
   late: number
 }
 const FLATS: Flat[] = [
@@ -200,7 +196,7 @@ function whorl(g: CanvasRenderingContext2D, x: number, y: number, r: number, fli
 function drawFlats(b: Pen, t: number, back: boolean): void {
   const c = tones(t)
   const inStorm = (late: number) => {
-    const first = 1 * (1 - glide(t, CUE.largo + late * 0.35, CUE.largo + 5 + late * 0.4))
+    const first = 1 - glide(t, CUE.largo + late * 0.35, CUE.largo + 5 + late * 0.4)
     const again = glide(t, STORM_AGAIN + 0.1 + late * 0.22, STORM_AGAIN + 1.3 + late * 0.3) * (1 - glide(t, at(125) + late * 0.35, at(129) + late * 0.5))
     return first + again
   }
@@ -353,4 +349,3 @@ export function drawBarrel(b: Pen, t: number): void {
     if (t > s.t - 0.01 && t < s.gone + 1.5) line(b, s.x, y + r * 0.9, s.x, GRID.y1, rgba(c.cream, 0.7), 0.025)
   }
 }
-void track

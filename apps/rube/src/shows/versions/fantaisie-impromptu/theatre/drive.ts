@@ -1,6 +1,6 @@
 import { clamp, glide, track } from './pen'
 import { WEIGHT } from './geo'
-import { CUE, NOTES, at, lastBefore, quarters } from './music'
+import { CUE, NOTES, at, quarters } from './music'
 
 /**
  * What turns, and how far. One weight falls the height of the house in the length of the piece; it turns the great
@@ -65,11 +65,6 @@ export const pawl16 = track([[CUE.strike, 0], [at(4, 3), 0], [CUE.right, 1], [at
 /** The clicks: every note of each hand while its pawl is down. */
 export const CLICKS12: readonly number[] = NOTES.filter((n) => n.h === 'L' && pawl12(n.t + 0.02) > 0.9 && Math.abs(n.q * 3 - Math.round(n.q * 3)) < 1e-3).map((n) => n.t)
 export const CLICKS16: readonly number[] = NOTES.filter((n) => n.h === 'R' && pawl16(n.t + 0.02) > 0.9 && Math.abs(n.q * 4 - Math.round(n.q * 4)) < 1e-3).map((n) => n.t)
-/** How long since the last click of a list, seconds. */
-export function since(list: readonly number[], t: number): number {
-  const i = lastBefore(list, t)
-  return i < 0 ? Infinity : t - list[i]
-}
 
 /* ------------------------------------------------------------------ the light */
 

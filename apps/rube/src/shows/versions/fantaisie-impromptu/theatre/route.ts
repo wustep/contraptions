@@ -66,7 +66,7 @@ export function chain(t: number): number {
 
 /* ------------------------------------------------------------------ the thunder run */
 
-/** The notes each trough's paddles are struck on: the thumb's sixteen beats, and their echoes. */
+/** The sixteen accents of four bars: the thumb's, on the beat, and their echoes, a sixteenth after it. */
 const beats = (from: number, off: number): number[] => {
   const out: number[] = []
   for (let b = from; b < from + 4; b++) for (let q = 0; q < 4; q++) out.push(struck(b, q + off, 'R'))
@@ -81,29 +81,32 @@ export interface Knock {
   /** How hard: the note's velocity, 0 to 1. */
   hard: number
 }
-const FIRST_PASS = [beats(13, 0), beats(17, 0.25), beats(21, 0.25)]
-const SECOND_PASS = [beats(91, 0), beats(95, 0.25)]
-/** How many of the third trough's paddles come before the peg. */
-const TO_PEG = Array.from({ length: CORDS }, (_, i) => cordX(i)).filter((x) => x < PEG.x - 0.6).length
 const vel = (t: number) => NOTES.filter((n) => Math.abs(n.t - t) < 0.012).reduce((m, n) => Math.max(m, n.v), 0) / 127
-const knocks = (ts: number[], run: number, leftward: boolean): Knock[] => ts.map((t, k) => ({ t, i: leftward ? CORDS - 1 - k : k, run, hard: vel(t) }))
+/** Loud in the first trough and soft in the other two; and again, loud in the second, soft in the third as far as the peg. */
+const LOUD1 = beats(13, 0)
+const SOFT1 = beats(17, 0.25)
+const SOFT2 = beats(21, 0.25)
+const LOUD2 = beats(91, 0)
+const SOFT3 = beats(95, 0.25)
+const TO_PEG = Array.from({ length: CORDS }, (_, i) => cordX(i)).filter((x) => x < PEG.x0).length
+const over = (ts: number[], run: number): Knock[] => ts.map((t, k) => ({ t, i: run === 1 ? CORDS - 1 - k : k, run, hard: vel(t) }))
 export const KNOCKS: readonly Knock[] = [
-  ...knocks(FIRST_PASS[0], 0, false),
-  ...knocks(FIRST_PASS[1], 1, true),
-  ...knocks(FIRST_PASS[2], 2, false),
-  ...knocks(SECOND_PASS[0], 1, true),
-  ...knocks(SECOND_PASS[1].slice(0, TO_PEG), 2, false),
+  ...over(LOUD1.slice(1, 15), 0),
+  ...over(SOFT1.slice(0, 14), 1),
+  ...over(SOFT2.slice(0, 14), 2),
+  ...over(LOUD2.slice(1, 15), 1),
+  ...over(SOFT3.slice(0, TO_PEG), 2),
 ]
-/** Along trough `run`, over each paddle on its note. `ends` are where it is at the stretch's own ends. */
-function along(run: number, ks: Knock[], t0: number, x0: number, t1: number, x1: number): (t: number) => Pt {
-  const x = track([[t0, x0], ...ks.map((k): [number, number] => [k.t, cordX(k.i) + (run === 1 ? BR : -BR)]).filter(([t]) => t > t0 + 0.05 && t < t1 - 0.05), [t1, x1]])
+/** When it fetches up at a trough's end, and which. */
+export const STOPS: readonly { t: number; run: number }[] = [{ t: LOUD1[15], run: 0 }, { t: SOFT1[14], run: 1 }, { t: LOUD2[15], run: 1 }]
+/** Along trough `run` from `x0` to `x1`, over each paddle on its note. */
+function along(run: number, ks: readonly Knock[], t0: number, x0: number, t1: number, x1: number): (t: number) => Pt {
+  const x = track([[t0, x0], ...ks.map((k): [number, number] => [k.t, cordX(k.i) + (run === 1 ? BR : -BR)]), [t1, x1]], true)
   return (t) => {
     const px = x(t)
     return [px, runY(run, px)]
   }
 }
-/** Off the end of a trough onto the head of the next: how long it takes to drop. */
-const DROP = 0.33
 
 /* ------------------------------------------------------------------ the drum */
 
@@ -204,6 +207,8 @@ const riding = (t: number): Pt => inCradle([HEAVEN.x, heavenY(t)], cradleTip(t))
 
 /* ------------------------------------------------------------------ all of it */
 
+/** It stops on the board that the peg holds. */
+export const AT_PEG = SOFT3[TO_PEG]
 export const PEG_OUT = CUE.ship - Math.sqrt((2 * 16.9) / G)
 /** The hops from wave to wave, and where. */
 export const TOSSES: readonly { t: number; p: Pt }[] = [
@@ -228,17 +233,13 @@ export function route(duration: number): BallPath {
   r.roll(off + 0.75, [[-22.2, 13.65], [-22.8, 14.05], boot], 2.6, 0.2).rest(CUE.right)
   r.ride(TIPPED, (t) => onChain(chain(t), CUPS.reach).p)
   // The thunder.
+  const [first, soft1, soft2, again, soft3] = [KNOCKS.slice(0, 14), KNOCKS.slice(14, 28), KNOCKS.slice(28, 42), KNOCKS.slice(42, 56), KNOCKS.slice(56)]
   r.fly(CUE.thunder, RUN[0].from)
-  const first = (run: number) => KNOCKS.filter((k) => k.run === run && k.t < CUE.flaps)
-  const again = (run: number) => KNOCKS.filter((k) => k.run === run && k.t > CUE.flaps)
-  const t17 = struck(17, 0.25, 'R')
-  const onto1 = t17 - 0.18
-  r.ride(onto1 - DROP, along(0, first(0), CUE.thunder, RUN[0].from[0], onto1 - DROP, RUN[0].to[0]), 'roll')
-  r.fly(onto1, RUN[1].from)
-  const onto2 = struck(21, 0.25, 'R') - 0.24
-  r.ride(onto2 - DROP, along(1, first(1), onto1, RUN[1].from[0], onto2 - DROP, RUN[1].to[0]), 'roll')
-  r.fly(onto2, RUN[2].from)
-  r.ride(INTO_DRUM - 0.36, along(2, first(2), onto2, RUN[2].from[0], INTO_DRUM - 0.36, RUN[2].to[0]), 'roll')
+  r.ride(LOUD1[15], along(0, first, CUE.thunder, RUN[0].from[0], LOUD1[15], RUN[0].to[0]), 'roll')
+  r.fly(struck(16, 3.75, 'R'), RUN[1].from)
+  r.ride(SOFT1[14], along(1, soft1, r.now, RUN[1].from[0], SOFT1[14], RUN[1].to[0]), 'roll')
+  r.fly(SOFT1[15], RUN[2].from)
+  r.ride(SOFT2[15], along(2, soft2, r.now, RUN[2].from[0], SOFT2[15], RUN[2].to[0]), 'roll')
   r.fly(INTO_DRUM, inDrum(-0.66))
   // The wind.
   const spinning = (t: number) => (-drumRate(t) * Math.PI * 2 * 3.55) / BR
@@ -257,12 +258,9 @@ export function route(duration: number): BallPath {
   r.fly(INTO_DRUM2, inDrum(-0.66))
   r.ride(CUE.thunder2 - FLUNG, (t) => inDrum(up2(t) + wobble(t) * smooth(t, INTO_DRUM2 + 0.6, INTO_DRUM2 + 1.6) * (1 - smooth(t, at(89), at(89, 2))), sag(t) * smooth(t, INTO_DRUM2, INTO_DRUM2 + 0.1)), spinning)
   r.fly(CUE.thunder2, RUN[1].from)
-  const onto3 = struck(95, 0.25, 'R') - 0.12
-  r.ride(onto3 - DROP, along(1, again(1), CUE.thunder2, RUN[1].from[0], onto3 - DROP, RUN[1].to[0]), 'roll')
-  r.fly(onto3, RUN[2].from)
-  const last = again(2)
-  const stop = SECOND_PASS[1][TO_PEG + 1]
-  r.ride(stop, along(2, last, onto3, RUN[2].from[0], stop, PEG.x), 'roll')
+  r.ride(LOUD2[15], along(1, again, CUE.thunder2, RUN[1].from[0], LOUD2[15], RUN[1].to[0]), 'roll')
+  r.fly(struck(94, 3.75, 'R'), RUN[2].from)
+  r.ride(AT_PEG, along(2, soft3, r.now, RUN[2].from[0], AT_PEG, PEG.x), 'roll')
   r.rest(PEG_OUT)
   // Through the floor of the loft, and onto the ship.
   r.fly(CUE.ship, onDeck(CUE.ship))
@@ -277,4 +275,4 @@ export function route(duration: number): BallPath {
 }
 
 /** The peg's notes: what works it loose. */
-export const PEG_HITS: readonly number[] = [...SECOND_PASS[1].slice(TO_PEG + 1), ...beats(99, 0.25)].filter((t) => t < PEG_OUT)
+export const PEG_HITS: readonly number[] = [...SOFT3.slice(TO_PEG + 1), ...beats(99, 0.25)].filter((t) => t < PEG_OUT)
