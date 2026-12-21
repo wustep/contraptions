@@ -731,6 +731,13 @@ function paint(p: p5, s: MosaicState, c: Ctx, time: number): void {
       if (home && t >= DIVE[0]) continue
       const skin = home ? SKINS.home : skinAt(i, j)
       const dark = home ? 0.97 * (1 - lights(t)) : 0
+      // Over home while it is still oversized, a neighbour brings its own gutter with it, so no thread of home shows
+      // along its edges.
+      if (split < 1 && !home) {
+        ctx.setTransform(F.d, 0, 0, F.d, 0, 0)
+        ctx.fillStyle = MULTI_THEME.bg
+        ctx.fillRect(cx - zpw / 2, cy - zph / 2, zpw, zph)
+      }
       // The family in every life but home's own panel.
       panel(ctx, F, skin, b, qD, scD, 1, mc, back, dark, home ? undefined : [i, j])
     }
