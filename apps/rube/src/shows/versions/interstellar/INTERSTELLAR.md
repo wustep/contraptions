@@ -74,10 +74,10 @@ Every change of scene is scored and continuous. No cue or strike was moved for a
 | --- | --- | --- |
 | 0 to 84 s | room → stairs → porch → yard → channel → truck → corn → dam → combine → base → tower | One universe and one camera. Every hand-off is the ball's own path. Brand's entrance out of the bunker happens behind a wall, so she never pops. |
 | 83.8 s | the countdown → ignition | The camera pushes in on the two of them in the window as the lamps go out, and ignition throws it wide. |
-| 88.8 s | the farm → the dark | The world changes inside the cloud's white-out. The two worlds share cells, so neither ball moves. |
+| 88.8 s | the farm → the dark | The world changes inside the cloud's white-out. The two worlds share cells, so neither ball moves. Going in, the cloud is a deck seen from under it; coming out, a sea of cloud seen from over it, which falls away to show the Earth. |
 | 103.8 s | the ring → Miller | A whip through the sphere. Her ring span ends out of shot and her orbit span starts out of shot. |
 | 113 to 115 s | Miller → Gargantua | One Ranger the whole way, from Miller's water to the claw. |
-| 118 to 127.5 s | the tesseract → the bed | The tesseract gets its time: the dive through its rooms, the book knock, the watch, and a grand pull-back to its endless rooms. Then a 1.35 s bridge (124.27 to 125.62 s): the rooms fold away above him and he falls back through them, gold threads streaming past, drifts through the black toward a warm light that opens as a circle into the dim room, and settles into the pillow (125.62 s). He wakes (125.82 s), and the slow push-in holds to the scored accent. |
+| 118 to 127.5 s | the tesseract → the bed | The tesseract gets its time: the dive through its rooms, the book knock, the watch, and a pull-back to its endless rooms, which holds. Then a 1.3 s bridge (124.45 to 125.72 s): the rooms fold away above him and he falls back out of them, gold threads streaming past, drifts through the black toward a warm light that opens as a circle into the dim room, and settles into the pillow (125.72 s). He wakes (125.92 s), and the slow push-in holds to the scored accent. |
 
 **Act II**
 
@@ -163,13 +163,13 @@ The music is the only clock.
 | beat 86 | chase | the combine | An autonomous harvester with an empty cab and its aerial lamp on the 1.25 s tick. The chain runs reel, feeder, drum, elevator, tank, then the auger swinging out, then the spout. Then a plank on a straw bale. |
 | beat 100 | chase | the base's fence | A cattle grid on the eighths, a well sweep that throws, sprung dogs along the fence top, a counterweighted barrier arm, and a lever that lights the landing lamps. The drone lands on NASA's bunker on beat 112, the drone that led him here. He rolls in through one flap (113) and out of the other (114), and TARS, four tall slabs of dark steel standing guard by the door, swings a slab down across his way: he stops against it, the film's first meeting. On 114½ the flap is pushed open again and Brand rolls out after him, her first appearance. It slaps shut behind her on 115, and she catches him up and taps his back on 115½, and TARS lifts its slab and lets them by. Murph has come in behind him all along, up the track a few cells back (from beat 109) and into hiding by the switch (112½). |
 | beat 116 | chase | the gantry | They roll into the cage together, and it climbs the tower, lighting a lamp per eighth. Along the arm and into the rocket's nose window side by side on beat 124. The lamps go out one per beat, dark glass where they shone, while the camera pushes in on the two of them. When the cage has gone up, Murph follows his way: through the bunker, pushing its flaps as he did (117½, 119), and out into TARS's slab, swung across her way (120). She runs into it (120½), tries once more (122), and is kept back at the tower's foot, looking up. |
-| beat 134 | the pedal | the rocket | Ignition, then liftoff on the downbeat of 136, and a surge through the flame on each beat of the climb, the whole stack in the frame on its flame. On beat 142 it goes into the cloud: a flash of white with the rocket's shadow in it, and out into the dark in the other ink. Staging on 144, the second stage on 145, the turn into orbit. On 147 the fairing splits and they float out. At the ignition TARS fans its slabs out in front of Murph against the blast, and the billow rolls over them both. |
+| beat 134 | the pedal | the rocket | Ignition, then liftoff on the downbeat of 136, and a surge through the flame on each beat of the climb, the whole stack in the frame on its flame. On beat 142 it goes into the cloud: a flash of white with the rocket's shadow in it, and up out of a sea of cloud into the dark, in the other ink; the cloud heaves up either side of it, falls away, and the Earth's edge comes up from behind. Staging on 144, the second stage on 145, the turn into orbit. On 147 the fairing splits and they float out. At the ignition TARS fans its slabs out in front of Murph against the blast, and the billow rolls over them both. |
 | beat 148 | full organ | the ring | The mass driver's beacon calls them in. The cradle takes both, its coils fire on the eighths, and they lob to the ring station, a ring of twelve modules, and match its spin. The jaws close on both on beat 156, the film's spinning dock. Then the airlock, and a run inside the spinning ring. On the downbeat of 160 the trapdoor drops him into the catapult's cup and shuts before she gets there. She stays on the door a beat, then runs on round the ring. The catapult throws him into the sphere past a small ringed planet. |
 | beat 166 | full organ | Miller | Out of the far side of the sphere onto a sheet of shallow water. He moves on the 1.25 s tick, two beats: a landed Ranger's legs, two buoys, and TARS cartwheeling one slab per tick. Up in orbit Brand waits on the ring, a tally mark a lap, her blue dimming with the years. The "mountains" on the horizon are a wave. The landed Ranger lifts off on beat 178 and picks TARS up on 179½, and the wave throws him off its crest on 180. |
-| beat 180 to 189 | climax | Gargantua | The slingshot: the same Ranger catches him on a tether (181), TARS lets go (182) and is swallowed (183½). Two turns round the black hole, spiralling in and speeding up: down through the disk (183), behind the dark with its light wrapping the rim (184), the wide shot with disk, dark and halo whole, up through the disk (185), over the top with the halo filling the frame (186), down and behind again, a quarter-turn an eighth, and the engine burns on the loudest eighth (187½). Release on 188, and the fall to the centre on 189. |
-| beat 189 to 193 | climax, then the decay | the tesseract | The dark opens round him on 189 and he is a ghost in a lattice of bookcases going on every way, their corners running back on threads of gold toward the one point, and he goes looking. Rooms come at him out of the depth and go round him, each Murph's bookcase from behind at another time and another way up: on its side in moonlight after the books have gone (on 190, its frame ringing gold as he goes through), then upside down in the sepia of years before (on the last hit, 119.409 s). Then Murph's own comes up out of the depth, upright and lamplit, and he is behind its model lander on 193 (120.63 s) and pushes it off. |
-| 120.9 to 124.3 | the decay | the tesseract | **Still in the tesseract, the ghost knocks the books over**, the film's bookshelf beat: the ten books along the back of the row in the opening's order, the Morse rhythm about three and a half times as fast, from 120.89 to 122.07 s. Then he glides back to Cooper's watch at the end of the row and touches it on 196½ (122.82 s), and from then **its second hand ticks the message**, in Morse, gold threads of light running in along the board to it. Then the grand pull-back (123.42 to 124.27 s): Murph's bookcase is one of a lattice of lit bookcases, each with its row and its watch, on and on into depth. |
-| 124.3 to 127.5 | the decay | the bed | The fall out of the tesseract, and the bed: he lands in the pillow in a dim room (125.62 s), Murph's room as the station keeps it, at night, and wakes at 125.82 s, a solid ball again: he stirs, and the quilt slides. The camera comes in on him slowly, in one move, to the accent. |
+| beat 180 to 189 | climax | Gargantua | The slingshot: the same Ranger catches him on a tether (181), TARS lets go (182) and is swallowed (183½). Two turns round the black hole, spiralling in and speeding up: down through the disk (183), under it in the clear and behind the dark, the wide shot with the dark whole and its light bent over and under it, up through the disk (185), over the top with the upper arch filling the frame (186), down and behind again, a quarter-turn an eighth, and the engine burns on the loudest eighth (187½). The disk turns the way he does, and rings where he goes through it. Release on 188, and he falls out across the dark and past the blade of the disk, into the black under it, on 189. |
+| beat 189 to 193 | climax, then the decay | the tesseract | The dark opens round him on 189 and he is a ghost in a lattice of rooms going on every way, each a solid shaft running back toward the one point with gold ribs travelling down it, and he goes looking. The rooms are all hers, each at another hour of the day: the light on the wall and the case before it, two flat tones and no ink, with the row of books in the hours before now and not in the hours after. Rooms come at him out of the depth and go round him, each Murph's bookcase from behind at another time and another way up: on its side in moonlight after the books have gone (on 190, opening round him with a gold edge as he goes through), then upside down in the sepia of years before (on the last hit, 119.409 s). Then Murph's own comes up out of the depth, upright and lamplit, and he is behind its model lander on 193 (120.63 s) and pushes it off. |
+| 120.9 to 124.45 | the decay | the tesseract | **Still in the tesseract, the ghost knocks the books over**, the film's bookshelf beat: the ten books along the back of the row in the opening's order, the Morse rhythm about three and a half times as fast, from 120.89 to 122.07 s. Then he glides back to Cooper's watch at the end of the row and touches it on 196½ (122.82 s), and from then **its second hand ticks the message**, in Morse, gold threads of light running in along the board to it. Then the pull-back (123.12 to 123.95 s, holding to 124.45): Murph's bookcase is the one lamplit room, in ink and colour, in a field of the same room at every other hour, sunset going down to a violet night on one side of it and a clear morning up to blue on the other. |
+| 124.45 to 127.5 | the decay | the bed | The fall out of the tesseract, and the bed: he lands in the pillow in a dim room (125.72 s), Murph's room as the station keeps it, at night, and wakes at 125.92 s, a solid ball again: he stirs, and the quilt slides. The camera comes in on him slowly, in one move, to the accent. |
 
 ## Act II, in order
 
@@ -231,7 +231,107 @@ There is no title card. After p5.js's card goes (about 287.5 s), the camp holds 
 - The starlight is the canvas's: `liftoff/credits.ts`, a scenery drawn over everything in the outside universe.
 - The show's length is now `DURATION` (291 s), and the music's is `MIX_END` (262.741 s). After the recording ends, the player's clock carries on from the wall clock, as it always has for a soundtrack shorter than its show.
 
-## Polish pass 167 (latest)
+## Polish pass 170 (latest)
+
+Gargantua's shape (Dec 21 2026, Opus 5.6), from Stephen's note on pass 169: "Something about gargantua still feels off, maybe it's the shape?" Nothing on the music moved, nor his path, nor the camera.
+
+- What was wrong: the ring over the dark ran down to the disk in a long slope either side, a bell; the arch under it was fat, and cut off square where the disk crossed it; and the disk sat low across the dark and sagged.
+- The cause was one viewing height for all three pictures of the disk. Each has its own now (`INCLINE` in `space/disk.ts`), still worked out from the paths light takes past a black hole.
+- The blade is all but edge on: level, across the dark's middle, thinner, and a quarter wider (`OUTER` 18 to 23).
+- The ring is round, about half the dark's radius deep, and goes into the blade in a short curve.
+- The arch beneath is a crescent, about a fifth of the dark's radius deep at its foot and nothing at the blade.
+- The joins: the far rings lap round under the near ones, where a crease had shown, and the hair of light at the dark's edge fades in with the crescent.
+- The dark ink on what flies before the light follows the new edges (`lightBehind` in `space/gargantua.ts`).
+- Looked at: Miller's sky, both turns, his fall across the blade and the last sky, at 16:9 and on a phone. The two share cards are rendered again; the other three quarters of the Shows page's are pixel for pixel as they were.
+
+## Polish pass 169
+
+A second director's pass (Dec 21 2026, Opus 5.6), begun from Stephen's note on the first: "Gargantua looks wrong btw". The black hole first, then the whole show scrubbed again, at 16:9 and on a phone, and the weakest frames of what was left. No strike and no cut moved, nor the pillow, nor the wake.
+
+**Gargantua** (110 to 118.4 s, and in the last sky from 235.9 s; `space/disk.ts`, `space/gargantua.ts`).
+- What was wrong: a black gap between the dark and its light, wide at the top and lopsided; no arch under the dark; and stepped brown bands.
+- The light round it is now worked out from the paths light takes past a black hole, for both of the pictures of the disk that we see. The first is the near side, a blade across the dark, and the far side stood up over it. The second is the far side again from underneath, the lower arch. All three come in against the dark, with no gap, and run into one another at the ends of the blade.
+- White gold at the inner edge, going out through gold and amber to rust and then nothing. It is one ramp, not steps, and brighter on the side coming at us. No bloom: the soft outer edge is the disk's own.
+- A few fine wisps turn in it, faster toward the middle, and rings still go out from where he passes through.
+- What is in front of the light (the ship, the claw, his rim) takes a dark ink while it is, so it reads against the bright of it.
+- His fall: from the claw he goes out across the dark and past the blade, and stops in the black under it, on the same beat (189). He had gone round the outside of it and in at the edge.
+- Over Miller, and in the last sky, it is the same drawing at another size.
+- The disk is painted once for each size and laid down each frame (`plate`), with its hard edges drawn fresh on top.
+
+**The tesseract** (118.4 to 125.4 s, `space/gargantua.ts`).
+- Every room is hers, at another hour: the light on the wall and the case standing before it, in two flat tones with no ink. They had been bare boxes with a leaning pane of light in each. Hers is still the only one with colour and anything to look at in it. The hours before now have the row of books; the hours after do not.
+- Each hour goes down to the dark through its own dusk. Straight into navy, the golds had gone to mud.
+- The corners of the shafts are threads of light running to the one point.
+- The two rooms he goes through open round him on the hit, solid to the edge. They had thinned away over the next room.
+- As he falls the lattice goes back under the dark. It had gone see-through.
+- Its columns are counted from the frame as its rows are, and both go out before the last there is, so a very wide window, a phone and Overview see no edge to it.
+- The pull-back starts 0.08 s sooner (123.12) and the wide holds for half a second, to 124.45 as before.
+
+**Miller's wave** (110 to 113.8 s, `space/miller.ts`). It was a flat grey slab with its lip a second shape behind it. The light comes down through the thin of it at the crest now, and the lines in it are the wave again, smaller and further back. The lip is part of the one line: it pitches out over the face, curls, and comes down on the water. (Pass 155 left the wave a ramp, so that he can be seen riding up it. It is still one until he has left it.) It goes away by its colours, where it had turned to glass.
+
+**Earth** (90 to 103 s, `space/sky.ts`). The land has bays and capes, shallows, a dry inland and a few islands, where it was one blob at a time; the cloud is streaks drawn out to nothing, where it was ruled strokes; and the day side is lit.
+
+**The station's near fields** (128 to 176 s, `act2/depth.ts`). In close at the garden the land going away behind was a few huge flat tiles. The plots are of all widths now, with a faint hedge between them, and each is ploughed along the station or across it, so the rows run away to the far end. Nothing stands on them still.
+
+**The share cards.** Voyage's own (`public/shows/interstellar/opus55.png`) is rendered again at its still, 240.4 s, and so is Voyage's quarter of the Shows page's card (`public/shows/card.png`), which still had the first black hole in it. The other three quarters are as they were.
+
+**Looked at and kept.** The opening, the yard, the chase, the combine, the base and the pad; the climb and the cloud; the ring; the replica, the working ring and the ballpark; the flight; Murph; the spoke and the hub; Saturn; the landing, the camp and the credits. The changes of scene were stepped a tenth to a third of a second at a time: the whip to Miller, the plunge, the lights coming up, the undock and the way through to Edmunds' planet. None pops.
+
+**The cost**, against the commit this began from, both served side by side and the raster counted (headless, CPU raster; median ms a frame, two rounds):
+
+| | 1280 × 800 before | after | phone (1170 × 1368) before | after |
+| --- | ---: | ---: | ---: | ---: |
+| the ascent and Earth | 4.6 | 5.2 to 5.7 | 6.7 to 7.6 | 7.9 |
+| the wave | 5.3 to 5.4 | 5.5 to 6.2 | 6.6 to 7.0 | 7.1 to 7.2 |
+| the black hole | 6.5 to 6.9 | 5.7 to 8.0 | 7.8 to 8.1 | 7.0 |
+| the dive | 3.9 to 4.0 | 4.6 to 5.2 | 5.7 to 5.8 | 7.8 to 7.9 |
+| the pull-back | 4.9 | 5.4 to 6.4 | 6.5 to 7.2 | 11.1 to 11.2 |
+| the garden and ballpark | 7.0 to 7.6 | 7.3 to 8.2 | 11.5 to 11.6 | 12.2 to 12.5 |
+| the last sky | 11.3 to 12.2 | 11.1 to 12.1 | 17.5 to 17.7 | 16.5 to 17.1 |
+
+The pull-back is the one that costs a phone noticeably more, about 4 ms, for a case in every room. It stays well under what the last sky takes.
+
+## Polish pass 168
+
+A director's pass on the whole show (Dec 21 2026, Opus 5.6): scrubbed end to end, the worst beat fixed, scrubbed again. The black hole and the tesseract were the thinnest stretch for the weight they carry; the cloud between the two worlds was next. No strike and no scored cut moved. The only times that changed are the tesseract's pull-back and the fall after it, which have nothing on the music.
+
+**The black hole** (110 to 118.3 s, `space/disk.ts`, new, and `space/gargantua.ts`).
+- The disk was a flat ellipse with a halo laid over it. Its shape now comes from how light bends round the hole: circles of a thin disk, traced once, so the far side stands up over the dark and folds under it in one piece. Flat opaque bands, brighter on the side coming at us, down through ember, with no grey and no glow.
+- It turns, faster toward the middle, and rings outward from where he goes through it.
+- It is larger in the frame, and his orbit dips well clear of the disk, so he can be followed through both turns. He had been hidden for over a second in each.
+- Cut: the flung dots, and the loose circle as he is swallowed.
+- The one in Edmunds' sky is the same drawing, small. It had been a ringed dot with a bar across it.
+
+**The tesseract** (118.4 to 125.7 s, `space/gargantua.ts`).
+- See-through cases and two sets of gold lines that never met are gone. Each room is a solid shaft going back to one point, with ribs travelling down it.
+- The rooms beside Murph's are bare, each lit by its hour, with the sun's patch leaning across it. Hers is the only one with anything in it, so the pull-back has one thing to find.
+- The pull-back runs from 123.20 to 124.05 s and holds to 124.45 (it was 123.42 to 124.27, and let go at once). The pillow (125.72) and the wake (125.92) are a tenth of a second later.
+- It comes up solid as the dark lifts off it, in place of a fade in which every room showed through the next, and its rows are counted from the frame, so a phone sees no end to it.
+- The opening onto the bed has no hairline and no dark ring round it.
+
+**Up through the cloud** (84 to 91 s, `cloud.ts`, `rocket.ts`). Past the punch the deck was still drawn from the side: a slab with a ruled foot, a channel through it lined with beads, and the Earth underneath. It is a sea of cloud now, rows of it, cream in the sun down to the sky's blue, that the rocket climbs out of. Once he is clear it falls away and the Earth comes up from behind it. The launch smoke is one solid mass a side in the same three flat tones, in place of a stack of half-clear puffs, and the shadow in the white is the rocket's outline.
+
+**The wave** (110 to 113.5 s, `space/miller.ts`). The white on its crest was a string of translucent discs; it is one torn band. The lip grows out of the crest, and his wake up the face is one tapered stroke that goes as he leaves the water.
+
+**Two frames on the station.** The windup (159 to 163.5 s) stands back to 7.1 cells, so the scoreboard and the bat's rig are both whole while the score is counted. The garden's frames (151 to 154.5 s) come in to 3.35 cells from 4.3: half of that frame had been air.
+
+**The share card** (`public/shows/interstellar/opus55.png`) is rendered again at its still, 240.4 s, for the black hole in it.
+
+**Looked at and kept.** The farm, the gantry, the ring, Saturn, the spoke and the hub, and the camp.
+
+**The cost**, against the commit this began from, both served side by side, the raster counted (headless, CPU raster; median ms a frame, two rounds):
+
+| | 1280 × 800 before | after | phone (1170 × 2532) before | after |
+| --- | ---: | ---: | ---: | ---: |
+| the launch | 8.1 to 9.1 | 7.4 to 7.9 | 18.4 to 19.0 | 15.9 to 17.0 |
+| the cloud | 4.9 to 6.5 | 4.5 to 5.0 | 9.9 to 11.4 | 11.9 to 12.1 |
+| the black hole | 3.0 to 3.8 | 6.8 to 7.5 | 7.1 to 7.2 | 10.8 to 11.0 |
+| the dive | 4.1 to 5.1 | 4.8 to 5.3 | 7.8 to 9.1 | 11.5 to 11.9 |
+| the pull-back | 8.7 to 9.8 | 5.2 to 6.0 | 14.0 to 17.7 | 14.0 |
+
+The hole and the phone's dive cost more, and stay under what the launch and the station already take.
+
+## Polish pass 167
 
 Polish wave 6 (Oct 26 2026): the end credits on the player's page on a phone, upright and on its side; the farm at full size again; and the cost of what these six waves added, measured against pass 162.
 
@@ -1416,7 +1516,7 @@ These are visual and mechanical only. There are no stills, no text, and no audio
 - **Machines from the film.** TARS first appears at NASA's base, as in the film, and stops Cooper at the bunker's door; on Miller it cartwheels. The combine drives itself, and there is a drone chase through the corn.
 - **The space set pieces.** A ring station of twelve modules and a spinning dock. The wormhole is a sphere, with Saturn beside it.
 - **The one who waits.** Miller's tick is 1.25 s, exactly two beats at 96 bpm. She laps the ring in orbit once an eighth and fades while he spends a few ticks on the water.
-- **The black hole.** Gargantua is drawn as a flat disk with the halo lensed over and under it.
+- **The black hole.** Gargantua is drawn from the way light bends round one: a thin disk seen nearly edge on, its near side a level blade across the dark, the light of its far side bent over the top in a round ring, and under it in a thin crescent (`space/disk.ts`).
 - **Cooper Station.** Murph's room turns out to be the museum replica of the farmhouse. The ball hit in the station's baseball game crosses the axis and breaks a window on the far side of the ring. There he finds her old, and she comes to him before she sends him on.
 - **The ending.**
   - The film's docking scene played backwards, the Ranger matching the station's spin and then letting it go.

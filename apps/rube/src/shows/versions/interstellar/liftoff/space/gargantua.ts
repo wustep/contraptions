@@ -1,7 +1,7 @@
 import type p5 from 'p5'
 import { outline, solid } from '../../../../../../../../src/core/draw'
 import { clamp, easeInOutSine, easeInQuad, easeOutCubic } from '../../../../../../../../src/core/ease'
-import { FLOOR, R, laneAt, mixHex, type Lane, type Pt } from '../../../../../parts'
+import { FLOOR, R, mixHex, type Lane, type Pt } from '../../../../../parts'
 import type { ShowBall } from '../../../../../show'
 import { alpha, box, carried, frame, hash, knock, part, route, smooth, type Ctx, type PartShot } from '../kit'
 import { ACT1_END, ACT2, beat, LAST } from '../music'
@@ -11,6 +11,7 @@ import { drawWatch, WATCH_ON_SHELF } from '../earth/watch'
 import { BALL, DARK, DUST, FARM, MURPH_SMALL, MURPH_YOUNG, VOID } from '../worlds'
 import { drawRoom, IN_BED, nightOver, overRoom, ROOM_CELLS, ROOM_HOLD, WAKE } from '../act2/replica'
 import { BED_REST } from '../act2/station'
+import { drawDisk, type Ripple } from './disk'
 import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCALE, rangerHood } from './miller'
 
 /**
@@ -25,16 +26,19 @@ import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCAL
  * so there is never a second Ranger in the frame. The clamp springs open on
  * 182 and TARS goes in first (183½). Then the slingshot,
  * two turns round the hole, spiralling in and faster as it goes: down through
- * the disk on 183, behind the dark on 184 (the ball's light wraps the rim),
+ * the disk on 183, under it and round behind the dark's limb on 184 (the
+ * ball's light wraps the rim),
  * up through the disk on 185 while the camera stands back for the whole of
- * it, the disk and its halo; over the top close in on 186, the lensed halo
- * filling the frame; down through the disk on 186½, behind on 187, up through
+ * it, the dark and the light bent round it; over the top close in on 186, the
+ * upper arch filling the frame; down through the disk on 186½, behind on 187, up through
  * the disk on the loudest eighth (187½) with the engine lit, and over the
  * top it opens the claw on the downbeat (188) and burns away. The ball falls
- * in, slows, and stops at the centre on 189; the dark opens round it.
+ * out across the dark and past the disk's near blade, slows, and stops in the
+ * black under it on 189; the dark opens round it.
  *
- * The dark opens and he is a ghost, in a lattice of frames going on every
- * way, and he goes looking. Out of its depth rooms come at him and go round
+ * The dark opens and he is a ghost, in a lattice of rooms going on every
+ * way, each a shaft running back in time, and each hers at another hour, two
+ * flat tones of its light; and he goes looking. Out of its depth rooms come at him and go round
  * him, each Murph's bookcase from behind at another time and another way up:
  * on its side in moonlight after the books have gone (190), upside down in
  * the sepia of years before, on the last hit (191). Then Murph's own comes
@@ -48,9 +52,10 @@ import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCAL
  * watch, with her beyond it, and its second hand, still until then, starts
  * to tick its Morse.
  *
- * Then the tesseract lets him go. The back of the case falls away above him
- * and he falls back, slowly, through the lattice, its lines streaming up past
- * him and away into the dark; he drifts on through the black toward a small
+ * Then the frame draws back until her lit room is one among all of the hours,
+ * and holds. The tesseract lets him go: the back of the case falls away above
+ * him and he falls back, slowly, out of the lattice, gold threads streaming
+ * up past him and away into the dark; he drifts on through the black toward a small
  * warm light, and the light opens round him into a room: Murph's room,
  * rebuilt as the museum on Cooper Station, at night, and he settles down into
  * the pillow of the bed under its window. He wakes a ball again, the quilt
@@ -84,12 +89,12 @@ const BEHIND2 = beat(187)
 /** Up through the disk on the left, close in, the engine lit: the loudest eighth. */
 const NODE_B2 = beat(187.5)
 const RELEASE = beat(188)
-/** Where the ball goes through the disk: when, how hard it rings, and a seed for its spray. */
-const NODES: [number, number, number][] = [
-  [NODE_A, 0.7, 1],
-  [NODE_B, 0.75, 2],
-  [NODE_A2, 0.85, 3],
-  [NODE_B2, 1, 4],
+/** Where the ball goes through the disk: when, and how hard it rings. */
+const NODES: [number, number][] = [
+  [NODE_A, 0.7],
+  [NODE_B, 0.75],
+  [NODE_A2, 0.85],
+  [NODE_B2, 1],
 ]
 /** At the centre; the dark opens. */
 const HORIZON = beat(189)
@@ -122,13 +127,17 @@ const TO_WATCH = LAST_BOOK + 0.12
 const AT_WATCH = LAST_BOOK + 0.5
 /** He touches the watch, on an eighth: until then its second hand is still at 45; from then it ticks the message. */
 const TOUCH = beat(196.5)
-/** The grand pull-back from the watch, once its hand has ticked twice, out to the tesseract's rooms going on every way. */
-const PULL0 = TOUCH + 0.6
+/** The grand pull-back from the watch, once its hand has started, out to the rooms going on every way; and there it holds. */
+const PULL0 = TOUCH + 0.3
+const PULL1 = PULL0 + 0.83
 /** Then it lets him go: the bridge, the fall back through it and the dark into the bed (IN_BED), and the wake (WAKE). */
-const CLOSE = PULL0 + 0.85
+const CLOSE = PULL1 + 0.5
 /** The warm light he drifts toward, and the room opening out of it round him. */
-const GLOW_ON = CLOSE + 0.5
-const OPEN0 = CLOSE + 0.9
+const GLOW_ON = CLOSE + 0.42
+const OPEN0 = CLOSE + 0.8
+
+/** From the claw to the stop in the dark: nothing trails him through it (`LiftoffShow.trailOff`). */
+export const SLINGSHOT: readonly [number, number] = [CATCH, HORIZON + 0.4]
 
 /** The strikes, on the music. */
 export const GARGANTUA_HITS = [CATCH, LATCH, NODE_A, SWALLOW, BEHIND, NODE_B, CREST, NODE_A2, BEHIND2, NODE_B2, RELEASE, HORIZON, PASS_A, PASS_B, LAND, TOUCH]
@@ -139,11 +148,9 @@ export const GARGANTUA_HITS = [CATCH, LATCH, NODE_A, SWALLOW, BEHIND, NODE_B, CR
 const C: Pt = [0.95, -0.85]
 /** The dark's radius: as Miller draws it far off, and as big as it gets. */
 const S0 = 0.3
-const S1 = 1.25
-/** The disk's tilt, as Miller has it. */
-const TILT = -0.07
-/** In units of the dark's radius: the disk's reach. */
-const DISK = 4.7
+const S1 = 1.7
+/** The disk's tilt. */
+const TILT = -0.1
 
 /** How big the dark is (cells) at `T`: Miller's size until the catch, then it swells as the ball is carried in. */
 const sizeAt = (T: number): number => S0 + (S1 - S0) * easeInOutSine(clamp((T - (CATCH - 0.2)) / (beat(184.5) - CATCH + 0.2)))
@@ -164,8 +171,9 @@ const onStage = (v: Pt, T: number): Pt => {
  * (behind the dark), and it passes through the disk's plane on the right and
  * the left. Clockwise on the screen, spiralling in.
  */
-const QT = 0.46
-const QB = 0.3
+const QT = 0.5
+/** Deep enough that he comes out below the disk's near side and is seen the whole way under, but for the punch through it. */
+const QB = 0.54
 const squash = (th: number) => QB + (QT - QB) * (1 + Math.sin(th)) / 2
 const TH_CATCH = Math.PI - 0.3
 const TH_REL = -3.5 * Math.PI
@@ -223,26 +231,37 @@ const theta = pchip(
   [TH_CATCH, Math.PI / 2, 0, -Math.PI / 2, -Math.PI, -1.5 * Math.PI, -2 * Math.PI, -2.5 * Math.PI, -3 * Math.PI, TH_REL],
 )
 
-/** Let go over the top, the ball goes on round and in, slower and slower, and stops: the far end of time. */
-const TH_F = TH_REL - 2.0
-const R_REL = rOrbit(TH_REL)
-const R_F = 1.0
+/**
+ * Let go over the top, he goes on over the edge and in: out across the dark at the claw's own speed, down past the
+ * near side of the disk, slower and slower, and he stops in the empty dark beneath it, the far end of time. The path
+ * is in the hole's own plane; he covers it by its length, so that he leaves the claw at its speed and arrives at none.
+ */
 const DRAIN = HORIZON - RELEASE
-const M_REL = Math.max(theta.slope(RELEASE), (2.6 * (TH_F - TH_REL)) / DRAIN)
-function drainTheta(T: number): number {
-  const u = clamp((T - RELEASE) / DRAIN)
-  const h10 = u ** 3 - 2 * u * u + u
-  const h01 = -2 * u ** 3 + 3 * u * u
-  return TH_REL * (2 * u ** 3 - 3 * u * u + 1) + h10 * DRAIN * M_REL + h01 * TH_F
+const IN: Pt[] = (() => {
+  const from = orbitPt(rOrbit(TH_REL), TH_REL)
+  return [from, [0.98, from[1] + 0.04], [1.02, 0.68], [0.16, 0.6]]
+})()
+const inAt = (u: number): Pt => {
+  const v = 1 - u
+  const w = [v * v * v, 3 * u * v * v, 3 * u * u * v, u * u * u]
+  return [IN.reduce((sum, q, i) => sum + q[0] * w[i], 0), IN.reduce((sum, q, i) => sum + q[1] * w[i], 0)]
 }
-function drainR(th: number): number {
-  const s = clamp((th - TH_REL) / (TH_F - TH_REL))
-  const a = -R_SLOPE * (TH_REL - TH_F)
-  return R_REL + a * s + (R_F - R_REL - a) * s * s
+const IN_LEN = Array.from({ length: 65 }, () => 0)
+for (let i = 1; i <= 64; i++) {
+  const [a, b] = [inAt((i - 1) / 64), inAt(i / 64)]
+  IN_LEN[i] = IN_LEN[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])
+}
+/** How sharply he slows: what makes his first speed the claw's. */
+const IN_SLOW = Math.max(1.2, (rOrbit(TH_REL) * -theta.slope(RELEASE - 1e-3) * DRAIN) / IN_LEN[64])
+function fallIn(T: number): Pt {
+  const s = IN_LEN[64] * (1 - (1 - clamp((T - RELEASE) / DRAIN)) ** IN_SLOW)
+  let i = 1
+  while (i < 64 && IN_LEN[i] < s) i++
+  return inAt((i - 1 + (s - IN_LEN[i - 1]) / (IN_LEN[i] - IN_LEN[i - 1] || 1)) / 64)
 }
 
-/** Where the ball freezes: the centre it falls from into the lattice. */
-const F: Pt = onStage(orbitPt(R_F, TH_F), HORIZON)
+/** Where the ball freezes: in the dark, where it falls from into the lattice. */
+const F: Pt = onStage(IN[3], HORIZON)
 
 /** The ball as the swing has it (claw included), on the stage, and whether it is on the far side. */
 function swingAt(T: number): { p: Pt; behind: boolean } {
@@ -250,8 +269,7 @@ function swingAt(T: number): { p: Pt; behind: boolean } {
     const th = theta.at(T)
     return { p: onStage(orbitPt(rOrbit(th), th), T), behind: Math.sin(th) < -1e-6 && T >= CATCH }
   }
-  const th = drainTheta(T)
-  return { p: onStage(orbitPt(drainR(th), th), T), behind: false }
+  return { p: onStage(fallIn(T), T), behind: false }
 }
 
 const vel = (fn: (T: number) => Pt, T: number): Pt => {
@@ -339,8 +357,6 @@ const back = (x: number): number => BK[0] - x
 const LAST_AT: Pt = [back(ROW[ROW.length - 1].x), Y_BALL]
 /** The one point the tesseract's depths all go toward: just over the top board behind the lander. */
 const VP: Pt = [P_L[0], SURF - 0.2]
-/** A point of a room at scale `sc` of its depth, seen toward the one point. */
-const toward = (q: Pt, sc: number): Pt => [VP[0] + (q[0] - VP[0]) * sc, VP[1] + (q[1] - VP[1]) * sc]
 const WATCH_X = back(WATCH_ON_SHELF[0])
 /** Against the watch's case: where he touches it, and stays. */
 const BY_WATCH: Pt = [back(WATCH_ON_SHELF[0] + 0.21), Y_BALL]
@@ -461,8 +477,9 @@ export const gargantua = part<GargState>(
       const pull = smooth(t, RELEASE + 0.25, HORIZON) * (1 - smooth(t, HORIZON + 0.05, HORIZON + 0.4))
       if (pull > 0) {
         const angle = Math.atan2(C[1] - hero.y, C[0] - hero.x)
-        return [{ ...hero, stretch: 1 + 0.55 * pull, angle, scale: (hero.scale ?? 1) * (1 - 0.18 * pull) }]
+        return [{ ...hero, stretch: 1 + 0.55 * pull, angle, scale: (hero.scale ?? 1) * (1 - 0.18 * pull), rim: inkOver(VOID.ink, [hero.x, hero.y], t) }]
       }
+      if (t > CATCH - 0.3 && t < HORIZON) return [{ ...hero, rim: inkOver(VOID.ink, [hero.x, hero.y], t) }]
       // In the room he wears the room's ink, as the room does, from the moment he comes down into the pillow. In the
       // dark's bone ink, under the room's night, he had read as a ghost for the whole wake, and then his outline and
       // mark turned dark all at once on the cut to Act II.
@@ -470,8 +487,10 @@ export const gargantua = part<GargState>(
       if (home > 0) return [{ ...hero, rim: mixHex(VOID.ink, FARM.ink, home) }]
       // Each push is a lean away from us, into the lander and each book.
       const lean = shoveAt(t)
-      if (Math.abs(lean) < 0.002) return null
-      return [{ ...hero, scale: (hero.scale ?? 1) * (1 + lean) }]
+      // Against the lamplit room his bone rim was lost, pale on pale: he takes the room's ink while he is before it.
+      const before = 0.72 * smooth(t, PASS_B + 0.3, LAND - 0.4) * (1 - smooth(t, CLOSE, CLOSE + 0.3))
+      if (Math.abs(lean) < 0.002 && before <= 0) return null
+      return [{ ...hero, scale: (hero.scale ?? 1) * (1 + lean), ...(before > 0 ? { rim: mixHex(VOID.ink, FARM.ink, before) } : {}) }]
     }
     return {
       cells: box(-9, -5, 9, 4),
@@ -488,14 +507,14 @@ export const gargantua = part<GargState>(
       // Miller's last framing, then out to the hole as the Ranger comes round.
       { t: slot.begin, cells: 8, hold: [-1.44, 0.43], w: 0.85 },
       { t: CATCH, cells: 5.4, hold: [C[0] + 0.55, C[1] + 0.1], w: 0.75 },
-      { t: NODE_A, cells: 6.4, hold: [C[0] + 0.25, C[1] + 0.1], w: 0.85 },
+      { t: NODE_A, cells: 7, hold: [C[0] + 0.25, C[1] + 0.1], w: 0.85 },
       // Stand back for the whole of it: the disk end to end, the dark, the halo over it.
-      { t: BEHIND + 0.3, cells: 7.2, hold: [C[0], C[1] - 0.1], w: 1 },
-      { t: NODE_B, cells: 6.8, hold: [C[0], C[1] - 0.1], w: 1 },
+      { t: BEHIND + 0.3, cells: 8.6, hold: [C[0], C[1] - 0.2], w: 1 },
+      { t: NODE_B, cells: 8.2, hold: [C[0], C[1] - 0.2], w: 1 },
       // The second pass, close in over the top: the lensed halo fills the frame.
-      { t: CREST, cells: 4.3, hold: [C[0], C[1] - 0.35], w: 0.92 },
-      { t: NODE_B2, cells: 4.3, hold: [C[0], C[1] - 0.05], w: 0.95 },
-      { t: RELEASE, cells: 4.6, hold: [C[0], C[1]], w: 0.95 },
+      { t: CREST, cells: 5.6, hold: [C[0], C[1] - 0.45], w: 0.92 },
+      { t: NODE_B2, cells: 5.6, hold: [C[0], C[1] - 0.1], w: 0.95 },
+      { t: RELEASE, cells: 5.8, hold: [C[0], C[1]], w: 0.95 },
       { t: HORIZON, cells: 3.4, hold: F, w: 1 },
       // Into the lattice with him, the rooms coming at us round him; Murph's comes up, the whole row from behind, the lander
       // at its right-hand end, for the sweep.
@@ -505,9 +524,11 @@ export const gargantua = part<GargState>(
       // In on the watch as he comes to it, and closer as he touches it, so its hand is seen to start.
       { t: AT_WATCH + 0.1, cells: 1.35, hold: [(SHORT_OF_WATCH[0] + WATCH_X) / 2, Y_BALL - 0.06], w: 1 },
       { t: TOUCH + 0.25, cells: 0.95, hold: [WATCH_X - 0.08, Y_BALL - 0.04], w: 1 },
-      { t: PULL0, cells: 0.9, hold: [WATCH_X - 0.08, Y_BALL - 0.04], w: 1 },
-      // The grand pull-back: Murph's bookcase is one of rooms going on every way, into the depth.
-      { t: CLOSE, cells: 9.5, hold: [back(0.75), Y_BALL - 0.25], w: 1 },
+      { t: PULL0, cells: 0.92, hold: [WATCH_X - 0.08, Y_BALL - 0.04], w: 1 },
+      // The grand pull-back: Murph's bookcase is one of rooms going on every way, into the depth. Out, and then it goes on
+      // out, slowly: the wide is held long enough to be looked at before it lets him go.
+      { t: PULL1, cells: 9.6, hold: [back(0.75), Y_BALL + 0.15], w: 1 },
+      { t: CLOSE, cells: 11.2, hold: [back(0.75), Y_BALL + 0.15], w: 1 },
       // It lets him go: with him as he falls back through it, closer, looking the way he goes; the room opens under him.
       { t: CLOSE + 0.55, cells: 4.6, off: [0.05, 0.45], w: 0 },
       { t: OPEN0, cells: 3.0, off: [0.05, 0.45], w: 0 },
@@ -567,7 +588,6 @@ const insideAt = (T: number): number => smooth(T, HORIZON + 0.25, HORIZON + 0.7)
  * the dark, and the warm light ahead, and the room opening out of the light.
  */
 const closeAt = (T: number): number => smooth(T, CLOSE - 0.05, CLOSE + 1.05)
-const backAt = (T: number): number => insideAt(T) * (1 - smooth(T, CLOSE + 0.1, CLOSE + 0.75))
 const latticeAt = (T: number): number => insideAt(T) * (1 - smooth(T, CLOSE + 0.35, CLOSE + 1.15))
 /** How far the room has opened round the warm light, as a radius (cells): shut, then out past the frame by the time he is down. */
 const openAt = (T: number): number => (T <= OPEN0 ? 0 : 7.12 * easeInQuad(clamp((T - OPEN0) / (IN_BED + 0.1 - OPEN0))))
@@ -578,7 +598,7 @@ const roomAt = (T: number): number => (T >= IN_BED + 0.1 ? 1 : T > OPEN0 ? 0.999
 
 function drawAll(p: p5, s: GargState, c: Ctx): void {
   const T = s.begin + c.t
-  if (T < HORIZON + 0.62) drawGargantua(p, s, c, T)
+  if (T < HORIZON + 0.62) drawGargantua(p, c, T)
   if (T > HORIZON + 0.1) drawInside(p, s, c, T)
 }
 
@@ -598,206 +618,98 @@ function holeLook(T: number): HoleLook {
   return { cx: F[0] + (C[0] - F[0]) * g, cy: F[1] + (C[1] - F[1]) * g, r }
 }
 
+/** What has gone through the disk, and when: it rings from there, and the ring runs on round it with the gas. */
+const ripplesAt = (T: number): Ripple[] =>
+  NODES.filter(([at]) => T >= at && T < at + 1.1).map(([at, power]) => {
+    const th = theta.at(at)
+    return { side: Math.cos(th) > 0 ? 0 : Math.PI, r: rOrbit(th), ago: T - at, power }
+  })
+
 /**
- * The hole's hard parts, flat, as Miller draws it far off: the disk edge on,
- * a line of amber and gold; the dark; the far side of the disk bent up over
- * the top and down under the bottom; and the near side of the disk crossing
- * in front of the dark, hottest at the middle. Drawn again over the ball
- * when the ball is behind. `bright` is a flash along the disk; `fade` is how
- * much of the light is left while the dark opens.
+ * The hole: the disk as light bends round it (`disk.ts`), turning, and the dark. `only` half of it, when he is behind
+ * it: the arches beyond him, then him, then the dark and the near side of the disk before him. `fade` is how much of
+ * the light is left while the dark opens; the dark is blacker than the sky until then, when it is what he falls into.
  */
-function holeSolid(p: p5, c: Ctx, h: HoleLook, bright = 0, fade = 1): void {
-  const { k } = c
-  const X = (v: number) => v * k
-  const r = h.r
+function holeSolid(p: p5, c: Ctx, T: number, only?: 'beyond' | 'before'): void {
   const ctx = p.drawingContext as CanvasRenderingContext2D
-  // Light, not lines, at every size: small in Miller's sky, filling the frame near. `A` is how much of it is left.
-  const A = fade
-  const WHITE = '#FFF1D2'
-  p.push()
-  p.translate(X(h.cx), X(h.cy))
-  p.rotate(TILT)
-  p.noFill()
-  // The far side of the disk, bent over the top of the dark and under it by the lensing: broad bands of light in flat
-  // steps, white where they hug the dark, then gold, then a thin amber at the outside. Crisp edges, no haze.
-  const band = (a0: number, a1: number, steps: [number, number, string, number][], peak: number) => {
-    if (peak <= 0.004) return
-    for (const [r0, r1, hex, a] of steps) {
-      ctx.fillStyle = rgba(hex, a * peak)
-      ctx.beginPath()
-      ctx.arc(0, 0, X(r1 * r), a0, a1)
-      ctx.arc(0, 0, X(r0 * r), a1, a0, true)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-  band(Math.PI + 0.01, TAU - 0.01, [[1.0, 1.04, WHITE, 1], [1.04, 1.14, DARK.gold, 0.88], [1.14, 1.3, DARK.gold, 0.5], [1.3, 1.4, DARK.amber, 0.18]], Math.min(1, 0.95 * A * (1 + 0.4 * bright)))
-  band(0.01, Math.PI - 0.01, [[1.0, 1.03, WHITE, 0.9], [1.03, 1.11, DARK.gold, 0.7], [1.11, 1.22, DARK.amber, 0.28]], Math.min(1, 0.5 * A * (1 + 0.4 * bright)))
-  // Ribbons within the lensed disk resolve its curve through the glow. The approaching side is hotter.
-  if (A > 0.004) {
-    ctx.save()
-    const ribbon = ctx.createLinearGradient(X(-1.5 * r), 0, X(1.5 * r), 0)
-    ribbon.addColorStop(0, rgba(DARK.amber, 0))
-    ribbon.addColorStop(0.22, rgba(WHITE, 0.65 * A))
-    ribbon.addColorStop(0.52, rgba(DARK.gold, 0.48 * A))
-    ribbon.addColorStop(0.85, rgba(DARK.amber, 0.15 * A))
-    ribbon.addColorStop(1, rgba(DARK.amber, 0))
-    ctx.strokeStyle = ribbon
-    for (let i = 0; i < 4; i++) {
-      const rr = X(r * (1.065 + i * 0.068))
-      ctx.lineWidth = X(r * (0.013 - i * 0.002))
-      ctx.beginPath()
-      ctx.ellipse(X(-0.018 * i * r), 0, rr, rr * (1 + i * 0.025), 0, Math.PI + 0.07, TAU - 0.07)
-      ctx.stroke()
-    }
-    ctx.globalAlpha *= 0.4
-    ctx.lineWidth = X(r * 0.012)
-    ctx.beginPath()
-    ctx.ellipse(0, 0, X(1.075 * r), X(1.1 * r), 0, 0.08, Math.PI - 0.08)
-    ctx.stroke()
-    ctx.restore()
-  }
-  // The dark.
-  p.noStroke()
-  p.fill(VOID.bg)
-  p.circle(0, 0, X(2 * r))
-  p.noFill()
-  // The photon ring: a crisp hair of light right at the edge of the dark.
-  if (A > 0.004) {
-    p.stroke(alpha(p, WHITE, 0.8 * A))
-    p.strokeWeight(Math.max(1, X(0.016 * r)))
-    p.circle(0, 0, X(2 * 1.015 * r))
-  }
-  // The near side of the disk, across the front of the dark: near and big, a band of light, thickest and whitest at
-  // the middle, tapering to nothing out along it, its left side (coming at us) the brighter.
-  if (A > 0.004) {
-    const L = DISK * r
-    const half = 0.11 * r
-    ctx.save()
-    const g = ctx.createLinearGradient(X(-L), 0, X(L), 0)
-    const a = Math.min(1, A * (1 + 0.5 * bright))
-    g.addColorStop(0, rgba(DARK.amber, 0))
-    g.addColorStop(0.2, rgba(DARK.amber, 0.6 * a))
-    g.addColorStop(0.4, rgba(DARK.gold, a))
-    g.addColorStop(0.5, rgba(WHITE, a))
-    g.addColorStop(0.6, rgba(DARK.gold, 0.75 * a))
-    g.addColorStop(0.8, rgba(DARK.amber, 0.35 * a))
-    g.addColorStop(1, rgba(DARK.amber, 0))
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.moveTo(X(-L), 0)
-    ctx.quadraticCurveTo(0, X(-2 * half), X(L), 0)
-    ctx.quadraticCurveTo(0, X(2 * half), X(-L), 0)
-    ctx.closePath()
-    ctx.fill()
-    ctx.restore()
-    // A few narrow streams keep the hot band from reading as one solid stripe.
-    ctx.save()
-    const streams = ctx.createLinearGradient(X(-L), 0, X(L), 0)
-    streams.addColorStop(0, rgba(WHITE, 0))
-    streams.addColorStop(0.34, rgba(WHITE, 0.85 * a))
-    streams.addColorStop(0.6, rgba(WHITE, 0.4 * a))
-    streams.addColorStop(1, rgba(DARK.gold, 0))
-    ctx.strokeStyle = streams
-    ctx.lineWidth = Math.max(0.5, X(0.009 * r))
-    for (let i = -1; i <= 1; i++) {
-      ctx.beginPath()
-      ctx.moveTo(X(-L * 0.9), 0)
-      ctx.quadraticCurveTo(X(-r * 0.35), X(i * half * 1.05), X(L * 0.85), 0)
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-  p.pop()
-}
-
-/** In Miller's sky it is a quiet thing until the ball comes off the crest at it: then it is the only thing. */
-const presentAt = (T: number): number => 0.42 + 0.58 * smooth(T, beat(179.2), beat(180.2))
-
-function drawGargantua(p: p5, _s: GargState, c: Ctx, T: number): void {
-  const { k } = c
-  const X = (v: number) => v * k
-  const ctx0 = p.drawingContext as CanvasRenderingContext2D
-  const was = ctx0.globalAlpha
-  ctx0.globalAlpha = was * presentAt(T)
   const h = holeLook(T)
-  // Its light goes first as the dark opens.
-  const fade = 1 - smooth(T, HORIZON - 0.02, HORIZON + 0.22)
-  // Behind the hole: the Ranger and the ball's tether when they are on the far side.
-  const sw = swingAt(T)
-  const shipBehind = T >= CATCH && T <= RELEASE && sw.behind
-  // The Ranger and TARS are not the hole: they keep their full strength.
-  const full = (fn: () => void) => { ctx0.globalAlpha = was; fn(); ctx0.globalAlpha = was * presentAt(T) }
-  if (shipBehind) full(() => drawRanger(p, c, T))
-
-  // The disk rings when something goes through it.
-  let bright = 0
-  for (const [at, power] of NODES) bright = Math.max(bright, power * knock(T - at, 0.22))
-  holeSolid(p, c, h, bright, fade)
-
-  // Where the claw went through the disk: a burst of disk-stuff, flung along its way.
-  for (const [at, power, seed] of NODES) {
-    const since = T - at
-    if (since < 0 || since > 0.7) continue
-    const [bx, by] = swingPt(at)
-    const [vx, vy] = vel(swingPt, at)
-    const a0 = Math.atan2(vy, vx)
-    p.noStroke()
-    for (let i = 0; i < 9; i++) {
-      const a = a0 + (hash(i, seed, 3) - 0.5) * 1.6
-      const sp = 0.6 + 1.4 * hash(i, seed, 5)
-      const d = sp * 0.35 * (1 - Math.exp(-since / 0.35))
-      p.fill(alpha(p, i % 3 === 0 ? VOID.ink : DARK.gold, power * (1 - since / 0.7)))
-      p.circle(X(bx + Math.cos(a) * d), X(by + Math.sin(a) * d), X(0.035 * (1 - since / 0.7) + 0.01))
-    }
-  }
-
-  // Behind the dark, the ball's own light wraps its rim: two arcs that close into a ring as it passes the middle.
-  if (sw.behind && T > NODE_A) einstein(p, c, h, sw.p)
-
-  // TARS, gone in: the rim flickers once where it went.
-  const sw2 = T - SWALLOW
-  if (sw2 >= 0 && sw2 < 0.5) {
-    p.noFill()
-    p.stroke(alpha(p, VOID.ink, 0.7 * (1 - sw2 / 0.5)))
-    p.strokeWeight(Math.max(1, k * 0.02))
-    p.circle(X(h.cx), X(h.cy), X(2 * h.r * (1.02 + 0.25 * sw2)))
-  }
-  // (The dark opens past the frame on its own: `swellAt`; the photon ring goes with the light.)
-  full(() => drawTars(p, c, T))
-  if (!shipBehind) full(() => drawRanger(p, c, T))
-  ctx0.globalAlpha = was
+  // The dark opens past the frame on every side, and takes the light with it.
+  const light = presentAt(T) * (1 - smooth(T, HORIZON + 0.2, HORIZON + 0.38))
+  ctx.save()
+  ctx.translate(h.cx * c.k, h.cy * c.k)
+  ctx.rotate(TILT)
+  drawDisk(ctx, { px: h.r * c.k, t: T, light, dark: mixHex('#04060D', VOID.bg, smooth(T, HORIZON - 0.1, HORIZON + 0.35)), ripples: ripplesAt(T), flare: knock(T - SWALLOW, 0.22), only }, () => {
+    const sw = swingAt(T)
+    if (sw.behind && T > NODE_A) einstein(ctx, inHole(sw.p, T))
+  })
+  ctx.restore()
+}
+/** The dark a thing before the disk's light is outlined in: the stage's pale ink is lost on it. */
+const BEFORE_LIGHT = '#170D12'
+/** How much of the disk's light there is behind a point of the hole's plane, 0..1: the arches, and the blade across the dark. */
+function lightBehind([x, y]: Pt): number {
+  const d = Math.hypot(x, y)
+  // Over the dark a ring half as wide again as it; under it a crescent, as deep as it is far down.
+  const out = y < 0.05 ? 0 : Math.min(1, y / d)
+  const arch = smooth(d, 0.86, 0.98) * (1 - (y < 0.05 ? smooth(d, 1.36, 1.56) : smooth(d, 1.02 + 0.12 * out, 1.08 + 0.2 * out)))
+  const blade = (1 - smooth(Math.abs(x), 2.8, 3.5)) * smooth(y, -0.1, -0.02) * (1 - smooth(y, 0.08, 0.18))
+  return Math.max(arch, blade)
+}
+/** The ink of what flies round it, with the hole's light behind it or not. */
+const inkOver = (ink: string, q: Pt, T: number): string => {
+  const on = lightBehind(inHole(q, T)) * smooth(T, CATCH - 0.3, CATCH) * (1 - smooth(T, HORIZON - 0.1, HORIZON))
+  return on > 0.004 ? mixHex(ink, BEFORE_LIGHT, on) : ink
+}
+/** Whether he is behind it, on the claw. */
+const behindAt = (T: number): boolean => T >= CATCH && T <= RELEASE && swingAt(T).behind
+/** A point of the stage in the hole's own plane, in its dark's radii. */
+const inHole = (q: Pt, T: number): Pt => {
+  const s = sizeAt(T)
+  return rot((q[0] - C[0]) / s, (q[1] - C[1]) / s, -TILT)
 }
 
-/** The lensed image of the ball behind the dark. */
-function einstein(p: p5, c: Ctx, h: HoleLook, at: Pt): void {
-  const { k } = c
-  const X = (v: number) => v * k
-  const dx = at[0] - h.cx
-  const dy = at[1] - h.cy
-  const d = Math.hypot(dx, dy) / h.r
-  const e = clamp(1 - (d - 0.3) / 1.2)
+/** In Miller's sky its light is quiet until the ball comes off the crest at it: then it is the only thing. */
+const presentAt = (T: number): number => 0.7 + 0.3 * smooth(T, beat(179.2), beat(180.2))
+
+function drawGargantua(p: p5, c: Ctx, T: number): void {
+  // Behind it: the arches, then the Ranger; what is before them goes over the ball (`drawOver`).
+  const behind = behindAt(T)
+  holeSolid(p, c, T, behind ? 'beyond' : undefined)
+  if (!behind) drawTars(p, c, T)
+  drawRanger(p, c, T)
+}
+
+/**
+ * Behind the dark, the ball's own light wraps its rim: a crescent on his side of it and a thinner one across from it,
+ * running round to meet as he passes the middle. Just inside the hair of the disk's own light. (In the hole's plane and
+ * its dark's radii.)
+ */
+function einstein(ctx: CanvasRenderingContext2D, at: Pt): void {
+  const e = clamp(1 - (Math.hypot(at[0], at[1]) - 0.55) / 1.1)
   if (e <= 0) return
-  const phi = Math.atan2(dy, dx)
-  const wide = Math.PI * 0.92 * Math.pow(e, 0.8)
-  const rr = X(2 * h.r * 1.07)
-  p.noFill()
-  // A soft underlayer, then the bright line.
-  for (const [w, a] of [[0.09, 0.28], [0.035, 1]] as Pt[]) {
-    p.stroke(alpha(p, BALL, a * e))
-    p.strokeWeight(Math.max(1, k * w))
-    p.arc(X(h.cx), X(h.cy), rr, rr, phi - wide, phi + wide)
-    const back = wide * Math.pow(e, 0.7) - 0.25
-    if (back > 0.02) p.arc(X(h.cx), X(h.cy), rr, rr, phi + Math.PI - back, phi + Math.PI + back)
+  const phi = Math.atan2(at[1], at[0])
+  const near = Math.PI * 1.25 * Math.pow(e, 0.8)
+  const across = near * Math.pow(e, 0.7) - 0.25
+  const lobe = (from: number, wide: number) => (wide <= 0.05 ? 0 : Math.max(0, 1 - (Math.abs(Math.atan2(Math.sin(from), Math.cos(from))) / wide) ** 2))
+  ctx.fillStyle = BALL
+  ctx.beginPath()
+  ctx.arc(0, 0, 1, 0, TAU)
+  for (let i = 0; i <= 120; i++) {
+    const a = (i / 120) * TAU
+    const r = 1 - 0.052 * Math.min(1, 1.5 * e) * Math.min(1, lobe(a - phi, near) + 0.8 * lobe(a - phi - Math.PI, across))
+    if (i) ctx.lineTo(r * Math.cos(a), r * Math.sin(a))
+    else ctx.moveTo(r, 0)
   }
+  ctx.fill('evenodd')
 }
 
 /** The Ranger, the tether and the claw's mount; the claw's jaws are drawn over the ball. */
 function drawRanger(p: p5, c: Ctx, T: number): void {
   if (T < LIFT || T > RELEASE + 3) return
+  const sp = shipAt(T)
+  c = { ...c, ink: inkOver(c.ink, sp, T) }
   const { k, ink, weight } = c
   const X = (v: number) => v * k
-  const sp = shipAt(T)
   const v = vel(shipAt, T)
   const vs = Math.hypot(v[0], v[1]) || 1
   const f: Pt = [v[0] / vs, v[1] / vs]
@@ -931,8 +843,9 @@ function clawAt(T: number): { base: Pt; dir: Pt; open: number; ball: Pt; reel: n
 /** The jaws, over the ball. */
 function drawJaws(p: p5, c: Ctx, T: number): void {
   if (T < CATCH - 2.5 || T > RELEASE + 3) return
-  const { k, ink, weight } = c
+  const { k, weight } = c
   const { base, dir, open, reel } = clawAt(T)
+  const ink = inkOver(c.ink, base, T)
   if (reel < 0.02) return
   const nx = -dir[1]
   const ny = dir[0]
@@ -1016,27 +929,24 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
   const f = frame(p, k)
   const ctx = p.drawingContext as CanvasRenderingContext2D
   // Inside the dark: nothing but what the lattice is made of.
-  const dark = smooth(T, HORIZON + 0.1, HORIZON + 0.36)
+  const dark = smooth(T, HORIZON + 0.18, HORIZON + 0.36)
   if (dark > 0) {
     p.noStroke()
     p.fill(alpha(p, VOID.bg, dark))
     p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
   }
-  const lat = latticeAt(T)
-  const bk = backAt(T)
-  // Murph's case, as deep in as it still is (all of it, the lattice round it included, scaled toward the one point).
-  const dv = diveAt(T)
-  const deep = depthScale(dv)
-  if (lat > 0.002) drawThreads(p, c, T, lat)
-  if (lat > 0.002) drawRooms(p, c, T, lat)
-  if (lat > 0.002) drawLattice(p, c, T, lat, f)
-  if (bk > 0.002) {
+  // Solid the whole time it is there: it comes up out from under the dark, and goes back under it as he falls away. Come
+  // up and gone by thinning, every room showed through the one in front of it.
+  const lit = latticeAt(T)
+  if (lit > 0.002) {
+    // Murph's case, as deep in as it still is (all of it, the lattice round it included, scaled toward the one point).
+    const dv = diveAt(T)
+    const deep = depthScale(dv)
+    drawShafts(p, c, T)
     // The back of the case, falling away above him as he goes: smaller, and gone.
-    const away = 1 - 0.5 * smooth(T, CLOSE, CLOSE + 0.75)
+    const away = 1 - 0.5 * smooth(T, CLOSE, CLOSE + 1.1)
     const cx = back(0.78)
     const cy = BK[1] - 0.65
-    ctx.save()
-    ctx.globalAlpha = bk
     p.push()
     p.translate(X(VP[0]), X(VP[1]))
     p.scale(deep)
@@ -1046,9 +956,13 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
     p.translate(-X(cx), -X(cy))
     drawCaseBack(p, c, T)
     p.pop()
-    ctx.restore()
+    if (dv > 0) drawPassing(p, c, T)
+    if (lit < 0.998) {
+      p.noStroke()
+      p.fill(alpha(p, VOID.bg, 1 - lit))
+      p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
+    }
   }
-  if (dv > 0 && lat > 0.002) drawPassing(p, c, T, lat)
   drawStreaks(p, c, T, f)
   drawWarmth(p, c, T)
   if (roomAt(T) > 0 && roomShows(T) > 0.002) {
@@ -1068,106 +982,122 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
   void s
 }
 
-/**
- * The tesseract's rooms: Murph's bookcase, from behind, again and again every
- * way, beside it, above and below, and deeper in, smaller and dimmer toward
- * the one point; each its own lit room behind, its row of ten books, its
- * watch. The near ones are there from the first; the pull-back after the
- * watch shows how far they go.
- */
-function drawRooms(p: p5, c: Ctx, T: number, on: number): void {
-  const { k } = c
-  const X = (v: number) => v * k
-  const ink = FARM.ink
-  const vp = VP
-  const dv = diveAt(T)
-  const PX = 3.1
-  const PY = 2.25
-  const far = smooth(T, AT_WATCH, CLOSE)
-  const fold = 1 - 0.8 * closeAt(T)
-  const drift = ((T - HORIZON) * 0.09) % 1
-  p.push()
-  p.translate(X(BY_WATCH[0]), X(BY_WATCH[1]))
-  p.scale(fold)
-  p.translate(-X(BY_WATCH[0]), -X(BY_WATCH[1]))
-  for (const d of [2.2 - drift + 0.5, 1.2 - drift + 0.5, 0]) {
-    const sc = depthScale(d + dv)
-    const reach = d === 0 ? 1 + Math.round(4 * far) : 2 + Math.round(3 * far)
-    for (let i = -reach; i <= reach; i++) {
-      for (let j = -1 - Math.round(2 * far); j <= 1 + Math.round(3 * far); j++) {
-        if (i === 0 && j === 0 && d === 0) continue
-        const dist = Math.hypot(i, j * 1.3)
-        // Brightest round Murph's, going out into the dark with distance and depth: a lit room among rooms without end.
-        const a = on * (d === 0 ? 0.55 : 0.2 * (1 - d / 3.4)) / (1 + (d === 0 ? 1.0 : 0.7) * dist * dist * 0.35) * (dist <= 1.5 ? 1 : far)
-        if (a <= 0.01) continue
-        const ox = BK[0] + i * PX
-        const oy = BK[1] + j * PY
-        p.push()
-        p.translate(X(vp[0] + (ox - vp[0]) * sc), X(vp[1] + (oy - vp[1]) * sc))
-        p.scale(-sc, sc)
-        miniCase(p, k, ink, c.weight, a)
-        p.pop()
-      }
-    }
-  }
-  p.pop()
-}
+/** How far apart the rooms stand, across and down (cells). */
+const PITCH: Pt = [3.1, 2.25]
+/** How far back a room's shaft is seen to run, in rooms, and how far apart its ribs are. */
+const SHAFT = 2.6
+const RIB = 0.52
 
 /**
- * The tesseract's threads: every room's corners run on back, from the near rooms toward the one point,
- * past the rooms behind them and on out of sight, so the rooms are not a wall of frames but one lattice going on into
- * the depth, every way. Drawn under the rooms (the near ones stand in front of the threads behind them); brightest
- * round Murph's, near, thinning as they go deep. In the pull-back they are what says the rooms go on without end.
+ * The lattice he is in: the room again every way, beside it, above and below, and each one solid, not a frame: a shaft
+ * that runs straight back from its room toward the one point, every hour of that room one behind another. Ribs stand
+ * round the shafts at even steps of time and travel back down them, all together, so the whole of it is seen to run.
+ * Flat, in steps of tone, and nothing shows through anything: a shaft's side, its floor or ceiling, the lit cell across
+ * its end (`hourCell`), and the dark between. Brightest beside Murph's, and going out into the dark with distance; the
+ * pull-back after the watch shows how far they go.
  */
-const THREAD_DEPTHS: [number, number, number][] = [
-  [0, 1.1, 1],
-  [1.1, 5, 0.32],
-]
-function drawThreads(p: p5, c: Ctx, T: number, on: number): void {
+function drawShafts(p: p5, c: Ctx, T: number): void {
   const { k } = c
   const X = (v: number) => v * k
   const ctx = p.drawingContext as CanvasRenderingContext2D
   const dv = diveAt(T)
-  const far = smooth(T, AT_WATCH, CLOSE)
+  const far = smooth(T, PULL0, PULL1 - 0.15)
+  const wide = Math.max(far, smooth(dv, 0.15, 0.9))
+  // The one point the shafts run to: behind the lander while he is at the row, and behind the middle of the room by the
+  // time all of it is in the frame, so the whole lattice is square about her room.
+  const eye: Pt = [VP[0] + (back(0.775) - VP[0]) * far, VP[1] + (BK[1] + (SHELF_TOP - 0.6 + FLOOR) / 2 - VP[1]) * far]
+  const toward = (q: Pt, sc: number): Pt => [eye[0] + (q[0] - eye[0]) * sc, eye[1] + (q[1] - eye[1]) * sc]
+  const x0 = back(2.05)
+  const x1 = back(-0.5)
+  const y0 = BK[1] + SHELF_TOP - 0.665
+  const y1 = BK[1] + FLOOR
+  // The ribs go back a step every 1.25 s, a beat of the tick: slowly enough to be followed.
+  const phase = (((T - HORIZON) / 1.25) % 1) * RIB
+  const depths = [0]
+  for (let d = phase; d < SHAFT; d += RIB) if (d > 0.02) depths.push(d)
+  depths.push(SHAFT)
+  const rooms: { i: number; j: number; lit: number }[] = []
+  // As many rows and columns as the frame has room for, going out into the dark on their own: a set few ended in a tall
+  // frame, or a very wide one, as the ruled edge of a block.
+  const f = frame(p, k)
+  const col = PITCH[0] * depthScale(dv)
+  const reach = Math.min(6, Math.max(2 + Math.round(3 * wide), Math.ceil(Math.max(eye[0] - f.x0, f.x1 - eye[0]) / col)))
+  const row = PITCH[1] * depthScale(dv)
+  const above = Math.min(7, Math.max(1 + Math.round(3 * wide), Math.ceil((eye[1] - f.y0) / row)))
+  const below = Math.min(7, Math.max(2 + Math.round(2 * far), Math.ceil((f.y1 - eye[1]) / row)))
+  for (let i = -reach; i <= reach; i++) {
+    for (let j = -above; j <= below; j++) {
+      if (i === 0 && j === 0) continue
+      const dist = Math.hypot(i, j * 1.25)
+      // (And out altogether by the last there is, so no frame comes to an end of them.)
+      const lit = (0.98 / (1 + 0.24 * dist * dist)) * (1 - smooth(Math.abs(i), 3.4, 6.4)) * (1 - smooth(Math.abs(j), 3, 7.4))
+      if (lit > 0.012) rooms.push({ i, j, lit })
+    }
+  }
+  // The outer ones first: every shaft leans in toward the one point, behind the rooms nearer it.
+  rooms.sort((a, b) => Math.hypot(b.i, b.j) - Math.hypot(a.i, a.j))
+  // As it lets him go it folds in behind him, and away.
   const fold = 1 - 0.8 * closeAt(T)
-  const PX = 3.1
-  const PY = 2.25
-  // The frame's corners, at the near rooms' depth (the lattice's own measure).
-  const nodes: Pt[] = []
-  for (const x of [back(2.0), back(-0.45)]) for (const y of [BK[1] + SHELF_TOP - 0.665, BK[1] + FLOOR]) nodes.push([x, y])
-  ctx.save()
   p.push()
   p.translate(X(BY_WATCH[0]), X(BY_WATCH[1]))
   p.scale(fold)
   p.translate(-X(BY_WATCH[0]), -X(BY_WATCH[1]))
-  ctx.lineCap = 'round'
-  for (let i = -5; i <= 5; i++) {
-    for (let j = -3; j <= 4; j++) {
-      if (i === 0 && j === 0) continue
-      const dist = Math.hypot(i, j * 1.3)
-      const a = (on * 0.34 * (dist <= 1.5 ? 1 : far)) / (1 + 0.22 * dist * dist)
-      if (a <= 0.02) continue
-      for (const [d0, d1, fade] of THREAD_DEPTHS) {
-        const s0 = depthScale(dv + d0)
-        const s1 = depthScale(dv + d1)
-        ctx.strokeStyle = `rgba(${GOLD_RGB}, ${(a * fade).toFixed(3)})`
-        ctx.lineWidth = Math.max(0.6, k * 0.013 * (0.4 + 0.6 * s0))
+  const scales = depths.map((d) => depthScale(dv + d))
+  for (const { i, j, lit } of rooms) {
+    const ox = i * PITCH[0]
+    const oy = j * PITCH[1]
+    // The two of its edges on the side of the one point: what we see of its side, and of its floor or ceiling.
+    const ix = eye[0] < x0 + ox ? x0 + ox : x1 + ox
+    const iy = eye[1] < y0 + oy ? y0 + oy : y1 + oy
+    const side = ix < eye[0] || ix > eye[0] ? (eye[0] >= x0 + ox && eye[0] <= x1 + ox ? 0 : 1) : 0
+    const level = eye[1] >= y0 + oy && eye[1] <= y1 + oy ? 0 : 1
+    const seen = lit * (dv > 0 ? 1 - 0.35 * clamp(dv / DIVE0) : 1)
+    const wall = hourOf(i, j)
+    for (let n = depths.length - 2; n >= 0; n--) {
+      const s0 = scales[n]
+      const s1 = scales[n + 1]
+      const deep = depths[n] / SHAFT
+      const tone = seen * (1 - deep) ** 1.6
+      if (tone < 0.012) continue
+      const quad = (a: Pt, b: Pt, amount: number) => {
+        const [ax, ay] = toward(a, s0)
+        const [bx, by] = toward(b, s0)
+        const [cx, cy] = toward(b, s1)
+        const [dx, dy] = toward(a, s1)
+        ctx.fillStyle = dimmed(wall, amount)
         ctx.beginPath()
-        for (const [nx, ny] of nodes) {
-          const q: Pt = [nx + i * PX, ny + j * PY]
-          const [ax, ay] = toward(q, s0)
-          const [bx, by] = toward(q, s1)
-          ctx.moveTo(X(ax), X(ay))
-          ctx.lineTo(X(bx), X(by))
-        }
-        ctx.stroke()
+        ctx.moveTo(X(ax), X(ay))
+        ctx.lineTo(X(bx), X(by))
+        ctx.lineTo(X(cx), X(cy))
+        ctx.lineTo(X(dx), X(dy))
+        ctx.closePath()
+        ctx.fill()
       }
+      if (level) quad([x0 + ox, iy], [x1 + ox, iy], tone * 0.42)
+      if (side) quad([ix, y0 + oy], [ix, y1 + oy], tone * 0.62)
+      // The rib round it there, and the threads its corners draw back to the next: the lines of it all run to her room.
+      ctx.strokeStyle = rgba(THREAD, Math.min(1, 1.25 * tone))
+      ctx.lineWidth = Math.max(0.6, X(0.014 * s0))
+      ctx.beginPath()
+      const line = (a: Pt, sa: number, b: Pt, sb: number) => {
+        const [ax, ay] = toward(a, sa)
+        const [bx, by] = toward(b, sb)
+        ctx.moveTo(X(ax), X(ay))
+        ctx.lineTo(X(bx), X(by))
+      }
+      if (n > 0 && level) line([x0 + ox, iy], s0, [x1 + ox, iy], s0)
+      if (n > 0 && side) line([ix, y0 + oy], s0, [ix, y1 + oy], s0)
+      for (const x of [x0 + ox, x1 + ox]) if (level || x === ix) line([x, iy], s0, [x, iy], s1)
+      if (side) for (const y of [y0 + oy, y1 + oy]) if (y !== iy || !level) line([ix, y], s0, [ix, y], s1)
+      ctx.stroke()
     }
+    const [ax, ay] = toward([x0 + ox, y0 + oy], scales[0])
+    const [bx, by] = toward([x1 + ox, y1 + oy], scales[0])
+    if (offCanvas(ctx, X(ax), X(ay), X(bx), X(by))) continue
+    hourCell(ctx, X(ax), X(ay), X(bx), X(by), seen, i, j, Math.max(0.8, X(0.018 * scales[0])))
   }
   p.pop()
-  ctx.restore()
 }
-
 /** Whether a box in the current drawing's coordinates lands wholly off the canvas, as it is transformed now. */
 function offCanvas(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number): boolean {
   const m = ctx.getTransform()
@@ -1187,39 +1117,64 @@ function offCanvas(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: nu
   return hx < -pad || hy < -pad || lx > ctx.canvas.width + pad || ly > ctx.canvas.height + pad
 }
 
-/** A room's lamplight, seen dim across the dark: amber rather than the grey a pale light goes over navy. */
-const ROOM_LIGHT = mixHex(DUST.light, DARK.amber, 0.58)
-/** One of the tesseract's rooms, Murph's bookcase from behind, in its own (shelf) cells, `a` of it. */
-function miniCase(p: p5, k: number, ink: string, weight: number, a: number): void {
-  const X = (v: number) => v * k
-  const ctx = p.drawingContext as CanvasRenderingContext2D
-  const CAP = SHELF_TOP - 0.6
-  const MIDY = SHELF_TOP + 0.46
-  // A case wholly off the canvas, its glow and all, is not drawn: on the way out of the tesseract there are a couple of
-  // hundred, forty fills each, and most are out of the frame.
-  const mid = (CAP + FLOOR) / 2
-  if (offCanvas(ctx, X(-0.8), X(Math.min(CAP, mid - 1.5)), X(2.35), X(Math.max(FLOOR, mid + 1.5)))) return
-  const was = ctx.globalAlpha
-  ctx.globalAlpha = was * a
-  // Its room's lamplight behind it, warm, so that seen dim over the dark it goes amber, not grey.
-  p.noStroke()
-  p.fill(ROOM_LIGHT)
-  p.rect(X(0.775), X((CAP + FLOOR) / 2), X(2.35), X(FLOOR - CAP))
-  for (const b of ROW) {
-    p.fill(mixHex(b.color, ink, 0.62))
-    p.rect(X(b.x), X(SHELF_TOP - b.h / 2), X(b.w), X(b.h))
+/**
+ * The light of each hour, a room at a time along the row: Murph's lamplit now in the middle, the day going back from it
+ * through sunset to its night on the left, and on from it through a clear morning to the next on the right.
+ */
+const HOURS: string[] = ['#33306E', '#6A3F86', '#B84B6C', '#E8744A', '#F4AC52', '#FAE0A6', '#C2E4F0', '#78BEE0', '#4C86C4', '#30509A']
+/** What each hour's light goes down through on its way to the dark: its own dusk. Straight into the dark, gold went to mud. */
+const DUSKS: string[] = ['#1C1B45', '#3A2156', '#6B2A50', '#8A3A3E', '#96552F', '#9C7650', '#5484AA', '#3A6E96', '#284F8C', '#1C2F66']
+interface Hour { light: string; dusk: string }
+const NOON = 4.6
+/** The hour at `i` rooms along and `j` down: a row down is a little later. */
+function hourOf(i: number, j: number): Hour {
+  const h = Math.max(0, Math.min(HOURS.length - 1.001, NOON + i * 1.1 + j * 0.3))
+  const n = Math.floor(h)
+  return { light: mixHex(HOURS[n], HOURS[n + 1], h - n), dusk: mixHex(DUSKS[n], DUSKS[n + 1], h - n) }
+}
+/** An hour's light, `lit` of it. */
+const dimmed = ({ light, dusk }: Hour, lit: number): string =>
+  lit >= 0.5 ? mixHex(dusk, light, Math.min(1, lit * 2 - 1)) : mixHex(VOID.bg, dusk, Math.max(0, lit * 2))
+/** The threads of light the lattice is strung on. */
+const THREAD = '#F3C169'
+
+/** Her case and what stands in it, as shares of a cell of the lattice, in one flat shape: what every hour of her room has in it. */
+const CASE: { always: [number, number, number, number][]; row: [number, number, number, number][] } = (() => {
+  const top = SHELF_TOP - 0.665
+  const at = (x0: number, y0: number, x1: number, y1: number): [number, number, number, number] =>
+    [(2.05 - x1) / 2.55, (y0 - top) / (FLOOR - top), (2.05 - x0) / 2.55, (y1 - top) / (FLOOR - top)]
+  const mid = SHELF_TOP + 0.46
+  const always = [
+    at(-0.5, SHELF_TOP - 0.665, 2.05, SHELF_TOP - 0.6), at(-0.45, SHELF_TOP, 2, SHELF_TOP + 0.05), at(-0.45, mid, 2, mid + 0.05), at(-0.5, FLOOR - 0.08, 2.05, FLOOR),
+    at(-0.5, SHELF_TOP - 0.6, -0.4, FLOOR), at(1.95, SHELF_TOP - 0.6, 2.05, FLOOR),
+    at(1.46, mid - 0.2, 1.64, mid),
+    at(-0.35, FLOOR - 0.35, 0.15, FLOOR - 0.08), at(0.65, FLOOR - 0.34, 1.05, FLOOR - 0.08),
+  ]
+  for (const [i, h] of [0.3, 0.32, 0.28, 0.3, 0.34, 0.3, 0.26, 0.33].entries()) always.push(at(-0.35 + i * 0.108, mid - h, -0.25 + i * 0.108, mid))
+  for (let i = 0; i < 5; i++) always.push(at(1.255 + i * 0.1, FLOOR - 0.36 + (i % 2) * 0.03, 1.345 + i * 0.1, FLOOR - 0.08))
+  return { always, row: ROW.map((b) => at(b.x - b.w / 2, SHELF_TOP - b.h, b.x + b.w / 2, SHELF_TOP)) }
+})()
+
+/**
+ * One of the lattice's cells, across the end of its shaft (its corners given): her room again, at its own hour. Two flat
+ * tones, the light on its wall and the case that stands before it, with no ink and no colour but the hour's: hers is the
+ * only one with anything to look at in it. The hours before now still have her row of books; the hours after do not.
+ */
+function hourCell(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, lit: number, i: number, j: number, line: number): void {
+  const w = x1 - x0
+  const h = y1 - y0
+  const hour = hourOf(i, j)
+  ctx.fillStyle = dimmed(hour, lit)
+  ctx.fillRect(x0, y0, w, h)
+  // (Rectangles, not one path of them: the pull-back has about a hundred of these cases in it, and it took a phone's frame there from 15 ms to 11.)
+  if (lit > 0.03) {
+    ctx.fillStyle = dimmed(hour, lit * 0.45)
+    for (const [a, b, c, d] of CASE.always) ctx.fillRect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
+    if (i < 0 || (i === 0 && j < 0)) for (const [a, b, c, d] of CASE.row) ctx.fillRect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
   }
-  p.fill(mixHex(DUST.wood, ink, 0.5))
-  for (let x = -0.3; x < 1.9; x += 0.105) p.rect(X(x), X(MIDY - 0.15), X(0.08), X(0.3))
-  // Its watch, a spark at the row's end.
-  p.fill(DUST.light)
-  p.circle(X(WATCH_ON_SHELF[0]), X(WATCH_ON_SHELF[1] - 0.15), X(0.1))
-  solid(p, ink, weight * 0.7, mixHex(DUST.wood, ink, 0.62))
-  for (const sx of [-0.415, 1.965]) p.rect(X(sx), X((CAP + FLOOR) / 2), X(0.07), X(FLOOR - CAP))
-  p.rect(X(0.775), X(CAP - 0.03), X(2.55), X(0.07))
-  for (const y of [SHELF_TOP, MIDY]) p.rect(X(0.775), X(y + 0.025), X(2.31), X(0.05))
-  p.rect(X(0.775), X(FLOOR - 0.04), X(2.31), X(0.08))
-  ctx.globalAlpha = was
+  ctx.strokeStyle = rgba(THREAD, Math.min(1, lit * 1.15))
+  ctx.lineWidth = line
+  ctx.strokeRect(x0, y0, w, h)
 }
 
 /** Where the warm light is, that the room opens out of: just over the pillow, where the window's light lies. */
@@ -1268,7 +1223,8 @@ function drawStreaks(p: p5, c: Ctx, T: number, f: ReturnType<typeof frame>): voi
 
 /** The warm light he drifts toward through the dark: small and far, then near; the room opens out of it. */
 function drawWarmth(p: p5, c: Ctx, T: number): void {
-  const on = smooth(T, GLOW_ON, GLOW_ON + 0.6) * (1 - smooth(T, IN_BED - 0.25, IN_BED + 0.1))
+  // (It goes as the room comes: left on behind the opening, it stood round the opening's dark edge as a ring.)
+  const on = smooth(T, GLOW_ON, OPEN0 + 0.1) * (1 - smooth(T, OPEN0 + 0.06, OPEN0 + 0.17))
   if (on <= 0.005) return
   const { k } = c
   const X = (v: number) => v * k
@@ -1276,7 +1232,7 @@ function drawWarmth(p: p5, c: Ctx, T: number): void {
   // A light, not a thing: wide and soft, no bright core the size of a ball beside him. (The one soft light left in the
   // dark, kept because it is the story here: the room he falls into opens out of it. Drawn flat, it read as a disc.)
   const ctx = p.drawingContext as CanvasRenderingContext2D
-  for (const [r, hex, a] of [[0.4 + 1.6 * grow, DUST.light, 0.5 * on], [0.3 + 0.5 * grow, '#FFF6DE', 0.35 * on]] as [number, string, number][]) {
+  for (const [r, hex, a] of [[0.4 + 1.6 * grow, '#F2C681', 0.55 * on], [0.3 + 0.5 * grow, '#FFF2D0', 0.4 * on]] as [number, string, number][]) {
     const x = X(OPENING[0])
     const y = X(OPENING[1])
     const g = ctx.createRadialGradient(x, y, 0, x, y, X(r))
@@ -1288,7 +1244,7 @@ function drawWarmth(p: p5, c: Ctx, T: number): void {
   }
 }
 
-/** The opening's edge, feathered into the dark: drawn inside its clip, last, so the room fades out to it and has no rim. */
+/** The opening's edge, feathered into the dark: drawn over the room, last, so the room fades out to it and has no rim. */
 function featherOpening(p: p5, c: Ctx, T: number): void {
   const r = openAt(T)
   if (r <= 0.05 || T >= IN_BED + 0.1) return
@@ -1297,96 +1253,20 @@ function featherOpening(p: p5, c: Ctx, T: number): void {
   const [ox, oy] = OPENING
   const inner = Math.max(0, r - Math.min(0.9, 0.2 + 0.35 * r))
   ctx.save()
+  ctx.globalAlpha *= roomShows(T)
   const g = ctx.createRadialGradient(X(ox), X(oy), X(inner), X(ox), X(oy), X(r))
   g.addColorStop(0, rgba(VOID.bg, 0))
   g.addColorStop(0.9, rgba(VOID.bg, 1))
   g.addColorStop(1, rgba(VOID.bg, 1))
   ctx.fillStyle = g
-  ctx.fillRect(X(ox - r), X(oy - r), X(2 * r), X(2 * r))
+  ctx.beginPath()
+  ctx.arc(X(ox), X(oy), X(r) + 1.5, 0, TAU)
+  ctx.fill()
   ctx.restore()
 }
 
 /** The room is the farm's, drawn in the farm's ink: the replica's own drawing, in the replica's frame (its origin is our exit). */
 const farm = (c: Ctx): Ctx => ({ ...c, ink: FARM.ink, bg: FARM.bg, theme: FARM, weight: (c.weight * (FARM.weight ?? 1)) / (VOID.weight ?? 1) })
-
-/**
- * The lattice: the case again, as a frame, every way — beside it, above,
- * below — and the same again deeper in, smaller, toward one point behind
- * the lander. Lines only, gold, faint; the rail the ball comes in on is one
- * of its beams, run on out of the case.
- */
-function drawLattice(p: p5, c: Ctx, T: number, on: number, f: ReturnType<typeof frame>): void {
-  const { k } = c
-  const X = (v: number) => v * k
-  const vp = VP
-  const dv = diveAt(T)
-  const sc0 = depthScale(dv)
-  // As it lets him go it folds in behind him, toward where the last book went, and away.
-  const fold = 1 - 0.8 * closeAt(T)
-  p.push()
-  p.translate(X(BY_WATCH[0]), X(BY_WATCH[1]))
-  p.scale(fold)
-  p.translate(-X(BY_WATCH[0]), -X(BY_WATCH[1]))
-  const x0 = back(2.0)
-  const x1 = back(-0.45)
-  const y0 = BK[1] + SHELF_TOP - 0.665
-  const y1 = BK[1] + FLOOR
-  const PX = 3.1
-  const PY = 2.25
-  // The depths drift in toward the point, slowly, the whole time.
-  const drift = ((T - HORIZON) * 0.09) % 1
-  const depths = [2.2, 1.2].map((d) => d - drift + 0.5)
-  p.noFill()
-  for (const d of [...depths, 0]) {
-    const sc = depthScale(d + dv)
-    const a = on * (d === 0 ? 0.24 : 0.2 * (1 - d / 3.2)) * (d === 0 ? 1 : smooth(T, HORIZON + 0.25 + 0.1 * d, HORIZON + 0.6 + 0.1 * d))
-    if (a <= 0.004) continue
-    const Q = (x: number, y: number): [number, number] => [X(vp[0] + (x - vp[0]) * sc), X(vp[1] + (y - vp[1]) * sc)]
-    p.strokeWeight(Math.max(0.7, k * 0.014 * (0.5 + 0.5 * sc)))
-    const reach = d === 0 ? 2 : 1
-    // Rows below, too, for him to fall through as it lets him go.
-    const below = d === 0 ? 3 : 1
-    for (let i = -reach; i <= reach; i++) {
-      for (let j = -1; j <= below; j++) {
-        if (i === 0 && j === 0 && d < 1.2) continue
-        const ox = i * PX
-        const oy = j * PY
-        const [ax, ay] = Q(x0 + ox, y0 + oy)
-        const [bx, by] = Q(x1 + ox, y1 + oy)
-        p.stroke(alpha(p, DARK.gold, a))
-        p.rect((ax + bx) / 2, (ay + by) / 2, bx - ax, by - ay)
-        // Its two shelves, and the room's light a thread under each.
-        for (const lv of [SHELF_TOP, SHELF_TOP + 0.46]) {
-          const [u0, v0] = Q(x0 + ox, BK[1] + lv + oy)
-          const [u1] = Q(x1 + ox, BK[1] + lv + oy)
-          p.stroke(alpha(p, DARK.gold, a * 0.6))
-          p.line(u0, v0, u1, v0)
-          const [w0, z0] = Q(x0 + ox + 0.12, BK[1] + lv - 0.28 + oy)
-          const [w1] = Q(x1 + ox - 0.12, BK[1] + lv - 0.28 + oy)
-          p.stroke(alpha(p, DUST.light, a * 0.5))
-          p.line(w0, z0, w1, z0)
-        }
-      }
-    }
-  }
-  // The top board's line run on out of the case both ways, and the corners of the near frames run in toward the point.
-  p.stroke(alpha(p, DARK.gold, on * 0.3))
-  p.strokeWeight(Math.max(0.8, k * 0.014))
-  const Q0 = (x: number, y: number): Pt => toward([x, y], sc0)
-  const run = (a: Pt, b: Pt) => p.line(X(a[0]), X(a[1]), X(b[0]), X(b[1]))
-  run(Q0(vp[0] - (vp[0] - f.x0 + 1) / sc0, SURF), Q0(x0 - 0.1, SURF))
-  run(Q0(x1 + 0.1, SURF), Q0(vp[0] + (f.x1 + 1 - vp[0]) / sc0, SURF))
-  p.stroke(alpha(p, DARK.gold, on * 0.14))
-  p.strokeWeight(Math.max(0.6, k * 0.009))
-  const sc = depthScale(depths[0] + 0.3 + dv)
-  for (const i of [-1, 1]) {
-    for (const [cx, cy] of [[x0, y0], [x1, y0], [x0, y1], [x1, y1]] as Pt[]) {
-      const px = cx + i * PX
-      run(Q0(px, cy), toward([px, cy], sc))
-    }
-  }
-  p.pop()
-}
 
 /** A thing on the top shelf seen from behind, pushed at `at`: it tips away from us into the room (over `dur`) and is gone over the edge. */
 function away(at: number, T: number, dur: number): { tip: number; drop: number; gone: boolean } {
@@ -1509,7 +1389,9 @@ function washOver(p: p5, k: number, look: Look, L: number, Rr: number, CAP: numb
   if (!look.wash) return
   p.noStroke()
   p.fill(alpha(p, look.wash[0], look.wash[1]))
-  p.rect(k * ((L + Rr) / 2), k * ((CAP + FLOOR) / 2), k * (Rr - L + 0.12), k * (FLOOR - CAP + 0.12))
+  // The case and the cap that oversails it, and no further: past them it is a tinted pane hung in the dark.
+  p.rect(k * ((L + Rr) / 2), k * ((CAP + FLOOR) / 2), k * (Rr - L + 0.02), k * (FLOOR - CAP + 0.02))
+  p.rect(k * ((L + Rr) / 2), k * (CAP - 0.045), k * (Rr - L + 0.12), k * 0.075)
 }
 
 /**
@@ -1522,10 +1404,10 @@ function washOver(p: p5, k: number, look: Look, L: number, Rr: number, CAP: numb
  */
 const PASSING: { at: number; turn: number; look: Look; hit: number; ring: number }[] = [
   { at: -2, turn: Math.PI / 2, look: { wash: ['#3E5A86', 0.42], row: false, lander: false, watch: true }, hit: PASS_A, ring: 1 },
-  { at: -1, turn: Math.PI, look: { wash: ['#7A5C3E', 0.46], row: true, lander: true, watch: false }, hit: PASS_B, ring: 0.6 },
+  { at: -1, turn: Math.PI, look: { wash: ['#7A5C3E', 0.46], row: true, lander: true, watch: false }, hit: PASS_B, ring: 0.8 },
 ]
 
-function drawPassing(p: p5, c: Ctx, T: number, on: number): void {
+function drawPassing(p: p5, c: Ctx, T: number): void {
   const { k } = c
   const X = (v: number) => v * k
   const ctx = p.drawingContext as CanvasRenderingContext2D
@@ -1541,13 +1423,12 @@ function drawPassing(p: p5, c: Ctx, T: number, on: number): void {
   for (const room of [...PASSING].sort((a, b) => b.at - a.at)) {
     // Once he is through it, it goes on past him at its own pace, out of the frame, whatever the dive is doing.
     const through = room.at + dv
-    const rel = through >= 0 ? through : Math.min(through, -(T - room.hit) * 2.2)
-    if (rel < -0.75 || rel > 3.2) continue
-    const a = on * (1 - smooth(-rel, 0, 0.45)) * (1 - smooth(rel, 1.7, 2.8))
+    const since = T - room.hit
+    const rel = since <= 0 ? through : Math.min(through, -since * 2.2)
+    if (rel > 3.2 || since > 0.5) continue
+    const a = 1 - smooth(rel, 1.7, 2.8)
     if (a <= 0.004) continue
     const sc = depthScale(rel)
-    // Going through it: its frame rings.
-    const ring = room.ring * knock(T - room.hit, 0.35)
     // Centred on him as it goes round him, at its own depth toward the one point.
     const g: Pt = [approachX.at(room.hit), approachY.at(room.hit)]
     p.push()
@@ -1555,33 +1436,36 @@ function drawPassing(p: p5, c: Ctx, T: number, on: number): void {
     p.scale(sc)
     p.translate(-X(VP[0]), -X(VP[1]))
     p.translate(X(g[0]), X(g[1]))
+    // He goes through it: on the hit it opens round him, as the dark did, and what is left of it goes out past the frame.
+    // Solid to its edge, so the next room is seen through the opening and nowhere else.
+    const hole = since <= 0 ? 0 : (0.24 + since + 38 * since * since) / sc
+    const him: Pt = [VP[0] + (approachX.at(T) - VP[0]) / sc - g[0], VP[1] + (approachY.at(T) - VP[1]) / sc - g[1]]
+    ctx.save()
+    if (hole > 0) {
+      ctx.beginPath()
+      ctx.rect(X(-6), X(-6), X(12), X(12))
+      ctx.moveTo(X(him[0] + hole), X(him[1]))
+      ctx.arc(X(him[0]), X(him[1]), X(hole), 0, TAU)
+      ctx.clip('evenodd')
+    }
     p.rotate(room.turn)
     p.translate(-X(mid[0]), -X(mid[1]))
-    // Its lattice: the case again every way round it, lines only.
-    p.noFill()
-    p.strokeWeight(Math.max(0.7, (k * 0.014) / Math.max(0.6, sc)))
-    for (let i = -2; i <= 2; i++) {
-      for (let j = -2; j <= 2; j++) {
-        if (i === 0 && j === 0) continue
-        const ox = i * 3.1
-        const oy = j * 2.25
-        const fall = 1 / (1 + 0.5 * Math.hypot(i, j * 1.3))
-        p.stroke(alpha(p, DARK.gold, a * (0.26 + 0.5 * ring) * fall))
-        p.rect(X((x0 + x1) / 2 + ox), X((y0 + y1) / 2 + oy), X(x1 - x0), X(y1 - y0))
-        p.stroke(alpha(p, DARK.gold, a * 0.16 * fall))
-        for (const lv of [SHELF_TOP, SHELF_TOP + 0.46]) p.line(X(x0 + ox), X(BK[1] + lv + oy), X(x1 + ox), X(BK[1] + lv + oy))
-      }
-    }
-    // The room itself.
-    ctx.save()
+    // The room itself, solid from the first we see of it: it comes up out of the dark, not through it.
+    ctx.globalAlpha = 1 - smooth(rel, 2.5, 2.8)
+    p.noStroke()
+    p.fill(VOID.bg)
+    p.rect(X((x0 + x1) / 2), X((y0 + y1) / 2), X(x1 - x0 + 0.04), X(y1 - y0 + 0.04))
     ctx.globalAlpha = a
     drawCaseBack(p, c, T, room.look)
     ctx.restore()
-    if (ring > 0.01) {
-      p.noFill()
-      p.stroke(alpha(p, DARK.gold, 0.8 * ring * a))
-      p.strokeWeight(Math.max(1, (k * 0.03) / Math.max(0.6, sc)))
-      p.rect(X((x0 + x1) / 2), X((y0 + y1) / 2), X(x1 - x0 + 0.1), X(y1 - y0 + 0.1))
+    // The edge of the opening rings.
+    const ringing = room.ring * (hole > 0 ? 1 - smooth(hole * sc, 1, 1.9) : 0)
+    if (ringing > 0.01) {
+      ctx.strokeStyle = rgba(THREAD, ringing)
+      ctx.lineWidth = Math.max(1, X(0.035 / sc))
+      ctx.beginPath()
+      ctx.arc(X(him[0]), X(him[1]), X(hole), 0, TAU)
+      ctx.stroke()
     }
     p.pop()
   }
@@ -1648,25 +1532,10 @@ function drawOver(p: p5, s: GargState, c: Ctx): void {
   const X = (v: number) => v * k
   if (T < HORIZON) {
     drawJaws(p, c, T)
-    // Behind the hole, the dark and the disk stand in front of the ball and the claw.
-    const sw = swingAt(T)
-    if (sw.behind && T >= CATCH) {
-      const ctx = p.drawingContext as CanvasRenderingContext2D
-      const at = laneAt(s.lane, c.t)
-      ctx.save()
-      ctx.beginPath()
-      ctx.arc(X(at.x), X(at.y), X(R + 0.14), 0, TAU)
-      for (let i = 1; i <= 4; i++) {
-        const b = laneAt(s.lane, c.t - i * 0.022)
-        ctx.moveTo(X(b.x) + X(R + 0.02), X(b.y))
-        ctx.arc(X(b.x), X(b.y), X(R + 0.02), 0, TAU)
-      }
-      ctx.clip()
-      let bright = 0
-      for (const [t, power] of NODES) bright = Math.max(bright, power * knock(T - t, 0.22))
-      holeSolid(p, c, holeLook(T), bright)
-      einstein(p, c, holeLook(T), sw.p)
-      ctx.restore()
+    // Behind the hole, the dark and the near side of the disk stand in front of the ball and the claw.
+    if (behindAt(T)) {
+      holeSolid(p, c, T, 'before')
+      drawTars(p, c, T)
     }
     return
   }
@@ -1686,7 +1555,8 @@ function drawOver(p: p5, s: GargState, c: Ctx): void {
     overRoom(p, farm(c), T - ACT2)
     nightOver(p, farm(c), 1)
     p.pop()
-    featherOpening(p, c, T)
     ctx.restore()
+    // (Outside the clip, and lapping its edge: inside it, the clip's own soft edge left a hairline of the room all round.)
+    featherOpening(p, c, T)
   }
 }

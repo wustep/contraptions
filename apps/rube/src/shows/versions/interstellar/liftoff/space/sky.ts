@@ -89,6 +89,18 @@ const GROUND_F = 0.3
 /** The weather's drift over the ground, cells a second along the limb. */
 const WEATHER_V = 0.22
 
+/** A coast's wander about its line, -1 to 1: big bays, with smaller ones in them. */
+function ragged(u: number, seed: number): number {
+  let sum = 0
+  for (const [f, a] of [[0.8, 0.55], [2.1, 0.3], [5.3, 0.2]]) {
+    const n = Math.floor(u * f)
+    const v = u * f - n
+    const e = v * v * (3 - 2 * v)
+    sum += a * (2 * (hash(n, seed, f * 10) * (1 - e) + hash(n + 1, seed, f * 10) * e) - 1)
+  }
+  return sum
+}
+
 /**
  * The Earth under the orbit. Not a floor: a planet, its curve tighter the higher we climb, until it is a disc in the
  * corner. The sun is low on the left, so the day is on the left and the night comes across from the right, with the
@@ -138,41 +150,67 @@ function drawEarth(p: p5, c: Drawn, f: Frame, s: VoidState, gone: number): void 
   ctx.clip()
   // The sea: daylight skims the limb; it deepens away from it.
   const ocean = ctx.createRadialGradient(X(cx - R * 0.3), X(cy - R * 0.85), 0, X(cx), X(cy), X(R * 1.1))
-  ocean.addColorStop(0, '#497DA9')
-  ocean.addColorStop(0.32, '#2B507D')
-  ocean.addColorStop(0.7, '#142A49')
+  ocean.addColorStop(0, '#5E9CC4')
+  ocean.addColorStop(0.32, '#3A74A3')
+  ocean.addColorStop(0.7, '#17375E')
   ocean.addColorStop(1, '#0B152B')
   ctx.fillStyle = ocean
   ctx.fillRect(X(cx - R), X(cy - R), X(2 * R), X(2 * R))
-  // Land: long low shapes along the curve, squeezed toward the limb, sliding back under the orbit.
+  // Land: long low countries along the curve, their coasts all bays and capes, squeezed toward the limb as we see them
+  // aslant, sliding back under the orbit. Each has its dry inland, and a few islands off its ends.
   const LAND = 9
   const towns: [number, number, number][] = []
-  for (let i = Math.floor((u0 - ground) / LAND) - 1; i <= Math.ceil((u1 - ground) / LAND); i++) {
-    if (hash(i, 3, 61) > 0.62) continue
-    const mid = ground + (i + 0.2 + 0.6 * hash(i, 4, 61)) * LAND
-    const len = (0.3 + 0.45 * hash(i, 5, 61)) * LAND
-    const d0 = 0.08 + 0.5 * hash(i, 6, 61) ** 2
-    const d1 = d0 + 0.25 + 1.6 * hash(i, 7, 61)
-    ctx.fillStyle = `rgba(${hash(i, 8, 61) < 0.4 ? '125, 116, 87' : '79, 108, 96'}, ${0.7 * on})`
+  /** A country between `u0` and `u1` along the limb and `d0` and `d1` in from it, grown by `out` (less than 0 is inland). */
+  const country = (i: number, a: number, b: number, d0: number, d1: number, seed: number, out: number): void => {
+    const N = 56
+    const mid = (d0 + d1) / 2
+    const deep = (d1 - d0) / 2
     ctx.beginPath()
-    const N = 14
-    for (let j = 0; j <= N; j++) {
-      const e = Math.sin((Math.PI * j) / N)
-      const [x, y] = at(mid - len / 2 + (len * j) / N, d0 + (d1 - d0) * 0.5 * (1 - e) + 0.12 * (hash(i, j, 62) - 0.5) * e)
-      ctx.lineTo(X(x), X(y))
-    }
-    for (let j = N; j >= 0; j--) {
-      const e = Math.sin((Math.PI * j) / N)
-      const [x, y] = at(mid - len / 2 + (len * j) / N, d1 - (d1 - d0) * 0.5 * (1 - e) + 0.3 * (hash(i, j, 63) - 0.5) * e)
-      ctx.lineTo(X(x), X(y))
+    for (const side of [-1, 1]) {
+      for (let n = 0; n <= N; n++) {
+        const v = side < 0 ? n / N : 1 - n / N
+        const u = a + (b - a) * v
+        const coast = ragged(u * 1.25 + 40 * i, seed + side) * (0.8 + 0.12 * side)
+        const half = Math.sin(Math.PI * v) ** 0.55 * deep * (0.72 + coast) * out
+        // (Further round toward the limb a bay is a scratch; nearer us it opens.)
+        const d = Math.max(0.03, mid + side * half * (side < 0 ? 0.85 : 1.15))
+        const [x, y] = at(u, d)
+        ctx.lineTo(X(x), X(y))
+      }
     }
     ctx.closePath()
-    ctx.fill()
+  }
+  for (let i = Math.floor((u0 - ground) / LAND) - 1; i <= Math.ceil((u1 - ground) / LAND); i++) {
+    if (hash(i, 3, 61) > 0.72) continue
+    const mid = ground + (i + 0.2 + 0.6 * hash(i, 4, 61)) * LAND
+    const len = (0.42 + 0.45 * hash(i, 5, 61)) * LAND
+    const d0 = 0.07 + 0.4 * hash(i, 6, 61) ** 2
+    const d1 = d0 + 0.4 + 1.5 * hash(i, 7, 61)
+    const dry = hash(i, 8, 61) < 0.4
+    const a = mid - len / 2 - ground
+    const b = mid + len / 2 - ground
+    // Shallows round it, then the land, then its inland.
+    const lay = (from: number, to: number, e0: number, e1: number, seed: number, out: number, fill: string): void => {
+      country(i, ground + from, ground + to, e0, e1, seed, out)
+      ctx.fillStyle = fill
+      ctx.fill()
+    }
+    const green = `rgba(94, 128, 98, ${0.92 * on})`
+    const sand = `rgba(178, 150, 104, ${0.88 * on})`
+    lay(a, b, d0, d1, 62, 1.16, `rgba(126, 190, 208, ${0.24 * on})`)
+    lay(a, b, d0, d1, 62, 1, dry ? sand : green)
+    lay(a + len * 0.2, b - len * (0.2 + 0.2 * hash(i, 9, 61)), d0, d0 + (d1 - d0) * 0.85, 66, 0.62, dry ? `rgba(150, 118, 82, ${0.7 * on})` : `rgba(150, 146, 100, ${0.72 * on})`)
+    for (let j = 0; j < 4; j++) {
+      const off = 0.2 + 0.25 * j + 0.3 * hash(i, j, 67)
+      const end = j % 2 ? b + off : a - off
+      const w = (0.09 + 0.2 * hash(i, j, 68)) * (j > 1 ? 0.6 : 1)
+      const di = d0 + (0.15 + 0.6 * hash(i, j, 69)) * (d1 - d0)
+      lay(end - w, end + w, di, di + 0.07 + 0.12 * di, 70 + j, 1, dry ? sand : green)
+    }
     // Its towns, for the night side.
-    for (let j = 0; j < 9; j++) towns.push([mid + (hash(i, j, 64) - 0.5) * len * 0.8, d0 + (0.15 + 0.5 * hash(i, j, 65)) * (d1 - d0), hash(i, j, 66)])
+    for (let j = 0; j < 14; j++) towns.push([mid + (hash(i, j, 64) - 0.5) * len * 0.8, d0 + (0.15 + 0.5 * hash(i, j, 65)) * (d1 - d0), hash(i, j, 66)])
   }
   // Weather: rows of broken cloud over it, each row drifting at its own pace, and here and there a heap of cumulus.
-  ctx.lineCap = 'round'
   for (let row = 0; row < 8; row++) {
     const d = 0.12 + 0.18 * row + 0.05 * row * row
     const P = 2.4 + 0.5 * row
@@ -183,26 +221,22 @@ function drawEarth(p: p5, c: Drawn, f: Frame, s: VoidState, gone: number): void 
       const len = (0.35 + 0.6 * hash(i, row, 74)) * P
       const thick = (0.016 + 0.05 * hash(i, row, 75)) * (0.6 + 0.25 * row)
       const a = (0.16 + 0.22 * hash(i, row, 76)) * on
-      const am = -Math.PI / 2 + um / R
-      ctx.strokeStyle = `rgba(211, 227, 232, ${a})`
-      ctx.lineWidth = X(thick)
+      // A streak of it: drawn out to nothing at both ends, fuller on the side away from the limb.
+      ctx.fillStyle = `rgba(226, 238, 240, ${a * 1.25})`
       ctx.beginPath()
-      ctx.arc(X(cx), X(cy), X(R - d), am - len / 2 / R, am + len / 2 / R)
-      ctx.stroke()
-      if (row >= 1 && hash(i, row, 77) > 0.72) {
-        // A heap of cumulus on the band: flat lobes, squashed toward the limb.
-        ctx.fillStyle = `rgba(228, 238, 240, ${Math.min(1, a * 1.3)})`
-        const squash = 0.22 + 0.1 * row
-        const turn = am + Math.PI / 2
-        ctx.beginPath()
-        for (let j = 0; j < 4; j++) {
-          const [x, y] = at(um + (j - 1.5) * len * 0.16, d - 0.02 * j)
-          const big = (0.12 + 0.12 * hash(i, j, 78)) * (0.7 + 0.2 * row)
-          ctx.moveTo(X(x + big * Math.cos(turn)), X(y + big * Math.sin(turn)))
-          ctx.ellipse(X(x), X(y), X(big), X(big * squash), turn, 0, Math.PI * 2)
-        }
-        ctx.fill()
+      const N = 14
+      for (let n = 0; n <= N; n++) {
+        const v = n / N
+        const [x, y] = at(um + len * (v - 0.5), d - thick * 0.5 * Math.sin(Math.PI * v))
+        ctx.lineTo(X(x), X(y))
       }
+      for (let n = N; n >= 0; n--) {
+        const v = n / N
+        const [x, y] = at(um + len * (v - 0.5), d + thick * 1.5 * Math.sin(Math.PI * v) * (0.75 + 0.5 * ragged(v * 5 + i, 80 + row)))
+        ctx.lineTo(X(x), X(y))
+      }
+      ctx.closePath()
+      ctx.fill()
     }
   }
   // The night, across from the right: a strip of dusk, then dark, and the towns lit on it.

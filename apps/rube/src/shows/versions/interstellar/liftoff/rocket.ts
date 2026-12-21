@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../../../src/core/draw'
 import { clamp, easeInOutSine, easeOutCubic } from '../../../../../../../src/core/ease'
 import { FLOOR, laneAt, mixHex, type Lane, type Pt } from '../../../../parts'
-import { alpha, box, carried, frame, hash, part, puff, smooth, type Ctx } from './kit'
+import { alpha, box, carried, frame, hash, mass, part, smooth, type Ctx, type Dome, type Tones } from './kit'
 import { beat, IGNITION } from './music'
 import { DUST } from './worlds'
 
@@ -319,23 +319,33 @@ export const rocket = part<RocketState>(
   },
 )
 
+/** The smoke's tones, off the pad and in the air. */
+const SMOKE: Tones = [mixHex(DUST.bone, '#FFFFFF', 0.45), DUST.bone, mixHex(DUST.bone, DUST.wood, 0.36)]
+
 /** The billow off the pad from ignition: out of the trench both ways, rolling over whatever stands near the pad. */
 function padSmoke(p: p5, k: number, ink: string, weight: number, t: number): void {
   if (t <= IGNITION - 0.1) return
   const f = frame(p, k)
   const [bx, by] = BASE
   p.push()
-  for (let i = 0; i < 26; i++) {
-    const born = IGNITION + i * 0.12
-    if (born > t) break
-    const age = t - born
-    const side = i % 2 ? 1 : -1
-    const x = bx + side * (0.6 + age * (1.1 + hash(i, 1) * 0.6))
-    const y = by + 0.7 - age * (0.25 + hash(i, 2) * 0.25)
-    const r = 0.25 + age * 0.35
-    if (x < f.x0 - 2 || x > f.x1 + 2) continue
-    p.drawingContext.globalAlpha = Math.max(0, 1 - age / 5)
-    puff(p, k, ink, weight * 0.7, DUST.bone, x, y, r)
+  for (const side of [-1, 1]) {
+    const all: Dome[] = []
+    for (let i = 0; i < 26; i++) {
+      const age = t - (IGNITION + i * 0.12)
+      if (age <= 0) break
+      if ((i % 2 ? 1 : -1) !== side) continue
+      const x = bx + side * (0.6 + age * (1.1 + hash(i, 1) * 0.6))
+      const y = by + 0.7 - age * (0.25 + hash(i, 2) * 0.25)
+      const r = 0.25 + age * 0.35
+      if (x < f.x0 - 4 || x > f.x1 + 4) continue
+      // Each breath is a big round and three on its shoulders, rolling over outward as it goes.
+      all.push({ x, y, r: r * 0.92 })
+      for (let j = 0; j < 3; j++) {
+        const a = -Math.PI / 2 + side * (age * 0.5 + (j - 1) * 1.15 + hash(i, 5 + j) * 0.5)
+        all.push({ x: x + Math.cos(a) * r * 0.72, y: y + Math.sin(a) * r * 0.62, r: r * (0.42 + 0.2 * hash(i, 8 + j)) })
+      }
+    }
+    mass(p, k, ink, weight * 0.8, all, SMOKE)
   }
   p.pop()
 }
@@ -421,6 +431,7 @@ function drawRocket(p: p5, s: RocketState, c: Ctx): void {
   // pad is drawn in `over`, in front of everything on the ground: the bunker, the tower's foot.)
   if (farm && t > LIFTOFF) {
     p.push()
+    const column: Dome[] = []
     for (let i = 0; i < 40; i++) {
       const born = LIFTOFF + i * 0.1
       if (born > t) break
@@ -428,9 +439,11 @@ function drawRocket(p: p5, s: RocketState, c: Ctx): void {
       const at = body(born, 0, -0.4, false)
       const r = 0.22 + age * 0.22
       if (at[1] < f.y0 - 2 || at[1] > f.y1 + 2) continue
-      p.drawingContext.globalAlpha = Math.max(0, 0.85 - age / 4)
-      puff(p, k, ink, weight * 0.6, DUST.bone, at[0] + (hash(i, 3) - 0.5) * 0.3, at[1] + age * 0.2, r)
+      const x = at[0] + (hash(i, 3) - 0.5) * 0.3
+      const y = at[1] + age * 0.2
+      column.push({ x, y, r }, { x: x + (i % 2 ? 0.7 : -0.7) * r, y: y + 0.1 * r, r: r * (0.5 + 0.25 * hash(i, 4)) })
     }
+    mass(p, k, ink, weight * 0.7, column, SMOKE)
     p.pop()
   }
 

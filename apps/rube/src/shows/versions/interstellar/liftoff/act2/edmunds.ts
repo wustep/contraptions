@@ -2,6 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../../../../src/core/draw'
 import { clamp, easeInQuad, easeOutCubic } from '../../../../../../../../src/core/ease'
 import { laneAt, mixHex, R, type Lane, type Pt, type Seg } from '../../../../../parts'
+import { drawDisk } from '../space/disk'
 import { alpha, box, carried, frame, glassLimb, hash, knock, lastOf, lensedArc, part, puff, route, smooth, type Companion, type Ctx, type PartShot, type Riders, type Way } from '../kit'
 import { cue, DURATION, FINAL, MIX_END, PEAK } from '../music'
 import { G_EARTH, hop } from '../physics'
@@ -728,76 +729,17 @@ function drawSky(p: p5, c: Ctx, v: View, T: number): void {
     p.circle(X(sx), X(sy), X(0.52))
   }
 
-  // Gargantua, small and high: the dark, its disk edge-on across it, the far side of the disk bent over the top.
+  // Gargantua, small and high: the one he fell into, seen from here (`space/disk.ts`), its disk and its dark.
   const gx = f.cx + GARG_F[0] * (f.x1 - f.x0)
   const gy = f.cy + GARG_F[1] * (f.y1 - f.y0)
-  const r = 0.2
   // Far away, it keeps its size on the screen as the camera comes in and goes out (drawn to a 6.8-cell frame).
   const far = (f.y1 - f.y0) / 6.8
-  // Drawn as the one he fell into is drawn near (space/gargantua.ts), small: light, not lines. (Painted straight onto
-  // the context, so saved round it.)
   const ctx2 = p.drawingContext as CanvasRenderingContext2D
-  const WHITE = '#FFF1D2'
-  p.push()
-  p.translate(X(gx), X(gy))
-  p.scale(far)
-  p.rotate(-0.09)
   ctx2.save()
-  // The far side of the disk, lensed over the top of the dark (broad) and under it (thin): crisp bands, white to gold
-  // to amber, as the near one is drawn, not a glow fading into the sky.
-  for (const [a0, a1, rout, peak] of [[Math.PI + 0.01, TAU - 0.01, 1.3, 0.9], [0.01, Math.PI - 0.01, 1.16, 0.5]]) {
-    const bands: [number, number, string, number][] = [
-      [1, 1.07, WHITE, 0.95],
-      [1.07, 1.16, DARK.gold, 0.6],
-      [1.16, 1.3, DARK.amber, 0.16],
-    ]
-    for (const [r0, r1, hex, a] of bands) {
-      if (r0 >= rout) continue
-      ctx2.fillStyle = rgba(hex, a * peak)
-      ctx2.beginPath()
-      ctx2.arc(0, 0, X(Math.min(r1, rout) * r), a0, a1)
-      ctx2.arc(0, 0, X(r0 * r), a1, a0, true)
-      ctx2.closePath()
-      ctx2.fill()
-    }
-  }
-  ctx2.strokeStyle = rgba(DARK.gold, 0.38)
-  ctx2.lineWidth = X(0.004)
-  for (const scale of [1.1, 1.24]) {
-    ctx2.beginPath()
-    ctx2.ellipse(0, 0, X(r * scale), X(r * scale * 1.02), 0, Math.PI + 0.06, TAU - 0.06)
-    ctx2.stroke()
-  }
-  ctx2.fillStyle = VOID.bg
-  ctx2.beginPath()
-  ctx2.arc(0, 0, X(r), 0, TAU)
-  ctx2.fill()
-  ctx2.strokeStyle = rgba(WHITE, 0.75)
-  // At least 0.8 px on the screen, not 0.8 px scaled by far: Overview and an upright phone draw it far larger.
-  ctx2.lineWidth = Math.max(0.8 / far, X(0.012))
-  ctx2.beginPath()
-  ctx2.arc(0, 0, X(r * 1.015), 0, TAU)
-  ctx2.stroke()
-  // The near side of the disk across the dark: a tapered band, whitest in the middle, the side coming at us brighter.
-  const L = r * 4.6
-  const band = ctx2.createLinearGradient(X(-L), 0, X(L), 0)
-  band.addColorStop(0, rgba(DARK.amber, 0))
-  band.addColorStop(0.2, rgba(DARK.amber, 0.55))
-  band.addColorStop(0.4, rgba(DARK.gold, 0.95))
-  band.addColorStop(0.5, rgba(WHITE, 1))
-  band.addColorStop(0.6, rgba(DARK.gold, 0.7))
-  band.addColorStop(0.8, rgba(DARK.amber, 0.3))
-  band.addColorStop(1, rgba(DARK.amber, 0))
-  ctx2.fillStyle = band
-  const half = Math.max(0.012, 0.085 * r)
-  ctx2.beginPath()
-  ctx2.moveTo(X(-L), 0)
-  ctx2.quadraticCurveTo(0, X(-2 * half), X(L), 0)
-  ctx2.quadraticCurveTo(0, X(2 * half), X(-L), 0)
-  ctx2.closePath()
-  ctx2.fill()
+  ctx2.translate(X(gx), X(gy))
+  ctx2.rotate(-0.1)
+  drawDisk(ctx2, { px: X(0.17 * far), t: T, light: 1, dark: '#04060D' })
   ctx2.restore()
-  p.pop()
 }
 
 /* ------------------------------------------------------------------ the land, in depth */
