@@ -29,7 +29,8 @@ The folder and file names are addresses, so they are chosen once:
   freely: `come-recover` is **Everything**, `heptapod-b` **Logogram**,
   `interstellar` **Voyage**, `la-la-land` **Epilogue**, `bolero` **Ostinato**,
   `nature-of-daylight` **Palindrome**, `relax` **Magnum**, `time` **Kick**, `step-out` **Quintessence**,
-  `rule-the-world` **Rally**, `odysseus` **Nostos**, `harkonnen-arena` **Maker**, `one-summers-day` **Kohaku**. The write-up says which is which.
+  `rule-the-world` **Rally**, `odysseus` **Nostos**, `harkonnen-arena` **Maker**, `one-summers-day` **Kohaku**,
+  `well-tempered` **Red Thread**. The write-up says which is which.
 - **Take**: `<take>.show.ts`, which is also `/shows/<work>/<take>/` and the
   card `public/shows/<work>/<take>.png`. Name it for who made it (`opus55`,
   `fable51`, `grok47`), or with a letter (`take-a`). La La Land's takes keep the
@@ -38,7 +39,7 @@ The folder and file names are addresses, so they are chosen once:
   Takes sort by name, and the first is the work's own page, unless the registry
   puts another first (`PREFERRED_TAKES`: Epilogue's and Cornfield Chase's Opus).
 - **Shelf**: the picker and Theater set the works out as **Machine** (Clair de
-  Lune, Première Arabesque, Cornfield Chase, Raindrop), **Movies** and **Ambient**
+  Lune, Première Arabesque, Cornfield Chase, Raindrop, Red Thread), **Movies** and **Ambient**
   (Gymnopédie, Soft Lamp, Ostinato, Orchestrion). A work is Movies unless `SHELVED` in `../registry.ts` names it.
 - **Favourites**: `FAVORITES` in `../registry.ts` ranks them (Voyage, Epilogue,
   Everything, Clair de Lune). The picker stars them and pins them to the top of
@@ -186,6 +187,14 @@ limited with Web Audio. There is no recording; a saved video gets the same voice
 Each bay is built from the ball's flight so its bounces land on sixteenths; `check:shows` holds every ball to its
 bay's design. The write-up, with how each sound maps to the physics, is
 `apps/rube/src/shows/versions/orchestrion/ORCHESTRION.md`.
+
+`well-tempered/opus56` (in the picker, **Red Thread**, on the Machine shelf, one take, **Opus 5.6**) is Bach's Prelude and
+Fugue in C major, BWV 846, as a round loom: the prelude hangs 288 threads, a note to each, and the fugue weaves them, its
+subject always in red. There is no ball, and none of the house's paper and ink: it is thread, cloth and steel, lit and
+drawn in three dimensions by a WebGL picture of its own (with a flat drawing where there is no WebGL 2). The music is
+the Mutopia Project's public-domain engraving, performed by `scripts/shows/red-thread-render.py`, which writes the
+recording and `scripts/shows/plans/red-thread-performance.json`, the notes the machine moves on. The show lives in
+`well-tempered/red-thread/`; the write-up is `apps/rube/src/shows/versions/well-tempered/RED_THREAD.md`.
 
 `metronome/` is not in the picker. It is a worked example of a time map: a
 procedural machine under a steady beat, and a struck bar on every strike,
