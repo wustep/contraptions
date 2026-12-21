@@ -477,11 +477,12 @@ export const peak = part<PeakState>(
         if (x < 0 || (!g.hangs && x > 2.4) || (g.hangs && hungGone(T) > 0.995)) continue
         const w = givenAt(g, x)
         const [px, py] = F(w.p)
+        const here = g.hangs ? 1 - hungGone(T) : 1
         if (g.hangs && (px < view.x0 - 2 || px > view.x1 + 2 || py < view.y0 - 2 || py > view.y1 + 2)) continue
         drawThing(p, k, ink, weight, g.thing, px, py, w.size, w.angle, w.dark, g.variant)
         if (x > 0.1) {
           const pop = x < 0.26 ? 1 + 0.35 * Math.sin((Math.PI * (x - 0.1)) / 0.16) : 1
-          const er = Math.max(0.045, 0.11 * w.size) * pop
+          const er = Math.max(0.045 * here, 0.11 * w.size) * pop
           const cosA = Math.cos(w.angle)
           const sinA = Math.sin(w.angle)
           const [ex0, ey0] = EYE_ON_THING[g.thing] ?? [0.1, -0.12]
@@ -510,12 +511,7 @@ export const peak = part<PeakState>(
           }
           const wob = 0.95 * Math.exp(-(x - 0.1) / 0.5) * Math.sin((x - 0.1) * 21)
           const sc = er / (0.56 * R)
-          // As the dark takes back what hangs, its eye goes with it.
-          const ctx = p.drawingContext as CanvasRenderingContext2D
-          const was = ctx.globalAlpha
-          if (g.hangs) ctx.globalAlpha = was * (1 - hungGone(T))
           googly(p, k, ink, weight, ex, ey + 0.3 * R * sc, { x: lx + wob, y: ly, hx: 0 }, sc)
-          ctx.globalAlpha = was
         }
       }
 

@@ -551,7 +551,8 @@ export const GIVEN: Given[] = (() => {
     const w = back[i]
     const f = (0.37 + i * 0.618034) % 1
     const at = fall(OUT_BEATS[i])
-    const hangs = strength('fall', OUT_BEATS[i]) < 1.4
+    // (After the line has run out the camera is close: the last of them are flung clear of it too, not left over the two.)
+    const hangs = strength('fall', OUT_BEATS[i]) < 1.4 && at < RELEASE
     // What stays hangs on the open side, away from the rig, the pulley and his line: one heading that way is
     // turned across to the other.
     let dir = clearOfMachine(lo + span * f, at)
@@ -568,15 +569,18 @@ export const GIVEN: Given[] = (() => {
       hangs,
       reach: 1.2 + 1.0 * ((i * 0.7548 + 0.3) % 1),
     }
-    // The last, after the line has run out, are taken back almost at once, with the camera close: they keep their own
-    // way, up and off the two of them.
-    out.push(hangs && at < RELEASE ? withRoom(g, out.filter((h) => h.hangs)) : g)
+    out.push(hangs ? withRoom(g, out.filter((h) => h.hangs)) : g)
   }
   return out
 })()
 
-/** How far the dark has taken back what hangs in it, 0..1: from a little after the line runs out to the jump. */
-export const hungGone = (t: number): number => ss((t - (RELEASE + 1.2)) / (T_OUT - 0.3 - (RELEASE + 1.2)))
+/**
+ * How far the dark has taken back what hangs in it, 0..1. The camera closing on the two of them leaves it all outside
+ * the frame, in its own colours; only then does the dark have it. What a tall frame still sees falls away into the
+ * dark, small, and does not fade where it hangs, a grey ghost.
+ */
+const HUNG_OUT = RELEASE + 2
+export const hungGone = (t: number): number => ss((t - HUNG_OUT) / (T_OUT - 0.3 - HUNG_OUT))
 
 /** Every beat something comes out on (for the glow in the hole). */
 export const OUT_TIMES = GIVEN.map((g) => g.at)
@@ -590,9 +594,9 @@ export function givenAt(g: Given, x: number): { p: Pt; size: number; angle: numb
     const settle = 1 - Math.exp(-x / 0.5)
     return {
       p: [px, py + 0.05 * Math.sin(1.3 * x + g.turn0) * settle],
-      size: g.size * HANG * (0.08 + 0.92 * ss(x / 0.22)),
+      size: g.size * HANG * (0.08 + 0.92 * ss(x / 0.22)) * (1 - hungGone(g.at + x)),
       angle: g.turn0 + g.spin * 0.5 * settle + 0.22 * Math.sign(g.spin) * x,
-      dark: Math.max(0.6 * (1 - ss(x / 0.18)), hungGone(g.at + x)),
+      dark: Math.max(0.6 * (1 - ss(x / 0.18)), 0.6 * hungGone(g.at + x)),
     }
   }
   const c = centreAt(g.at)
