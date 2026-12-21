@@ -77,6 +77,7 @@ export function checkFantaisie(perf: Performance, version: ShowVersion, check: C
     ['every flap of the long fall', FLAP_HITS],
     ['every step, and every rock of the rocker', STEP_HITS.flat()],
     ['every star let down', STARS.map((s) => s.t)],
+    ['every star taken up', STARS.map((s) => s.gone)],
     ['the whale\'s breath', [BREATH]],
     ['the storm cloth let go', [STORM_AGAIN]],
     ['the mast struck', [STRUCK.t]],
@@ -100,8 +101,8 @@ export function checkFantaisie(perf: Performance, version: ShowVersion, check: C
   check('fantaisie: no star touches another', STARS.every((s, i) => STARS.every((r, j) => j <= i || Math.hypot(s.x - r.x, s.y - r.y) > s.r + r.r)))
   // A pin is at its latch on its star's note, coming down and, the second time round, going up.
   const lap = (s: (typeof STARS)[number]) => Math.abs((barrelA(s.gone) - barrelA(s.t)) / (2 * Math.PI) - 1)
-  check('fantaisie: the star barrel goes round once for the tune and once to take it back, and each pin is at its latch both times', STARS.slice(0, -2).every((s) => lap(s) < 0.004),
-    `worst ${Math.max(...STARS.slice(0, -2).map(lap)).toFixed(4)} of a turn`)
+  check('fantaisie: the star barrel goes round once for the tune and once to take it back, and each pin is at its latch both times', STARS.every((s) => lap(s) < 0.004),
+    `worst ${Math.max(...STARS.map(lap)).toFixed(4)} of a turn`)
   check('fantaisie: every cord in the loft has its bolt inside the frame', Array.from({ length: CORDS }, (_, i) => boltX(i)).every((x) => x > STAGE.x0 && x < STAGE.x1) && new Set(KNOCKS.map((k) => k.i)).size === CORDS)
 
   // The ball goes round the steps' corners, not through them.

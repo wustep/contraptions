@@ -3,7 +3,7 @@ import { BARREL, CORDS, GRID, STAGE, boltX } from './geo'
 import { storm, turns } from './drive'
 import { DAWN, GALE, NIGHT, tones, type Tones } from './look'
 import { TAU, at as set, box, clamp, curve, disc, frame, glide, hash, lerp, line, mix, poly, ring, rgba, rod, seen, settle, smooth, wash, type Pen } from './pen'
-import { CUE, at, struck, tune } from './music'
+import { CUE, NOTES, at, struck, tune } from './music'
 import { KNOCKS } from './route'
 import { STRUCK } from './ship'
 
@@ -290,8 +290,8 @@ export const STARS: readonly Star[] = (() => {
   const along = (t: number) => (t < half ? lerp(-14.1, -3.9, (t - down[0].t) / (struck(54, 2) - down[0].t)) : lerp(3.9, 14.1, (t - struck(55, 2.23)) / (down[down.length - 1].t - struck(55, 2.23))))
   const stars = down.map((n, i): Star => ({
     t: n.t,
-    // The last two are not sung again: they go when the barrel comes round to them.
-    gone: back[i]?.t ?? at(75, round(n.t) * 32),
+    // The last two are not sung again: they go when the barrel comes round to them, on the left hand's nearest note.
+    gone: back[i]?.t ?? nearest(at(75, round(n.t) * 32)),
     x: along(n.t),
     y: -10.9 - ((n.p - 67) / 14) * 5.7,
     r: 0.27 + 0.16 * clamp((n.e - n.t) / 1.4),
@@ -317,6 +317,10 @@ export const STARS: readonly Star[] = (() => {
   return stars
 })()
 
+/** The note struck nearest to `t`. */
+function nearest(t: number): number {
+  return NOTES.reduce((a, n) => (Math.abs(n.t - t) < Math.abs(a - t) ? n.t : a), Infinity)
+}
 /** How far round the barrel a note of the song is: its eight bars are once round, by the shaft. */
 function round(t: number): number {
   return (turns(t) - turns(CUE.stars)) / 8
