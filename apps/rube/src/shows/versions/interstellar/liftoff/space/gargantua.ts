@@ -1025,7 +1025,8 @@ function drawShafts(p: p5, c: Ctx, T: number): void {
     for (let j = -above; j <= below; j++) {
       if (i === 0 && j === 0) continue
       const dist = Math.hypot(i, j * 1.25)
-      const lit = (0.98 / (1 + 0.24 * dist * dist)) * (Math.abs(i) <= 2 ? 1 : wide)
+      // (And out altogether by the last row there is, so a tall frame never comes to an end of them.)
+      const lit = (0.98 / (1 + 0.24 * dist * dist)) * (Math.abs(i) <= 2 ? 1 : wide) * (1 - smooth(Math.abs(j), 3, 7.4))
       if (lit > 0.012) rooms.push({ i, j, lit })
     }
   }
