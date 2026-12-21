@@ -260,7 +260,12 @@ export function drawRain(b: Pen, t: number): void {
       }
     }
     wash(b, null, rgba(c.foam, 0.42), 0.04)
-    if (down < 0.999) rod(b, STAGE.x0 - 1, foot, STAGE.x1 + 1, foot, 0.2, c.wood, c.ink)
+    if (down < 0.999) {
+      // Its lower roller, with what has been wound in.
+      const r = 0.16 + 0.24 * Math.sqrt(1 - down)
+      box(b, STAGE.x0 - 1, foot - r, STAGE.x1 + 1, foot + r, mix(c.foam, c.sea[1], 0.45), c.ink)
+      line(b, STAGE.x0 - 1, foot + r * 0.35, STAGE.x1 + 1, foot + r * 0.35, mix(c.sea[2], c.ink, 0.3), 0.03)
+    }
   })
 }
 

@@ -17,8 +17,7 @@ export const performance: Performance = {
   duration: DURATION,
   camera: (t) => {
     const f = camera.at(t)
-    LOOK.x = f.x
-    LOOK.y = f.y
+    LOOK.cells = [[f.x, f.y], f.focus ?? [f.x, f.y]]
     return f
   },
   // One house and one ball: the camera cuts, but there is no portal, and no iris.

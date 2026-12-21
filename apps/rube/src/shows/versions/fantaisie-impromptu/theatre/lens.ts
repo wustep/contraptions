@@ -17,8 +17,10 @@ export interface Shot {
   /** Show time it starts. */
   from: number
   frame: Frame
-  /** What it is about, for Zoom: the ball, if it does not say. */
-  focus?: (t: number) => Pt
+  /** What it is about, for Zoom: the ball, if it does not say; or the middle of its own frame, with the ball elsewhere in the house. */
+  focus?: ((t: number) => Pt) | 'middle'
+  /** How much of Zoom's closeness it can take, 0 to 1. */
+  close?: (t: number) => number
 }
 
 export const hold = (x: number, y: number, tall: number): Frame => () => ({ x, y, tall })
@@ -111,8 +113,8 @@ export class Camera {
     while (i + 1 < this.shots.length && t >= this.shots[i + 1].from) i++
     const s = this.shots[i]
     const v = s.frame(t)
-    const f = (s.focus ?? this.ball)(t)
-    return { x: v.x * UNIT, y: v.y * UNIT, cells: v.tall * UNIT, focus: [f[0] * UNIT, f[1] * UNIT] }
+    const f = s.focus === 'middle' ? [v.x, v.y] : (s.focus ?? this.ball)(t)
+    return { x: v.x * UNIT, y: v.y * UNIT, cells: v.tall * UNIT, focus: [f[0] * UNIT, f[1] * UNIT], zoomFull: s.close?.(t) ?? 1 }
   }
   cuts(): number[] {
     return this.shots.slice(1).map((s) => s.from)

@@ -15,8 +15,8 @@ import { LAYERS, depth } from './scene'
  * in front of it in the other, and which it is can change as the ball goes from the loft to the ship to the sky.
  */
 
-/** Where the camera last looked: what every layer claims, so it is asked, and does its own culling. */
-export const LOOK = { x: 0, y: 0 }
+/** Where the camera last looked, and at what: one or the other is in any frame, Zoom's too. Every layer claims both, so it is always asked, and does its own culling. */
+export const LOOK: { cells: [number, number][] } = { cells: [[0, 0]] }
 
 /** The stage turns a ball by how far it is along from the first piece's column: this puts that wherever the ball's own turning wants it. */
 class Spin {
@@ -70,7 +70,7 @@ export class TheatreShow extends Show {
           if (i >= slot(c.t)) paint(p, c.k * UNIT, (b) => draw(b, c.t))
         },
       })
-      Object.defineProperty(it, 'cells', { get: () => [[LOOK.x, LOOK.y]] })
+      Object.defineProperty(it, 'cells', { get: () => LOOK.cells })
       return it
     })
     this.world = { index: 0, seed: 'fantaisie', world: WORLD, theme: THEME, taste: 'arranged', ballColor: BALL, backdrop: 'plain', pieces: [anchor, ...layers], box: bounds, bounds, journey: duration }
