@@ -419,6 +419,8 @@ export interface DrumLook {
   slosh?: number
   /** Laundry tumbling in it: colours of the pieces. */
   load?: string[]
+  /** How far the laundry has come down in a heap at the bottom, the drum standing still, 0..1. */
+  heap?: number
   /** A lamp inside (a dryer's), 0..1. */
   lamp?: number
   /** How much the laundry is flung out to the wall (a spin), 0..1. */
@@ -448,6 +450,9 @@ function garment(pen: Pen, kind: number, size: number, col: string): void {
   if (kind === 1) p.line(-0.14 * size * k, -0.3 * size * k, 0.12 * size * k, -0.3 * size * k)
   if (kind === 2) for (const y of [-0.12, 0.12]) p.line(-0.46 * size * k, y * size * k, 0.46 * size * k, y * size * k)
 }
+
+/** Where each piece lies in the heap at the bottom of a drum standing still (in the glass's radii from its centre). */
+const HEAP: Pt[] = [[-0.36, 0.66], [0.06, 0.74], [0.42, 0.62]]
 
 /**
  * A porthole's inside at (cx, cy), glass radius `r`: the drum's dark back, its perforations and lifters turning,
@@ -504,6 +509,7 @@ export function drum(pen: Pen, cx: number, cy: number, r: number, look: DrumLook
   const load = look.load ?? []
   const fling = clamp(look.fling ?? 0)
   const blur = clamp(look.blur ?? 0)
+  const heap = clamp(look.heap ?? 0)
   if (blur > 0) {
     load.forEach((col, i) => {
       const a = turn * 0.02 + (i / Math.max(1, load.length)) * Math.PI * 2
@@ -520,8 +526,9 @@ export function drum(pen: Pen, cx: number, cy: number, r: number, look: DrumLook
     const a = turn * (0.55 + 0.45 * fling) + phase
     const tumble = 0.5 + 0.5 * Math.sin(a)
     const rad = r * (0.25 + 0.5 * (fling + (1 - fling) * tumble))
-    const px = cx + Math.cos(a) * rad
-    const py = cy + Math.sin(a) * rad + (1 - fling) * r * 0.25
+    const [hx, hy] = HEAP[i % HEAP.length]
+    const px = cx + Math.cos(a) * rad * (1 - heap) + hx * r * heap
+    const py = cy + (Math.sin(a) * rad + (1 - fling) * r * 0.25) * (1 - heap) + hy * r * heap
     p.push()
     p.translate(px * k, py * k)
     p.rotate(a * 1.3 + i)
@@ -715,13 +722,15 @@ export function dryerBody(pen: Pen, x: number, big: boolean, look: DryerLook = {
   const ch = big ? 0.42 : 0.2
   solid(p, ink, w * 0.8, CONSOLE)
   p.rect(x * k, (top + ch / 2 + 0.05) * k, (W - 0.12) * k, ch * k, 0.05 * k)
+  // (The big one's slot and dial are both at the right end: the lantern string goes up across the rest of it.)
   solid(p, ink, w * 0.6, HOME.steel)
-  p.rect((x + W * 0.22) * k, (top + ch / 2 + 0.05) * k, W * 0.26 * k, ch * 0.42 * k, 0.02 * k)
+  p.rect((x + W * (big ? 0.21 : 0.22)) * k, (top + ch / 2 + 0.05) * k, W * (big ? 0.15 : 0.26) * k, ch * 0.42 * k, 0.02 * k)
   if (big) {
+    const dx = x + W * 0.385
     solid(p, ink, w * 0.7, HOME.steel)
-    p.circle((x - W * 0.2) * k, (top + ch / 2 + 0.05) * k, ch * 0.62 * k)
+    p.circle(dx * k, (top + ch / 2 + 0.05) * k, ch * 0.62 * k)
     outline(p, ink, w * 0.6)
-    p.line((x - W * 0.2) * k, (top + ch / 2 + 0.05) * k, (x - W * 0.2) * k, (top + 0.1) * k)
+    p.line(dx * k, (top + ch / 2 + 0.05) * k, dx * k, (top + 0.1 + 0.05) * k)
   }
   const lamp = clamp(look.lamp2 ?? 0)
   solid(p, ink, w * 0.6, lamp > 0.02 ? mixHex(HOME.steelDark, HOME.gold, lamp) : HOME.steelDark)

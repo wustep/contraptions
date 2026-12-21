@@ -319,19 +319,39 @@ LIGHTS.glows.push((t) => {
 
 type World = 'premiere' | 'dojo' | 'hotdog' | 'raccoon' | 'bagel'
 
-/** When each world shows in the glass, in which of the drum's three bays, and for how long. More and faster. */
-const GLIMPSES: { at: number; bay: number; world: World; hold: number }[] = (() => {
-  const out: { at: number; bay: number; world: World; hold: number }[] = []
+interface Glimpse {
+  /** When it is all there, and which of the drum's three bays it is in. */
+  at: number
+  bay: number
+  world: World
+  /** How long it takes to come up, when it starts to go, and when it is gone. */
+  up: number
+  going: number
+  gone: number
+}
+/**
+ * When each world shows in the glass, in which of the drum's three bays, and for how long. More and faster. A bay shows
+ * one at a time: each is gone before the next comes up in it (two at once were a gong through a carpet).
+ */
+const GLIMPSES: Glimpse[] = (() => {
+  const out: Glimpse[] = []
   const seq: World[] = ['dojo', 'hotdog', 'raccoon', 'premiere', 'bagel']
   let t = 46.3
   let i = 0
   let gap = 2.1
   while (t < BURST - 0.1) {
-    out.push({ at: t, bay: i % 3, world: seq[i % seq.length], hold: Math.max(0.35, gap * 0.55) })
+    const hold = Math.max(0.35, gap * 0.55)
+    out.push({ at: t, bay: i % 3, world: seq[i % seq.length], up: Math.min(0.25, gap * 0.5), going: t + hold, gone: t + hold + 0.25 })
     i++
     t += gap
     gap = Math.max(0.16, gap * 0.8)
   }
+  out.forEach((g, n) => {
+    const next = out[n + 3]
+    if (!next) return
+    g.gone = Math.min(g.gone, next.at - next.up)
+    g.going = Math.min(g.going, g.gone - 0.08)
+  })
   return out
 })()
 
@@ -463,16 +483,18 @@ function glimpse(pen: Pen, world: World, cx: number, cy: number, r: number, a0: 
   ctx.restore()
 }
 
-/** The worlds in the drum's bays at `t`, over its back and under the washing and the ball. */
+/**
+ * The worlds in the drum's bays at `t`, under the ball. A bay that opens on one is all that world, the washing in it
+ * gone from sight: by the last spin there is only her and them.
+ */
 function drawGlimpses(pen: Pen, t: number, turn: number): void {
   if (t < GLIMPSES[0].at - 0.5 || t > BURST + 0.2) return
   const r = BIG_DRYER.glass * 0.97
   for (const g of GLIMPSES) {
-    const u = t - g.at
-    if (u < -0.15 || u > g.hold + 0.25) continue
-    const a = smooth(u, -0.15, 0.1) * (1 - smooth(u, g.hold, g.hold + 0.25))
+    if (t <= g.at - g.up || t >= g.gone) continue
+    const a = smooth(t, g.at - g.up, g.at) * (1 - smooth(t, g.going, g.gone))
     const a0 = turn + (g.bay * 2 * Math.PI) / 3 + 0.12
-    glimpse(pen, g.world, C[0], C[1], r, a0, a0 + (2 * Math.PI) / 3 - 0.24, a * 0.92, t)
+    glimpse(pen, g.world, C[0], C[1], r, a0, a0 + (2 * Math.PI) / 3 - 0.24, a, t)
   }
   // The hush before the jump: the premiere's night comes up behind everything, lit by flashes.
   const night = smooth(t, 57.0, 57.8)
@@ -516,7 +538,15 @@ export const dryer = part<DryerState>(
       p.translate(-O[0] * c.k, -O[1] * c.k)
       const turn = drumTurn(t)
       const w = t > DRUM_ON ? (drumTurn(t + 0.02) - drumTurn(t - 0.02)) / 0.04 : 0
-      dryerBody(pen, BIG_DRYER.x, true, { turn: -turn, lamp: lampAt(t), lamp2: t > DOOR_TO[1] && t < BURST + 1.5 ? 1 : 0, load: t > DOOR_TO[1] - 0.5 ? LOAD : [], fling: smooth(w, 3.2, 4.4) })
+      // The washing is in it from the start, and lies in a heap whenever the drum is standing.
+      dryerBody(pen, BIG_DRYER.x, true, {
+        turn: -turn,
+        lamp: lampAt(t),
+        lamp2: t > DOOR_TO[1] && t < BURST + 1.5 ? 1 : 0,
+        load: LOAD,
+        fling: smooth(w, 3.2, 4.4),
+        heap: 1 - smooth(w, 0.05, 1.2),
+      })
       drawGlimpses(pen, t, -turn)
       drawGarland(
         pen,
