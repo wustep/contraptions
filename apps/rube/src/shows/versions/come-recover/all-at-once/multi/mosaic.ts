@@ -506,7 +506,16 @@ function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: n
   seesaw(pen, skin, mc)
   dust(pen, skin, mc)
   if (dark > 0.002) {
-    ctx.fillStyle = rgba(mix(VOID_THEME.bg, MOONLIT, emerging(mc.m.t)), dark)
+    // The room in its moonlight, by multiplying as its own light map does, so its lines stay dark and its colours show
+    // (a wash over it is only grey); and over that the bagel's black, lifting off it.
+    const t = mc.m.t
+    const off = 1 - tubes(t)
+    ctx.save()
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.fillStyle = mix('#FFFFFF', MOONLIT, off)
+    ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
+    ctx.restore()
+    ctx.fillStyle = rgba(VOID_THEME.bg, 0.95 * (1 - emerging(t)) * off)
     ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
   }
   if (cell && dark < 0.5) family(pen, cell[0], cell[1], mc.m.t, mc.e)
@@ -525,13 +534,15 @@ function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: n
  * in it, the way eyes get used to the dark.
  */
 const emerging = (t: number): number => smoothstep((t - (FLICKER - 3.2)) / 3.2)
-/** The laundromat's night, as the room's own light map has it with no tube on. */
-const MOONLIT = '#1B2238'
+/** The laundromat's night, as the room's own light map has it with no tube on (`home/set.ts`). */
+const MOONLIT = '#36436A'
 
 /** The tubes coming on: 0 in the dark, 1 lit. Up from the half-beat, and on for good on 69, with no flicker. */
+const tubes = (t: number): number => smoothstep((t - FLICKER) / (LIGHTS - FLICKER))
+/** How much she can see: a little as the room comes up out of the dark, all of it with the tubes on. */
 function lights(t: number): number {
   const dark = 0.02 + 0.24 * emerging(t)
-  return dark + (1 - dark) * smoothstep((t - FLICKER) / (LIGHTS - FLICKER))
+  return dark + (1 - dark) * tubes(t)
 }
 
 const smoothstep = (u: number): number => {
