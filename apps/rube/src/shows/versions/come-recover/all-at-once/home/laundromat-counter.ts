@@ -248,7 +248,13 @@ interface Slip {
   spin: number
   /** On the spike: its stack height there. */
   spiked?: number
+  /** Down on the keys: they slope, so it slides off them, to here in the spent heap at their foot, in `dur`. */
+  slide?: { to: Pt; tilt: number; dur: number }
 }
+
+/** How steeply the keys slope, and how high a slip lies on their caps at `x`. */
+const RAMP_TILT = Math.atan2(RAMP_B[1] - RAMP_A[1], RAMP_B[0] - RAMP_A[0])
+const onCaps = (x: number): number => RAMP_A[1] + (x - RAMP_A[0]) * Math.tan(RAMP_TILT) - KEY_H - 0.015
 
 const SLIPS: Slip[] = (() => {
   const out: Slip[] = []
@@ -263,17 +269,23 @@ const SLIPS: Slip[] = (() => {
     const top = INTO_HEAP + 0.28 + 0.2 * r3
     let land: Pt
     let at: number
+    let slide: Slip['slide']
     if (spike >= 0) {
       land = [SPIKE_X, TOP - 0.06 - 0.035 * spike]
       at = SPIKED[spike]
     } else {
-      const lx = peak[0] + (r3 - 0.5) * 0.8
+      let lx = peak[0] + (r3 - 0.5) * 0.8
       const onCounter = lx > COUNTER.x0 + 0.05 && lx < COUNTER.x1 - 0.05 && Math.abs(lx - SPIKE_X) > 0.12
       const onMachine = lx > MACHINE.x0 && lx < RAMP_B[0]
-      land = [lx, onMachine ? TOP - 0.3 : onCounter ? TOP - 0.01 : FLOOR - 0.01]
+      if (onMachine) {
+        lx = Math.max(lx, RAMP_A[0] + 0.1)
+        const to: Pt = [RAMP_B[0] + 0.02 + 0.2 * hash(i, 5, 7), TOP - 0.03 - 0.07 * hash(i, 6, 7)]
+        slide = { to, tilt: (hash(i, 9, 7) - 0.5) * 0.5, dur: 0.25 + 0.45 * (to[0] - lx) }
+      }
+      land = [lx, onMachine ? onCaps(lx) : onCounter ? TOP - 0.01 : FLOOR - 0.01]
       at = top + 1.2 + 2.6 * hash(i, 4, 7) + (onCounter ? 0 : 0.6)
     }
-    out.push({ from, peak, land, at, top, w: 0.15 + 0.06 * r2, h: 0.2 + 0.1 * r1, tint: i % 5 === 3 ? mixHex(HOME.paper, HOME.rose, 0.35) : i % 4 === 1 ? mixHex(HOME.paper, HOME.butter, 0.35) : HOME.paper, spin: (r3 - 0.5) * 6, spiked: spike >= 0 ? spike : undefined })
+    out.push({ from, peak, land, at, top, w: 0.15 + 0.06 * r2, h: 0.2 + 0.1 * r1, tint: i % 5 === 3 ? mixHex(HOME.paper, HOME.rose, 0.35) : i % 4 === 1 ? mixHex(HOME.paper, HOME.butter, 0.35) : HOME.paper, spin: (r3 - 0.5) * 6, spiked: spike >= 0 ? spike : undefined, slide })
   }
   return out
 })()
@@ -293,9 +305,24 @@ function slipAt(s: Slip, t: number): { x: number; y: number; a: number; flat: nu
     const sway = Math.sin((t - s.top) * 5.5 + s.spin) * 0.18 * (1 - u)
     const x = s.peak[0] + (s.land[0] - s.peak[0]) * u + sway
     const y = s.peak[1] + (s.land[1] - s.peak[1]) * fall
-    return { x, y, a: s.spin + Math.sin((t - s.top) * 5.5 + s.spin) * 0.8 * (1 - u), flat: 0.35 + 0.65 * Math.abs(Math.cos((t - s.top) * 5.5 + s.spin)) }
+    // The last of the way it comes in as it will lie: square to what it lands on (the nearest half turn), edge on.
+    const lay = smooth(u, 0.7, 1)
+    const a = s.spin + Math.sin((t - s.top) * 5.5 + s.spin) * 0.8 * (1 - u)
+    const flat = 0.35 + 0.65 * Math.abs(Math.cos((t - s.top) * 5.5 + s.spin))
+    return { x, y, a: a + (Math.round(s.spin / Math.PI) * Math.PI + restTilt(s) - s.spin) * lay, flat: flat + ((s.spiked === undefined ? 0.12 : 0.2) - flat) * lay }
   }
-  return { x: s.land[0], y: s.land[1], a: 0, flat: 0 }
+  const sl = s.slide
+  if (!sl) return { x: s.land[0], y: s.land[1], a: 0, flat: 0.12 }
+  // Down on the keys, and off them: slowly, then faster, into the heap at their foot.
+  const u = clamp((t - s.at) / sl.dur)
+  const x = s.land[0] + (sl.to[0] - s.land[0]) * u * u
+  const off = smooth(x, RAMP_B[0] - 0.22, sl.to[0])
+  return { x, y: onCaps(Math.min(x, RAMP_B[0])) * (1 - off) + sl.to[1] * off, a: RAMP_TILT * (1 - off) + sl.tilt * off, flat: 0.12 }
+}
+
+/** How a slip lies when it comes down: along the keys, or a little askew on the spike, or flat. */
+function restTilt(s: Slip): number {
+  return s.slide ? RAMP_TILT : s.spiked !== undefined ? 0.2 * (hash(s.spiked, 4) - 0.5) : 0
 }
 
 /**
@@ -322,7 +349,7 @@ function sliderAt(s: (typeof SLIDERS)[number], t: number): { x: number; y: numbe
       x: x0 + (s.land[0] - x0) * easeInOutSine(u) + 0.14 * Math.sin(ph) * (1 - u),
       y: s.from[1] + (s.land[1] - s.from[1]) * (0.3 * u * u + 0.7 * u),
       a: 0.7 * Math.sin(ph + 0.5) * (1 - u),
-      flat: 0.35 + 0.65 * Math.abs(Math.cos(ph)) * (1 - u),
+      flat: 0.12 + 0.88 * Math.abs(Math.cos(ph)) * (1 - u),
     }
   }
   return { x: s.land[0], y: s.land[1], a: 0, flat: 0 }
@@ -491,15 +518,16 @@ export function counterBack(pen: Pen, t: number): void {
     if (s.spiked === undefined || t < s.at) continue
     const u = t - s.at
     const y = s.land[1] - 0.12 * Math.exp(-u / 0.03)
-    drawSlip(pen, SPIKE_X, y, s.w, s.h, 0.2 * (hash(s.spiked, 4) - 0.5) + 0.12 * Math.exp(-u / 0.2) * Math.sin(u * 30), 0.2, s.tint)
+    drawSlip(pen, SPIKE_X, y, s.w, s.h, restTilt(s) + 0.12 * Math.exp(-u / 0.2) * Math.sin(u * 30), 0.2, s.tint)
   }
   if (t >= LETTER_SPIKED) drawLetter(pen, t)
   drawMachine(pen, t)
   drawHeap(pen, t)
-  // Slips that have come down, lying where they fell.
+  // Slips that have come down: lying where they fell, or sliding off the keys into the heap.
   for (const s of SLIPS) {
     if (s.spiked !== undefined || t < s.at) continue
-    drawSlip(pen, s.land[0], s.land[1] - 0.012, s.w, s.h, 0, 0.12, s.tint)
+    const q = slipAt(s, t)
+    drawSlip(pen, q.x, q.y - (s.slide ? 0 : 0.012), s.w, s.h, q.a, q.flat, s.tint)
   }
   for (const sl of SLIDERS) if (t >= sl.down) drawSlip(pen, sl.land[0], sl.land[1], 0.17, 0.24, 0, 0.12, sl.tint)
 }
