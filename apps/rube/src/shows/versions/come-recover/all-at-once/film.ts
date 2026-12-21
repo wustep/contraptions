@@ -400,37 +400,61 @@ export interface Picture {
   irises?: Iris[]
   where?: (t: number) => [number, number]
   /**
-   * Step-printing (the movie star's alley): how much of it there is at `t`, its steps a second, and who leaves
-   * stepped ghosts (their places at a moment, in the world's cells, and their colours).
+   * Step-printing (the movie star's alley): how much of it there is at `t`, its steps a second, and who is
+   * smeared (their places at a moment, in the world's cells, and their colours).
    */
   steps?: { at: (t: number) => number; rate: number; who: (t: number) => { x: number; y: number; color: string }[] }
 }
 
+/** How many points a step-print smear is laid through, and how much there is of it at the ball. */
+const SMEAR_N = 18
+const SMEAR_A = 0.42
 /**
- * The stepped ghosts: each one held at the step it is on, and a step and a half and three steps before it, fading
- * behind her, so what moves
- * goes in stuttering streaks while the ball itself, and everything it strikes, keeps real time.
+ * The step-print's smear: one tapered streak down the way each of them has come since a few steps ago, its tail held
+ * on a step while they go on, so what moves goes in a stuttering streak while the ball itself, and everything it
+ * strikes, keeps real time. (One shape each. Discs held at the steps behind her were three more balls in the picture.)
  */
-function paintGhosts(ctx: CanvasRenderingContext2D, steps: NonNullable<Picture['steps']>, t: number, k: number): void {
+function paintSmears(ctx: CanvasRenderingContext2D, steps: NonNullable<Picture['steps']>, t: number, k: number): void {
   const amount = steps.at(t)
   if (amount <= 0.001) return
-  const held = Math.floor(t * steps.rate) / steps.rate
-  const now = steps.who(t)
+  const tail = (Math.floor(t * steps.rate) - 2.5) / steps.rate
+  const ways = Array.from({ length: SMEAR_N + 1 }, (_, i) => steps.who(t + ((tail - t) * i) / SMEAR_N))
   ctx.save()
-  for (const [back, a] of [[0, 0.4], [1.5, 0.26], [3, 0.14]] as const) {
-    steps.who(held - back / steps.rate).forEach((g, i) => {
-      // Only where it has moved from: a ghost on its own ball (him waiting, still) would only veil it.
-      const here = now[i]
-      const moved = here ? Math.hypot(g.x - here.x, g.y - here.y) / (0.7 * R) : 1
-      const shown = Math.min(1, moved) ** 2
-      if (shown <= 0.01) return
-      const c = parseInt(g.color.slice(1), 16)
-      ctx.fillStyle = `rgba(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255}, ${a * amount * shown})`
-      ctx.beginPath()
-      ctx.arc(g.x * k, g.y * k, R * k * 1.04, 0, Math.PI * 2)
-      ctx.fill()
+  ways[0].forEach((now, who) => {
+    const way = ways.map((w) => w[who]).filter((g) => g !== undefined)
+    // How far down it each point is; one that has hardly moved (him waiting) has none, and a short one is fainter.
+    const along = [0]
+    for (let i = 1; i < way.length; i++) along.push(along[i - 1] + Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y))
+    const len = along[along.length - 1]
+    const shown = Math.min(1, Math.max(0, (len - 0.5 * R) / (3 * R)))
+    if (shown <= 0.01) return
+    const left: [number, number][] = []
+    const right: [number, number][] = []
+    way.forEach((g, i) => {
+      const a = way[Math.max(0, i - 1)]
+      const b = way[Math.min(way.length - 1, i + 1)]
+      const d = Math.hypot(b.x - a.x, b.y - a.y)
+      if (d < 1e-6) return
+      const half = 0.92 * R * (1 - along[i] / len)
+      const nx = (-(b.y - a.y) / d) * half
+      const ny = ((b.x - a.x) / d) * half
+      left.push([(g.x + nx) * k, (g.y + ny) * k])
+      right.push([(g.x - nx) * k, (g.y - ny) * k])
     })
-  }
+    // Under them, not over: their own disc is left out of it.
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect((now.x - len - 1) * k, (now.y - len - 1) * k, 2 * (len + 1) * k, 2 * (len + 1) * k)
+    ctx.arc(now.x * k, now.y * k, R * k * 1.02, 0, Math.PI * 2, true)
+    ctx.clip('evenodd')
+    const c = parseInt(now.color.slice(1), 16)
+    ctx.fillStyle = `rgba(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255}, ${SMEAR_A * amount * shown})`
+    ctx.beginPath()
+    ;[...left, ...right.reverse()].forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)))
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  })
   ctx.restore()
 }
 
@@ -443,7 +467,7 @@ export const film = scenery<Picture>({
     const k = c.k
     // One pixel of the stage, in this drawing's units (the canvas may be drawn at a scale).
     const px = Math.max(0.5, ((f.y1 - f.y0) * k) / 540)
-    if (pic.steps && !pic.calm()) paintGhosts(ctx, pic.steps, c.t, k)
+    if (pic.steps && !pic.calm()) paintSmears(ctx, pic.steps, c.t, k)
     paintPicture(ctx, pic.look, f.x0 * k, f.y0 * k, (f.x1 - f.x0) * k, (f.y1 - f.y0) * k, c.t, pic.calm(), px)
     for (const iris of pic.irises ?? []) {
       const open = irisAt(iris, c.t)

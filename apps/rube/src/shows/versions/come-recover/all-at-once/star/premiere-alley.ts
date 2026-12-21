@@ -676,7 +676,7 @@ function drawSplashes(p: p5, c: Ctx, t: number): void {
  * steps a second, each step smeared into the next, so what moves goes in stuttering streaks. While she floats down the
  * steps to him, and again as the drain carries her away from him; it comes out sharp, in real time, for the touch.
  * How much of it there is at `t`, 0 to 1 (`STEP_PRINT`). Nothing that strikes is moved: the rain is drawn at the held
- * step with two fading echoes of the steps before it, and the two of them leave stepped ghosts (`film.ts`).
+ * step with two fading echoes of the steps before it, and the two of them are smeared down the way they came (`film.ts`).
  */
 export const STEP_RATE = 6
 export const STEP_PRINT: [number, number, number, number][] = [
