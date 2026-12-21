@@ -912,8 +912,12 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
     p.fill(alpha(p, VOID.bg, dark))
     p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
   }
-  const lat = latticeAt(T)
-  const bk = backAt(T)
+  // It comes up solid, out from under the dark (below), and only goes away by thinning: come up by thinning too, every room
+  // showed through the one in front of it.
+  const up = insideAt(T)
+  const solidly = T < CLOSE - 0.1 && up > 0.002
+  const lat = solidly ? 1 : latticeAt(T)
+  const bk = solidly ? 1 : backAt(T)
   // Murph's case, as deep in as it still is (all of it, the lattice round it included, scaled toward the one point).
   const dv = diveAt(T)
   const deep = depthScale(dv)
@@ -937,6 +941,11 @@ function drawInside(p: p5, s: GargState, c: Ctx, T: number): void {
     ctx.restore()
   }
   if (dv > 0 && lat > 0.002) drawPassing(p, c, T, lat)
+  if (solidly && up < 0.998) {
+    p.noStroke()
+    p.fill(alpha(p, VOID.bg, 1 - up))
+    p.rect(X(f.cx), X(f.cy), X(f.x1 - f.x0 + 0.2), X(f.y1 - f.y0 + 0.2))
+  }
   drawStreaks(p, c, T, f)
   drawWarmth(p, c, T)
   if (roomAt(T) > 0 && roomShows(T) > 0.002) {
