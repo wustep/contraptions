@@ -340,6 +340,23 @@ export function irisAt(iris: Iris, t: number): number | null {
   return iris.open ? 1 - (1 - u) ** 3 : 1 - u * u * u
 }
 
+/**
+ * Where an iris's hole is at `t`: on her, a little smoothed, so it rides with her and does not shake with every bounce.
+ * One that closes ends on the jump, where she is already in the next world's cells, so it looks no further than just
+ * before it, or its last frames slide off her.
+ */
+export function irisOn(iris: Iris, where: (t: number) => [number, number], t: number): [number, number] {
+  const last = iris.open ? iris.to : iris.to - 1e-6
+  let x = 0
+  let y = 0
+  for (let j = -3; j <= 3; j++) {
+    const [wx, wy] = where(Math.max(iris.from, Math.min(last, t + j * 0.03)))
+    x += wx / 7
+    y += wy / 7
+  }
+  return [x, y]
+}
+
 /** A heart about (0, 0), `r` across its widest half, its middle where the ball is. */
 function heartPath(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   const n = 64
@@ -431,15 +448,8 @@ export const film = scenery<Picture>({
     for (const iris of pic.irises ?? []) {
       const open = irisAt(iris, c.t)
       if (open === null || !pic.where) continue
-      // On her, a little smoothed, so the hole rides with her and does not shake with every bounce.
-      let sx = 0
-      let sy = 0
-      for (let j = -3; j <= 3; j++) {
-        const [wx, wy] = pic.where(Math.max(iris.from, Math.min(iris.to, c.t + j * 0.03)))
-        sx += wx
-        sy += wy
-      }
-      paintIris(ctx, iris, open, f.x0 * k, f.y0 * k, (f.x1 - f.x0) * k, (f.y1 - f.y0) * k, (sx / 7) * k, (sy / 7) * k, k)
+      const [x, y] = irisOn(iris, pic.where, c.t)
+      paintIris(ctx, iris, open, f.x0 * k, f.y0 * k, (f.x1 - f.x0) * k, (f.y1 - f.y0) * k, x * k, y * k, k)
     }
   },
 })
