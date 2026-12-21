@@ -177,8 +177,11 @@ export function lanternLit(i: number, t: number): number {
   return Number.isFinite(off) ? on * (1 - 0.86 * smooth(t, off, off + 0.35)) : on
 }
 
-/** How lit tube `i` is at show time `t`, 0..1: dark, a blink, catching with a flutter, on, out. */
-export function tubeLevel(i: number, t: number): number {
+/**
+ * How lit tube `i` is at show time `t`, 0..1: dark, a blink, catching with a flutter, on, out. `steady` is the same
+ * light without its flutter, at the flutter's lowest: it only rises as the tube settles.
+ */
+export function tubeLevel(i: number, t: number, steady = false): number {
   const s = TUBE_ON[i]
   if (!s) return 0
   const off = LIGHTS.off[i] ?? Infinity
@@ -186,7 +189,7 @@ export function tubeLevel(i: number, t: number): number {
   if (t >= s.on) {
     const u = t - s.on
     // Caught: a flutter that settles within a quarter second.
-    v = 1 - 0.35 * Math.exp(-u / 0.09) * (0.5 + 0.5 * Math.cos(u * 70))
+    v = 1 - 0.35 * Math.exp(-u / 0.09) * (steady ? 1 : 0.5 + 0.5 * Math.cos(u * 70))
   } else {
     for (const f of s.flicks) if (t >= f) v = Math.max(v, 0.9 * Math.exp(-(t - f) / 0.04) + 0.12 * Math.exp(-(t - f) / 0.35))
   }
@@ -199,7 +202,7 @@ export function tubeLevel(i: number, t: number): number {
   for (const f of LIGHTS.dim) d *= f(t)
   // The great hit: the washer by the door slams into its spin and the whole shop's lights dip and flutter back.
   const u = t - GREAT
-  if (u >= 0 && u < 0.6) d *= 1 - 0.6 * Math.exp(-u / 0.07) - 0.12 * Math.exp(-u / 0.2) * Math.abs(Math.sin(u * 45))
+  if (u >= 0 && u < 0.6) d *= 1 - 0.6 * Math.exp(-u / 0.07) - 0.12 * Math.exp(-u / 0.2) * (steady ? 1 : Math.abs(Math.sin(u * 45)))
   return clamp(v * d)
 }
 
@@ -270,7 +273,8 @@ function poolsAt(t: number): Pool[] {
     const l = tubeLevel(i, t)
     if (l <= 0) return
     // A pool of light under the tube, down to the floor; and the tube itself.
-    // The pools saturate when the tube is fully on, so a lit room is exactly as drawn; dimmed, they fall off fast.
+    // The pools saturate over the wall when the tube is fully on; dimmed, they fall off fast. The floor and the
+    // ceiling are past their reach: what lights those as the tubes settle is `settled`.
     out.push({ x: tb.x, y: TUBE_Y + 1.9, rx: 4.2, ry: 4.0, a: 2.0 * l * Math.sqrt(l), color: HOME.light })
     out.push({ x: tb.x, y: TUBE_Y + 0.05, rx: 1.8, ry: 0.4, a: 1.4 * l, color: HOME.light })
   })
@@ -299,7 +303,8 @@ function lightRgbAt(x: number, y: number, t: number): [number, number, number] {
     const c = rgbOf(q.color)
     for (let j = 0; j < 3; j++) out[j] += c[j] * v
   }
-  return out.map((v) => Math.min(1, v)) as [number, number, number]
+  const lift = settled(leastTube(t, x, x))
+  return out.map((v) => Math.min(1, v) * (1 - lift) + lift) as [number, number, number]
 }
 
 /**
@@ -318,15 +323,23 @@ export function shade(hex: string, x: number, y: number, t: number): string {
   return out
 }
 
-/** True when every tube is fully on and nothing dims them: the light map would change nothing. */
-function allLit(t: number, x0: number, x1: number): boolean {
+/** The least lit tube near [x0, x1] at `t`, its flutter left out. */
+function leastTube(t: number, x0: number, x1: number): number {
+  let v = 1
   for (let i = 0; i < TUBES.length; i++) {
     const x = TUBES[i].x
     if (x < x0 - 5 || x > x1 + 5) continue
-    if (tubeLevel(i, t) < 0.999) return false
+    v = Math.min(v, tubeLevel(i, t, true))
   }
-  return true
+  return v
 }
+
+/**
+ * How far the light map is lifted to plain white, 0..1, as the last tubes settle: so a lit room is exactly as drawn,
+ * and the floor comes up with the lights. Without it the floor stayed the night's grey until the map was dropped, and
+ * jumped to its own colour in a frame.
+ */
+const settled = (least: number): number => smooth(least, 0.7, 0.97)
 
 /* ------------------------------------------------------------------ the door */
 
@@ -1997,9 +2010,9 @@ let lightCanvas: HTMLCanvasElement | null = null
 /**
  * The room's light: everything drawn so far multiplied by a map of how lit it is. The map is the night's colour,
  * with the tubes' pools, the street lamp, the neon and any other part's glows laid on it in light. Where it is
- * white the room is as drawn; at 0 it is the room at night.
+ * white the room is as drawn; at 0 it is the room at night. `lift` takes all of it toward white (`settled`).
  */
-function lightMap(p: p5, k: number, t: number): void {
+function lightMap(p: p5, k: number, t: number, lift: number): void {
   const ctx = p.drawingContext as CanvasRenderingContext2D
   const cw = ctx.canvas.width
   const ch = ctx.canvas.height
@@ -2034,6 +2047,14 @@ function lightMap(p: p5, k: number, t: number): void {
     g.restore()
   }
   for (const q of poolsAt(t)) pool(q)
+  if (lift > 0) {
+    g.globalCompositeOperation = 'source-over'
+    g.fillStyle = `rgba(255, 255, 255, ${lift})`
+    g.save()
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.fillRect(0, 0, cw, ch)
+    g.restore()
+  }
   // Upstairs is not the shop's to light: its rooms keep their own lamps, whatever the tubes under the floor do.
   g.globalCompositeOperation = 'source-over'
   g.fillStyle = '#FFFFFF'
@@ -2058,7 +2079,9 @@ export const room = scenery<RoomState | null>({
   },
   over: (p, _s, c) => {
     const f = frame(p, c.k)
-    if (allLit(c.t, f.x0, f.x1)) return
-    lightMap(p, c.k, c.t)
+    // Every tube on, and nothing dimming them: the light map would change nothing.
+    const least = leastTube(c.t, f.x0, f.x1)
+    if (least >= 0.999) return
+    lightMap(p, c.k, c.t, settled(least))
   },
 })
