@@ -191,7 +191,9 @@ export function drawCupsBack(b: Pen, t: number): void {
   for (const s of [-1, 1]) {
     const cx = x + s * r
     line(b, cx, top, cx, foot, chainInk, 0.09)
-    if (b.k > 12) for (let y = Math.max(top, Math.floor(f.y0)) + ((((-s * run) % 0.6) + 0.6) % 0.6); y < Math.min(foot, f.y1); y += 0.6) box(b, cx - 0.09, y, cx + 0.09, y + 0.3, c.iron, c.ink, 0.03)
+    // Each link is a place on the chain, whatever the frame shows of it.
+    const phase = top + ((((-s * run) % 0.6) + 0.6) % 0.6)
+    if (b.k > 12) for (let y = phase + 0.6 * Math.max(0, Math.floor((f.y0 - phase) / 0.6)); y < Math.min(foot, f.y1); y += 0.6) box(b, cx - 0.09, y, cx + 0.09, y + 0.3, c.iron, c.ink, 0.03)
   }
   for (const [y, a0] of [[top, Math.PI], [foot, 0]] as const) {
     b.g.beginPath()

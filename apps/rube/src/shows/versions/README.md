@@ -38,7 +38,8 @@ The folder and file names are addresses, so they are chosen once:
   Takes sort by name, and the first is the work's own page, unless the registry
   puts another first (`PREFERRED_TAKES`: Epilogue's and Cornfield Chase's Opus).
 - **Shelf**: the picker and Theater set the works out as **Machine** (Clair de
-  Lune, Première Arabesque, Cornfield Chase, Raindrop), **Movies** and **Ambient**
+  Lune, Première Arabesque, Cornfield Chase, Raindrop,
+  Fantaisie-Impromptu), **Movies** and **Ambient**
   (Gymnopédie, Soft Lamp, Ostinato, Orchestrion). A work is Movies unless `SHELVED` in `../registry.ts` names it.
 - **Favourites**: `FAVORITES` in `../registry.ts` ranks them (Voyage, Epilogue,
   Everything, Clair de Lune). The picker stars them and pins them to the top of
@@ -176,6 +177,14 @@ is new; the show lives in `raindrop/charterhouse/`. Its clock is measured by `sc
 `scripts/shows/plans/raindrop-onsets.json` (the score laid on the recording by dynamic time warping, every note moved
 onto its own attack); `check:shows` holds every landing, tip, knock, stroke and cut to it. The report is
 `apps/rube/src/shows/versions/raindrop/RAINDROP.md`.
+
+`fantaisie-impromptu/opus56` (in the picker, **Fantaisie-Impromptu**, on the Machine shelf, one take, **Opus 5.6**) is
+Chopin's Op. 66, whole, as a paper theatre cut open from the ridge to the footing: one falling weight works the storm,
+the sea and the ship, and one red ball plays the thunder, the moon and the sun. Every machine is new; the show lives in
+`fantaisie-impromptu/theatre/`. The recording ships with it: `scripts/shows/fantaisie-render.py` performs the Mutopia
+Project's public domain engraving (tempo, voicing, dynamics, touch, pedal) on Alexander Holm's CC BY 3.0 piano samples,
+and writes the notes as played to `scripts/shows/plans/fantaisie-performance.json`, which the show is timed to. Its bible
+is `apps/rube/src/shows/versions/fantaisie-impromptu/FANTAISIE.md`.
 
 `orchestrion/opus55` (in the picker, **Orchestrion**, on the Ambient shelf, one take, **Opus 5.5**) is a show whose
 physics is its soundtrack: balls of ivory, glass and brass fall through an instrument of tuned bars, harp strings and

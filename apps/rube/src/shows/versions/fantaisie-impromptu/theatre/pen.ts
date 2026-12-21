@@ -205,22 +205,24 @@ export function pin(b: Pen, x: number, y: number, r: number, fill: string, ink: 
   disc(b, x, y, r * 0.28, ink)
 }
 
-/** Ruled lines across a box at 45 degrees, clipped to it: a cut wall, or a side in shade. `dir` leans them the other way. */
+/**
+ * Ruled lines across a box at 45 degrees, clipped to it: a cut wall, or a side in shade. `dir` leans them the other
+ * way. They are ruled on the drawing and not from the box's corner, so a wall cut to what the frame shows of it keeps
+ * its lines where they are as the frame moves over it.
+ */
 export function hatch(b: Pen, x0: number, y0: number, x1: number, y1: number, gap: number, ink: string, w = 0.025, dir = 1): void {
   // Ruling closer than a couple of pixels is a grey smear: from far off the wash alone says it.
   if (gap * b.k < 3) return
   const { g } = b
   g.beginPath()
-  const h = y1 - y0
-  for (let s = Math.ceil(x0 / gap) * gap - h; s < x1; s += gap) {
-    // Each line is x = s + (y - y0) (or its mirror), cut to the box.
-    const a = Math.max(0, x0 - s)
-    const c = Math.min(h, x1 - s)
-    if (c <= a) continue
-    const ya = dir > 0 ? y0 + a : y1 - a
-    const yc = dir > 0 ? y0 + c : y1 - c
-    g.moveTo(s + a, ya)
-    g.lineTo(s + c, yc)
+  const [from, to] = dir > 0 ? [x0 - y1, x1 - y0] : [x0 + y0, x1 + y1]
+  for (let c = Math.ceil(from / gap) * gap; c < to; c += gap) {
+    // Each line is x - y = c (or x + y = c), cut to the box.
+    const ya = Math.max(y0, dir > 0 ? x0 - c : c - x1)
+    const yb = Math.min(y1, dir > 0 ? x1 - c : c - x0)
+    if (yb <= ya) continue
+    g.moveTo(dir > 0 ? c + ya : c - ya, ya)
+    g.lineTo(dir > 0 ? c + yb : c - yb, yb)
   }
   wash(b, null, ink, w)
 }

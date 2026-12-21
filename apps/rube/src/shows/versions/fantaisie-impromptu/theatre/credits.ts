@@ -22,7 +22,7 @@ const OVERLAP = 0.25
 export const CREDITS_AT = CUE.final + 2.2
 const script: Omit<Card, 'at'>[] = [
   { hold: 1.8, role: 'Directed by', names: ['Claude Opus 5.6'] },
-  { hold: 3.0, role: 'With', names: [['Thunder, moon and sun', 'the red ball', BALL], ['The weather', 'one falling weight'], ['The ship', 'paper'], ['The whale', 'paper']] },
+  { hold: 3.0, role: 'With', names: [['Moon and sun', 'the red ball', BALL], ['The weather', 'one falling weight'], ['The ship', 'paper'], ['The whale', 'paper']] },
   { hold: 3.0, role: 'Music', names: ['Frédéric Chopin'], notes: ['Fantaisie-Impromptu, Op. 66 (c. 1834)', 'engraved by Guy D. Lederfein for Mutopia', 'on Alexander Holm’s Salamander Grand · CC BY 3.0'] },
   { hold: 1.4, role: 'Drawn with', names: ['p5.js'] },
 ]
