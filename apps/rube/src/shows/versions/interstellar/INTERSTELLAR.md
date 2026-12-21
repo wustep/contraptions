@@ -255,6 +255,8 @@ A director's pass on the whole show (Dec 21 2026, Opus 5.6): scrubbed end to end
 
 **Two frames on the station.** The windup (159 to 163.5 s) stands back to 7.1 cells, so the scoreboard and the bat's rig are both whole while the score is counted. The garden's frames (151 to 154.5 s) come in to 3.35 cells from 4.3: half of that frame had been air.
 
+**The share card** (`public/shows/interstellar/opus55.png`) is rendered again at its still, 240.4 s, for the black hole in it.
+
 **Looked at and kept.** The farm, the gantry, the ring, Saturn, the spoke and the hub, and the camp.
 
 **The cost**, against the commit this began from, both served side by side, the raster counted (headless, CPU raster; median ms a frame, two rounds):
