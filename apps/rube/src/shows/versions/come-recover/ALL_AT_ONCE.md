@@ -1426,6 +1426,52 @@ Five polish waves after the coat hanger, each a fresh watch of the whole show on
   neon washer: the card is set lower on the dark glass, clear of the sign, and lifted the further on a tall stage so it
   is where it was there.
 
+### Seams, frame by frame
+
+A last pass on the seams only: where two things meet, where one world hands over to the next, and where something was
+drawn over the light instead of under it. No beat, cut, camera move or line changed. Each fix was compared with the
+frames before it.
+
+**At home.**
+- As the tubes settled, the shop's floor flickered dark (2.25 to 2.35 s) and, on the great hit, went from grey to
+  beige in one frame (13.4 s). The light map now lifts to white with the tubes themselves (`lightMap` in
+  `home/set.ts`), and a tube's flutter is left out of it.
+- The receipts that came down on the adding machine stood on its keys on their edges, in the air, until the end of the
+  scene. They touch down on the sloped keys now, slide off into the spent heap and lie flat
+  (`home/laundromat-counter.ts`).
+- The big dryer's open door was drawn over the night's light map, so through the credits' last wide a pale oval was the
+  brightest thing in a dark room. It is drawn over the light only while Evelyn is in the drum (`home/dryer.ts`).
+- The dojo's glimpse in the drum was a brown arc and a dot. It is the gong she rings there, which reads whichever way up
+  the drum has it.
+- The credits' shade leaves with the last words. It had begun to lift only after they were gone.
+
+**Everywhere.**
+- The heart that ends the romance slid off her in its last few frames and closed on an empty piano. An iris follows her
+  over the frames either side, and those past the jump were in the next world's cells. It looks no further than the
+  jump now (`irisOn` in `film.ts`), and a check holds every iris on her from its first frame to its last.
+- The volcano's flame ran up the front of the kitchen's hood. It goes up into it.
+- In the surf the ledges, the street, the garden and the stage ended in the air on a tall phone. They go down out of the
+  frame, and what hangs is hung from above it. The auditor's desk moves with its room, so it stays in the frame
+  (`multi/surf.ts`).
+- Joy's beam is one soft light in 48 thin slices, where ten nested wedges showed their edges, and it stops on the
+  bagel's crown instead of shining through it (`void/pull.ts`). The bagel's gloss ends in a curve, and the things in
+  its crust lie over it (`void/bagel.ts`).
+
+**All at once.**
+- The first tear opens on a clean gutter. A thread of home had shown along the tops of its neighbours.
+- On the wall, the letterboxed worlds have no hairline of colour at their bars, and the hot dog hand has a sleeve that
+  comes from the top of the frame. It had been a hand with no arm.
+- A quick ball has one streak behind it, not four fading balls (`trail` in `show.ts`).
+- The cloud's shadow on the near mesa, behind the two stones' reunion, came out nearly round and read as a stain. The
+  shadows are all several times as wide as they are deep, with a softer edge (`rocks/ledgeWind.ts`).
+- What the bagel gives back had been placed each by its own number, so a dog, a bulb and the hanger hung in one knot and
+  a fan, a hot dog and a sock in another. Each takes the nearest place to its own that has room (`withRoom` in
+  `void/peakClock.ts`). The beats, the count and the things flung past are the same, and the share card's frame no
+  longer has a hot dog cut in half over the fan.
+
+Looked at closely and left: the heart's cleft coming into the frame before its sides (a heart that wide does), and the
+square ends of the sand on the bench and on the canyon's floor.
+
 ## The looks
 
 The googly eyes swing with their balls, but at the story's turns they look at someone. Each look eases in and out
@@ -1513,6 +1559,7 @@ googly eyes go with it (`endDarkAt` in `credits.ts`, `shopLit` in `home/finale-s
   - inside a world it never jumps;
   - at every jump it holds its place on the screen, within 1% of the frame a millisecond: every jump is a match cut;
   - it is never hidden for more than 2.5 s;
+  - every iris stays on it, from its first frame to its last;
   - under Zoom (1.5× closer) it never leaves the frame.
 - **The wall:** each grid of everywhere at once holds the one before it, and is the one the worlds are dealt for; a
   world is only ever in one panel, home's at the middle, so every panel keeps its world and its place through every
