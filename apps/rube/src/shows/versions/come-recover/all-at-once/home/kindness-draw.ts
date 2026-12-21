@@ -44,8 +44,7 @@ const BAMBOO = mixHex(HOME.wood, HOME.paper, 0.38)
 const BAMBOO_DEEP = mixHex(HOME.wood, HOME.steelDark, 0.25)
 const BAMBOO_RIM = mixHex(BAMBOO, HOME.wood, 0.45)
 const LID = mixHex(BAMBOO, HOME.paper, 0.22)
-/** The party's paper: red paper-cuts, mandarins for luck, a branch of plum blossom in a porcelain vase. */
-const PAPER_CUT = mixHex(HOME.red, HOME.night, 0.06)
+/** Mandarins for luck, and a branch of plum blossom in a porcelain vase. */
 const MANDARIN = mixHex(HOME.red, HOME.gold, 0.58)
 const LEAF = mixHex(HOME.tileDeep, '#3F7A4E', 0.6)
 const BLOSSOM = mixHex(HOME.rose, HOME.paper, 0.2)
@@ -75,19 +74,19 @@ function poly(pen: Pen, pts: Pt[]): void {
 
 /* ------------------------------------------------------------------ the party: lanterns, table, steamers, karaoke */
 
-/** The party's wall: where it is dressed for the new year, over the table (room cells). */
-const DRESS = { x0: 29.7, x1: 36.0, swag: -4.2, dip: 0.32, scroll: { xs: [30.55, 34.55], top: -3.45, h: 1.38, w: 0.3 }, card: { x: 31.5, y: -2.48, r: 0.3 } }
+/** The party's wall: where it is dressed for the new year (room cells), clear of her way up off the mallet and over. */
+const DRESS = { x0: 32.4, x1: 36.0, swag: -4.2, dip: 0.32, card: { x: 31.5, y: -2.48, r: 0.3 } }
 
 /**
- * The wall over the party, dressed for the new year: crepe-paper festoons under the ceiling, red and gold by turns,
- * a pair of red couplet scrolls flanking the table, their brushed lines in gold, and between them a red luck card
- * hung on its point. It fills the pale wall the party stood under, and its paper stirs when the arm rushes past.
+ * The wall over the party, dressed for the new year: crepe-paper festoons under the ceiling over the lanterns, red and
+ * gold by turns, their paper stirring when the arm rushes past, and a red luck card hung on its point over the table's
+ * end. The rest of the wall is left clear: she is thrown up it, caught in front of it and carried down it, red on pale.
  */
 export function drawPartyWall(pen: Pen, t: number): void {
   const { p, k, ink, w } = pen
   const { x0, x1, swag, dip } = DRESS
   // The festoons: scallops of crepe paper from tack to tack, a red run over a gold one, each sagging and stirring.
-  const tacks = 7
+  const tacks = 4
   const span = (x1 - x0) / tacks
   for (const [hex, drop, off] of [
     [HOME.gold, dip * 1.18, 0.5],
@@ -122,33 +121,6 @@ export function drawPartyWall(pen: Pen, t: number): void {
   // Each tack, a gold rosette.
   solid(p, ink, w * 0.5, HOME.gold)
   for (let i = 0; i <= tacks; i++) p.circle((x0 + i * span) * k, (swag + 0.01) * k, 0.12 * k)
-  // The couplets: red scrolls on their wooden rods, a column of gold strokes down each.
-  const sc = DRESS.scroll
-  sc.xs.forEach((x, i) => {
-    const lean = 0.012 * Math.sin(t * 1.1 + i * 2)
-    p.push()
-    p.translate(x * k, sc.top * k)
-    p.rotate(lean)
-    solid(p, ink, w * 0.7, HOME.red)
-    p.rect(0, (sc.h / 2) * k, sc.w * k, sc.h * k)
-    outline(p, HOME.gold, Math.max(1, w * 0.5))
-    p.rect(0, (sc.h / 2) * k, (sc.w - 0.07) * k, (sc.h - 0.07) * k)
-    solid(p, ink, w * 0.6, HOME.wood)
-    for (const y of [-0.02, sc.h + 0.02]) p.rect(0, y * k, (sc.w + 0.12) * k, 0.05 * k, 0.02 * k)
-    // The brushed lines: five marks a scroll, each a stroke or two, never the same twice.
-    p.noFill()
-    p.stroke(HOME.gold)
-    p.strokeWeight(Math.max(1, 0.028 * k))
-    for (let j = 0; j < 5; j++) {
-      const cy = 0.2 + j * 0.25
-      const h1 = hash(i, j, 31)
-      const h2 = hash(i, j, 37)
-      p.line(-0.08 * k, (cy - 0.05 + 0.04 * h1) * k, 0.08 * k, (cy - 0.06 + 0.03 * h2) * k)
-      p.line((-0.02 + 0.05 * h2) * k, (cy - 0.09) * k, (0.0 + 0.04 * h1) * k, (cy + 0.07) * k)
-      if (h1 > 0.45) p.line(-0.07 * k, (cy + 0.05) * k, 0.07 * k, (cy + 0.04 + 0.02 * h2) * k)
-    }
-    p.pop()
-  })
   // The luck card, hung on its point from a tack, swinging a hair: red, a gold border, a gold flower in its middle.
   const cd = DRESS.card
   const swing = 0.03 * Math.sin(t * 1.4) + 0.06 * lanternSway(0, t)
@@ -176,53 +148,6 @@ export function drawPartyWall(pen: Pen, t: number): void {
   p.pop()
   solid(p, ink, w * 0.5, HOME.gold)
   p.circle(cd.x * k, (cd.y - cd.r - 0.42) * k, 0.07 * k)
-  for (const cut of CUTS) paperCut(pen, cut)
-}
-
-/**
- * The paper-cuts pasted on the tile for the new year, low enough to be in every close shot of the fight: round
- * window flowers in red paper, scalloped, a flower cut out of each so the tile shows through. One by the gift box,
- * one past the trap, one beyond the table's end.
- */
-const CUTS: { x: number; y: number; r: number; petals: number; turn: number }[] = [
-  { x: 27.62, y: -1.4, r: 0.21, petals: 6, turn: 0.25 },
-  { x: 30.1, y: -1.36, r: 0.25, petals: 8, turn: 0 },
-  { x: 35.06, y: -1.44, r: 0.24, petals: 5, turn: -0.2 },
-]
-function paperCut(pen: Pen, c: (typeof CUTS)[number]): void {
-  const { p, k, ink, w } = pen
-  const { r, petals: n } = c
-  p.push()
-  p.translate(c.x * k, c.y * k)
-  p.rotate(c.turn)
-  // The scalloped round, a notch between each scallop.
-  p.stroke(alpha(p, ink, 0.55))
-  p.strokeWeight(w * 0.35)
-  p.fill(PAPER_CUT)
-  p.beginShape()
-  for (let i = 0; i < 96; i++) {
-    const a = (i / 96) * Math.PI * 2
-    const rr = r * (0.87 + 0.13 * Math.sqrt(Math.abs(Math.sin(n * a))))
-    p.vertex(Math.cos(a) * rr * k, Math.sin(a) * rr * k)
-  }
-  p.endShape(p.CLOSE)
-  // What is cut away: the petals of a flower round a ringed heart, and a seed between each two petals.
-  p.noStroke()
-  p.fill(HOME.tile)
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2
-    p.push()
-    p.rotate(a)
-    p.ellipse(0.46 * r * k, 0, 0.38 * r * k, 0.16 * r * k)
-    p.pop()
-    const b = a + Math.PI / n
-    p.circle(Math.cos(b) * 0.72 * r * k, Math.sin(b) * 0.72 * r * k, 0.1 * r * k)
-    p.circle(Math.cos(b) * 0.44 * r * k, Math.sin(b) * 0.44 * r * k, 0.06 * r * k)
-  }
-  p.circle(0, 0, 0.2 * r * k)
-  p.fill(PAPER_CUT)
-  p.circle(0, 0, 0.09 * r * k)
-  p.pop()
 }
 
 /** A dish of mandarins for luck, between the karaoke machine and the steamers. */
@@ -267,7 +192,7 @@ export function drawMandarins(pen: Pen): void {
 
 /**
  * A branch of plum blossom in a porcelain vase on the table's far end, behind Waymond: spring, and the new year. It
- * leans away from where she comes down to him, toward the couplet over it, and stirs when the arm rushes past.
+ * leans away from where she comes down to him, and stirs when the arm rushes past.
  */
 const VASE = { x: 34.02, h: 0.3 }
 const BRANCHES: Pt[][] = [

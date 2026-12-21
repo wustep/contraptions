@@ -157,7 +157,7 @@ LIGHTS.wake = [
  * and looks in at the family, its tail going; when Evelyn sets off for the switch it gets up and goes on down the
  * street. Someone else in the night, at the edge of the frame.
  */
-const CAT = { come: 275.6, sit: 277.45, rise: 282.55, gone: 285.6, from: -6.3, at: -4.08, to: -8.8 }
+const CAT = { come: 275.6, sit: 277.45, rise: 282.55, gone: 285.6, from: -6.3, at: -4.2, to: -8.8 }
 const catAt = (t: number): { x: number; sitting: number; dir: number; walk: number } | null => {
   if (t < CAT.come || t > CAT.gone) return null
   if (t < CAT.sit) {
@@ -201,7 +201,8 @@ install(STREET, 'finale-cat', (p: p5, k: number, t: number) => {
     p.strokeWeight(S(0.012))
     p.arc(0, S(-0.165), S(0.3), S(0.1), Math.PI * 1.1, Math.PI * 1.9)
   } else {
-    // Sitting, facing in through the glass: a pear of a body, the head, its eyes on the family, the tail curled round.
+    // Sitting, facing in through the glass: a pear of a body, the head, its eyes on the family, the tail curled round
+    // its feet, clear of the tripod's leg, its tip going.
     const flick = Math.sin((t - CAT.sit) * 1.3) * 0.5 + 0.5
     p.fill(body)
     p.ellipse(0, S(-0.12), S(0.2), S(0.24))
@@ -211,7 +212,7 @@ install(STREET, 'finale-cat', (p: p5, k: number, t: number) => {
     p.noFill()
     p.stroke(body)
     p.strokeWeight(S(0.028))
-    p.bezier(S(0.08), S(-0.02), S(0.2), S(0.0), S(0.22), S(-0.1 - 0.08 * flick), S(0.15), S(-0.16 - 0.1 * flick))
+    p.bezier(S(-0.08), S(-0.03), S(-0.06), S(0.015), S(0.04), S(0.015), S(0.09), S(-0.01 - 0.05 * flick))
     p.stroke(rim)
     p.strokeWeight(S(0.012))
     p.arc(0, S(-0.29), S(0.13), S(0.13), Math.PI * 1.15, Math.PI * 1.7)

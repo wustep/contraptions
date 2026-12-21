@@ -107,6 +107,8 @@ function seek(lane: Lane, t: number): LanePoint {
 }
 
 export class MultiverseShow extends Show {
+  /** One tapered streak behind a quick ball: the four fading discs stood apart at a run and read as other balls. */
+  override readonly trail = 'smear' as const
   private readonly keys: WorldKey[]
   private readonly worlds: Universe[]
   /**

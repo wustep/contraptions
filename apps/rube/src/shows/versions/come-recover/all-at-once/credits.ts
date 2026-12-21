@@ -340,8 +340,8 @@ export function creditsAt(t: number): TitleCard[] {
   return out
 }
 
-/** How dark the bed under the words is at `t`: up with the first card, down after the last. */
-const bedAt = (t: number): number => clamp((t - CREDITS_AT + 0.4) / 1.6) * (1 - clamp((t - LAST_GONE + 0.4) / 1.8))
+/** How dark the bed under the words is at `t`: up with the first card, and away with the last, not left behind it. */
+const bedAt = (t: number): number => clamp((t - CREDITS_AT + 0.4) / 1.6) * (1 - easeInOutCubic(clamp((t - LAST_GONE + GO) / 1.3)))
 
 /** The canvas's half: a soft dark where the words come, over everything in the room. */
 export const credits = scenery<null>({

@@ -8,7 +8,7 @@ import { penOf, room } from '../home/set'
 import { drawArm, drawDesk, drawGiftBox, drawGlove, drawHammer, drawKaraoke, drawLanterns, drawLid, drawPartyWall, drawSteamers, drawTable, drawTrap, jumpersIn } from '../home/kindness-draw'
 import { lidAt } from '../home/kindness-plan'
 import { KINDNESS_AT } from '../home/kindness'
-import { PANEL_LOOKS, paintPicture, pixelOf, prefersCalm } from '../film'
+import { PANEL_LOOKS, paintPicture, pictureOf, pixelOf, prefersCalm } from '../film'
 import { backdrop, HP, LE, LW, PL, SKINS, skinAt, TH, TILT, WEDGE, type Moment, type Skin, type View } from './skins'
 import { at, circle, hash, lodFor, mix, poly, rect, rgba, type Pen } from './skins-pen'
 
@@ -342,12 +342,24 @@ function evelyn(pen: Pen, e: Pt, back: Pt[] | null, ink: string): void {
     return
   }
   if (back && pen.lod <= 1) {
-    for (let i = 0; i < back.length; i++) {
-      const b = back[i]
-      if (Math.hypot(b[0] - e[0], b[1] - e[1]) < 0.08) continue
-      ctx.fillStyle = rgba(EVELYN, (90 - (back.length - i) * 18) / 255)
+    // One tapered streak, from where she was to where she is, no longer than the stage's own (`trail: 'smear'`).
+    const dx = e[0] - back[0][0]
+    const dy = e[1] - back[0][1]
+    const d = Math.hypot(dx, dy)
+    if (d > 0.12) {
+      const len = Math.min(d, 2.5 * R)
+      const [ux, uy] = [dx / d, dy / d]
+      const [tx, ty] = [e[0] - ux * len, e[1] - uy * len]
+      const g = ctx.createLinearGradient(tx, ty, e[0], e[1])
+      g.addColorStop(0, rgba(EVELYN, 0))
+      g.addColorStop(1, rgba(EVELYN, 0.1 + 0.2 * (len / (2.5 * R))))
+      ctx.fillStyle = g
       ctx.beginPath()
-      ctx.arc(b[0], b[1], R * (1 - (back.length - i) * 0.12), 0, Math.PI * 2)
+      ctx.moveTo(tx - uy * R * 0.15, ty + ux * R * 0.15)
+      ctx.lineTo(e[0] - uy * R * 0.85, e[1] + ux * R * 0.85)
+      ctx.lineTo(e[0] + uy * R * 0.85, e[1] - ux * R * 0.85)
+      ctx.lineTo(tx + uy * R * 0.15, ty - ux * R * 0.15)
+      ctx.closePath()
       ctx.fill()
     }
   }
@@ -458,6 +470,9 @@ interface Box {
   h: number
 }
 
+/** How much of its height a letterboxed panel keeps between its bars, at the least (`paintPicture`). */
+const PANEL_BARS = 0.6
+
 /** One panel: a world, its machine and its Evelyn, clipped to its rectangle. */
 function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: number, sc: Pt, sx: number, mc: Machine, back: Pt[] | null, dark = 0, cell?: [number, number]): void {
   const pen = penFor(ctx, F, b.cx, b.cy, q, sc, skin.ink, sx)
@@ -476,22 +491,40 @@ function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: n
   ctx.beginPath()
   ctx.rect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
   ctx.clip()
+  // Every panel is the picture its life is in: a wall of every kind of film at once (`film.ts`).
+  const look = dark < 0.5 ? PANEL_LOOKS[skin.key] : undefined
+  const pic = look && pictureOf(look, v.x1 - v.x0, v.y1 - v.y0, PANEL_BARS)
+  if (pic) {
+    // The bars first, and the world only between them.
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
+    ctx.beginPath()
+    ctx.rect(v.x0, v.y0 + pic.top, v.x1 - v.x0, pic.bottom - pic.top)
+    ctx.clip()
+  }
   backdrop(pen, skin, mc.m, v)
   seesaw(pen, skin, mc)
   dust(pen, skin, mc)
   if (dark > 0.002) {
-    ctx.fillStyle = rgba(mix(VOID_THEME.bg, MOONLIT, emerging(mc.m.t)), dark)
+    // The room in its moonlight, by multiplying as its own light map does, so its lines stay dark and its colours show
+    // (a wash over it is only grey); and over that the bagel's black, lifting off it.
+    const t = mc.m.t
+    const off = 1 - tubes(t)
+    ctx.save()
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.fillStyle = mix('#FFFFFF', MOONLIT, off)
+    ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
+    ctx.restore()
+    ctx.fillStyle = rgba(VOID_THEME.bg, 0.95 * (1 - emerging(t)) * off)
     ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0)
   }
   if (cell && dark < 0.5) family(pen, cell[0], cell[1], mc.m.t, mc.e)
   // In the dark her ring is the dark's own ink, as it was in the bagel.
   evelyn(pen, mc.e, back, dark > 0 ? mix(skin.ink, VOID_THEME.ink, dark) : skin.ink)
   if (skin.front && dark < 0.5) skin.front(pen, mc.m, v)
-  // Every panel is the picture its life is in: a wall of every kind of film at once (`film.ts`).
-  const look = PANEL_LOOKS[skin.key]
   // Each panel's print runs on its own clock, kept by its cell as the wall goes back round it.
   const clock = cell ? hash(cell[0], cell[1], 7) : 0
-  if (look && dark < 0.5) paintPicture(ctx, look, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0, mc.m.t + clock, prefersCalm(), pixelOf(ctx), 0.6, pen.lod >= 1)
+  if (look) paintPicture(ctx, look, v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0, mc.m.t + clock, prefersCalm(), pixelOf(ctx), PANEL_BARS, pen.lod >= 1)
   ctx.restore()
 }
 
@@ -501,13 +534,15 @@ function panel(ctx: CanvasRenderingContext2D, F: Frame, skin: Skin, b: Box, q: n
  * in it, the way eyes get used to the dark.
  */
 const emerging = (t: number): number => smoothstep((t - (FLICKER - 3.2)) / 3.2)
-/** The laundromat's night, as the room's own light map has it with no tube on. */
-const MOONLIT = '#1B2238'
+/** The laundromat's night, as the room's own light map has it with no tube on (`home/set.ts`). */
+const MOONLIT = '#36436A'
 
 /** The tubes coming on: 0 in the dark, 1 lit. Up from the half-beat, and on for good on 69, with no flicker. */
+const tubes = (t: number): number => smoothstep((t - FLICKER) / (LIGHTS - FLICKER))
+/** How much she can see: a little as the room comes up out of the dark, all of it with the tubes on. */
 function lights(t: number): number {
   const dark = 0.02 + 0.24 * emerging(t)
-  return dark + (1 - dark) * smoothstep((t - FLICKER) / (LIGHTS - FLICKER))
+  return dark + (1 - dark) * tubes(t)
 }
 
 const smoothstep = (u: number): number => {
@@ -707,6 +742,13 @@ function paint(p: p5, s: MosaicState, c: Ctx, time: number): void {
       if (home && t >= DIVE[0]) continue
       const skin = home ? SKINS.home : skinAt(i, j)
       const dark = home ? 0.97 * (1 - lights(t)) : 0
+      // Over home while it is still oversized, a neighbour brings its own gutter with it, so no thread of home shows
+      // along its edges.
+      if (split < 1 && !home) {
+        ctx.setTransform(F.d, 0, 0, F.d, 0, 0)
+        ctx.fillStyle = MULTI_THEME.bg
+        ctx.fillRect(cx - zpw / 2, cy - zph / 2, zpw, zph)
+      }
       // The family in every life but home's own panel.
       panel(ctx, F, skin, b, qD, scD, 1, mc, back, dark, home ? undefined : [i, j])
     }

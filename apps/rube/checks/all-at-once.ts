@@ -10,7 +10,7 @@ import { COMBS, CREDITS_AT, DURATION, HOME_HITS, JUMPS, fall, fight } from '../s
 import { CAPTIONS, CARDS, CHAPTERS, CREDITS_OK, DESCRIBED, SUBTITLES, creditsAt, goneAt, setDialogue, subtitleLight } from '../src/shows/versions/come-recover/all-at-once/credits'
 import { JOY_EYE } from '../src/shows/versions/come-recover/all-at-once/void/peak'
 import { compose } from '../src/shows/versions/come-recover/all-at-once/score'
-import { keepIn, keepOf } from '../src/shows/versions/come-recover/all-at-once/film'
+import { IRISES, irisOn, keepIn, keepOf } from '../src/shows/versions/come-recover/all-at-once/film'
 import { surfLookAt } from '../src/shows/versions/come-recover/all-at-once/multi/surf'
 import { STEPS } from '../src/shows/versions/come-recover/all-at-once/multi/mosaic'
 import { SCREENS, SKINS, skinAt } from '../src/shows/versions/come-recover/all-at-once/multi/skins'
@@ -114,6 +114,17 @@ export function checkAllAtOnce(perf: Performance, check: Check): void {
   }
   check('all at once: inside a world the ball never jumps (no more than 0.04 cells a millisecond)', jump <= 0.04, `${jump.toFixed(3)} at ${jumpAt.toFixed(3)} s`)
   check('all at once: every jump is a match cut: on the screen the ball never jumps (no more than 1% of the frame a millisecond)', screen <= 0.01, `${screen.toFixed(4)} at ${screenAt.toFixed(3)} s`)
+
+  // An iris opens from her and closes on her, to its last frame: the hole is never off her by more than half its width.
+  const offHer: string[] = []
+  for (const iris of Object.values(IRISES).flat()) {
+    for (let t = iris.from; t < iris.to; t += 1 / 120) {
+      const [hx, hy] = irisOn(iris, (s) => show.where(s), t)
+      const [x, y] = show.where(t)
+      if (Math.hypot(hx - x, hy - y) > iris.small / 2) { offHer.push(t.toFixed(3)); break }
+    }
+  }
+  check('all at once: every iris stays on her from its first frame to its last', offHer.length === 0, `off from ${offHer.join(', ')}`)
 
   // Every strike lands on something the recording has: a measured onset, or a beat or an eighth of a comb where the pulse holds.
   const within = (t: number) =>

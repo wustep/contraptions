@@ -338,12 +338,15 @@ const hotdog: Skin = {
           if ([1, 2, 4, 5, 6].includes(i % 7)) rect(pen, x - 0.035, kb, 0.07, 0.12, HOTDOG.piano, 0)
         }
       }
-      // A hand of hot dogs hangs over it, limp, and wobbles when the plank lands.
+      // An arm in a lilac sleeve comes down out of the top of the frame, as the player's does, and its hand of hot dogs
+      // hangs there, limp, and wobbles when the plank lands.
       if (pen.lod <= 1) {
         const w = ring(m, 0.3, 0.3) * 0.25
         const hx = -2.05
         const hy = -1.95
         round(pen, hx - 0.22, hy - 0.2, 0.44, 0.3, 0.1, HOTDOG.bun)
+        poly(pen, [[hx - 0.2, v.y0 - 0.2], [hx + 0.2, v.y0 - 0.2], [hx + 0.16, hy - 0.2], [hx - 0.16, hy - 0.2]], HOTDOG.lilac)
+        rect(pen, hx - 0.2, hy - 0.26, 0.4, 0.1, HOTDOG.ivory, 0.8)
         for (let i = 0; i < 4; i++) {
           const fx = hx - 0.16 + i * 0.105
           at(pen, fx, hy + 0.08, w * (0.6 + 0.2 * i) + 0.08 * (i - 1.5), 1, () => round(pen, -0.04, 0, 0.08, 0.34 + 0.04 * (i % 2), 0.04, HOTDOG.sausage, 0.7))

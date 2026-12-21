@@ -241,7 +241,7 @@ export function buildLand(plan: Plan): Land {
   const slices: Slice[] = [
     { D: 1000, pts: horizon(), fill: mixHex(ROCKS.far, ROCKS.sky, 0.62), buttes: [], haze: 1, line: 0 },
     { D: 320, pts: canyon(7, 50, 104, 122, 178, 36, 5, 5), fill: mixHex(ROCKS.far, HAZE, 0.35), buttes: [butte(150, 36, 11, 9, 4)], haze: 1, line: 0 },
-    { D: 110, pts: canyon(3, 16, 50, 66, 112, 35, 5, 4), fill: mixHex(ROCKS.canyon, HAZE, 0.72), buttes: [butte(78, 35, 7, 7, 2), butte(40, 35.5, 20, 4, 5)], haze: 0.9, line: 0.05 },
+    { D: 110, pts: canyon(3, 16, 50, 66, 112, 35, 5, 4), fill: mixHex(ROCKS.canyon, HAZE, 0.72), buttes: [butte(49, 35, 9, 7, 2), butte(92, 35.5, 20, 4, 5)], haze: 0.9, line: 0.05 },
     { D: 34, pts: canyon(1, -4, 28, 40, 70, 34.4, 6, 4), fill: mixHex(ROCKS.canyon, HAZE, 0.46), buttes: [], haze: 0.62, line: 0.12 },
   ]
   return { edge, faces, overhangs, tops, sand, slices, floor: plan.floor, ring: { x: plan.ring.x, y: plan.ring.top } }
@@ -395,9 +395,8 @@ function paintBands(ctx: Ctx2D, k: number, x0: number, x1: number, y0: number, y
 /**
  * The far slices, back to front, each in its own perspective about the eye, with the haze pooled in their depths, and
  * graded by the hour: warmed in the gold, and at dusk each one a silhouette against the light, the farther the paler.
- * `shade(i, s, map)` paints on slice `i`'s rock, clipped to it and under its haze (the cloud's shadows);
- * `between(i, s, map)` paints whatever stands just in front of it (the dust off a far rim), in that slice's
- * perspective.
+ * `shade(i, s, map)` paints on slice `i`'s rock, clipped to it and under its haze (the cloud's shadows), in that
+ * slice's perspective.
  */
 export function paintSlices(
   p: p5,
@@ -405,7 +404,6 @@ export function paintSlices(
   f: Frame,
   land: Land,
   light: Light = NOON,
-  between?: (i: number, s: number, map: (q: Pt) => Pt) => void,
   shade?: (i: number, s: number, map: (q: Pt) => Pt) => void,
 ): void {
   const ctx = p.drawingContext as Ctx2D
@@ -472,7 +470,6 @@ export function paintSlices(
       ctx.fillStyle = g
       ctx.fillRect((f.x0 - 1) * k, topY * k, (f.x1 - f.x0 + 2) * k, (floorY - topY) * k)
     }
-    between?.(i, s, map)
   })
 }
 
@@ -527,29 +524,27 @@ export function paintWall(p: p5, k: number, f: Frame, land: Land, weight: number
     ctx.closePath()
     ctx.fill()
   }
-  // The light along the top of each ledge, and sand lying on the ones that hold it.
-  for (const [a, b] of land.tops) {
-    if (b[0] < f.x0 - 1 || a[0] > f.x1 + 1) continue
-    ctx.fillStyle = rgba(light.ledgeTop, 0.75 + 0.1 * light.dusk)
+  // The light along the top of each ledge, and sand lying on the ones that hold it: each comes to nothing at the foot
+  // of the cliff behind it, a wedge drifted in there, and is its whole depth out at the lip.
+  const lying = (a: Pt, b: Pt, deep: number, over: number) => {
+    if (b[0] < f.x0 - 1 || a[0] > f.x1 + 1) return
+    const u = Math.min(0.5, over / Math.max(0.01, b[0] - a[0]))
+    const at = (v: number, d: number): Pt => [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v + d]
     ctx.beginPath()
     ctx.moveTo(a[0] * k, a[1] * k)
     ctx.lineTo(b[0] * k, b[1] * k)
-    ctx.lineTo(b[0] * k, (b[1] + 0.07) * k)
-    ctx.lineTo(a[0] * k, (a[1] + 0.07) * k)
+    ctx.lineTo(b[0] * k, (b[1] + deep) * k)
+    const [ux, uy] = at(u, deep)
+    const [cx, cy] = at(u * 0.5, deep)
+    ctx.lineTo(ux * k, uy * k)
+    ctx.quadraticCurveTo(cx * k, cy * k, a[0] * k, a[1] * k)
     ctx.closePath()
     ctx.fill()
   }
+  ctx.fillStyle = rgba(light.ledgeTop, 0.75 + 0.1 * light.dusk)
+  for (const [a, b] of land.tops) lying(a, b, 0.07, 0.7)
   ctx.fillStyle = light.lit(ROCKS.sand)
-  for (const [a, b] of land.sand) {
-    if (b[0] < f.x0 - 1 || a[0] > f.x1 + 1) continue
-    ctx.beginPath()
-    ctx.moveTo(a[0] * k, a[1] * k)
-    ctx.lineTo(b[0] * k, b[1] * k)
-    ctx.lineTo(b[0] * k, (b[1] + SAND) * k)
-    ctx.lineTo(a[0] * k, (a[1] + SAND) * k)
-    ctx.closePath()
-    ctx.fill()
-  }
+  for (const [a, b] of land.sand) lying(a, b, SAND, 1.6)
   ctx.restore()
   path(ctx, land.edge, k, false)
   ctx.strokeStyle = INK

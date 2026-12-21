@@ -163,7 +163,12 @@ export function tapeOut(t: number): number {
   return n
 }
 
-/** The tape's path: out of the machine's left face, over the counter's end, down its face, and in loops on the floor. */
+/** The coil it lies in on the floor: how wide and deep a turn is, seen from a little above, and how each lies on the last. */
+const COIL = { rx: 0.2, ry: 0.075, over: 0.02, up: 0.052 }
+const TURN_N = 48
+/** Where in its path it comes to the floor. */
+let TAPE_FLOOR = 0
+/** The tape's path: out of the machine's left face, over the counter's end, down its face, and in a coil on the floor. */
 const TAPE_PATH: Pt[] = (() => {
   const pts: Pt[] = []
   const x0 = MACHINE.x0
@@ -177,15 +182,14 @@ const TAPE_PATH: Pt[] = (() => {
   }
   // Down the counter's end, swaying as it falls.
   for (let y = y0 + 0.2; y < FLOOR - 0.16; y += 0.08) pts.push([COUNTER.x0 - 0.1 + 0.035 * Math.sin(y * 7), y])
-  // On the floor, in loops that pile up as more comes: each loop a curl, the pile spreading left and rising.
-  for (let i = 0; i < 16; i++) {
-    const cx = COUNTER.x0 - 0.16 - 0.055 * i
-    const cyc = FLOOR - 0.14 - Math.min(0.2, 0.018 * i)
-    const r = 0.12 + 0.05 * hash(i, 4)
-    for (let j = 0; j <= 10; j++) {
-      const a = Math.PI / 2 + (j / 10) * Math.PI * 2 * (i % 2 ? 1 : -1)
-      pts.push([cx + Math.cos(a) * r * 1.1, cyc + Math.sin(a) * r * 0.8])
-    }
+  // On the floor, in one slack coil, turn on turn, each lying a little higher and further over than the last.
+  TAPE_FLOOR = pts.length - 1
+  const [fx] = pts[TAPE_FLOOR]
+  for (let i = 1; i <= TURN_N * 6; i++) {
+    const turn = i / TURN_N
+    const a = turn * Math.PI * 2
+    const rx = COIL.rx * (1 + 0.1 * Math.sin(turn * 2.4))
+    pts.push([fx - COIL.rx - COIL.over * turn + Math.cos(a) * rx, FLOOR - 0.045 - COIL.ry - COIL.up * turn + Math.sin(a) * COIL.ry])
   }
   return pts
 })()
@@ -209,16 +213,33 @@ function drawTape(pen: Pen, t: number): void {
     }
     pts.push(TAPE_PATH[i])
   }
-  // A strip of paper: ink round it, paper in it. It trembles a little each time it is fed.
+  // A strip of paper: ink round it, paper in it. It trembles a little each time it is fed. Laid half a turn at a time on
+  // the floor, each over the last, so the coil keeps its turns and is not one white lump; joined at the middle of its
+  // near and far sides, where it runs straight.
   const feed = KEYSTROKES.reduce((m, [at]) => Math.max(m, knock(t - at, 0.08)), 0) + knock(t - THE_TOTAL, 0.15)
-  for (const [col, wt] of [[ink, 0.075], [HOME.paper, 0.045]] as [string, number][]) {
-    p.noFill()
-    p.stroke(col)
-    p.strokeWeight(Math.max(1.5, wt * k))
-    p.beginShape()
-    pts.forEach(([x, y], i) => p.vertex((x - (i < 4 ? feed * 0.01 : 0)) * k, y * k))
-    p.endShape()
+  const ctx = p.drawingContext as CanvasRenderingContext2D
+  ctx.save()
+  ctx.lineJoin = 'round'
+  const lay = (from: number, to: number, col: string, wt: number) => {
+    ctx.strokeStyle = col
+    ctx.lineWidth = Math.max(1.5, wt * k)
+    ctx.beginPath()
+    for (let i = from; i <= to; i++) {
+      const x = (pts[i][0] - (i < 4 ? feed * 0.01 : 0)) * k
+      if (i === from) ctx.moveTo(x, pts[i][1] * k)
+      else ctx.lineTo(x, pts[i][1] * k)
+    }
+    ctx.stroke()
   }
+  const end = pts.length - 1
+  for (let from = 0; from < end; ) {
+    const to = Math.min(end, from < TAPE_FLOOR ? TAPE_FLOOR + TURN_N / 4 : from + TURN_N / 2)
+    ctx.lineCap = to === end || from === 0 ? 'round' : 'butt'
+    lay(Math.max(0, from - 1), to, ink, 0.075)
+    lay(Math.max(0, from - 2), to, HOME.paper, 0.045)
+    from = to
+  }
+  ctx.restore()
 }
 
 /* ------------------------------------------------------------------ the receipts, the spike, the letter */
@@ -248,7 +269,13 @@ interface Slip {
   spin: number
   /** On the spike: its stack height there. */
   spiked?: number
+  /** Down on the keys: they slope, so it slides off them, to here in the spent heap at their foot, in `dur`. */
+  slide?: { to: Pt; tilt: number; dur: number }
 }
+
+/** How steeply the keys slope, and how high a slip lies on their caps at `x`. */
+const RAMP_TILT = Math.atan2(RAMP_B[1] - RAMP_A[1], RAMP_B[0] - RAMP_A[0])
+const onCaps = (x: number): number => RAMP_A[1] + (x - RAMP_A[0]) * Math.tan(RAMP_TILT) - KEY_H - 0.015
 
 const SLIPS: Slip[] = (() => {
   const out: Slip[] = []
@@ -263,17 +290,23 @@ const SLIPS: Slip[] = (() => {
     const top = INTO_HEAP + 0.28 + 0.2 * r3
     let land: Pt
     let at: number
+    let slide: Slip['slide']
     if (spike >= 0) {
       land = [SPIKE_X, TOP - 0.06 - 0.035 * spike]
       at = SPIKED[spike]
     } else {
-      const lx = peak[0] + (r3 - 0.5) * 0.8
+      let lx = peak[0] + (r3 - 0.5) * 0.8
       const onCounter = lx > COUNTER.x0 + 0.05 && lx < COUNTER.x1 - 0.05 && Math.abs(lx - SPIKE_X) > 0.12
       const onMachine = lx > MACHINE.x0 && lx < RAMP_B[0]
-      land = [lx, onMachine ? TOP - 0.3 : onCounter ? TOP - 0.01 : FLOOR - 0.01]
+      if (onMachine) {
+        lx = Math.max(lx, RAMP_A[0] + 0.1)
+        const to: Pt = [RAMP_B[0] + 0.02 + 0.2 * hash(i, 5, 7), TOP - 0.03 - 0.07 * hash(i, 6, 7)]
+        slide = { to, tilt: (hash(i, 9, 7) - 0.5) * 0.5, dur: 0.25 + 0.45 * (to[0] - lx) }
+      }
+      land = [lx, onMachine ? onCaps(lx) : onCounter ? TOP - 0.01 : FLOOR - 0.01]
       at = top + 1.2 + 2.6 * hash(i, 4, 7) + (onCounter ? 0 : 0.6)
     }
-    out.push({ from, peak, land, at, top, w: 0.15 + 0.06 * r2, h: 0.2 + 0.1 * r1, tint: i % 5 === 3 ? mixHex(HOME.paper, HOME.rose, 0.35) : i % 4 === 1 ? mixHex(HOME.paper, HOME.butter, 0.35) : HOME.paper, spin: (r3 - 0.5) * 6, spiked: spike >= 0 ? spike : undefined })
+    out.push({ from, peak, land, at, top, w: 0.15 + 0.06 * r2, h: 0.2 + 0.1 * r1, tint: i % 5 === 3 ? mixHex(HOME.paper, HOME.rose, 0.35) : i % 4 === 1 ? mixHex(HOME.paper, HOME.butter, 0.35) : HOME.paper, spin: (r3 - 0.5) * 6, spiked: spike >= 0 ? spike : undefined, slide })
   }
   return out
 })()
@@ -293,9 +326,24 @@ function slipAt(s: Slip, t: number): { x: number; y: number; a: number; flat: nu
     const sway = Math.sin((t - s.top) * 5.5 + s.spin) * 0.18 * (1 - u)
     const x = s.peak[0] + (s.land[0] - s.peak[0]) * u + sway
     const y = s.peak[1] + (s.land[1] - s.peak[1]) * fall
-    return { x, y, a: s.spin + Math.sin((t - s.top) * 5.5 + s.spin) * 0.8 * (1 - u), flat: 0.35 + 0.65 * Math.abs(Math.cos((t - s.top) * 5.5 + s.spin)) }
+    // The last of the way it comes in as it will lie: square to what it lands on (the nearest half turn), edge on.
+    const lay = smooth(u, 0.7, 1)
+    const a = s.spin + Math.sin((t - s.top) * 5.5 + s.spin) * 0.8 * (1 - u)
+    const flat = 0.35 + 0.65 * Math.abs(Math.cos((t - s.top) * 5.5 + s.spin))
+    return { x, y, a: a + (Math.round(s.spin / Math.PI) * Math.PI + restTilt(s) - s.spin) * lay, flat: flat + ((s.spiked === undefined ? 0.12 : 0.2) - flat) * lay }
   }
-  return { x: s.land[0], y: s.land[1], a: 0, flat: 0 }
+  const sl = s.slide
+  if (!sl) return { x: s.land[0], y: s.land[1], a: 0, flat: 0.12 }
+  // Down on the keys, and off them: slowly, then faster, into the heap at their foot.
+  const u = clamp((t - s.at) / sl.dur)
+  const x = s.land[0] + (sl.to[0] - s.land[0]) * u * u
+  const off = smooth(x, RAMP_B[0] - 0.22, sl.to[0])
+  return { x, y: onCaps(Math.min(x, RAMP_B[0])) * (1 - off) + sl.to[1] * off, a: RAMP_TILT * (1 - off) + sl.tilt * off, flat: 0.12 }
+}
+
+/** How a slip lies when it comes down: along the keys, or a little askew on the spike, or flat. */
+function restTilt(s: Slip): number {
+  return s.slide ? RAMP_TILT : s.spiked !== undefined ? 0.2 * (hash(s.spiked, 4) - 0.5) : 0
 }
 
 /**
@@ -322,7 +370,7 @@ function sliderAt(s: (typeof SLIDERS)[number], t: number): { x: number; y: numbe
       x: x0 + (s.land[0] - x0) * easeInOutSine(u) + 0.14 * Math.sin(ph) * (1 - u),
       y: s.from[1] + (s.land[1] - s.from[1]) * (0.3 * u * u + 0.7 * u),
       a: 0.7 * Math.sin(ph + 0.5) * (1 - u),
-      flat: 0.35 + 0.65 * Math.abs(Math.cos(ph)) * (1 - u),
+      flat: 0.12 + 0.88 * Math.abs(Math.cos(ph)) * (1 - u),
     }
   }
   return { x: s.land[0], y: s.land[1], a: 0, flat: 0 }
@@ -491,15 +539,16 @@ export function counterBack(pen: Pen, t: number): void {
     if (s.spiked === undefined || t < s.at) continue
     const u = t - s.at
     const y = s.land[1] - 0.12 * Math.exp(-u / 0.03)
-    drawSlip(pen, SPIKE_X, y, s.w, s.h, 0.2 * (hash(s.spiked, 4) - 0.5) + 0.12 * Math.exp(-u / 0.2) * Math.sin(u * 30), 0.2, s.tint)
+    drawSlip(pen, SPIKE_X, y, s.w, s.h, restTilt(s) + 0.12 * Math.exp(-u / 0.2) * Math.sin(u * 30), 0.2, s.tint)
   }
   if (t >= LETTER_SPIKED) drawLetter(pen, t)
   drawMachine(pen, t)
   drawHeap(pen, t)
-  // Slips that have come down, lying where they fell.
+  // Slips that have come down: lying where they fell, or sliding off the keys into the heap.
   for (const s of SLIPS) {
     if (s.spiked !== undefined || t < s.at) continue
-    drawSlip(pen, s.land[0], s.land[1] - 0.012, s.w, s.h, 0, 0.12, s.tint)
+    const q = slipAt(s, t)
+    drawSlip(pen, q.x, q.y - (s.slide ? 0 : 0.012), s.w, s.h, q.a, q.flat, s.tint)
   }
   for (const sl of SLIDERS) if (t >= sl.down) drawSlip(pen, sl.land[0], sl.land[1], 0.17, 0.24, 0, 0.12, sl.tint)
 }

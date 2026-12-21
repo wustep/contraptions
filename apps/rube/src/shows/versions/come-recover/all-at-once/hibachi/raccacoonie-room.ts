@@ -201,6 +201,12 @@ function shelf(pen: Pen, hot: number): void {
   }
 }
 
+/**
+ * What hangs on the rail, in the gap between the chef's hat and the hood, where each is seen whole: a ladle, a turner, a
+ * pan. (All along it, a wok stuck out from behind the hat and another from under the hood.)
+ */
+const TOOLS: [number, 0 | 1 | 2][] = [[-0.62, 0], [-0.14, 1], [0.32, 2]]
+
 /** The rail along the far wall, hung with the kitchen's tools, the griddle's light catching their bellies. */
 function tools(pen: Pen, fx0: number, fx1: number, hot: number): void {
   const { p, t } = pen
@@ -212,25 +218,13 @@ function tools(pen: Pen, fx0: number, fx1: number, hot: number): void {
   const r1 = Math.min(fx1 + 1, SHELF.x0 - 0.3)
   if (r1 <= r0) return
   p.line(X(pen, r0), X(pen, RAIL), X(pen, r1), X(pen, RAIL))
-  const GAP = 1.3
-  for (let i = Math.floor(r0 / GAP); i < r1 / GAP + 1; i++) {
-    const x = i * GAP + 0.35
-    if (x < r0 + 0.1 || x > r1 - 0.1) continue
-    const kind = ((i % 4) + 4) % 4
+  for (const [i, [x, kind]] of TOOLS.entries()) {
     const sway = 0.03 * Math.sin(t * 0.9 + i * 1.7)
     const hx = x + sway
     p.stroke(tool)
     p.strokeWeight(Math.max(1, X(pen, 0.035)))
     p.noFill()
     p.circle(X(pen, x), X(pen, RAIL + 0.05), X(pen, 0.08))
-    if (kind === 2) {
-      p.noStroke()
-      p.fill(tool)
-      p.arc(X(pen, hx), X(pen, RAIL + 0.42), X(pen, 0.78), X(pen, 0.62), 0, Math.PI, p.CHORD)
-      p.stroke(tool)
-      p.line(X(pen, x), X(pen, RAIL + 0.09), X(pen, hx), X(pen, RAIL + 0.42))
-      continue
-    }
     const len = kind === 0 ? 0.62 : 0.7
     p.line(X(pen, x), X(pen, RAIL + 0.09), X(pen, hx), X(pen, RAIL + 0.09 + len))
     p.noStroke()
@@ -245,6 +239,8 @@ function tools(pen: Pen, fx0: number, fx1: number, hot: number): void {
 
 /** The extractor hood over the griddle's right half, where the volcano stands: its mouth, its throat, its duct. */
 const HOOD = { x0: 0.85, x1: 4.75, mouth: -2.12, throat: -3.0, d0: 2.3, d1: 3.3 }
+/** The under edge of its lip: what rises under it goes in there. */
+export const HOOD_LIP = HOOD.mouth + 0.1
 
 export function hood(pen: Pen): void {
   const { p, k, t } = pen
@@ -291,55 +287,57 @@ export function hood(pen: Pen): void {
 
 /* ------------------------------------------------------------------ the smoke */
 
-/** A stream of smoke off the griddle: where, and how much at `t`; those under the hood are drawn into it. */
+/** Smoke off the griddle: where, and how much at `t`; what is under the hood is drawn into it. */
 const STREAMS: { x: number; amount: (t: number) => number }[] = [
   // The scallions on the board, after the chopping.
-  { x: -3.25, amount: (t) => 0.35 + 0.65 * smooth(t, 106.95, 108.6) * (1 - 0.6 * smooth(t, 111, 114)) },
-  // The spatula's end of the plate, and the egg once it fries.
-  { x: 0.95, amount: (t) => 0.3 + 0.7 * smooth(t, rig.SPLAT, rig.SPLAT + 0.6) },
-  { x: 1.9, amount: () => 0.35 },
+  { x: -3.25, amount: (t) => 0.9 * smooth(t, 106.95, 108.6) * (1 - smooth(t, 111, 114)) },
+  // The egg, once it fries.
+  { x: 0.95, amount: (t) => smooth(t, rig.SPLAT, rig.SPLAT + 0.6) },
   // The volcano: hotter while she sits in it, and a great deal after it goes up.
-  { x: rig.VX, amount: (t) => 0.4 + 0.5 * smooth(t, rig.CORKED, rig.ERUPT) + 0.9 * smooth(t, rig.ERUPT, rig.ERUPT + 0.4) * (1 - 0.7 * smooth(t, rig.ERUPT + 1.5, rig.ERUPT + 5)) },
-  { x: 3.85, amount: () => 0.3 },
+  { x: rig.VX, amount: (t) => 0.55 + 0.45 * smooth(t, rig.CORKED, rig.ERUPT) + 0.7 * smooth(t, rig.ERUPT + 0.9, rig.ERUPT + 1.3) * (1 - smooth(t, rig.ERUPT + 1.5, rig.ERUPT + 5)) },
 ]
 
 export function smoke(pen: Pen): void {
   const { p, t } = pen
+  const ctx = p.drawingContext as CanvasRenderingContext2D
   const intake = (HOOD.x0 + HOOD.x1) / 2
-  p.noFill()
-  p.strokeCap(p.ROUND)
   for (const [s, st] of STREAMS.entries()) {
     const amount = st.amount(t)
     const under = st.x > HOOD.x0 - 0.2 && st.x < HOOD.x1 + 0.2
     const rise = under ? rig.TOP - HOOD.mouth - 0.1 : 1.7
-    // Three wisps a stream, each a thin curl going up, born at the plate and thinning out as it climbs.
-    for (let i = 0; i < 3; i++) {
-      const life = (t * (0.3 + 0.06 * hash(s, i, 3)) + i / 3 + hash(s, i, 7)) % 1
-      const fade = Math.sin(Math.PI * life)
-      const a = 0.22 * amount * fade
-      if (a < 0.01) continue
-      const x0 = st.x + (hash(s, i, 9) - 0.5) * 0.3
-      const n = 10
-      let px = 0
-      let py = 0
+    // Two wisps a stream, each one ribbon curling up, born at the plate and thinning out as it climbs.
+    for (let i = 0; i < 2; i++) {
+      const life = (t * (0.3 + 0.06 * hash(s, i, 3)) + i / 2 + hash(s, 0, 7)) % 1
+      const a = 0.16 * amount * Math.sin(Math.PI * life)
+      if (a < 0.008) continue
+      const x0 = st.x + (i - 0.5) * 0.14
+      const n = 28
+      const left: Pt[] = []
+      const right: Pt[] = []
       for (let j = 0; j <= n; j++) {
         const u = j / n
         // The wisp is a length of rise that travels up with its life.
         const h = (life * 0.6 + u * 0.55) * rise
         const lean = under ? (intake - x0) * 0.25 * (h / rise) ** 2 : 0.25 * (h / rise)
-        const x = x0 + lean + 0.07 * Math.sin(h * 4.2 - t * 1.6 + i * 2 + s)
+        const x = x0 + lean + (0.03 + 0.07 * (h / rise)) * Math.sin(h * 3.4 - t * 1.6 + i * 2 + s)
         const y = rig.TOP - 0.06 - h
-        if (j > 0) {
-          // Thin at its ends, gone into the hood's mouth.
-          const w = 0.035 * Math.sin(Math.PI * u) + 0.006
-          const gone = under ? 1 - smooth(h / rise, 0.82, 1) : 1 - smooth(h / rise, 0.6, 1)
-          p.stroke(alpha(p, H.onion, a * gone))
-          p.strokeWeight(Math.max(0.6, X(pen, w)))
-          p.line(X(pen, px), X(pen, py), X(pen, x), X(pen, y))
-        }
-        px = x
-        py = y
+        const half = (0.018 + 0.05 * (h / rise)) * Math.sin(Math.PI * u)
+        left.push([x - half, y])
+        right.push([x + half, y])
       }
+      // Clear at both ends, and gone by the hood's mouth.
+      const y0 = left[0][1]
+      const y1 = left[n][1]
+      const g = ctx.createLinearGradient(0, X(pen, y0), 0, X(pen, y1))
+      for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+        const h = (life * 0.6 + u * 0.55) * rise
+        g.addColorStop(u, `rgba(${rgbOf(H.onion)}, ${a * Math.sin(Math.PI * u) * (1 - smooth(h / rise, under ? 0.8 : 0.6, 1))})`)
+      }
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ;[...left, ...right.reverse()].forEach(([x, y], j) => (j === 0 ? ctx.moveTo(X(pen, x), X(pen, y)) : ctx.lineTo(X(pen, x), X(pen, y))))
+      ctx.closePath()
+      ctx.fill()
     }
   }
 }
@@ -479,8 +477,6 @@ function head(pen: Pen, x: number, y: number, d: Diner, tilt: number, tone: stri
     p.triangle(X(pen, -0.05), X(pen, -r * 1.05), X(pen, 0.03), X(pen, -r * 1.55), X(pen, 0.08), X(pen, -r * 1.0))
   } else if (d.look === 'pony') {
     p.ellipse(X(pen, r * 0.12), X(pen, r * 0.95), X(pen, r * 0.5), X(pen, r * 1.4))
-    p.fill(mixHex(H.flame, tone, 0.55))
-    p.circle(X(pen, r * 0.08), X(pen, r * 0.2), X(pen, r * 0.26))
   }
   // The griddle's light along the crown: they are lit from the far side, from below the edge they look over.
   p.noFill()
