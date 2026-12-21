@@ -29,15 +29,16 @@ import { drawRangerShip, MILLER_HANDOFF, RANGER_ANCHOR, RANGER_FEET, RANGER_SCAL
  * the disk on 183, under it and round behind the dark's limb on 184 (the
  * ball's light wraps the rim),
  * up through the disk on 185 while the camera stands back for the whole of
- * it, the disk and its halo; over the top close in on 186, the lensed halo
- * filling the frame; down through the disk on 186½, behind on 187, up through
+ * it, the dark and the light bent round it; over the top close in on 186, the
+ * upper arch filling the frame; down through the disk on 186½, behind on 187, up through
  * the disk on the loudest eighth (187½) with the engine lit, and over the
  * top it opens the claw on the downbeat (188) and burns away. The ball falls
- * in, slows, and stops at the centre on 189; the dark opens round it.
+ * out across the dark and past the disk's near blade, slows, and stops in the
+ * black under it on 189; the dark opens round it.
  *
  * The dark opens and he is a ghost, in a lattice of rooms going on every
- * way, each a shaft running back in time, and all but hers bare, lit by
- * their hour; and he goes looking. Out of its depth rooms come at him and go round
+ * way, each a shaft running back in time, and each hers at another hour, two
+ * flat tones of its light; and he goes looking. Out of its depth rooms come at him and go round
  * him, each Murph's bookcase from behind at another time and another way up:
  * on its side in moonlight after the books have gone (190), upside down in
  * the sepia of years before, on the last hit (191). Then Murph's own comes
@@ -135,7 +136,7 @@ const CLOSE = PULL1 + 0.5
 const GLOW_ON = CLOSE + 0.42
 const OPEN0 = CLOSE + 0.8
 
-/** From the claw to the stop at the centre: nothing trails him through it (`LiftoffShow.trailOff`). */
+/** From the claw to the stop in the dark: nothing trails him through it (`LiftoffShow.trailOff`). */
 export const SLINGSHOT: readonly [number, number] = [CATCH, HORIZON + 0.4]
 
 /** The strikes, on the music. */
@@ -1054,6 +1055,7 @@ function drawShafts(p: p5, c: Ctx, T: number): void {
       const s1 = scales[n + 1]
       const deep = depths[n] / SHAFT
       const tone = seen * (1 - deep) ** 1.6
+      if (tone < 0.012) continue
       const quad = (a: Pt, b: Pt, amount: number) => {
         const [ax, ay] = toward(a, s0)
         const [bx, by] = toward(b, s0)
@@ -1161,11 +1163,12 @@ function hourCell(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
   const hour = hourOf(i, j)
   ctx.fillStyle = dimmed(hour, lit)
   ctx.fillRect(x0, y0, w, h)
-  ctx.fillStyle = dimmed(hour, lit * 0.45)
-  ctx.beginPath()
-  for (const [a, b, c, d] of CASE.always) ctx.rect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
-  if (i < 0 || (i === 0 && j < 0)) for (const [a, b, c, d] of CASE.row) ctx.rect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
-  ctx.fill()
+  // (Rectangles, not one path of them: the pull-back has about a hundred of these cases in it, and it took a phone's frame there from 15 ms to 11.)
+  if (lit > 0.03) {
+    ctx.fillStyle = dimmed(hour, lit * 0.45)
+    for (const [a, b, c, d] of CASE.always) ctx.fillRect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
+    if (i < 0 || (i === 0 && j < 0)) for (const [a, b, c, d] of CASE.row) ctx.fillRect(x0 + a * w, y0 + b * h, (c - a) * w, (d - b) * h)
+  }
   ctx.strokeStyle = rgba(THREAD, Math.min(1, lit * 1.15))
   ctx.lineWidth = line
   ctx.strokeRect(x0, y0, w, h)
