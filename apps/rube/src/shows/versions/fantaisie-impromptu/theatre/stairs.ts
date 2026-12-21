@@ -1,7 +1,7 @@
 import type { Pt } from '../../../../parts'
 import { BR, DISH, FLAPS, GUTTER, HEAVEN, PIER, STEPS, flapAt, stepAt } from './geo'
 import { tones } from './look'
-import { LINE, at as set, box, hatch, lerp, line, mix, pin, poly, ring, rod, seen, wash, type Pen } from './pen'
+import { LINE, at as set, box, curve, hatch, lerp, line, mix, pin, poly, ring, rod, seen, wash, type Pen } from './pen'
 import { FLAP_HITS, STEP_HITS, lean } from './route'
 
 /** The right wing: thirty flaps for the long chromatic fall, nine great steps for the octaves, and the rocker at their foot. */
@@ -35,34 +35,58 @@ function give(k: number, t: number): number {
   return Math.max(-0.1, d)
 }
 
+/** The string the steps stand on: a board let into the pier, cut in a seat for each spring, on one leg at its foot. */
+const SEAT = 1.1
+const seat = (k: number): Pt => [stepAt(k)[0] - 0.22, stepAt(k)[1] + BR + SEAT]
+const STRING: readonly Pt[] = (() => {
+  const deep = 1.15
+  const [hx, hy] = seat(0)
+  const last = STEPS - 2
+  const [fx, fy] = seat(last)
+  const slope = (fy - hy) / (fx - hx)
+  const out: Pt[] = [[PIER.out, hy]]
+  for (let k = 0; k <= last; k++) {
+    const [x, y] = seat(k)
+    if (k) out.push([x - 0.45, y])
+    if (k < last) out.push([seat(k + 1)[0] - 0.45, y])
+  }
+  // The end of it carries the last step, over the rocker.
+  out.push([fx + 0.42, fy], [fx + 0.42, fy + 1.5], [fx - 0.45 + (1.5 - deep) / slope, fy + 1.5], [hx - 0.45, hy + deep], [PIER.out, hy + deep])
+  return out
+})()
+
 export function drawSteps(b: Pen, t: number): void {
   if (!seen(b, 17, -3, 31, 15)) return
   const c = tones(t)
+  const [fx, fy] = seat(STEPS - 2)
+  box(b, fx - 0.62, fy + 1.2, fx - 0.2, 15, c.woodDark, c.ink)
+  poly(b, STRING, c.woodDark, c.ink)
   for (let k = STEPS - 1; k >= 0; k--) {
     const [x, y] = stepAt(k)
     const top = y + BR
     const d = give(k, t)
-    // A post to the floor, a spring on it, and the tread: a baulk of timber that gives under the ball.
-    const px = x + 0.1
-    const foot = 15
-    box(b, px - 0.17, top + 1.15, px + 0.17, foot, c.woodDark, c.ink, LINE * 0.8)
-    const pts: Pt[] = []
-    const y0 = top + 0.5 + d
-    for (let i = 0; i <= 6; i++) pts.push([px + (i === 0 || i === 6 ? 0 : i % 2 ? 0.26 : -0.26), lerp(y0, top + 1.15, i / 6)])
-    b.g.beginPath()
-    pts.forEach((p, i) => (i ? b.g.lineTo(p[0], p[1]) : b.g.moveTo(p[0], p[1])))
-    wash(b, null, c.ink, 0.07)
-    box(b, x - 0.98, top + d, x + 0.78, top + 0.5 + d, c.wood, c.ink, 0.06)
-    if (b.k > 11) {
-      line(b, x - 0.85, top + 0.18 + d, x + 0.6, top + 0.18 + d, mix(c.wood, c.ink, 0.35), 0.025)
-      line(b, x - 0.7, top + 0.33 + d, x + 0.7, top + 0.33 + d, mix(c.wood, c.ink, 0.35), 0.025)
+    // The tread: a baulk of timber, its nosing shod with iron, that gives under the ball.
+    const tread = () => {
+      box(b, x - 0.95, top, x + 0.34, top + 0.5, c.wood, c.ink, 0.06)
+      if (b.k > 11) for (const f of [0.18, 0.33]) line(b, x - 0.8, top + f, x + 0.2, top + f, mix(c.wood, c.ink, 0.35), 0.025)
+      box(b, x + 0.3, top - 0.02, x + 0.48, top + 0.52, c.iron, c.ink, 0.045)
     }
-    // Its nosing is shod with iron.
-    box(b, x + 0.6, top + d - 0.02, x + 0.82, top + 0.52 + d, c.iron, c.ink, 0.045)
+    if (k === STEPS - 1) {
+      // The last has the rocker under it: it is hinged on the end of the string.
+      const hx = fx + 0.42
+      set(b, hx, top + 0.25, d * 0.45, () => {
+        b.g.translate(-hx, -top - 0.25)
+        box(b, hx - 0.1, top + 0.36, x + 0.1, top + 0.62, c.iron, c.ink, 0.045)
+        tread()
+      })
+      pin(b, hx, top + 0.25, 0.16, c.brass, c.ink)
+      continue
+    }
+    const [sx, sy] = seat(k)
+    const y0 = top + 0.5 + d
+    curve(b, Array.from({ length: 7 }, (_, i): Pt => [sx + (i === 0 || i === 6 ? 0 : i % 2 ? 0.26 : -0.26), lerp(y0, sy, i / 6)]), c.ink, 0.07)
+    set(b, 0, d, 0, tread)
   }
-  const [x0, y0] = stepAt(0)
-  // The first is let into the pier.
-  box(b, PIER.out, y0 + BR + 0.12, x0 - 0.95, y0 + BR + 0.4, c.iron, c.ink)
 }
 
 /** The rocker: half a barrel on its own round bottom. */

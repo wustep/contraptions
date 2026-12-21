@@ -194,5 +194,5 @@ export function drawTongs(b: Pen, t: number): void {
 export function drawRail(b: Pen, t: number): void {
   if (!seen(b, 3, 12, 31, 14)) return
   const c = tones(t)
-  box(b, 3.6, BASE + 1.38, 28, BASE + 1.56, c.iron, c.ink)
+  box(b, 3.6, BASE + 1.38, 27.1, BASE + 1.56, c.iron, c.ink)
 }

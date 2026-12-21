@@ -165,8 +165,9 @@ export function lean(t: number): number {
   let a = 0
   STEP_HITS.forEach((o, pass) => {
     const go = pass === 0 ? CUE.largo : CUE.coda
-    if (t < o[9] - 0.01 || t > go + 4) return
-    if (t < go) a = rocking(o, t) * 0.34
+    if (t < o[9] || t > go + 4) return
+    // It is knocked over by the ball's landing, and goes on with it.
+    if (t < go) a = rocking(o, t) * 0.28 * smooth(t, o[9], o[9] + 0.22)
     else a = -0.42 * (settle(t - go) - smooth(t, go + 1.4, go + 2.6))
   })
   return a
@@ -174,7 +175,7 @@ export function lean(t: number): number {
 const settle = (u: number) => (u <= 0 ? 0 : 1 - Math.exp(-5 * u) * Math.cos(u * 9))
 /** Where the ball is in the rocker, -1 to 1, at the far side on every octave. */
 function rocking(o: readonly number[], t: number): number {
-  const size = [0.15, 0.95, -0.9, 0.8, -0.66, 0.5]
+  const size = [0.72, -0.95, 0.9, -0.8, 0.66, -0.5]
   for (let i = 0; i < 5; i++) {
     const a = o[9 + i]
     const b = o[10 + i]
@@ -219,9 +220,11 @@ export const TOSSES: readonly { t: number; p: Pt }[] = [
   { t: struck(114, 2, 'R'), p: [15.1, -4.4] },
 ]
 
+/** The steps are on springs: each throws the ball up and out, over its own nosing, to come down on the next. */
+const SPRUNG = 66
 function downSteps(r: Route, o: readonly number[]): void {
-  for (let k = 1; k < STEPS; k++) r.fly(o[k], stepAt(k))
-  r.fly(o[9], inDish(o)(o[9]))
+  for (let k = 1; k < STEPS; k++) r.fly(o[k], stepAt(k), SPRUNG)
+  r.fly(o[9], inDish(o)(o[9]), SPRUNG)
 }
 
 export function route(duration: number): BallPath {
