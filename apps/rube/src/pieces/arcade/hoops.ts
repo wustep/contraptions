@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { coil, outline, solid } from '../../../../../src/core/draw'
 import { clamp, lerp } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, laneAt, over, post, rail, ramp, segTime, trace, wait, type Lane, type Pt } from '../../parts'
-import { display, flash, litColor, score } from './neon'
+import { display, litColor, score } from './neon'
 
 /**
  * Arcade basketball. The rail ends at the cup on the tip of a sprung arm,
@@ -231,10 +231,6 @@ export const hoops = definePiece<{ color: string }>({
     p.pop()
     solid(p, ink, weight, bg)
     p.circle(PIVOT[0] * k, PIVOT[1] * k, 0.055 * k)
-
-    // The throw, and the shot.
-    flash(p, k, s.color, weight, OFF[0], OFF[1], t - T_OFF, 0.18, 0.12, 0.26)
-    flash(p, k, s.color, weight, RIM[0], RIM[1], since, 0.25, 0.16, 0.3)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.color, bg, RIM[0] - 0.19, RIM[1] - 0.12, '+300', since, 0.9),
   over: (p, s, { k, t, since, ink, weight }) => {

@@ -10,7 +10,9 @@ import { mixHex } from '../../parts'
  * dark, so a colour laid down flat on them already reads as lit: a lamp is
  * a dot of the colour, a tube a line of it, with no halo round either. A
  * halo under every lamp, tube and hit stacked into a haze the ball sat in,
- * and the ball must still be the brightest thing on the floor.
+ * and the ball must still be the brightest thing on the floor. A hit is
+ * marked by what was hit — it gives, it lights, it scores — and never by a
+ * ring in the air.
  *
  * What is lit has to have something dark to be lit against. The colours
  * are pale and so is the ink, so a colour on ink, or on a body of its own
@@ -184,10 +186,12 @@ export function cabinet(p: p5, k: number, ink: string, weight: number, color: st
 }
 
 /**
- * A flash off (x, y) in the colour: the arcade's hit mark. One ring that
- * leaves the ball's rim, thins and fades within about a ball's width, so
- * the hit is read and gone before the ball is; a hoop hanging in the air
- * after the ball has left is not a hit.
+ * A flash off (x, y) in the colour: one ring that leaves the ball's rim,
+ * thins and fades within about a ball's width. The stock arcade no longer
+ * draws one, for the reason it draws no halo: a ball-sized ring beside the
+ * ball read as a second, ghostly ball, and every hit already had an answer
+ * of its own — the skirt that slams, the pin that lights, the score that
+ * pops. The Playground's arcade pieces still do.
  */
 export function flash(p: p5, k: number, color: string, weight: number, x: number, y: number, since: number, dur = 0.2, r0 = 0.12, r1 = 0.24): void {
   if (since < 0 || since > dur) return

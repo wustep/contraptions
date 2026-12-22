@@ -1,7 +1,7 @@
 import { solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeInQuad } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, mixHex, over, post, rail, ramp, trace, type Lane, type Pt } from '../../parts'
-import { cabinet, digits, flash, score } from './neon'
+import { cabinet, digits, score } from './neon'
 
 /**
  * A one-armed bandit, two floors tall, standing behind the rails. Its arm
@@ -142,7 +142,7 @@ export const slots = definePiece<{ color: string; coin: string }>({
 
     // The rail in, to the tray; the rail out, from where the tray's wall comes to lie.
     rail(p, k, ink, weight, -0.5, REST - TRAY_BACK - 0.015)
-    const [sx, sy] = endAt(Math.PI / 2)
+    const [sx] = endAt(Math.PI / 2)
     rail(p, k, ink, weight, sx + TRAY_WALL + 0.02, 0.5, 1 + FLOOR)
     post(p, k, ink, weight, 0.4, 1 + FLOOR, 1.5)
 
@@ -171,9 +171,6 @@ export const slots = definePiece<{ color: string; coin: string }>({
     p.fill(ink)
     p.noStroke()
     p.circle(HUB[0] * k, HUB[1] * k, 0.04 * k)
-
-    // The clunk.
-    flash(p, k, s.coin, weight, sx + TRAY_WALL / 2, sy + R + TRAY_T, since, 0.2, 0.05, 0.2)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.coin, bg, CAB_X + CAB_W / 2 + 0.29, 0.66, '+777', since, 1.2),
 })

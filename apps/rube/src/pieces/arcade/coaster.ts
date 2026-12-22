@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { clamp, lerp } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, definePiece, fly, laneAt, over, post, rail, ramp, segTime, wait, type Lane, type Pt, type Seg } from '../../parts'
-import { flash, litColor } from './neon'
+import { litColor } from './neon'
 
 /**
  * A roller coaster. A car waits at the station, its seat a little under
@@ -10,7 +10,7 @@ import { flash, litColor } from './neon'
  * clack, and the chain hauls car and ball up the lift hill at a walk. Over
  * the crest the chain lets go: the car tips over and swoops down the drop to
  * the floor below, faster all the way, and levels out onto the brake run —
- * where the fins grab the car and stop it dead in a shower of sparks, and
+ * where the fins grab the car and stop it dead, and
  * the ball, which nothing is holding, rolls on out of the car's open nose
  * onto the rail. The car stays on the brakes.
  *
@@ -208,9 +208,6 @@ export const coaster = definePiece<{ color: string }>({
       p.rect(0, (R + 0.04) * k, CAR * 2 * k, 0.08 * k, 0.025 * k)
       p.rect((-CAR + 0.03) * k, (R - 0.04) * k, 0.06 * k, 0.16 * k, 0.02 * k)
     })
-
-    // The clack of the dog taking hold.
-    flash(p, k, s.color, weight, STATION[0], STATION[1] + UNDER - 0.04, t - T_GO + 0.06, 0.16, 0.05, 0.16)
   },
   over: (p, s, { k, t, ink, bg, weight }) => {
     // The car's near side, in front of the ball: the ball sits in it.
@@ -239,23 +236,5 @@ export const coaster = definePiece<{ color: string }>({
         p.circle(wx * k, (UNDER - 0.042) * k, 0.025 * k)
       }
     })
-    // The sparks off the fins, thrown back from under the car while the
-    // brakes bite: the car is stopped in a tenth of a second, so a few, gone
-    // in two; a fan of them hanging on after it had stopped read as a twinkle.
-    const braking = t - T_BRAKE
-    if (braking > 0 && braking < 0.2) {
-      const f = braking / 0.2
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight * (1.1 - 0.6 * f))
-      for (let i = 0; i < 4; i++) {
-        const a = Math.PI + 0.3 + i * 0.3
-        const r0 = 0.05 + (0.2 + 0.05 * (i % 3)) * f
-        const sx = Math.min(x, X_STOP) - 0.13 - 0.04 * (i % 2)
-        const sy = 1 + UNDER - 0.03 + 0.5 * f * f * 0.2
-        p.line((sx + Math.cos(a) * r0) * k, (sy + Math.sin(a) * r0) * k, (sx + Math.cos(a) * (r0 + 0.07)) * k, (sy + Math.sin(a) * (r0 + 0.07)) * k)
-      }
-      p.pop()
-    }
   },
 })

@@ -1,13 +1,13 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { FAST, R, ROLL, definePiece, flick, over, rail, ramp, roll, type Lane } from '../../parts'
-import { flash, lamp, litColor, score } from './neon'
+import { litColor, score } from './neon'
 
 /**
  * A pop bumper: a mushroom on a post beside the lane, its skirt out over
  * the ball's line. The ball's front clips the skirt's rim going by; the cap
- * slams down that instant, the lamp inside comes on, and the kick sends the
- * ball on faster than it came, with a hundred points popping off the top.
- * The cap rides back up and the lamp dies down.
+ * slams down that instant, its body lights up, and the kick sends the
+ * ball on faster than it came, with fifty points popping off the top.
+ * The cap rides back up and the light dies down.
  */
 const SKIRT = 0.2
 /** The ball's centre when its front edge meets the skirt's rim. */
@@ -37,17 +37,15 @@ export const bumper = definePiece<{ color: string }>({
     outline(p, ink, weight)
     p.line(0, 0.5 * k, 0, capY * k)
     p.line(-0.08 * k, 0.5 * k, 0.08 * k, 0.5 * k)
-    // The skirt: a ring at the ball's height, in the colour when lit.
+    // The body: the skirt at the ball's height and the drum up from it into the cap, both in the colour when lit. The
+    // cap comes down over the drum. With a bare wire and a bulb between them, cap and skirt were two things in the air.
     solid(p, ink, weight, litColor(bg, s.color, lit))
     p.ellipse(0, -0.02 * k, SKIRT * 2 * k, 0.12 * k)
-    // The lamp on the post under the cap.
-    lamp(p, k, ink, weight, s.color, bg, 0, capY + 0.1, 0.05, lit)
+    p.quad(-0.09 * k, capY * k, 0.09 * k, capY * k, 0.12 * k, -0.03 * k, -0.12 * k, -0.03 * k)
     // The cap: a dome with a rim, slammed down on the hit.
     solid(p, ink, weight, s.color)
     p.arc(0, capY * k, 0.36 * k, 0.24 * k, Math.PI, Math.PI * 2, p.CHORD)
     p.rect(0, (capY + 0.02) * k, 0.4 * k, 0.05 * k, 0.01 * k)
-    // The ring off the skirt.
-    flash(p, k, s.color, weight, -SKIRT, -0.02, since)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.color, bg, 0, CAP_Y - 0.18, '+50', since),
 })

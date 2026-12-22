@@ -1,8 +1,8 @@
 import type p5 from 'p5'
 import { coil, outline, solid } from '../../../../../src/core/draw'
-import { easeInOutSine, easeOutCubic, lerp } from '../../../../../src/core/ease'
+import { easeInOutSine, lerp } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arcPts, arrive, arriveAt, definePiece, laneAt, over, post, rail, ramp, rankBy, segTime, wait, type Lane, type Pt, type Seg } from '../../parts'
-import { flash, litColor, score } from './neon'
+import { litColor, score } from './neon'
 
 /**
  * A pinball shooter lane. The rail ends at a wire lane that stands a floor
@@ -284,8 +284,6 @@ export const shooter = definePiece<ShooterState>({
     p.fill(ink)
     p.noStroke()
     p.circle(turn * (GATE_X - 0.035) * k, (top - HINGE + 0.06) * k, 0.025 * k)
-    // The shot.
-    flash(p, k, s.color, weight, x, SEAT + R, since, 0.2, 0.1, 0.24)
   },
   over: (p, s, { k, t, ink, bg, weight }) => {
     const { floors, turn } = s
@@ -302,17 +300,5 @@ export const shooter = definePiece<ShooterState>({
     p.pop()
     solid(p, ink, weight, bg)
     p.circle(turn * GATE_X * k, (top - HINGE) * k, 0.04 * k)
-    // The click as it meets its pin.
-    const click = t - letGo - FALL
-    if (click > 0 && click < 0.14) {
-      const f = easeOutCubic(click / 0.14)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      for (const dy of [0.03, 0.08, 0.13]) {
-        p.line(turn * (GATE_X - 0.06 - 0.03 * f) * k, (top - HINGE + dy) * k, turn * (GATE_X - 0.1 - 0.05 * f) * k, (top - HINGE + dy + (dy - 0.08) * 0.5) * k)
-      }
-      p.pop()
-    }
   },
 })

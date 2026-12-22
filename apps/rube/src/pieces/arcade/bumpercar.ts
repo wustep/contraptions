@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeOutQuad } from '../../../../../src/core/ease'
 import { FLOOR, ROLL, arrive, arriveAt, definePiece, fly, over, post, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
-import { flash, score, tube } from './neon'
+import { score, tube } from './neon'
 
 /**
  * A bumper-car floor under a lit ceiling grid: one car waiting at the
@@ -167,8 +167,6 @@ export const bumpercar = definePiece<BumpercarState>({
     // The parked car, nose to the one that is coming, and the driving car's pole; its body is in front of the ball.
     hull(p, k, ink, weight, s.parked, parked.x, -1, parked.a)
     pole(p, k, ink, weight, x, 1)
-    // The bump, rubber on rubber.
-    flash(p, k, s.parked, weight, BUMP_X + CAR_HALF + RUBBER, DECK_Y - 0.1, since, 0.22, 0.08, 0.26)
   },
   over: (p, s, { k, t, ink, weight }) => {
     // The driving car's near side, in front of the ball: it sits in the car until it is thrown out.

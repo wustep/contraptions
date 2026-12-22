@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeOutQuad } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, over, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
-import { flash, lamp, litColor, score } from './neon'
+import { litColor, score } from './neon'
 
 /**
  * A slingshot. A fork is clamped to the post that holds the shelf above,
@@ -76,7 +76,6 @@ const V_OFF = ((Math.PI / 2) * SHOT) / LAUNCH_T
 const ARC = (LAND[1] - MOUTH[1] - ((LAND[0] - MOUTH[0]) * AIM[1]) / AIM[0]) / 4
 const FLY_T = Math.hypot(LAND[0] - MOUTH[0], LAND[1] - MOUTH[1] - 4 * ARC) / V_OFF
 const V_LAND = Math.hypot(LAND[0] - MOUTH[0], LAND[1] - MOUTH[1] + 4 * ARC) / FLY_T
-const T_LAND = T_OFF + FLY_T
 
 /** Where the pouch's cup — and the ball in it — is at `t`. */
 function pouchAt(t: number): Pt {
@@ -155,15 +154,13 @@ export const slingshot = definePiece<{ color: string }>({
     // The bands light as the pouch is cocked under the ball's weight, and go dark a while after the shot.
     const lit = t < ARRIVE ? 0 : since < 0 ? over(t, ARRIVE, T_SAGGED) : 1 - over(since, 0.4, 1.1)
 
-    // The rail to the pouch, and the ground. The shelf above on its post, level to the way out, with a lamp over its end that lights when the ball lands.
+    // The rail to the pouch, and the ground. The shelf above on its post, level to the way out.
     rail(p, k, ink, weight, -0.5, SEAT - R - 0.02)
     outline(p, ink, weight)
     p.line(-0.5 * k, 0.5 * k, 0.5 * k, 0.5 * k)
     p.line(SHELF_X0 * k, (SHELF_Y + FLOOR) * k, 0.5 * k, (SHELF_Y + FLOOR) * k)
     p.line(POST_X * k, (SHELF_Y + FLOOR) * k, POST_X * k, 0.5 * k)
     p.line((POST_X - 0.06) * k, 0.5 * k, (POST_X + 0.06) * k, 0.5 * k)
-    p.line(0.44 * k, (SHELF_Y - 0.32) * k, 0.44 * k, (SHELF_Y - 0.44) * k)
-    lamp(p, k, ink, weight, s.color, bg, 0.44, SHELF_Y - 0.48, 0.035, t > T_LAND ? 1 - over(t, T_LAND + 0.8, T_LAND + 1.6) : 0)
 
     // The catch: a post under the pouch's seat with a hook at its top that
     // holds the pouch's tail down against the bands, until the ball's weight
@@ -195,9 +192,6 @@ export const slingshot = definePiece<{ color: string }>({
     p.line(px * k, (py + 0.155) * k, px * k, (py + 0.2) * k)
     solid(p, ink, weight * 0.9, bg)
     p.circle(px * k, (py + 0.23) * k, 0.05 * k)
-
-    // The ball leaving the fork.
-    flash(p, k, s.color, weight, MOUTH[0], MOUTH[1], t - T_OFF)
   },
   // The score with the flash: one beat, at the mouth, as the shot is made —
   // not at the fork while the ball is still down in the pouch.
