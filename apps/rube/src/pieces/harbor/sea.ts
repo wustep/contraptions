@@ -109,39 +109,35 @@ export function seabed(p: p5, k: number, ink: string, weight: number, x0: number
 }
 
 /**
- * A splash at (x, y): drops on short arcs either side, up and then down,
- * `f` from 0 (the instant) to 1 (gone). In the colour, so it reads as water.
- * With `ring`, a ring spreads on the water where it went in; a splash off
- * the head of a jet, up in the air, has no water to ring.
+ * A splash at (x, y): a crown of water, `f` from 0 (the instant) to 1
+ * (gone). Two tongues thrown up and out from where the thing went in, with
+ * a dip between them, rise and fall back, and one drop leaves the tip of
+ * each. In the colour, so it reads as water.
  *
- * The drops and the ring come up out of the water small and thin and are
- * full size a few frames later: at full size from the instant, the four
- * drops and a fat ring lay on top of one another at the water, a blob of
- * the colour over whatever was behind it.
+ * It was four loose dots and a ring laid over the waterline: confetti, and
+ * the ring crossed the wave.
  */
-export function splash(p: p5, k: number, color: string, weight: number, x: number, y: number, f: number, size = 1, ring = true): void {
+export function splash(p: p5, k: number, color: string, x: number, y: number, f: number, size = 1): void {
   if (f <= 0 || f >= 1) return
+  const h = 0.24 * size * 4 * f * (1 - f)
+  const foot = (0.06 + 0.1 * f) * size
+  const tip = (0.1 + 0.14 * f) * size
   p.push()
-  p.noStroke()
   p.fill(color)
-  for (const [dx, h, r] of [
-    [-0.16, 0.22, 0.035],
-    [-0.07, 0.3, 0.03],
-    [0.06, 0.28, 0.03],
-    [0.15, 0.2, 0.035],
-  ]) {
-    const px = x + dx * size * (0.6 + 0.6 * f)
-    const py = y - h * size * 4 * f * (1 - f)
-    p.circle(px * k, py * k, r * 2 * k * Math.min(1, 0.3 + f * 7) * (1 - f * 0.5))
-  }
-  p.pop()
-  if (!ring) return
-  // A ring on the water where it went in.
-  p.push()
-  p.noFill()
+  // Its own colour round it, for blunt tips: water, not blades of grass.
   p.stroke(color)
-  p.strokeWeight(weight * (1 - f) * Math.min(1, 0.3 + f * 7))
-  p.ellipse(x * k, y * k, (0.1 + 0.36 * f) * size * k, (0.03 + 0.1 * f) * size * k)
+  p.strokeWeight(0.045 * size * Math.min(1, f * 7) * (1 - 0.6 * f) * k)
+  p.strokeJoin(p.ROUND)
+  p.beginShape()
+  p.vertex((x - foot) * k, y * k)
+  p.quadraticVertex((x - foot) * k, (y - 0.5 * h) * k, (x - tip) * k, (y - h) * k)
+  p.quadraticVertex((x - 0.3 * foot) * k, (y - 0.6 * h) * k, x * k, (y - 0.25 * h) * k)
+  p.quadraticVertex((x + 0.3 * foot) * k, (y - 0.6 * h) * k, (x + tip) * k, (y - h) * k)
+  p.quadraticVertex((x + foot) * k, (y - 0.5 * h) * k, (x + foot) * k, y * k)
+  p.endShape(p.CLOSE)
+  p.noStroke()
+  // A drop off each tongue, ahead of it, and back in the water with it.
+  for (const side of [-1, 1]) p.circle((x + side * (tip + 0.05 * f * size)) * k, (y - 1.3 * h) * k, 0.055 * size * Math.min(1, f * 7) * (1 - f) * k)
   p.pop()
 }
 

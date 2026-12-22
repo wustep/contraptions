@@ -192,7 +192,7 @@ export const submarine = definePiece<{ color: string }>({
     }
     // The dive: a splash where the tower goes under. The surfacing: water running off the tower's shoulders,
     // drops down either flank to the sea, as she comes up.
-    splash(p, k, sea, weight, towerX(FIRE + 0.3), WATER, over(since, 0.3, 0.8), 0.7)
+    splash(p, k, sea, towerX(FIRE + 0.3), WATER, over(since, 0.3, 0.8), 0.7)
     const shed = over(t, T_SURF - 0.3, T_SURF + 0.3)
     if (shed > 0 && shed < 1) {
       p.noStroke()

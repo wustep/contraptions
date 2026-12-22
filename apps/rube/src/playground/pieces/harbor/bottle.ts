@@ -173,9 +173,9 @@ export const bottle = definePiece<{ color: string }>({
 
     // Water thrown up behind it, seen over its top and past its ends: at the brow's foot as the ball goes in, at the
     // piling as the foot hits it, and as it comes back down.
-    splash(p, k, sea, weight, MOUTH0 + 0.06, WATER, over(t, T_IN + 0.02, T_IN + 0.45), 0.55)
-    splash(p, k, sea, weight, EAST - 0.05, WATER, over(since, 0, 0.4), 0.6)
-    splash(p, k, sea, weight, F2[0] + LEN / 2, WATER, over(t, T_AFLOAT - 0.02, T_AFLOAT + 0.5), 1.1)
+    splash(p, k, sea, MOUTH0 + 0.06, WATER, over(t, T_IN + 0.02, T_IN + 0.45), 0.55)
+    splash(p, k, sea, EAST - 0.05, WATER, over(since, 0, 0.4), 0.6)
+    splash(p, k, sea, F2[0] + LEN / 2, WATER, over(t, T_AFLOAT - 0.02, T_AFLOAT + 0.5), 1.1)
 
     // The bottle, in front of the ball: one shape from the foot round the shoulder to the lip and back, with one
     // line of light along the side that is uppermost. Opaque paper: nothing of what is inside is seen.
