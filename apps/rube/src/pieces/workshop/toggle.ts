@@ -1,7 +1,7 @@
 import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, definePiece, fly, over, post, rail, ramp, rankBy, roll, trace, type Lane, type Pt } from '../../parts'
+import { FLOOR, R, ROLL, definePiece, fly, post, rail, ramp, rankBy, roll, trace, type Lane, type Pt } from '../../parts'
 
 /**
  * A toggle: the flip-flop of a marble machine. The rail ends at a hopper,
@@ -229,7 +229,7 @@ export const toggle = definePiece<ToggleState>({
     }
     return null
   },
-  draw: (p, s, { k, t, since, ink, bg, weight }) => {
+  draw: (p, s, { k, t, ink, bg, weight }) => {
     const { turn } = s
     const v = variantFor(turn)
     const a = tiltAt(t, v.tLand, v.tSeat)
@@ -275,19 +275,5 @@ export const toggle = definePiece<ToggleState>({
     p.pop()
     solid(p, ink, weight, bg)
     p.circle(PX * k, PY * k, 0.06 * k)
-
-    // The clack, off the stop the rocker comes down on, out under the arm's end.
-    const f = over(since, 0, 0.2)
-    if (f > 0 && f < 1) {
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight * (1 - f))
-      for (const d of [0.15, 0.7, 1.25]) {
-        const r0 = 0.05 + 0.06 * f
-        const r1 = 0.09 + 0.1 * f
-        p.line((PX + turn * (stop[0] - PX + 0.05 + Math.cos(d) * r0)) * k, (stop[1] + 0.03 + Math.sin(d) * r0) * k, (PX + turn * (stop[0] - PX + 0.05 + Math.cos(d) * r1)) * k, (stop[1] + 0.03 + Math.sin(d) * r1) * k)
-      }
-      p.pop()
-    }
   },
 })

@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import type { Theme } from '../../../../../src/core/themes'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, burst, definePiece, fly, over, post, rail, ramp, roll, trace, type Lane, type Pt } from '../../parts'
+import { FLOOR, R, ROLL, definePiece, fly, over, post, rail, ramp, roll, trace, type Lane, type Pt } from '../../parts'
 import { drop, gardenGreen, leaf, soil, tuft, waterHue } from './green'
 
 /**
@@ -113,7 +113,6 @@ export const bamboo = definePiece<{ color: string }>({
   },
   draw: (p, s, { k, t, since, ink, bg, weight, theme, color }) => {
     const a = tiltAt(t)
-    const clack = t - T_CLACK
     const culm = culmColor(theme, s.color, color)
     // What drips from the spout and runs off the scoop is water, the garden's blue, never the bamboo's colour.
     const wet = waterHue(theme)
@@ -171,15 +170,6 @@ export const bamboo = definePiece<{ color: string }>({
         const y = OUT[1] + 0.12 + VY * 0.8 * d + (G / 2) * d * d
         if (y < 1 + FLOOR - 0.02) drop(p, k, wet, x, y, 0.018)
       }
-    }
-    // The clack: the tail on the stone.
-    if (clack > 0 && clack < 0.22) {
-      const f = over(clack, 0, 0.22)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      burst(p, (tail[0] + 0.05) * k, (tail[1] - 0.02) * k, (0.06 + 0.05 * f) * k, (0.1 + 0.08 * f) * k, 3, -1.9)
-      p.pop()
     }
   },
   over: (p, s, { k, t, ink, weight, theme, color }) => {

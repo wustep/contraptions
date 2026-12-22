@@ -214,19 +214,19 @@ export const claw = definePiece<{ color: string; prizes: string[] }>({
     p.rect(trolleyX * k, (GANTRY_Y + 0.14) * k, 0.24 * k, 0.14 * k, 0.02 * k)
     outline(p, ink, weight)
     p.line(trolleyX * k, (GANTRY_Y + 0.21) * k, trolleyX * k, (clawY - 0.1) * k)
-    // The claw: a hub and three fingers, open wide or closed round the ball.
-    solid(p, ink, weight, s.color)
-    p.circle(trolleyX * k, (clawY - 0.06) * k, 0.12 * k)
-    outline(p, ink, weight * 1.2)
+    // The claw: two fingers jointed at the hub, hanging wide open, or hooked in under the ball. Each is one bent line
+    // out of the hub; three loose arcs under it were a row of dashes in the air.
+    outline(p, ink, weight * 1.4)
     p.noFill()
-    for (const side of [-1, 0, 1]) {
-      const spread = side === 0 ? 0 : side * (0.9 - 0.55 * grip)
-      p.push()
-      p.translate(trolleyX * k, (clawY - 0.02) * k)
-      p.rotate(spread)
-      p.arc(0, 0.06 * k, 0.32 * k, 0.32 * k, Math.PI * 0.35, Math.PI * 0.65)
-      p.pop()
+    for (const side of [-1, 1]) {
+      p.beginShape()
+      p.vertex((trolleyX + side * 0.03) * k, (clawY - 0.06) * k)
+      p.vertex((trolleyX + side * lerp(0.23, 0.185, grip)) * k, (clawY + lerp(0.02, 0.05, grip)) * k)
+      p.vertex((trolleyX + side * lerp(0.2, 0.085, grip)) * k, (clawY + lerp(0.22, 0.255, grip)) * k)
+      p.endShape()
     }
+    solid(p, ink, weight, s.color)
+    p.circle(trolleyX * k, (clawY - 0.06) * k, 0.13 * k)
     // The marquee across the top: a dark band of lamps let into the colour header, chasing always.
     solid(p, ink, weight, s.color)
     p.rect(1 * k, (GANTRY_Y - 0.08) * k, 2.9 * k, 0.16 * k, 0.02 * k)

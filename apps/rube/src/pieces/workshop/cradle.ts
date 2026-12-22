@@ -1,5 +1,5 @@
 import { outline } from '../../../../../src/core/draw'
-import { R, ROLL, ball, chain, definePiece, fly, over, rail, ramp, roll, type BallChange, type Lane, type Pt } from '../../parts'
+import { R, ROLL, ball, chain, definePiece, fly, rail, ramp, roll, type BallChange, type Lane, type Pt } from '../../parts'
 
 /**
  * A Newton's cradle across the line. Three balls hang from a beam on
@@ -112,17 +112,5 @@ export const cradle = definePiece<{ color: string; next: string }>({
     if (since < 0) ball(p, k, ink, weight, s.next, LAST * k, 0, spin(LAST))
     // The ball that arrived, parked against the first, in the colour it came in.
     if (since >= 0) ball(p, k, ink, weight, color, SEAT * k, 0, spin(SEAT))
-    // The click.
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.2)
-      p.push()
-      p.stroke(s.next)
-      p.strokeWeight(weight)
-      for (const ang of [-2.2, -1.6, -1.0]) {
-        const r0 = (0.16 + 0.1 * f) * k
-        p.line(FIRST * k + Math.cos(ang) * r0, Math.sin(ang) * r0, FIRST * k + Math.cos(ang) * (r0 + 0.05 * k), Math.sin(ang) * (r0 + 0.05 * k))
-      }
-      p.pop()
-    }
   },
 })

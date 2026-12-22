@@ -95,7 +95,7 @@ export const funnel = definePiece<{ color: string; turn: 1 | -1 }>({
       p.line(side * 0.32 * k, 0.5 * k, side * 0.44 * k, 0.5 * k)
     }
     // The catch: a quarter-pipe onto the rail out, in the direction the ball leaves.
-    const squash = since < 0 ? 0 : 1 - over(since, 0, 0.35)
+    const squash = over(since, -0.03, 0.01) * (1 - over(since, 0.05, 0.4))
     p.push()
     p.translate(0, 1 * k)
     catchBend(p, k, ink, weight, s.color, turn, ARC, squash)

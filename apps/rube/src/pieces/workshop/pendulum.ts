@@ -102,18 +102,5 @@ export const pendulum = definePiece<{ color: string }>({
     p.fill(ink)
     p.noStroke()
     p.circle(bx * k, by * k, 0.05 * k)
-    // The strike.
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.2)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const a of [-0.9, -0.5, -0.1]) {
-        const r0 = 0.14 + 0.16 * f
-        const r1 = r0 + 0.08 * (1 - f)
-        p.line((SEAT + Math.cos(a) * r0) * k, (Math.sin(a) * r0) * k, (SEAT + Math.cos(a) * r1) * k, (Math.sin(a) * r1) * k)
-      }
-      p.pop()
-    }
   },
 })

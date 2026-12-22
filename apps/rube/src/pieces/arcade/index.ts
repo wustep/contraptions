@@ -54,7 +54,7 @@ import { zigzag } from './zigzag'
  * phased through a brick wall as a ghost.
  *
  *   rail       a lit lane: lamps, strips and chevrons that come on as the ball passes
- *   bumper     the front clips the skirt's rim; the cap slams that instant, +100, out faster
+ *   bumper     the front clips the skirt's rim; the cap slams and its body lights that instant, +50, out faster
  *   spinner    shoves through a hanging plate, foot riding over the ball, that spins on the ball's way clear of its beam, counting turns in lamps up the post; the score pops as it is flung and ticks up with the turns
  *   changer    into the slot in the cabinet's side; chunk; the dark display lights 01 and a token comes out under the far flap and takes the thread
  *   ticket     the map's last beat, never drawn from the pool: off the rail's end into the hopper; the display counts the run's points down, a ticket a hundred feeds out below, a strip down to the floor; drops out of the prize chute beside the cabinet, one or two floors down
@@ -76,10 +76,10 @@ import { zigzag } from './zigzag'
  *   whack      across a whack-a-mole deck; moles pop up behind it and a mallet on a gantry comes after them, a beat late; the third pops up under the ball and tosses it over the rim; +10 a mole
  *   hoops      into the cup of a sprung arm; the catch slips and the arm throws it, a high lob down through the rim; the net bulges round it; onto the return ramp and out under the backboard; the board lights to 2
  *   ferris     onto the seat of the low gondola of a little Ferris wheel; half a turn, slowly, every gondola swinging on its pivot; the high seat is level with the rail a floor up and the ball rolls off it
- *   coaster    drops into a car at the station; the chain clacks it up the lift hill, the track lighting behind it; over the crest and down the drop to the floor below; the fins stop the car in sparks and the ball rolls on out of its nose
+ *   coaster    drops into a car at the station; the chain clacks it up the lift hill, the track lighting behind it; over the crest and down the drop to the floor below; the fins stop the car and the ball rolls on out of its nose
  *   pusher     onto the shelf of a coin pusher behind three coins; the block comes down behind it and shoves; the coins tip off the lip into the tray a floor down and the ball goes after them, out of the payout mouth
- *   pins       down a polished alley, faster, into ten pins in four ranks; they go up and over into the pit behind the deck; the strike lamp flares; out the back slowed by the hit
- *   popcorn    up the chute into the kettle in a popcorn cart's case, out of sight; the element lights, kernels burst; up out of the open top in a spray of popcorn onto the shelf a floor up
+ *   pins       down a polished alley, faster, into four ranks of pins; they go up and over into the pit behind the deck; the strike lamp flares; out the back slowed by the hit
+ *   popcorn    up the chute into the kettle in a popcorn cart's case, out of sight; the element lights, kernels burst; up out of the open top with the last few onto the shelf a floor up
  *   dunk       out along the seat over a dunk tank and into the target paddle at its far end; the paddle teeters over its pivot and falls away, and its tooth slips out from under the seat; the seat drops; a splash, gone under; out of the drain flap onto the rail a floor down
  *   stacker    onto the platform at a light tower's foot; the rows light from the bottom, tick, tick, the platform rising with them; the prize lamp flares and it tilts the ball onto the rail one or two floors up, on or back
  *   foosball   in through one goal mouth onto a foosball pitch; the first rod's man winds back, whips through and kicks it in the back, and spins on right round; the second swings late and kicks the air; out through the far goal mouth; the goal lamp lights
@@ -87,7 +87,7 @@ import { zigzag } from './zigzag'
  *   maze       off the rail's end into a tilting labyrinth two floors tall; along a ledge, through the gap, down, along the next as the board tilts the other way, each ledge lighting; level at the floor and out of the gate, on or back
  *   freefall   into the car at the top of a drop tower; a hoist, a clank, a hold; two floors of free fall past flaring lamps into the brakes; a bounce; the far door drops and it rolls out
  *   helter     along a gangway to the shoulder of a helter-skelter, slowing to the brink; round the tower's front in the chute, out of sight round the back, round the front again lower and faster, and out along the mat at the foot; the lamp on the roof lights
- *   bumpercar  into the seat of a bumper car under a lit grid; sparks at the shoe; across the floor into the parked car, nose to nose, which is shoved back into the rubber kerb and rocks off it; the jolt pitches the ball over both of them onto the rail beyond
+ *   bumpercar  into the seat of a bumper car under a lit grid; across the floor into the parked car, nose to nose, which is shoved back into the rubber kerb and rocks off it; the jolt pitches the ball over both of them onto the rail beyond
  *   mirrors    along the lane past a hall of mirrors: three funhouse glasses behind it, and in each as the ball passes a thing that is and is not the ball, squat in the barrel, a thin candle in the hourglass, rippling in the ribbon; each frame's lamp lights while it has somebody in it
  *   tubeman    onto the slack head of a tube man lying limp along the rail's end, and the pad under it gives; the blower kicks in, a swell runs along the sleeve, and it stands up from the foot in a whip, the head last with the ball on its crown, past plumb and back; arms out, it bows over the deck one or two floors up and the ball rolls off its head; let go, it dances a second, then the blower cuts and it folds down flat as it lay
  *   portal     the door at either end of a map; the far side is always a new map

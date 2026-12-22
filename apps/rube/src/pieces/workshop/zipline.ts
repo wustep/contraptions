@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad, lerp } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, arrive, arriveAt, burst, definePiece, fly, over, rail, ramp, wait, type Lane, type Pt } from '../../parts'
+import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, over, rail, ramp, wait, type Lane, type Pt } from '../../parts'
 
 /**
  * A zip line. A cup hangs from a trolley on a wire strung from a tall post
@@ -112,15 +112,5 @@ export const zipline = definePiece<{ color: string }>({
     p.vertex(0.15 * k, floor * k)
     p.endShape()
     p.pop()
-
-    // The hit: dust off the stop.
-    if (since > RUN && since < RUN + 0.25) {
-      const g = over(since, RUN, RUN + 0.25)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      burst(p, (END[0] + 0.05) * k, (END[1] + 0.05) * k, (0.05 + 0.1 * g) * k, (0.09 + 0.14 * g) * k, 5, 2.4)
-      p.pop()
-    }
   },
 })

@@ -1,7 +1,7 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeOutCubic, easeOutQuad } from '../../../../../src/core/ease'
 import { FLOOR, ROLL, arrive, arriveAt, definePiece, over, rail, ramp, rankBy, wait, type Lane, type Pt } from '../../parts'
-import { flash, score, tube } from './neon'
+import { score, tube } from './neon'
 
 /**
  * A high striker. The lane runs onto the puck at the foot of the tower;
@@ -159,7 +159,6 @@ export const striker = definePiece<StrikerState>({
     p.endShape(p.CLOSE)
     p.line(-0.08 * k, BELL * k, 0.08 * k, BELL * k)
     p.pop()
-    flash(p, k, s.color, weight, 0, top - HOOD + BELL, since, 0.3, 0.14, 0.3)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.color, bg, 0, -s.floors - HOOD - 0.1, '+500', since, 1.2),
 })

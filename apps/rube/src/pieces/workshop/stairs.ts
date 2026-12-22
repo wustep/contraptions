@@ -1,5 +1,5 @@
 import { outline } from '../../../../../src/core/draw'
-import { FLOOR, ROLL, definePiece, fly, over, rail, ramp, roll, type Lane, type Pt, type Seg } from '../../parts'
+import { FLOOR, ROLL, definePiece, fly, rail, ramp, roll, type Lane, type Pt, type Seg } from '../../parts'
 
 /**
  * A flight of stairs. The rail ends at the first lip and the ball goes down
@@ -47,7 +47,7 @@ export const stairs = definePiece<{ color: string; taps: number[] }>({
     const lane: Lane = { segs, fire: taps[STEPS - 1] }
     return { cells, exit: { at: [1, 1], dir: 1 }, lane, state: { color, taps } }
   },
-  draw: (p, s, { k, t, ink, weight }) => {
+  draw: (p, s, { k, ink, weight }) => {
     rail(p, k, ink, weight, -0.5, FIRST)
     // The staircase: one block of colour, with the profile, the foot of
     // the last leg, the ground and the west edge drawn once in ink.
@@ -77,21 +77,5 @@ export const stairs = definePiece<{ color: string; taps: number[] }>({
     p.vertex(TOP * k, 1.5 * k)
     p.vertex(TOP * k, FLOOR * k)
     p.endShape()
-    // A tap mark where the ball has just landed.
-    for (let i = 0; i < STEPS; i++) {
-      const f = 1 - over(t, s.taps[i], s.taps[i] + 0.25)
-      if (f <= 0 || t < s.taps[i]) continue
-      const x = FIRST + i * TREAD + LAND
-      const y = (i + 1) * RISE + FLOOR
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      // Up and back off the tread: aimed forward, the last step's reached into the next cell.
-      for (const a of [-2.5, -1.4]) {
-        const r0 = 0.08 + 0.1 * (1 - f)
-        p.line((x + Math.cos(a) * r0) * k, (y + Math.sin(a) * r0) * k, (x + Math.cos(a) * (r0 + 0.05)) * k, (y + Math.sin(a) * (r0 + 0.05)) * k)
-      }
-      p.pop()
-    }
   },
 })

@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeInQuad, lerp } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, definePiece, fly, over, post, rail, ramp, rankBy, roll, trace, type Lane, type Pt } from '../../parts'
-import { drop, soil, tuft } from './green'
+import { drop, gardenWater, soil, tuft } from './green'
 
 /**
  * A garden well: a parapet of brick, a little roof on two posts, a
@@ -131,7 +131,7 @@ export const well = definePiece<WellState>({
     }
     return null
   },
-  draw: (p, s, { k, t, since, ink, bg, weight }) => {
+  draw: (p, s, { k, t, since, ink, bg, weight, theme, color }) => {
     const { floors, turn } = s
     const d = depth(since, floors)
     const landed = since - fallTime(floors)
@@ -212,13 +212,14 @@ export const well = definePiece<WellState>({
     // The thud: water thrown up off the shaft's floor from under the bucket, behind it.
     if (landed > 0 && landed < 0.4) {
       const f = over(landed, 0, 0.4)
+      const wet = gardenWater(theme, color)
       for (const [dx, h] of [
         [-0.17, 0.2],
         [-0.08, 0.3],
         [0.1, 0.26],
         [0.18, 0.18],
       ]) {
-        drop(p, k, s.color, dx * (0.7 + 0.5 * f), bottom - 0.03 - h * 4 * f * (1 - f), 0.02 * (1 - f * 0.5))
+        drop(p, k, wet, dx * (0.7 + 0.5 * f), bottom - 0.03 - h * 4 * f * (1 - f), 0.02 * (1 - f * 0.5))
       }
     }
     // The bucket's body and bail; the ball is drawn over these, and the hoops over the ball.
@@ -230,17 +231,6 @@ export const well = definePiece<WellState>({
     solid(p, ink, weight, s.color)
     p.rect(0, (-BH / 2) * k, BW * 2 * k, BH * k, 0.015 * k)
     p.pop()
-
-    // The thud: a clack of lines off the stone.
-    if (landed > 0 && landed < 0.18) {
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      const x = -turn * (SHAFT - 0.02)
-      p.line(x * k, (bottom - STONE_H - 0.03) * k, (x - turn * 0.05) * k, (bottom - STONE_H - 0.09) * k)
-      p.line((x + turn * 0.07) * k, (bottom - STONE_H - 0.04) * k, (x + turn * 0.07) * k, (bottom - STONE_H - 0.1) * k)
-      p.pop()
-    }
   },
   over: (p, s, { k, t, ink, weight }) => {
     // The bucket's hoops and its rim, in front of the ball: it is in the bucket, not on it.

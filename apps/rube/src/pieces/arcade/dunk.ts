@@ -1,7 +1,8 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeInQuad, easeOutCubic, easeOutQuad } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, laneAt, over, post, rail, ramp, wait, type Lane, type Pt } from '../../parts'
-import { arcadeWater, flash, lamp, score } from './neon'
+import { splash } from '../harbor/sea'
+import { arcadeWater, lamp, score } from './neon'
 
 /**
  * A dunk tank two floors tall. A glass tank of water stands on a plinth,
@@ -150,17 +151,6 @@ function flapAt(t: number): number {
   if (s < 0.35) return 1.1
   return 1.1 * (1 - easeOutCubic(over(s, 0.35, 0.7)))
 }
-/** The splash: drops up out of the water and back, each on its own arc. */
-const DROPS: [number, number][] = [
-  [-0.9, -2.4],
-  [-0.5, -3.0],
-  [-0.15, -3.4],
-  [0.2, -3.2],
-  [0.6, -2.7],
-  [1.0, -2.2],
-  [-0.3, -1.8],
-]
-
 export const dunk = definePiece<DunkState>({
   name: 'dunk',
   points: 200,
@@ -234,7 +224,6 @@ export const dunk = definePiece<DunkState>({
     p.circle((PIVOT[0] + STEM * Math.sin(stem)) * k, (PIVOT[1] - STEM * Math.cos(stem)) * k, 0.04 * k)
     solid(p, ink, weight, ink)
     p.circle(PIVOT[0] * k, PIVOT[1] * k, 0.035 * k)
-    flash(p, k, s.color, weight, FACE[0] - PADDLE, 0, t - T_HIT, 0.2, 0.06, 0.18)
     // The seat: a plank on its hinge, its end on the tooth.
     p.push()
     p.translate(HINGE[0] * k, HINGE[1] * k)
@@ -254,28 +243,8 @@ export const dunk = definePiece<DunkState>({
     p.rect(((UP_L + UP_R) / 2) * k, ((level + bed) / 2) * k, (UP_R - UP_L - 2 * inset) * k, (bed - level) * k)
     outline(p, ink, weight * 0.8)
     p.line((UP_L + inset) * k, level * k, (UP_R - inset) * k, level * k)
-    // The splash: drops up and back into the tank, each gone as it comes down through the surface, the highest last;
-    // and a ring on the surface.
-    const splash = t - T_SPLASH
-    if (splash > 0 && splash < 0.75) {
-      p.noStroke()
-      p.fill(s.water)
-      for (const [vx, vy] of DROPS) {
-        const y = SPLASH[1] + vy * splash + (G / 2) * splash * splash
-        if (y > level) continue
-        const x = Math.max(UP_L + 0.04, Math.min(UP_R - 0.04, SPLASH[0] + vx * splash))
-        p.circle(x * k, y * k, 0.04 * k)
-      }
-    }
-    if (splash > 0 && splash < 0.5) {
-      const f = over(splash, 0, 0.5)
-      p.push()
-      p.noFill()
-      p.stroke(ink)
-      p.strokeWeight(weight * 0.8 * (1 - f))
-      p.ellipse(SPLASH[0] * k, level * k, (0.1 + (2 * (UP_R - SPLASH[0]) - 0.16) * f) * k, 0.05 * k)
-      p.pop()
-    }
+    // The splash: one crown off the surface where it went in, narrow enough to come down inside the walls.
+    splash(p, k, s.water, SPLASH[0] - 0.04, level, over(t, T_SPLASH, T_SPLASH + 0.55), 0.75)
   },
   // Over the frame's bar: on the tank it would lie across the water.
   scores: (p, s, { k, since, bg }) => score(p, k, s.color, bg, (UP_L + UP_R) / 2, BAR_Y + 0.1, '+200', since - FALL, 1),

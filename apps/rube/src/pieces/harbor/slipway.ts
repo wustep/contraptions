@@ -161,7 +161,7 @@ export const slipway = definePiece<{ color: string }>({
     const a: Pt = [cx - TOP / 2, cy]
     const b: Pt = [cx + TOP / 2, cy]
     const c: Pt = [cx + TOP / 2, cy + WEDGE]
-    solid(p, ink, weight, ink)
+    solid(p, ink, weight, bg)
     p.triangle(a[0] * k, a[1] * k, b[0] * k, b[1] * k, c[0] * k, c[1] * k)
     // Two keel blocks on its top, in the colour.
     solid(p, ink, weight * 0.8, s.color)
@@ -183,7 +183,7 @@ export const slipway = definePiece<{ color: string }>({
       p.triangle(-0.05 * k, 0.03 * k, 0.05 * k, 0.03 * k, 0.05 * k, -0.05 * k)
       p.pop()
     }
-    splash(p, k, seaWater(theme), weight, w0[0] + 0.55 * plop, 1 + WATER, over(since, plop, plop + 0.45), 0.6)
+    splash(p, k, seaWater(theme), w0[0] + 0.55 * plop, 1 + WATER, over(since, plop, plop + 0.45), 0.6)
   },
   over: (p, s, { k, t, ink, bg, weight, theme }) => {
     // The hull stands between the viewer and the ball, which sits down in its cockpit.
@@ -215,34 +215,9 @@ export const slipway = definePiece<{ color: string }>({
 
     // The sea in front of it all, and the belly-flop.
     water(p, k, ink, bg, weight, WEST - 0.12, 1.5, 1 + WATER)
-    // One splash, the hull's: water thrown out from under the bow and the stern, the bow's the bigger, and one
-    // ring the hull's length that widens and is gone. Three splashes laid over one another were a cloud of dots
-    // and a knot of rings.
+    // The hull's splash, thrown out from under the stern and the bow, the bow's the bigger.
     const f = over(t, T_FLOP, T_FLOP + 0.5)
-    if (f > 0 && f < 1) {
-      const sea = seaWater(theme)
-      p.push()
-      p.noStroke()
-      p.fill(sea)
-      for (const [side, size] of [
-        [-1, 0.75],
-        [1, 1.1],
-      ]) {
-        for (const [reach, h, r] of [
-          [0.07, 0.2, 0.032],
-          [0.17, 0.32, 0.028],
-          [0.29, 0.18, 0.024],
-        ]) {
-          const px = X_FLOP + side * (LEN / 2 + reach * size * (0.3 + 0.7 * f))
-          const py = 1 + WATER - h * size * 4 * f * (1 - f)
-          p.circle(px * k, py * k, r * 2 * k * (1 - f * 0.5))
-        }
-      }
-      p.noFill()
-      p.stroke(sea)
-      p.strokeWeight(weight * (1 - f))
-      p.ellipse(X_FLOP * k, (1 + WATER) * k, (LEN + 0.06 + 0.3 * f) * k, (0.04 + 0.05 * f) * k)
-      p.pop()
-    }
+    splash(p, k, seaWater(theme), pose.x - LEN / 2, 1 + WATER, f, 0.7)
+    splash(p, k, seaWater(theme), pose.x + LEN / 2, 1 + WATER, f, 1.1)
   },
 })

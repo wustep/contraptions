@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutCubic, easeInQuad, easeOutCubic } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, burst, definePiece, flick, over, rail, ramp, roll, wait, type Lane, type Pt } from '../../parts'
+import { FLOOR, R, ROLL, definePiece, flick, over, rail, ramp, roll, wait, type Lane, type Pt } from '../../parts'
 
 /**
  * A gate across the line and a table of dominoes above it. The ball hits the
@@ -150,14 +150,6 @@ export const dominoes = definePiece<{ color: string }>({
     p.rect(BUTTON_X * k, (SHELF - BASE_H / 2) * k, (BUTTON_W - 0.04) * k, BASE_H * k, 0.01 * k)
     solid(p, ink, weight, s.color)
     p.rect(BUTTON_X * k, (SHELF - BASE_H - CAP_H / 2 + PRESS * pressed) * k, BUTTON_W * k, CAP_H * k, 0.02 * k)
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.2)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      burst(p, BUTTON_X * k, (SHELF - BASE_H - CAP_H) * k, (0.1 + 0.1 * f) * k, (0.14 + 0.14 * f) * k, 5, 3.5)
-      p.pop()
-    }
 
     // The dominoes. Each is struck by the one before as it lands, and falls
     // on with the kick; they stand back up from the far end once the ball

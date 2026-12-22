@@ -150,7 +150,7 @@ export const springboard = definePiece<{ color: string }>({
     // The sea, and what the ball does to it: in with a splash; bubbles breaking the surface in a line toward
     // the slip; up the slip with another.
     water(p, k, ink, bg, weight, -0.5, 2.5)
-    splash(p, k, sea, weight, IN[0] + 0.02, WATER, over(t, T_IN, T_IN + 0.55), 1.3)
+    splash(p, k, sea, IN[0] + 0.02, WATER, over(t, T_IN, T_IN + 0.55), 1.3)
     if (t > T_IN && t < T_UP + 0.25) {
       const front = IN[0] + 0.08 + (UP[0] - IN[0] - 0.12) * over(t, T_IN, T_UP)
       const fade = 1 - over(t, T_UP, T_UP + 0.25)
@@ -162,6 +162,6 @@ export const springboard = definePiece<{ color: string }>({
         if (grow > 0) p.circle(bx * k, (WATER - 0.02 - 0.012 * ((i + 1) % 2)) * k, (0.045 - 0.008 * i) * fade * grow * k)
       }
     }
-    splash(p, k, sea, weight, UP[0] + 0.04, WATER, over(t, T_UP - 0.02, T_UP + 0.5), 0.9)
+    splash(p, k, sea, UP[0] + 0.04, WATER, over(t, T_UP - 0.02, T_UP + 0.5), 0.9)
   },
 })

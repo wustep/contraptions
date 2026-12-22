@@ -486,18 +486,19 @@ export function puff(p: p5, k: number, ink: string, weight: number, bg: string, 
  * bottom — the fall line at x = 0, the rail out at y = FLOOR — and flipped
  * for a ball that turns back. The wall of the bend starts on the tube's
  * near wall at x = -R and lands on the rail at x = arc, so the lines join;
- * a cushion on a post sits under the bend and squashes at the landing.
+ * a cushion on a post is wedged up under the foot of the bend, where the
+ * landing's weight comes down, and squashes at it. It touches the pipe: a
+ * pad on a post of its own below, with paper between, held up nothing.
  */
 export function catchBend(p: p5, k: number, ink: string, weight: number, color: string, turn: 1 | -1, arc: number, squash: number, end = 0.5): void {
   p.push()
   p.scale(turn, 1)
+  const h = 0.1 - 0.035 * squash
+  post(p, k, ink, weight, arc, FLOOR + h)
+  solid(p, ink, weight, color)
+  p.rect(arc * k, (FLOOR + h / 2) * k, (0.2 + 0.03 * squash) * k, h * k, 0.015 * k)
   outline(p, ink, weight)
   p.arc(arc * k, -arc * k, (arc + FLOOR) * 2 * k, (arc + FLOOR) * 2 * k, Math.PI / 2, Math.PI)
   p.line(arc * k, FLOOR * k, end * k, FLOOR * k)
-  solid(p, ink, weight, color)
-  p.rect(0.04 * k, (FLOOR + 0.12 + squash * 0.02) * k, 0.24 * k, (0.09 - squash * 0.03) * k, 0.015 * k)
-  outline(p, ink, weight)
-  p.line(0.04 * k, (FLOOR + 0.17) * k, 0.04 * k, 0.5 * k)
-  p.line((end - 0.1) * k, FLOOR * k, (end - 0.1) * k, 0.5 * k)
   p.pop()
 }

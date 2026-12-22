@@ -199,24 +199,5 @@ export const gate = definePiece<{ color: string }>({
     p.quad((RING[0] - POT_W * 0.36) * k, potY * k, (RING[0] + POT_W * 0.36) * k, potY * k, (RING[0] + POT_W / 2) * k, (potY + POT_H) * k, (RING[0] - POT_W / 2) * k, (potY + POT_H) * k)
     p.rect(RING[0] * k, (potY + POT_H) * k, (POT_W + 0.04) * k, 0.045 * k)
 
-    // The knock on the post, and the latch going home. The gate's edge on the ball's back is told by the ball
-    // going off faster, with the bang and the latch a moment behind it: no mark of its own.
-    p.push()
-    p.strokeWeight(weight)
-    if (since > 0 && since < 0.18) {
-      const f = over(since, 0, 0.18)
-      p.stroke(ink)
-      for (const a of [-0.55, 0, 0.55]) {
-        const r0 = 0.04 + 0.06 * f
-        const r1 = r0 + 0.05 * (1 - f)
-        p.line((HINGE_X + POST_W / 2 + Math.cos(a) * r0) * k, (-0.27 + Math.sin(a) * r0) * k, (HINGE_X + POST_W / 2 + Math.cos(a) * r1) * k, (-0.27 + Math.sin(a) * r1) * k)
-      }
-    }
-    if (shut > 0 && shut < 0.16) {
-      const f = over(shut, 0, 0.16)
-      p.stroke(ink)
-      for (const dx of [-0.035, 0.035]) p.line((keep + dx) * k, (LEDGES[0] - 0.05 - 0.04 * f) * k, (keep + dx * 1.8) * k, (LEDGES[0] - 0.09 - 0.05 * f) * k)
-    }
-    p.pop()
   },
 })

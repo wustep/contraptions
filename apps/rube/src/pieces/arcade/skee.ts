@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { FAST, FLOOR, R, ROLL, arcPts, chain, definePiece, flick, fly, mixHex, over, post, rail, ramp, roll, segTime, type Lane, type Pt } from '../../parts'
-import { flash, marquee, score } from './neon'
+import { marquee, score } from './neon'
 
 /**
  * A skee-ball lane. A kicker in the rail slaps the ball as it passes; it
@@ -112,7 +112,6 @@ export const skee = definePiece<{ color: string }>({
     for (const x of POSTS) post(p, k, ink, weight, x, -1 + FLOOR, 0.5)
     // The lane's lights along the alley's side, on a dark band let into it, running after the score.
     marquee(p, k, ink, weight, s.color, bg, -0.42, LIP0[0] - 0.06, 0.32, 5, landed, lit > 0.2, 0.1)
-    flash(p, k, s.color, weight, LAND[0], -1, landed)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.color, bg, CX, CY - 0.3, '+50', since - FLIGHT, 1),
 })

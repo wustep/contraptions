@@ -1,7 +1,7 @@
 import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { FLOOR, R, ROLL, definePiece, laneAt, laneReach, over, post, rail, ramp, roll, type BallChange, type Lane, type Pt } from '../../parts'
-import { flash, lamp, score } from './neon'
+import { lamp, score } from './neon'
 
 /**
  * A phase gate, and a wall to prove it on. A wall of bricks stands on the
@@ -140,8 +140,6 @@ export const phaser = definePiece<{ color: string; courses: string[] }>({
     // The curtains: scanlines falling from each head to the rail, brighter and wider as the ball goes through.
     curtain(p, k, weight, s.color, GATE_IN, t, t - T_IN)
     curtain(p, k, weight, s.color, GATE_OUT, t, t - T_OUT)
-    flash(p, k, s.color, weight, GATE_IN, 0, t - T_IN, 0.25, 0.13, 0.3)
-    flash(p, k, s.color, weight, GATE_OUT, 0, t - T_OUT, 0.25, 0.13, 0.3)
   },
 })
 

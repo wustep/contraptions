@@ -2,14 +2,13 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeOutQuad } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, definePiece, over, post, rail, ramp, roll, segTime, type Lane, type Pt } from '../../parts'
-import { flash, lamp, score, tube } from './neon'
+import { lamp, score, tube } from './neon'
 
 /**
  * A bowling lane two cells long. The rail becomes a polished alley and the
  * ball picks up pace down it; at the far end the alley stops and the rail
- * runs on alone over the pit, an open bin, and on the rail over the pit ten
- * pins stand in four ranks, the ranks behind peeping up over the ones in
- * front. The ball ploughs into them: the pins go up off the rail one rank
+ * runs on alone over the pit, an open bin, and on the rail over the pit the
+ * pins stand in four ranks, six of the ten to be seen from the side. The ball ploughs into them: the pins go up off the rail one rank
  * after another, each on its own arc, tumbling end over end, and come down
  * past the rail into the pit, where each lands, hops once and lies on its
  * side on the ones that fell before it; the strike lamp in the hood over
@@ -114,19 +113,25 @@ const G = 5.5
  * thrown highest and land last, on top.
  */
 const FALLS: [number, number, number, number, number][] = [
-  [1.14, 0.405, 263, 0.04, 0.05],
-  [0.92, 0.405, 97, 0.07, 0.055],
+  [0.94, 0.405, 97, 0.03, 0.05],
+  [1.0, 0.33, 263, 0.1, 0.05],
   [1.31, 0.4, -97, 0.08, 0.05],
-  [0.97, 0.33, -428, 0.1, 0.045],
-  [1.31, 0.33, -425, 0.12, 0.04],
+  [1.12, 0.265, 440, 0.19, 0.045],
+  [1.27, 0.405, -97, 0.07, 0.05],
   [1.12, 0.335, 457, 0.13, 0.04],
-  [1.2, 0.205, 440, 0.27, 0.03],
-  [1.04, 0.27, -457, 0.25, 0.035],
+  [1.22, 0.33, 263, 0.26, 0.04],
+  [1.32, 0.33, 430, 0.13, 0.035],
   [1.25, 0.268, 263, 0.2, 0.035],
   [1.1, 0.21, -260, 0.17, 0.03],
 ]
+/**
+ * The pins that are drawn: the front one of each rank, and one behind it in the two at the back. From the side the
+ * other four of the ten stand behind these, a smear of crowns; and ten in the air at once in one colour were a knot
+ * that no pin could be followed out of.
+ */
+const SHOWN = [0, 1, 3, 4, 6, 7]
 /** The heap is laid from the floor up: the order the fallen pins are drawn in. */
-const LAID = FALLS.map((_, i) => i).sort((a, b) => FALLS[b][1] - FALLS[a][1] || a - b)
+const LAID = [...SHOWN].sort((a, b) => FALLS[b][1] - FALLS[a][1] || a - b)
 
 /**
  * The pit clears itself this long after the strike: its floor runs the heap
@@ -265,7 +270,7 @@ export const pins = definePiece<PinsState>({
       ctx.clip()
     }
     // The pins that stand, back ranks first, so the front ones stand in front; then the ones that are down or on their way, from the pit's floor up.
-    for (let i = RACK.length - 1; i >= 0; i--) {
+    for (const i of [...SHOWN].reverse()) {
       if (since > RACK[i].at && since < T_SET) continue
       const q = pinAt(i, since, s.scatter)
       pin(p, k, ink, weight, s.pin, bg, q.x, q.y, q.a)
@@ -297,8 +302,6 @@ export const pins = definePiece<PinsState>({
     solid(p, ink, weight, s.color)
     p.rect(((HOOD.x0 + HOOD.x1) / 2) * k, ((HOOD.y0 + HOOD.y1) / 2) * k, (HOOD.x1 - HOOD.x0) * k, (HOOD.y1 - HOOD.y0) * k, 0.02 * k)
     lamp(p, k, ink, weight, s.pin, bg, LAMP[0], LAMP[1], 0.045, struck)
-    // The strike.
-    flash(p, k, s.color, weight, PIN0, 0, since, 0.22, 0.12, 0.28)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.color, bg, LAMP[0], HOOD.y0 + 0.1, '+300', since, 1),
 })

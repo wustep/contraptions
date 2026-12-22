@@ -6,9 +6,8 @@ import { water } from './sea'
 /**
  * An octopus in a rock pool under the pier. Its eyes follow the ball
  * along the deck; as it passes overhead the funnel on top of its head
- * puckers, draws breath, and squirts a jet of ink straight up at it — a
- * splat of the new colour all round the ball, and the ball rolls on that
- * colour for good. The octopus goes on watching, and the tentacles never
+ * puckers, draws breath, and squirts a jet of ink straight up into it, and
+ * the ball rolls on that colour for good. The octopus goes on watching, and the tentacles never
  * stop moving.
  */
 const HEAD_Y = 0.36
@@ -96,25 +95,6 @@ export const octopus = definePiece<{ color: string; paint: string }>({
       p.noStroke()
       p.fill(s.paint)
       p.circle(0, reach * k, (0.05 + 0.04 * f) * k)
-      p.pop()
-    }
-    // The splat: the ink hits the ball's underside and goes everywhere —
-    // drops flung out and up round it that fall away — in the new colour,
-    // so the change is seen to happen. A ring of eight spokes with them
-    // stayed where the hit was and spread to most of a cell across for
-    // nearly half a second after the ball had rolled on: a starburst.
-    if (since > -0.02 && since < 0.4) {
-      const f = over(since, 0, 0.4)
-      p.push()
-      p.noStroke()
-      p.fill(s.paint)
-      for (let j = 0; j < 7; j++) {
-        const a = Math.PI + (Math.PI * (j + 0.5)) / 7
-        const r = 0.16 + 0.34 * f
-        const dx = Math.cos(a) * r * (0.8 + 0.2 * ((j * 3) % 2))
-        const dy = Math.sin(a) * r * 0.7 + 0.5 * f * f
-        p.circle(dx * k, dy * k, (0.045 - 0.03 * f) * (0.8 + 0.2 * (j % 2)) * k)
-      }
       p.pop()
     }
   },

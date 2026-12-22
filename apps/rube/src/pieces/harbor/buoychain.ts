@@ -311,7 +311,7 @@ export const buoychain = definePiece<{ colors: string[]; band: string }>({
     p.strokeCap(p.ROUND)
     // What the ball's weight does to it: the float goes down into the sea and throws a little of it up either side.
     XS.forEach((x, i) => {
-      for (const side of [-1, 1]) splash(p, k, sea, weight, x + side * (FLOAT[i] / 2 + 0.04), stillAt(x) - liftAt(x, t), over(t, LANDS[i] + 0.03, LANDS[i] + 0.5), 0.45)
+      for (const side of [-1, 1]) splash(p, k, sea, x + side * (FLOAT[i] / 2 + 0.04), stillAt(x) - liftAt(x, t), over(t, LANDS[i] + 0.03, LANDS[i] + 0.5), 0.45)
     })
   },
 })
