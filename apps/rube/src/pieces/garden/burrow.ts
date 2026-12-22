@@ -127,22 +127,25 @@ export const burrow = definePiece<BurrowState>({
     p.fill(ink)
     p.noStroke()
     if (hole > 0) p.ellipse(0, (HILL - crown + 0.01) * k, 0.16 * hole * k, 0.05 * hole * k)
-    // The mole's nose, up out of the hole in the hill after the ball has
-    // gone: what is still down the hole is not drawn over the hill's face.
+    // The mole, up out of the hole in the hill after the ball has gone, its
+    // snout the way it went: dark, so it is not one more lump of the hill.
+    // What is still down the hole is not drawn over the hill's face.
     if (nose > 0.02) {
       p.push()
       const ctx = p.drawingContext as CanvasRenderingContext2D
       ctx.beginPath()
-      ctx.rect(-0.2 * k, (HILL - CROWN - 0.3) * k, 0.4 * k, 0.31 * k)
+      ctx.rect(-0.3 * k, (HILL - CROWN - 0.3) * k, 0.6 * k, 0.31 * k)
       ctx.clip()
-      p.translate(0, (HILL - CROWN + 0.1 - 0.14 * nose) * k)
-      solid(p, ink, weight, s.color)
-      p.ellipse(0, 0, 0.14 * k, 0.12 * k)
-      solid(p, ink, weight, bg)
-      p.circle(0, -0.05 * k, 0.045 * k)
-      p.fill(ink)
+      p.translate(0, (HILL - CROWN + 0.13 - 0.18 * nose) * k)
+      p.scale(s.turn, 1)
+      solid(p, ink, weight, ink)
+      p.ellipse(0, 0, 0.13 * k, 0.18 * k)
+      p.triangle(0.02 * k, -0.07 * k, 0.1 * k, -0.005 * k, 0.02 * k, 0.06 * k)
+      solid(p, ink, weight * 0.8, s.color)
+      p.circle(0.1 * k, -0.008 * k, 0.055 * k)
       p.noStroke()
-      for (const dx of [-0.035, 0.035]) p.circle(dx * k, -0.01 * k, 0.015 * k)
+      p.fill(bg)
+      p.circle(0.03 * k, -0.045 * k, 0.026 * k)
       p.pop()
     }
   },
