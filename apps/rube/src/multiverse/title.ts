@@ -1,24 +1,22 @@
 import { makeRng } from '../../../../src/core/rng'
 import { PICTURE, type RealmId } from './atlas'
-import { ctxOf, curve, disc, glass, line, makeCanvas, paint, poly, rect, type G, type Pal, type Pt, type Rng } from './kit'
+import { ctxOf, curve, disc, line, makeCanvas, paint, poly, rect, type G, type Pal, type Pt, type Rng } from './kit'
 import { REALMS } from './realms'
 
 /**
- * The name of the place, one letter to a universe. There are eighteen letters in it and eighteen panels in the picture
- * it began as, so each letter is a small panel in that hand; and a ball goes through them, and is another ball in each.
+ * The name of the place, one letter to a universe. Its ten letters are the last ten panels of the picture it began as,
+ * so each letter is a small panel in that hand; and a ball goes through them, and is another ball in each.
  */
 
-const LINES = ['BLUE BALL', 'MULTIVERSE']
+const WORD = 'MULTIVERSE'
 const arc = (cx: number, cy: number, rx: number, ry: number, a0: number, a1: number, n = 14): Pt[] =>
   Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as Pt })
 const Q = Math.PI / 2
 /** The bones of the letters, in a panel one across. */
 const BONES: Record<string, Pt[][]> = {
-  B: [[[0.31, 0.82], [0.31, 0.18], [0.48, 0.18], ...arc(0.49, 0.335, 0.17, 0.155, -Q, Q), [0.31, 0.49]], [[0.49, 0.49], ...arc(0.51, 0.655, 0.2, 0.165, -Q, Q), [0.31, 0.82]]],
   L: [[[0.33, 0.18], [0.33, 0.82], [0.72, 0.82]]],
   U: [[[0.27, 0.18], [0.27, 0.58], ...arc(0.5, 0.59, 0.23, 0.23, Math.PI, 0), [0.73, 0.18]]],
   E: [[[0.71, 0.18], [0.31, 0.18], [0.31, 0.82], [0.71, 0.82]], [[0.31, 0.5], [0.64, 0.5]]],
-  A: [[[0.22, 0.82], [0.5, 0.18], [0.78, 0.82]], [[0.33, 0.61], [0.67, 0.61]]],
   M: [[[0.2, 0.82], [0.2, 0.18], [0.5, 0.62], [0.8, 0.18], [0.8, 0.82]]],
   T: [[[0.22, 0.18], [0.78, 0.18]], [[0.5, 0.18], [0.5, 0.82]]],
   I: [[[0.5, 0.18], [0.5, 0.82]]],
@@ -50,47 +48,6 @@ const shifted = (g: G, x: number, y: number, fn: () => void) => { g.save(); g.tr
 
 /** How each hand writes. The ground is there already. */
 const HANDS: Partial<Record<RealmId, (g: G, b: Pt[][], p: Pal, rng: Rng) => void>> = {
-  cave(g, b, p, rng) {
-    for (let i = 0; i < 3; i++) walk(b, 0.02, (x, y) => { disc(g, x + rng.range(-0.05, 0.05), y + rng.range(-0.05, 0.05), rng.range(0.02, 0.05)); paint(g, rng.pick([p.red, p.dark, p.red])) })
-  },
-  nile(g, b, p) {
-    ink(g, b, p.ink, 0.25, 'miter', 'butt')
-    ink(g, b, p.white, 0.19, 'miter', 'butt')
-    walk(b, 0.11, (x, y, a, n) => shifted(g, x, y, () => { g.rotate(a); rect(g, -0.035, -0.095, 0.07, 0.19, [p.red, p.gold, p.green][n % 3]) }))
-  },
-  attic(g, b, p) {
-    ink(g, b, p.ink, 0.23, 'miter', 'butt')
-    walk(b, 0.1, (x, y, a) => shifted(g, x, y, () => { g.rotate(a); line(g, p.ground, 0.022, [-0.03, -0.06], [0.03, 0], [-0.03, 0.06]) }))
-  },
-  codex(g, b, p) {
-    ink(g, b, p.ink, 0.17)
-    ink(g, b, p.green, 0.12)
-    walk(b, 0.13, (x, y, a, n) => shifted(g, x, y, () => { g.rotate(a + (n % 2 ? 1.1 : -1.1)); curve(g, [[0.05, 0], [0.11, -0.045], [0.19, 0], [0.11, 0.045]], true); paint(g, n % 3 ? p.green : p.red, p.ink, 0.018) }))
-  },
-  vinci(g, b, p) {
-    ink(g, b, p.ink, 0.21)
-    ink(g, b, p.ground, 0.17)
-    walk(b, 0.034, (x, y) => line(g, p.ink, 0.011, [x - 0.02, y + 0.075], [x + 0.055, y - 0.04]))
-  },
-  ukiyo(g, b, p) {
-    ink(g, b, p.ink, 0.25)
-    ink(g, b, p.sea, 0.2)
-    ink(g, b, p.foam, 0.1)
-    ink(g, b, p.sea, 0.06)
-    for (const s of b) for (const e of [s[0], s[s.length - 1]]) for (const [x, y] of [[-0.05, 0], [0.05, 0.01], [0, -0.05]]) { disc(g, e[0] + x, e[1] + y, 0.06); paint(g, p.foam, p.ink, 0.016) }
-  },
-  arcade(g, b, p) {
-    const q = 1 / 11
-    const on = new Set<string>()
-    walk(b, 0.02, (x, y) => { on.add(`${Math.floor(x / q)},${Math.floor(y / q)}`); on.add(`${Math.floor(x / q) + 1},${Math.floor(y / q)}`) })
-    for (const [d, c] of [[1, p.pink], [0, p.yellow]] as const) for (const k of on) { const [x, y] = k.split(',').map(Number); rect(g, x * q + d * q * 0.6, y * q + d * q * 0.6, q + 0.004, q + 0.004, c) }
-  },
-  pop(g, b, p) {
-    for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { disc(g, (x + (y % 2) / 2) / 11, y / 11, 0.024); paint(g, p.red) }
-    shifted(g, 0.05, 0.05, () => ink(g, b, p.ink, 0.27, 'miter', 'square'))
-    ink(g, b, p.ink, 0.27, 'miter', 'square')
-    ink(g, b, p.red, 0.17, 'miter', 'square')
-  },
   mobile(g, b, p) {
     shifted(g, 0.06, 0.08, () => ink(g, b, 'rgba(40,50,46,0.24)', 0.05))
     ink(g, b, p.wire, 0.05)
@@ -156,12 +113,12 @@ const HANDS: Partial<Record<RealmId, (g: G, b: Pt[][], p: Pal, rng: Rng) => void
   },
 }
 
-interface Tile { id: RealmId; x: number; y: number; letter: string }
-const TILES: Tile[] = LINES.flatMap((word, y) => [...word].map((letter, x) => ({ letter, x, y }))).filter((t) => t.letter !== ' ').map((t, n) => ({ ...t, id: PICTURE[n] }))
+interface Tile { id: RealmId; x: number; letter: string }
+const TILES: Tile[] = [...WORD].map((letter, x) => ({ letter, x, id: PICTURE[PICTURE.length - WORD.length + x] }))
 /** The gap between two panels, as a part of one. */
 const GAP = 0.07
-const ACROSS = LINES[1].length
-export const RATIO = (ACROSS + (ACROSS - 1) * GAP) / (2 + GAP)
+const ACROSS = WORD.length
+export const RATIO = ACROSS + (ACROSS - 1) * GAP
 
 /** Seconds from one ball coming in to the next. */
 const ROUND = 7
@@ -209,82 +166,45 @@ export class Title {
     g.clearRect(0, 0, w, h)
     g.drawImage(this.still as CanvasImageSource, 0, 0)
     if (t === null) return
-    // Along the top line, off the end of it, and back along the other.
+    // Along the line and off the end of it.
     const s = ((t % ROUND) + ROUND) % ROUND
-    const v = 6.6
-    const end = LINES[0].length + 0.3
-    let x = -0.4 + s * v
-    let y = 0.5
-    let roll = (x + 0.4) / R
-    // Over the space between the words, in a hop.
-    const over = (x - 3.6) / 1.8
-    if (over > 0 && over < 1) y -= Math.sin(over * Math.PI) * 0.16
-    if (x > end) {
-      const f = (x - end) / 0.95
-      const drop = Math.min(1, f)
-      if (f < 1) {
-        x = end + f * 0.24
-        y = 0.5 + (1 + GAP) * drop * drop
-      } else {
-        x = end + 0.24 - (f - 1) * 0.95
-        y = 1.5 + GAP
-      }
-      roll = f < 1 ? roll : (x - 20) / R
-    }
-    if (x < -0.6) return
-    const p = 1 + GAP
+    const x = -0.4 + s * 6.6
+    const y = 0.5
+    const roll = (x + 0.4) / R
+    if (x > ACROSS + 0.6) return
     // Each letter answers the ball as it goes by: it swells and hops, and a light comes over it and goes again.
     for (const tile of TILES) {
-      const dx = x - (tile.x + 0.5)
-      const dy = y - (tile.y * p + 0.5)
-      const near = 1 - Math.min(1, Math.hypot(dx, dy) / REACH)
+      const near = 1 - Math.min(1, Math.abs(x - (tile.x + 0.5)) / REACH)
       if (near <= 0) continue
       const e = near * near * (3 - 2 * near)
-      const sx = tile.x * p * px
-      const sy = tile.y * p * px
+      const sx = tile.x * (1 + GAP) * px
       g.save()
-      g.clearRect(sx, sy, px, px)
-      g.translate(sx + px / 2, sy + px / 2 - e * px * 0.07)
+      g.clearRect(sx, 0, px, px)
+      g.translate(sx + px / 2, px / 2 - e * px * 0.07)
       g.scale(1 + 0.14 * e, 1 + 0.14 * e)
-      g.drawImage(this.still as CanvasImageSource, sx, sy, px, px, -px / 2, -px / 2, px, px)
+      g.drawImage(this.still as CanvasImageSource, sx, 0, px, px, -px / 2, -px / 2, px, px)
       g.globalAlpha = 0.3 * e
       g.fillStyle = '#ffffff'
       g.fillRect(-px / 2, -px / 2, px, px)
       g.restore()
     }
     // The gaps are the walls: in each panel the ball is that panel's.
-    glassInGap(g, px, x, y, roll)
     for (const tile of TILES) {
       const cx = x - tile.x
-      const cy = y - tile.y * p
-      if (cx < -R || cx > 1 + R || cy < -R || cy > 1 + R) continue
+      if (cx < -R || cx > 1 + R) continue
       const { ball, pals } = REALMS[tile.id]
       g.save()
       this.enter(g, tile, px)
-      ball(g, { x: cx, y: cy, r: R, spin: roll, stretch: 1, angle: 0 }, pals[0])
+      ball(g, { x: cx, y, r: R, spin: roll, stretch: 1, angle: 0 }, pals[0])
       g.restore()
     }
   }
 
   private enter(g: G, tile: Tile, px: number): void {
-    g.setTransform(px, 0, 0, px, tile.x * (1 + GAP) * px, tile.y * (1 + GAP) * px)
+    g.setTransform(px, 0, 0, px, tile.x * (1 + GAP) * px, 0)
     g.beginPath()
     g.rect(0, 0, 1, 1)
     g.clip()
-  }
-}
-
-/** Where there is no panel it is only a ball. */
-function glassInGap(g: G, px: number, x: number, y: number, spin: number): void {
-  for (const gap of [LINES[0].indexOf(' '), LINES[0].length]) {
-    if (Math.abs(x - gap - 0.5) > 0.5 + R || y > 1 + GAP + R) continue
-    g.save()
-    g.setTransform(px, 0, 0, px, gap * (1 + GAP) * px, 0)
-    g.beginPath()
-    g.rect(0, 0, 1, 1 + GAP * 0.5)
-    g.clip()
-    glass(g, { x: x - gap, y, r: R, spin, stretch: 1, angle: 0 })
-    g.restore()
   }
 }
 

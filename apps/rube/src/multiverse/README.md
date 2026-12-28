@@ -58,7 +58,7 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 ## A realm
 
-One file in `realms/`: three palettes or more, names (two halves, which together have to fit on the bar), a ground, a track, a ball, props, and its own contraptions. Props are the pictures on its walls, and the best of them move. Its edge is in `fringe.ts`, its voice in `sound.ts`. The eighteen realms of the original picture also have a letter apiece in `title.ts`. The ball is always the same blue and the same size, and only its surface is the world's own.
+One file in `realms/`: three palettes or more, names (two halves, which together have to fit on the bar), a ground, a track, a ball, props, and its own contraptions. Props are the pictures on its walls, and the best of them move. Its edge is in `fringe.ts`, its voice in `sound.ts`. The last ten realms of the original picture also have a letter apiece in `title.ts`. The ball is always the same blue and the same size, and only its surface is the world's own.
 
 A contraption says which turns of track it stands on (`RRR` is two cells along, `UUU` two up, `RDR` a step down; left-facing is a mirror), what clear cells it needs (`clear`), which it leans over (`leans`: track may go there, but no other machine, and no picture) and which only its tip reaches (`tips`), whether it is `big` (a showpiece) or `firm` (keeps the beat itself), the ball's path through it, and how to draw it at any moment. The planner sees to it that every turn of track a world is likely to be dealt has something to go on it.
 
