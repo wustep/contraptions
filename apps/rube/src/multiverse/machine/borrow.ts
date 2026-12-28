@@ -1,8 +1,9 @@
 import type { Rng } from '../../../../../src/core/rng'
 import type { Theme } from '../../../../../src/core/themes'
-import { laneAt, type Piece, type Placement, type Pt, type Seg } from '../../parts'
-import { BLUE, Path, V, contraption, curve, paint, type Contraption, type G, type Live, type Pal } from '../kit'
+import { R, laneAt, type Piece, type Placement, type Pt, type Seg } from '../../parts'
+import { BLUE, Path, V, contraption, curve, paint, smooth, type Contraption, type G, type Live, type Pal } from '../kit'
 import { Pen } from './pen'
+import type { Mend, Sheet } from './mend'
 
 /**
  * A piece of Machine, let into the multiverse as it is.
@@ -15,6 +16,8 @@ import { Pen } from './pen'
 export const S = 1.5
 /** What a piece is drawn at, in pixels a cell, before it is scaled: any number, so long as it is a sensible one. */
 const K = 100
+/** Its rail lies this much higher than the track here, for its ball being so much smaller: it is let down by it. */
+const DOWN = 0.2 - R * S
 
 export interface Loan {
   /** Where its exit is, in its own cells, and which way the ball leaves. */
@@ -22,6 +25,9 @@ export interface Loan {
   dir?: 1 | -1
   /** When its first part moves, in its own seconds: the moment the last ball's pass is let go of. */
   from?: number
+  /** If it takes its time going back to how it was: from when it is done with the ball, to when it is at rest. It is
+   *  hurried through that, as much as it needs to be to have finished before `from` comes round again. */
+  back?: [number, number]
   /** How fast it is played. */
   rate?: number
   weight?: number
@@ -37,6 +43,8 @@ export interface Loan {
   leans?: Pt[]
   /** And those that just the tip of it reaches. */
   tips?: Pt[]
+  /** What it wants besides, seen this large. */
+  mend?: Mend
 }
 
 const pens = new WeakMap<object, Pen>()
@@ -79,7 +87,7 @@ interface Borrowed {
 }
 
 export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): Contraption {
-  const { exit, dir = 1, from = 0.1, rate = 1, lead = 0 } = loan
+  const { exit, dir = 1, from = 0.1, rate = 1, lead = 0, back } = loan
   const first = placed(piece, dice, theme, loan)
   const across = Math.max(...first.cells.map((c) => c[0])) + 1
   const ox = lead + S / 2 - 0.5
@@ -114,8 +122,10 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
     const own = l.tau * rate
     const T = l.T * rate
     const start = uneased(k, from)
-    const t = eased(k, start + ((((own - start) % T) + T) % T))
-    const lw = K * 0.037 * Number(pal.lw ?? 1)
+    let t = eased(k, start + ((((own - start) % T) + T) % T))
+    const end = eased(k, start + T)
+    if (back && t > back[0] && end < back[1]) t += (back[1] - end) * smooth((t - back[0]) / (end - back[0]))
+    const lw = (K / S) * 0.055 * Number(pal.lw ?? 1)
     if (pass === 'draw') {
       const w = (lw / K) * S
       if (x > S / 2 - 0.5) curve(g, [[-0.5, 0.2], [x - S / 2, 0.2]])
@@ -127,11 +137,21 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
       }
     }
     g.save()
-    g.translate(x, 0)
+    g.translate(x, DOWN)
     g.scale(S / K, S / K)
     const c = { k: K, t, since: t - p.lane.fire, ink: pal.ink, bg: pal.ground, weight: lw, color: BLUE, theme: themeOf(pal), spin: (v: number) => (v * S) / 0.2 }
-    if (pass === 'draw') piece.draw(pen as never, p.state, c)
-    else piece.over?.(pen as never, p.state, c)
+    if (pass === 'draw') {
+      const mended = (fn?: (m: Sheet) => void) => {
+        if (!fn) return
+        g.save()
+        g.scale(K, K)
+        fn({ g, pal, w: lw / K, t, since: c.since, state: p.state, pen, k: 1 })
+        g.restore()
+      }
+      mended(loan.mend?.under)
+      piece.draw(pen as never, p.state, c)
+      mended(loan.mend?.after)
+    } else piece.over?.(pen as never, p.state, c)
     g.restore()
   }
   return contraption<Borrowed>({

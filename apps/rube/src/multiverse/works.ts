@@ -1,4 +1,4 @@
-import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, ramp01, rect, round, row, said, say, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt } from './kit'
+import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, said, say, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt } from './kit'
 
 /**
  * Machines that never stop.
@@ -30,6 +30,10 @@ interface As {
   /** Drawn in place of the mechanism's own part. */
   hub?(g: G, h: Hand, r: number, turn: number, l: Live): void
   cup?(g: G, h: Hand, l: Live): void
+  /** The realm's own track, for the little lengths of it either side: from here, to there. */
+  rail?(l: Live, a: Pt, b: Pt): void
+  /** And for the way up into the funnel, if a bent line would not do. */
+  climb?(l: Live, way: Pt[]): void
   /** And those they only lean over. */
   leans?: Pt[]
   /** Cells those parts reach into, besides the mechanism's own. */
@@ -38,6 +42,19 @@ interface As {
 
 /** The balance of the drawing: a filled shape with its line. */
 const solid = (g: G, h: Hand, fill: string, lw = h.lw) => paint(g, fill, h.ink, lw)
+/** The way to the machine and the way from it, cut off square so that they run into the track. */
+function rail(l: Live, h: Hand, as: As, a: Pt, b: Pt): void {
+  if (as.rail) return as.rail(l, a, b)
+  const y = BALL + h.lw * 0.7
+  l.g.lineCap = 'butt'
+  line(l.g, h.ink, h.lw * 1.4, [a[0], a[1] + y], [b[0], b[1] + y])
+  l.g.lineCap = 'round'
+}
+/** A post on its foot. It ends within the thickness of the foot, not out through the bottom of it. */
+function post(g: G, h: Hand, thick: number, top: Pt, foot: Pt, half = 0): void {
+  if (half) line(g, h.ink, h.lw * 1.4, [foot[0] - half, foot[1]], [foot[0] + half, foot[1]])
+  line(g, h.ink, h.lw * thick, top, [foot[0], foot[1] - h.lw * Math.max(0, thick / 2 - 0.7)])
+}
 
 /* ------------------------------------------------------------------ the bucket wheel */
 
@@ -70,12 +87,12 @@ export const bucketWheel = (hand: HandOf, as: As): Contraption =>
       const notch = TAU / (as.cups ?? CUPS)
       const turn = (l.since(s.in) / 2) * notch
       // The trestle, and the shelf the balls come off onto.
-      for (const x of [-0.95, 0.95]) line(g, h.ink, h.lw * 2.4, [WX, WY], [WX + x, 1.42])
+      for (const x of [-0.95, 0.95]) post(g, h, 2.4, [WX, WY], [WX + x, 1.42])
       line(g, h.ink, h.lw * 1.4, [WX - 0.62, 0.52], [WX + 0.62, 0.52])
-      line(g, h.ink, h.lw * 1.4, [WX - 1.25, 1.42], [WX + 1.25, 1.42])
-      line(g, h.ink, h.lw * 1.4, [WX + 0.5, -2 + BALL + 0.02], [3.5, -2 + BALL + 0.02])
-      line(g, h.ink, h.lw * 1.2, [3.1, -2 + BALL], [3.1, 1.42])
-      line(g, h.ink, h.lw * 1.4, [-0.5, BALL + 0.02], [0.16, BALL + 0.02])
+      line(g, h.ink, h.lw * 1.4, [WX - 1.25, 1.42], [3.48, 1.42])
+      line(g, h.ink, h.lw * 1.2, [3.32, -2 + BALL + h.lw], [3.32, 1.42])
+      rail(l, h, as, [WX + 0.5, -2], [3.5, -2])
+      rail(l, h, as, [-0.5, 0], [0.16, 0])
       for (const r of [WR + 0.02, WR - 0.16]) {
         disc(g, WX, WY, r)
         paint(g, null, h.ink, h.lw * 1.3)
@@ -140,22 +157,33 @@ export const screwLift = (hand: HandOf, as: As): Contraption =>
       path.in(3.1, -2, 4).to(3.5, -2)
       return { path, s: { in: at, ride: 4 } }
     },
-    draw(l) {
+    draw(l, s) {
       const { g } = l
       const h = hand(l.pal)
       const a = Math.atan2(-2, 3.1)
       const L = Math.hypot(3.1, 2)
+      rail(l, h, as, [-0.5, 0], [-0.2, 0])
+      rail(l, h, as, [3.2, -2], [3.5, -2])
       // What holds it up, and the wheel that drives it.
       for (const [f, y] of [[0.24, 1.42], [0.84, 0.42]] as const) {
         const x = 3.1 * f
         const top = -2 * f + 0.2
-        line(g, h.ink, h.lw * 1.6, [x, top], [x - 0.28, y])
-        line(g, h.ink, h.lw * 1.6, [x, top], [x + 0.28, y])
+        for (const dx of [-0.28, 0.28]) post(g, h, 1.6, [x, top], [x + dx, y])
         line(g, h.ink, h.lw * 1.4, [x - 0.4, y], [x + 0.4, y])
       }
       frame(g, 0, 0, a, () => {
-        round(g, -0.2, -0.36, L + 0.4, 0.72, 0.1)
-        solid(g, h, h.pale)
+        // The crank stands on the back of the casing, clear of the track, and what it turns is the thread.
+        const turn = (l.since(s.in) / 2) * TAU * 2
+        frame(g, L - 0.62, -0.5, turn, () => {
+          line(g, h.ink, h.lw * 1.8, [0, 0], [0.24, 0])
+          disc(g, 0.24, 0, 0.065)
+          solid(g, h, h.c)
+        })
+        round(g, L - 0.74, -0.58, 0.24, 0.3, 0.04)
+        solid(g, h, h.b)
+        disc(g, L - 0.62, -0.5, 0.035)
+        solid(g, h, h.ink)
+        rect(g, -0.2, -0.36, L + 0.4, 0.72, h.pale, h.ink, h.lw)
       })
     },
     over(l, s) {
@@ -168,7 +196,7 @@ export const screwLift = (hand: HandOf, as: As): Contraption =>
       frame(g, 0, 0, a, () => {
         g.save()
         g.beginPath()
-        g.rect(-0.2, -0.4, L + 0.4, 0.8)
+        g.rect(-0.2, -0.36, L + 0.4, 0.72)
         g.clip()
         // The near half of every turn. A ball sits between two of them.
         for (let i = -2; i < 12; i++) {
@@ -183,11 +211,6 @@ export const screwLift = (hand: HandOf, as: As): Contraption =>
           round(g, x - 0.07, -0.42, 0.14, 0.84, 0.05)
           solid(g, h, h.b)
         }
-        // The crank, going round end on.
-        const w = Math.sin(f * 4 * TAU)
-        line(g, h.ink, h.lw * 1.8, [L + 0.29, 0], [L + 0.42, 0], [L + 0.42, w * 0.3], [L + 0.6, w * 0.3])
-        disc(g, L + 0.62, w * 0.3, 0.07)
-        solid(g, h, h.c)
       })
     },
   })
@@ -222,32 +245,34 @@ export const cannon = (hand: HandOf, as: As & { word?: string }): Contraption =>
       const { g } = l
       const h = hand(l.pal)
       const hit = l.since(s.land)
-      // The butt: a sprung mattress on a frame.
-      const dent = hit < 0.5 ? wobble(hit, 0.5, 1.5) * 0.12 : 0
-      line(g, h.ink, h.lw * 1.6, [3.3, 0.22], [4.5, 0.22])
-      line(g, h.ink, h.lw * 1.6, [4.38, 0.22], [4.38, -0.86])
+      // The butt: a sprung mattress on a post. The blow sends it up the post, and the ball goes out underneath.
+      const dent = hit < 0.5 ? Math.max(-0.04, wobble(hit, 0.5, 1.5) * 0.1) : 0
+      const up = -0.3 * smooth(ramp01(hit, 0.02, 0.15)) * (1 - smooth(ramp01(hit, 0.62, 1.05)))
+      post(g, h, 1.6, [4.38, -1.14], [4.38, 0.44], 0.17)
       for (let i = 0; i < 3; i++) {
-        const y = -0.72 + i * 0.3
-        curve(g, [[4.38, y], [4.33 + dent, y - 0.06], [4.29 + dent, y + 0.06], [4.24 + dent, y]])
-        paint(g, null, h.ink, h.lw)
+        const y = -0.62 + i * 0.24 + up
+        const w = 0.14 - dent
+        line(g, h.ink, h.lw, [4.38, y], [4.38 - w * 0.2, y - 0.05], [4.38 - w * 0.5, y + 0.05], [4.38 - w * 0.8, y - 0.05], [4.38 - w, y])
       }
-      round(g, 4.12 + dent, -0.88, 0.12, 0.92, 0.05)
+      round(g, 4.12 + dent, -0.76 + up, 0.12, 0.8, 0.05)
       solid(g, h, h.c)
+      rail(l, h, as, [3.3, 0], [4.5, 0])
       const smoke = l.since(s.bang)
       // What it says, behind what it says it about.
       if (as.word && smoke < 0.7) {
         const f = said(smoke, 0.7)
         frame(g, MOUTH[0] + 0.75, MOUTH[1] - 0.72 - smoke * 0.16, -0.16 * l.flip, () => {
-          say(g, as.word!, 0.04 * l.flip, 0.045, 0.66 * f, SHOUT, h.ink, l.flip, h.ink, 0.12)
-          say(g, as.word!, 0, 0, 0.66 * f, SHOUT, h.a, l.flip, h.ink, 0.08)
+          say(g, as.word!, 0.04 * l.flip, 0.045, 0.66 * f, SHOUT, h.ink, l.flip, h.ink, 0.12 * f)
+          say(g, as.word!, 0, 0, 0.66 * f, SHOUT, h.a, l.flip, h.ink, 0.08 * f)
         })
       }
       for (let i = 0; i < 5; i++) {
         const age = smoke - i * 0.05
         const f = age / (1.1 + i * 0.12)
         if (f <= 0 || f >= 1) continue
-        disc(g, MOUTH[0] + 0.06 + i * 0.09 + f * (0.3 + i * 0.12), MOUTH[1] - 0.02 - (i % 2) * 0.15 - f * (0.5 + (i % 2) * 0.3), (0.1 + 0.2 * Math.sin(Math.min(1, f * 1.4) * Math.PI)) * (1 - i * 0.09))
-        solid(g, h, h.pale, h.lw * 0.8)
+        const thin = 1 - ramp01(f, 0.8, 1) ** 2
+        disc(g, MOUTH[0] + 0.06 + i * 0.09 + f * (0.3 + i * 0.12), MOUTH[1] - 0.02 - (i % 2) * 0.15 - f * (0.5 + (i % 2) * 0.3), (0.1 + 0.2 * Math.sin(Math.min(1, f * 1.4) * Math.PI)) * (1 - i * 0.09) * thin)
+        solid(g, h, h.pale, h.lw * 0.8 * thin)
       }
     },
     over(l, s) {
@@ -257,7 +282,7 @@ export const cannon = (hand: HandOf, as: As & { word?: string }): Contraption =>
       const back = kick(since, 0.07, 0.7) * 0.17
       const a = Math.atan2(MOUTH[1], MOUTH[0] - 0.05)
       const heat = l.until(s.bang) < 0.6 ? 1 - l.until(s.bang) / 0.6 : 0
-      frame(g, -Math.cos(a) * back, -Math.sin(a) * back * 0.4, 0, () => {
+      frame(g, -Math.cos(a) * back, 0, 0, () => {
         frame(g, 0.05, 0.02, a, () => {
           g.beginPath()
           g.moveTo(-0.1, -0.33)
@@ -273,15 +298,17 @@ export const cannon = (hand: HandOf, as: As & { word?: string }): Contraption =>
           disc(g, -0.5, 0, 0.09)
           solid(g, h, h.b)
         })
-        // The fuse, and the spark coming down it.
+        // The fuse, and the spark coming down it. It is gone with the shot, and there is a new one for the next.
         const F: Pt[] = [[-0.16, -0.24], [-0.28, -0.42], [-0.2, -0.6], [-0.38, -0.74]]
-        curve(g, F)
-        paint(g, null, h.ink, h.lw)
+        const f = heat > 0 ? (1 - heat) * 3 : 3 * smooth(ramp01(since, 0.95, 1.25))
+        const i = Math.min(2, Math.floor(f))
+        const x = F[i][0] + (F[i + 1][0] - F[i][0]) * (f - i)
+        const y = F[i][1] + (F[i + 1][1] - F[i][1]) * (f - i)
+        if (f > 0) {
+          curve(g, [...F.slice(0, i + 1), [x, y]])
+          paint(g, null, h.ink, h.lw)
+        }
         if (heat > 0) {
-          const f = (1 - heat) * 3
-          const i = Math.min(2, Math.floor(f))
-          const x = F[i][0] + (F[i + 1][0] - F[i][0]) * (f - i)
-          const y = F[i][1] + (F[i + 1][1] - F[i][1]) * (f - i)
           for (let n = 0; n < 6; n++) {
             const b = (n / 6) * TAU + l.clock * 9
             line(g, h.c, h.lw, [x + Math.cos(b) * 0.04, y + Math.sin(b) * 0.04], [x + Math.cos(b) * 0.15, y + Math.sin(b) * 0.15])
@@ -306,6 +333,13 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
   const CX = 1.1
   const depth = (r: number) => -0.32 + 1.3 * (1 - Math.min(1, r / 1.25)) ** 1.7
   const at = (r: number, a: number): Pt => [CX + Math.cos(a) * r, depth(r) + Math.sin(a) * r * 0.3]
+  // Its side, from the rim in to the spout: as far down as any ring of it comes. It is glass, and shows what goes round in it.
+  const side = Array.from({ length: 19 }, (_, i): Pt => {
+    const x = 1.4 - (i / 18) * 1.22
+    let y = depth(1.4)
+    for (let r = x; r <= 1.4; r += 0.02) y = Math.max(y, depth(r) + 0.3 * Math.sqrt(r * r - x * x))
+    return [x, y]
+  })
   return contraption<{ fall: number }>({
     kind: 'funnel',
     name: as.name,
@@ -337,24 +371,13 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
       const { g } = l
       const h = hand(l.pal)
       // The stand.
-      for (const s of [-1, 1]) line(g, h.ink, h.lw * 1.8, [CX + s * 1.22, -0.2], [CX + s * 0.8, 2.42])
+      for (const s of [-1, 1]) post(g, h, 1.8, [CX + s * 1.22, -0.2], [CX + s * 0.8, 2.42])
       line(g, h.ink, h.lw * 1.4, [CX - 1.1, 2.42], [CX + 1.1, 2.42])
-      line(g, h.ink, h.lw * 1.4, [-0.5, 0.2], [-0.2, 0.2])
+      rail(l, h, as, [CX + 0.38, 2], [2.5, 2])
       // The bowl, seen from a little above: the far wall, then its rings.
-      g.beginPath()
-      g.moveTo(CX - 1.4, depth(1.4))
-      for (let i = 1; i <= 12; i++) {
-        const r = 1.4 - (i / 12) * 1.22
-        g.lineTo(CX - r, depth(r) + r * 0.06)
-      }
-      g.lineTo(CX - 0.18, 1.3)
-      g.lineTo(CX + 0.18, 1.3)
-      for (let i = 12; i >= 0; i--) {
-        const r = 1.4 - (i / 12) * 1.22
-        g.lineTo(CX + r, depth(r) + r * 0.06)
-      }
-      g.closePath()
-      solid(g, h, h.a, h.lw * 1.3)
+      const bowl = () => void poly(g, [...side.map(([x, y]): Pt => [CX - x, y]), [CX - 0.18, 1.3], [CX + 0.18, 1.3], ...[...side].reverse().map(([x, y]): Pt => [CX + x, y])], false)
+      bowl()
+      paint(g, h.a)
       oval(g, CX, depth(1.4), 1.4, 0.44)
       solid(g, h, h.pale, h.lw * 1.3)
       const spin = l.clock * 0.9
@@ -365,8 +388,15 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
         curve(g, pts)
         paint(g, null, h.b, h.lw)
       }
+      bowl()
+      paint(g, null, h.ink, h.lw * 1.3)
       oval(g, CX, depth(0.16) + 0.02, 0.2, 0.08)
       solid(g, h, h.ink)
+      // The way in climbs the side of the bowl, and turns in over the rim.
+      if (as.climb) return as.climb(l, [[-0.5, 0], [-0.34, 0], [-0.22, -0.07], [-0.12, -0.24], [-0.05, -0.42]])
+      rail(l, h, as, [-0.5, 0], [-0.3, 0])
+      curve(g, [[-0.31, as.rail ? BALL : BALL + h.lw * 0.7], [-0.14, 0.13], [0.02, -0.08], [0.1, -0.27]])
+      paint(g, null, h.ink, h.lw * (as.rail ? 1 : 1.4))
     },
     over(l) {
       const { g } = l
@@ -383,7 +413,6 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
       solid(g, h, h.b, h.lw * 1.2)
       round(g, CX + 0.32, 1.7, 0.12, 0.6, 0.04)
       solid(g, h, h.c)
-      line(g, h.ink, h.lw * 1.4, [CX + 0.44, 2.22], [2.5, 2.22])
     },
   })
 }
@@ -410,18 +439,23 @@ export const cableway = (hand: HandOf, as: As & { up?: boolean; line?(l: Live, A
     if (s < 2 * RIDE + TURN) return mix(1 - (s - RIDE - TURN) / RIDE, -strand)
     return bend(A, Math.PI * ((s - 2 * RIDE - TURN) / TURN - 0.5), -1)
   }
+  /** The ones with a ball in them go by in front, and the ball sits before its hanger and behind the side of its cup. */
   const cups = (l: Live, at: number, front: boolean) => {
     const { g } = l
     const h = hand(l.pal)
     for (let i = 0; i < LOOP / 2; i++) {
       const s = (i * 2 + l.since(at)) % LOOP
-      if (front !== (s < RIDE + 0.4 || s > LOOP - 0.5)) continue
+      const full = s < RIDE + 0.4 || s > LOOP - 0.5
+      if (front && !full) continue
       // It tips to let a ball out at the one end, and to take one in at the other.
-      const tip = 0.6 * kick(s - RIDE, 0.2, 0.8) * (s > RIDE ? 1 : 0) - 0.5 * smooth(ramp01(s, LOOP - 0.6, LOOP - 0.2)) * (1 - smooth(ramp01(s, LOOP - 0.12, LOOP))) 
+      const tip = 0.6 * kick(s - RIDE, 0.12, 0.8) * (s > RIDE ? 1 : 0) - 0.5 * smooth(ramp01(s, LOOP - 0.6, LOOP - 0.2)) * (1 - smooth(ramp01(s, LOOP - 0.12, LOOP)))
       frame(g, ...hook(s), tip, () => {
         const y = 0.72 - strand
-        line(g, h.ink, h.lw * 1.2, [0, 0], [0, y - 0.32])
-        line(g, h.ink, h.lw * 1.2, [-0.29, y], [0, y - 0.36], [0.29, y])
+        if (!front) {
+          line(g, h.ink, h.lw * 1.2, [0, 0], [0, y - 0.32])
+          line(g, h.ink, h.lw * 1.2, [-0.29, y], [0, y - 0.36], [0.29, y])
+          if (full) return
+        }
         g.beginPath()
         g.arc(0, y - 0.02, 0.28, 0, Math.PI)
         g.closePath()
@@ -449,14 +483,13 @@ export const cableway = (hand: HandOf, as: As & { up?: boolean; line?(l: Live, A
       const { g } = l
       const h = hand(l.pal)
       const a = Math.atan2(B[1] - A[1], B[0] - A[0])
-      line(g, h.ink, h.lw * 1.4, [-0.5, 0.22], [A[0] - 0.28, 0.22])
-      line(g, h.ink, h.lw * 1.4, [B[0] + 0.28, rise + 0.22], [4.5, rise + 0.22])
-      cups(l, s.in, false)
-      if (as.line) return as.line(l, A, B)
-      for (const [x, y] of [A, B]) {
-        line(g, h.ink, h.lw * 2, [x, y], [x, y + 1.7])
-        line(g, h.ink, h.lw * 1.4, [x - 0.3, y + 1.7], [x + 0.3, y + 1.7])
+      rail(l, h, as, [-0.5, 0], [A[0] - 0.28, 0])
+      rail(l, h, as, [B[0] + 0.28, rise], [4.5, rise])
+      if (as.line) {
+        as.line(l, A, B)
+        return cups(l, s.in, false)
       }
+      for (const [x, y] of [A, B]) post(g, h, 2, [x, y], [x, y + 1.7], 0.3)
       frame(g, A[0], A[1], a, () => {
         for (const y of [-0.2, 0.2]) line(g, h.ink, h.lw, [0, y], [L, y])
       })
@@ -468,6 +501,8 @@ export const cableway = (hand: HandOf, as: As & { up?: boolean; line?(l: Live, A
           line(g, h.ink, h.lw, [0, -0.2], [0, 0.2])
         })
       }
+      // Every cup hangs in front of the masts, going and coming.
+      cups(l, s.in, false)
     },
     over(l, s) {
       cups(l, s.in, true)
@@ -508,8 +543,8 @@ export const swing = (hand: HandOf, as: As & { seat?(g: G, h: Hand, l: Live, a: 
       const h = hand(l.pal)
       const f = l.since(s.on)
       const a = -A * Math.cos(f * Math.PI)
-      line(g, h.ink, h.lw * 1.5, [-0.5, 0.22], [0.1, 0.22])
-      line(g, h.ink, h.lw * 1.5, [3.9, 0.22], [4.5, 0.22])
+      rail(l, h, as, [-0.5, 0], [0.1, 0])
+      rail(l, h, as, [3.9, 0], [4.5, 0])
       if (!as.hub) {
         for (const x of [-1, 1]) line(g, h.ink, h.lw * 2, [P[0] + x * 0.1, P[1]], [P[0] + x * 1.62, 0.44])
         line(g, h.ink, h.lw * 1.2, [P[0] - 1.05, -0.86], [P[0] + 1.05, -0.86])
@@ -553,9 +588,9 @@ export const belt = (hand: HandOf, as: As): Contraption => {
       const h = hand(l.pal)
       const step = (L / 3) * 2
       const go = (l.since(s.in) / 2) * step
-      line(g, h.ink, h.lw, [-0.5, 0.2], [0.02, 0.2])
-      line(g, h.ink, h.lw, [3.3, -0.8], [3.5, -0.8])
-      for (const [x, y] of [[0.5, 0.45], [2.9, 0.45]] as const) {
+      rail(l, h, as, [-0.5, 0], [0.1, 0])
+      rail(l, h, as, [3.2, -1], [3.5, -1])
+      for (const [x, y] of [[1.05, 0.45], [2.9, 0.45]] as const) {
         line(g, h.ink, h.lw * 1.5, [x, A[1] + (x - A[0]) * Math.tan(a) + 0.4], [x, y])
         line(g, h.ink, h.lw * 1.4, [x - 0.2, y], [x + 0.2, y])
       }
@@ -575,11 +610,17 @@ export const belt = (hand: HandOf, as: As): Contraption => {
           if (x < -0.12 || x > L + 0.06) continue
           line(g, h.ink, h.lw * 1.2, [x, y - 0.15], [x, y - 0.21])
         }
+        // The bars come up round the one end, and lie down round the other.
         for (let i = -1; i < 3; i++) {
           const x = i * step + go - 0.27
-          if (x < -0.15 || x > L + 0.05) continue
-          round(g, x - 0.05, y - 0.4, 0.09, 0.27, 0.03)
-          solid(g, h, h.b)
+          const at = Math.max(-0.09, Math.min(L + 0.01, x))
+          const turn = (x - at) / 0.15
+          const high = 0.27 * (1 - ramp01(Math.abs(turn), 0.3, 1.6))
+          if (high < 0.01) continue
+          frame(g, at, y, turn, () => {
+            round(g, -0.05, -0.13 - high, 0.09, high, 0.03)
+            solid(g, h, h.b)
+          })
         }
       })
     },

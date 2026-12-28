@@ -1,24 +1,113 @@
-import { BALL, Path, cellsOf, contraption, disc, even, exitOf, frame, paint, poly, row, runPath, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from './kit'
+import { BALL, Path, cellsOf, contraption, disc, ends, even, exitOf, frame, line, paint, poly, row, runPath, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from './kit'
 import type { HandOf } from './works'
 
 /** Use the same pen on the plain runs, the little lengths either end of a machine, and the way through it. */
 export type Pen = (g: G, p: Pal) => void
-export const track = (pen: Pen): Realm['track'] => (g, p, run) => {
+
+/**
+ * What a pen is going along just now: the whole of it, for the lines that run its length; the lengths it is in, a cell
+ * at a time, for the marks across it, which are spaced to go into each of them a whole number of times, so that where
+ * two lengths meet there is never half a mark, nor two together; and wherever it stops short of the next thing.
+ */
+interface Way { whole(g: G): void; parts: { on(g: G, by: number): void; len: number; unit: number; mouths: number }[]; lap: number; stops: [x: number, y: number, a: number, past: boolean][] }
+let way: Way | null = null
+function lay(g: G, p: Pal, pen: Pen, on: Way): void {
+  g.save()
   g.lineCap = 'butt'
-  runPath(g, run)
+  way = on
+  on.whole(g)
   pen(g, p)
+  way = null
+  g.restore()
 }
+export const track = (pen: Pen): Realm['track'] => (g, p, run) => {
+  const stops: Way['stops'] = []
+  ends(run, (x, y, a) => stops.push([x, y, a, true]))
+  lay(g, p, pen, {
+    whole: (h) => runPath(h, run),
+    parts: run.cells.map((c) => {
+      const len = c.half ? 0.5 : c.in === c.out ? 1 : Math.PI / 4
+      return { on: (h) => runPath(h, { ...run, cells: [c] }), len, unit: len, mouths: 0 }
+    }),
+    stops,
+    lap: 0,
+  })
+}
+/** How far a machine's rail is run on into the next cell, over the end of the track there: the two are one piece. */
+const LAP = 0.02
+/** Each line of it goes that much further than the one under it, so that no edge of the under one shows at the seam. */
+const STEP = 0.012
 export function rail(l: Live, pen: Pen, ...points: Pt[]): void {
-  l.g.save()
-  l.g.lineCap = 'butt'
-  poly(l.g, points, false)
-  pen(l.g, l.pal)
-  l.g.restore()
+  const z = points.length - 1
+  const stops: Way['stops'] = []
+  const laps: [number, number, number][] = []
+  for (const [i, j, age] of [[0, 1, 0], [z, z - 1, 1e9]] as const) {
+    const a = Math.atan2(points[i][1] - points[j][1], points[i][0] - points[j][0])
+    const mouth = l.at(age)
+    const met = Math.hypot(mouth.x - points[i][0], mouth.y - points[i][1]) < 1e-6
+    // Another machine hard up against this one has no track there to be run on over.
+    const bare = i ? l.last : l.first
+    if (met && !bare) laps.push([i, Math.cos(a), Math.sin(a)])
+    if (met && i) l.led = true
+    if (!met || bare) stops.push([...points[i], a, met && i > 0])
+  }
+  const lapped = (by: number) => {
+    const on = [...points]
+    for (const [i, x, y] of laps) on[i] = [points[i][0] + x * by, points[i][1] + y * by]
+    return on
+  }
+  const len = points.reduce((sum, [x, y], n) => (n ? sum + Math.hypot(x - points[n - 1][0], y - points[n - 1][1]) : 0), 0)
+  const on: Way = {
+    whole(g) {
+      poly(g, lapped(on.lap), false)
+      on.lap += STEP
+    },
+    // The marks are counted off from an end that meets the track, as they are there, and put back on what is lapped.
+    parts: [{ on: (g, by) => void poly(g, laps[0]?.[0] ? lapped(by).reverse() : lapped(by), false), len, unit: 1, mouths: laps.length }],
+    stops,
+    lap: LAP,
+  }
+  lay(l.g, l.pal, pen, on)
 }
 export function stripe(g: G, ink: string, width: number, ...dash: number[]): void {
-  if (dash.length) g.setLineDash(dash)
-  paint(g, null, ink, width)
-  if (dash.length) g.setLineDash([])
+  if (!way) {
+    if (dash.length) g.setLineDash(dash)
+    paint(g, null, ink, width)
+    if (dash.length) g.setLineDash([])
+    return
+  }
+  if (!dash.length) {
+    way.whole(g)
+    return paint(g, null, ink, width)
+  }
+  const period = dash.reduce((a, b) => a + b)
+  const gap = dash[dash.length - 1]
+  const by = way.lap - STEP / 2
+  for (const { on, len, unit, mouths } of way.parts) {
+    const k = unit / (Math.max(1, Math.round(unit / period)) * period)
+    const half = gap / 2 * k
+    // From the middle of a gap to the end, without the last of them if there is only a sliver of it to show.
+    const n = Math.floor((len - half - Math.min(0.1, dash[0] * k) + 1e-6) / (period * k)) + (mouths > 1 && by > half ? 2 : 1)
+    if (n < 1) continue
+    const marks = Array.from({ length: n }, () => dash).flat().map((d) => d * k)
+    marks[marks.length - 1] = 99
+    g.setLineDash([...(mouths && by > half ? [by - half, half * 2] : [0, (mouths ? by : 0) + half]), ...marks])
+    on(g, by)
+    paint(g, null, ink, width)
+  }
+  g.setLineDash([])
+}
+/**
+ * The line across the end of a track that stops: as wide as it is, and as thick as the line down its side. It goes just
+ * past the end where there may be a rail to go on from there, which is then drawn over it.
+ */
+export function edge(g: G, ink: string, width: number, lw: number): void {
+  for (const [x, y, a, past] of way?.stops ?? []) {
+    // A hair over, or what it closes shows through the last pixel of it.
+    const over = past ? 0 : 0.012
+    const at = past ? lw / 2 : (over - lw) / 2
+    frame(g, x, y, a, () => line(g, ink, lw + over, [at, -width / 2], [at, width / 2]))
+  }
 }
 export const hand = (lw: number): HandOf => ({ ink, a, b, c, pale }) => ({ ink, a, b, c, pale, lw })
 

@@ -1,5 +1,6 @@
 import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, smooth, TAU, type Contraption, type G, type Live, type Pt } from '../kit'
-import { shuttle } from '../figures'
+import { ruled } from './modern'
+import { step } from './second'
 
 /**
  * The great works that came last, to the worlds that had one fewer than the others. Every one of them is something the
@@ -33,8 +34,8 @@ export const twitter: Contraption = contraption<{ on: number }>({
     const { g, pal } = l
     const t = l.since(s.on)
     const ink = pal.ink
-    line(g, ink, 0.055, [-0.5, 0.23], [0.2, 0.23])
-    line(g, ink, 0.055, [4.1, 0.23], [4.5, 0.23])
+    ruled(l, [-0.5, 0.23], [0.2, 0.23])
+    ruled(l, [4.1, 0.23], [4.5, 0.23])
     // The pit, and the posts at either end of it.
     poly(g, [[0.32, 1.28], [3.7, 1.28], [3.98, 1.46], [0.04, 1.46]])
     paint(g, pal.red)
@@ -58,7 +59,7 @@ export const twitter: Contraption = contraption<{ on: number }>({
 function bird({ g, pal, clock }: Live, x: number, y: number, k: number, t: number): void {
   const ink = pal.ink
   const hit = kick(t, 0.05, 0.34)
-  const sing = Math.max(0.2, 1 - ramp01(t, 0.1, 0.75), Math.sin(clock * 9 + k * 2) * 0.3 + 0.2)
+  const sing = Math.max(0.2, smooth(ramp01(t, 0, 0.1)) * (1 - ramp01(t, 0.1, 0.75)), Math.sin(clock * 9 + k * 2) * 0.3 + 0.2)
   const nod = hit * 0.05
   frame(g, x, y, 0, () => {
     // Two wires for legs, hooked over the other one.
@@ -110,8 +111,10 @@ const orbit = (f: number): Pt => {
   return [SUN[0] - Math.cos(a) * 1.52, -0.66 * Math.sin(f * Math.PI) + Math.sin(a) * 0.34]
 }
 const AROUND = 4
-/** The going round of the wire it runs on, for drawing: a ball's height under it. */
-const RAIL: Pt[] = Array.from({ length: 73 }, (_, i) => { const [x, y] = orbit(i / 72); return [x, y + BALL] })
+/** The going round of the wire it runs on, for drawing: a ball's height under it. It comes off the track in one bend, and goes on to it again in another. */
+const RAIL: Pt[] = Array.from({ length: 73 }, (_, i) => { const [x, y] = orbit(i / 72); return [x, y + BALL + 0.01] })
+const ONTO: Pt[] = [[-0.5, 0.22], [0.1, 0.22], [0.4, 0.224], ...RAIL.slice(4, 25)]
+const OFF: Pt[] = [...RAIL.slice(48, 69), [3.6, 0.224], [3.9, 0.22], [4.5, 0.22]]
 const hoop = (g: G, turn: number, lean: number) => { oval(g, SUN[0], SUN[1], Math.max(0.02, Math.abs(Math.cos(turn)) * GLOBE), GLOBE, lean) }
 export const universe: Contraption = contraption<{ on: number }>({
   name: 'a universe',
@@ -131,8 +134,6 @@ export const universe: Contraption = contraption<{ on: number }>({
     lit(g, (ink) => {
       const wire = ink(pal.wire)
       line(g, wire, 0.02, [SUN[0], -2.5], [SUN[0], SUN[1] - GLOBE])
-      line(g, wire, 0.034, [-0.5, BALL], [orbit(0)[0], BALL])
-      line(g, wire, 0.034, [orbit(1)[0], BALL], [4.5, BALL])
       // Two arms out of the top, with a moon on each, that give a little as the balls go by under them.
       const nod = Math.sin(l.clock * 0.9) * 0.05
       for (const [d, y, c, r] of [[-1, -1.62, pal.yellow, 0.2], [1, -1.92, pal.black, 0.26]] as const) {
@@ -147,7 +148,8 @@ export const universe: Contraption = contraption<{ on: number }>({
       paint(g, null, wire, 0.034)
       hoop(g, l.clock * 0.42, 0.16)
       paint(g, null, wire, 0.026)
-      // What was in it already: a red one that goes up and over.
+      // What was in it already, on an axle from the top to the bottom: a red one that goes up and over.
+      line(g, wire, 0.02, [SUN[0], SUN[1] - GLOBE], [SUN[0], SUN[1] + GLOBE])
       const b = l.clock * 1.15
       const tilt = (a: number): Pt => { const [u, v] = [Math.cos(a) * 0.86, Math.sin(a) * 0.2]; return [SUN[0] + u * 0.86 - v * 0.5, SUN[1] + u * 0.5 + v * 0.86] }
       curve(g, Array.from({ length: 28 }, (_, i) => tilt((i / 28) * TAU)), true)
@@ -169,10 +171,8 @@ export const universe: Contraption = contraption<{ on: number }>({
       g.clip()
       disc(g, SUN[0], SUN[1], GLOBE)
       paint(g, null, pal.wire, 0.03)
-      curve(g, RAIL.slice(0, 25))
-      paint(g, null, pal.wire, 0.034)
-      curve(g, RAIL.slice(48))
-      paint(g, null, pal.wire, 0.034)
+      line(g, pal.wire, 0.02, [SUN[0], SUN[1] - GLOBE], [SUN[0], SUN[1] + GLOBE])
+      for (const bend of [ONTO, OFF]) { curve(g, bend); paint(g, null, pal.wire, 0.034) }
       g.restore()
     })
   },
@@ -180,10 +180,7 @@ export const universe: Contraption = contraption<{ on: number }>({
 function front(g: G, wire: string): void {
   disc(g, SUN[0], SUN[1], GLOBE)
   paint(g, null, wire, 0.03)
-  curve(g, RAIL.slice(0, 25))
-  paint(g, null, wire, 0.034)
-  curve(g, RAIL.slice(48))
-  paint(g, null, wire, 0.034)
+  for (const bend of [ONTO, OFF]) { curve(g, bend); paint(g, null, wire, 0.034) }
 }
 
 /* ------------------------------------------------------------------ the grid: a house */
@@ -218,11 +215,12 @@ export const house: Contraption = contraption<{ up: number; top: number; rooms: 
     const { g, pal } = l
     const second = pal.yellow === pal.line ? pal.grey : pal.yellow
     g.lineCap = 'butt'
+    g.lineJoin = 'miter'
     // Upstairs: two rooms, with a back wall each, and nothing much in them.
     rect(g, 0.5, -2.5, 1, 1, pal.white)
     rect(g, 1.5, -2.5, 1, 1, pal.grey)
-    rect(g, 0.92, -2.5, 0.06, 0.34, pal.line)
-    rect(g, 0.8, -2.2, 0.3, 0.12, second)
+    rect(g, 0.92, -2.5, 0.06, 0.16, pal.line)
+    rect(g, 0.8, -2.36, 0.3, 0.12, second)
     rect(g, 1.72, -2.3, 0.36, 0.4, pal.white, pal.line, 0.05)
     line(g, pal.line, 0.05, [1.9, -2.3], [1.9, -1.9])
     // Downstairs three walls share four places.
@@ -249,6 +247,7 @@ export const house: Contraption = contraption<{ up: number; top: number; rooms: 
     const h = lift(l, s)
     line(g, pal.line, 0.04, [0, -2.5], [0, -2 * h + BALL])
     rect(g, -0.36, -2 * h + BALL + 0.01, 0.72, 0.15, pal.red, pal.line, 0.06)
+    line(g, pal.line, 0.04, [-0.38, -2.5], [-0.38, lerp(-2.24, -0.86, h)])
     rect(g, -0.44, lerp(-2.24, -0.86, h), 0.12, 0.42, pal.dark)
     // And on the other, floors that are drawn out from under it.
     s.drop.forEach((at, i) => {
@@ -257,28 +256,29 @@ export const house: Contraption = contraption<{ up: number; top: number; rooms: 
       const y = -2 + i + BALL + 0.01
       rect(g, lerp(2.62, 3.32, out), y, lerp(0.76, 0.42, out), 0.14, i ? second : pal.red, pal.line, 0.06)
     })
-    line(g, pal.line, 0.04, [2.72, 0.24], [3.5, 0.24])
+    step(g, pal, 2.5, 3.555, 0)
   },
   over(l, s) {
     const { g, pal } = l
     const second = pal.yellow === pal.line ? pal.grey : pal.yellow
     g.save()
     g.lineCap = 'butt'
-    // The front of each room upstairs goes sideways as a ball gets to it, and back when it has gone.
+    // The front of each room upstairs goes sideways as a ball gets to it, and back when it has gone. When it is all the
+    // way open the wall it was on goes up under the roof, to let the ball by.
     s.rooms.forEach((at, i) => {
-      const near = l.until(at)
-      const k = l.since(at)
-      const open = near < 0.7 ? smooth(ramp01(0.7 - near, 0, 0.3)) : 1 - smooth(ramp01(k, 0.42, 0.95))
-      const shut = 0.9 * (1 - open)
-      const x = i ? 2.5 - 0.05 - 0.1 : 0.55
-      if (shut > 0.01) rect(g, i ? x - shut + 0.1 : x, -2.44, shut, 0.88, i ? pal.white : second)
-      rect(g, i ? x - shut : x + shut, -2.44, 0.1, 0.88, pal.line)
+      const [near, k] = [l.until(at), l.since(at)]
+      const by = (a: number, b: number, c: number, d: number) => Math.max(smooth(ramp01(-near, -a, -b)), 1 - smooth(ramp01(k, c, d)))
+      const shut = 0.95 * (1 - by(0.8, 0.52, 0.52, 0.95))
+      const tall = 0.92 * (1 - by(0.54, 0.38, 0.38, 0.54))
+      if (shut > 0.01) rect(g, i ? 2.5 - shut : 0.5, -2.46, shut, 0.92, i ? pal.white : second)
+      if (tall > 0.01) rect(g, i ? 2.4 - shut : 0.5 + shut, -2.46, 0.1, tall, pal.line)
     })
-    line(g, pal.line, 0.06, [1.5, -2.5], [1.5, -2.24])
+    for (const y of [-2.5, -1.5]) line(g, pal.line, LINE, [0.44, y], [2.56, y])
     g.restore()
   },
 })
+/** Up with a ball, and down again before the next one is on its way in. */
 const lift = (l: Live, s: { up: number; top: number }): number => {
-  const f = shuttle(l, s.up, s.top)
-  return l.since(s.up) < s.top - s.up ? 0.5 - Math.cos(f * Math.PI) / 2 : f
+  const [k, d] = [l.since(s.up), s.top - s.up]
+  return k < d ? 0.5 - Math.cos((k / d) * Math.PI) / 2 : 1 - smooth(ramp01(k, d + 0.12, l.T - 0.36))
 }

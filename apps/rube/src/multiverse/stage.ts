@@ -5,7 +5,7 @@ import { SIZES, bake, hung, lay, type Print } from './bake'
 import type { Done } from './bake.worker'
 import BakeWorker from './bake.worker?worker&inline'
 import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
-import { HOLE, ballsOn, beatOf, castOf, makeUniverse, palOf, rollAt, trackAt, type Placed, type Rider, type Universe } from './plan'
+import { HOLE, ballsOn, beatOf, castOf, makeUniverse, palOf, rollAt, rollPast, trackAt, type Placed, type Rider, type Universe } from './plan'
 
 /**
  * The stage: whatever part of the plane the camera is over, drawn from the clock.
@@ -674,7 +674,8 @@ export class Stage {
     for (const { placed: p, track } of u.stands) {
       if (p.x < box.x0 - 6 || p.x > box.x1 + 6 || p.y < box.y0 - 5 || p.y > box.y1 + 5) continue
       const { tau, T } = beatOf(track, p, t)
-      const l = live(g, pal, p.segs, p.dur, T, tau, p.n, p.flip, clock)
+      const led = going[going.length - 1]
+      const l = live(g, pal, p.segs, p.dur, T, tau, p.n, p.flip, clock, !!p.prev && !(led?.p === p.prev && led.l.led), p.next)
       going.push({ p, l })
       g.save()
       g.translate(p.x, p.y)
@@ -729,7 +730,7 @@ export class Stage {
         if (scale <= 0.03) continue
         // A ball in the mouth of a wormhole being gone through is let fade: it would otherwise fill the screen.
         const mouth = dive && u.hole && dive.i === u.i && dive.j === u.j && Math.hypot(p.x - u.hole.x, p.y - u.hole.y) < HOLE + 0.5
-        const look = { x: p.x, y: p.y, r: BALL * scale, spin: rollAt(track, b.age), stretch: 1, angle: p.angle }
+        const look = { x: p.x, y: p.y, r: BALL * scale, spin: past ? rollPast(u, track, b.age, (i, j) => this.made.get(key(i, j))) : rollAt(track, b.age), stretch: 1, angle: p.angle }
         const mine = !!rider && !depth && rider.i === u.i && rider.j === u.j && rider.track === n && rider.n === b.n && !past
         if (mine) this.on = { x: L + (look.x + 0.5) * k, y: Tp + (look.y + 0.5) * k, r: look.r * k }
         const door = !!((track.from && b.age < 0.4) || (track.to && track.dur - b.age < 0.4))

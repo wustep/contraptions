@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, contraption, corners, ctxOf, disc, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
+import { BALL, contraption, corners, ctxOf, disc, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, V, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
 import { theWell } from '../great/second'
 import { mixHex } from '../../parts'
 
@@ -13,6 +13,8 @@ const even = (x: number, y: number): number => (Math.floor(x / SQ) + Math.floor(
 const HX = [1, 0, -1, 0]
 const HY = [0, 1, 0, -1]
 const TUBE = 0.34
+/** The side of a block, three rows of which make a cell. */
+const BLOCK = 2 / 9
 
 type Cell = Run['cells'][number]
 /** Which square of the board is seen at a point of a cell a tube goes through, and how the light lies there. */
@@ -49,7 +51,7 @@ function plate(g: G, pal: Pal, x: number, y: number, w: number, h: number, dark 
 /* ------------------------------------------------------------------ what cannot be */
 
 /** One face of a beam, how far it is from the middle to the inside of the frame in faces, and where the middle is. */
-const FACE = 0.325
+const FACE = 0.31
 const NEAR = 1.2
 const MID: Pt = [2, -FACE * (NEAR + 1)]
 /** The point that is so many faces out towards each of two sides: 0 is the foot, 1 the right side, 2 the left. */
@@ -69,7 +71,8 @@ const LOOP: Pt[] = (() => {
   const [left, top, right] = c
   return [left, ...side(left, top).slice(1), ...side(top, right), ...side(right, left), ...side(left, top), ...side(top, right).slice(0, 5), right]
 })()
-const ROUND = LOOP.reduce((m, q, i) => (i ? m + Math.hypot(q[0] - LOOP[i - 1][0], q[1] - LOOP[i - 1][1]) : 0), 0)
+/** How long it takes over that. */
+const ROUND = 4.1433712
 /** Up one side, down the next, and along the third, which turns out to be where it was. */
 const tribar = contraption<null>({
   name: 'the frame that is not there',
@@ -79,7 +82,7 @@ const tribar = contraption<null>({
   clear: () => [...row(5, -1), ...row(5, -2)],
   make() {
     const p = new Path().to(...LOOP[0])
-    p.along(along(LOOP), ROUND / 2.8, 150)
+    p.along(along(LOOP), ROUND, 150)
     p.to(4.5, 0)
     return { path: p, s: null }
   },
@@ -90,7 +93,7 @@ const tribar = contraption<null>({
     // Three faces that each go round a corner, and so do not.
     for (let i = 0; i < 3; i++) {
       const [a, b, c] = [i, i + 1, i + 2]
-      const face: Pt[] = [facing(a, NEAR + 2, c, NEAR + 1), facing(a, NEAR + 2, b, NEAR + 1), facing(b, NEAR + 1, c, NEAR), facing(b, NEAR, c, NEAR), facing(b, NEAR, a, NEAR + 1), facing(a, NEAR + 1, c, NEAR + 1)]
+      const face: Pt[] = [facing(a, NEAR + 2, c, NEAR + 1), facing(a, NEAR + 2, b, NEAR + 1), facing(b, NEAR + 1, c, NEAR), facing(b, NEAR, c, NEAR), facing(b, NEAR, a, NEAR + 1), facing(c, NEAR + 2, a, NEAR + 1)]
       poly(g, face)
       paint(g, i === 1 ? pal.black : pal.white)
       if (i === 2) {
@@ -344,8 +347,9 @@ export const op: Realm = {
         g.rect(-0.5, -1.5, ex + 0.5, 2)
         g.clip()
         g.lineCap = 'butt'
-        const zig: Pt[] = [[-1.2, 0.2], [s.x0, 0.2]]
-        for (let i = 0; i < 3; i++) zig.push([s.x0 + s.run * i, 0.2 - (i + 1) / 3], [s.x0 + s.run * (i + 1), 0.2 - (i + 1) / 3])
+        // Where it begins at the frame, the frame is the first of its risers.
+        const zig: Pt[] = s.x0 > -0.5 ? [[-1.2, 0.2], [s.x0, 0.2], [s.x0, 0.2 - 1 / 3]] : [[-1.2, 0.2 - 1 / 3]]
+        for (let i = 1; i < 3; i++) zig.push([s.x0 + s.run * i, 0.2 - i / 3], [s.x0 + s.run * i, 0.2 - (i + 1) / 3])
         zig.push([ex + 0.6, -0.8])
         // The wall it goes up is all lines.
         for (let y = -1.5; y < 0.5; y += 0.1) rect(g, -0.5, y, ex + 0.5, 0.05, pal.black)
@@ -461,7 +465,7 @@ export const op: Realm = {
       },
       draw(l) {
         const { g, pal, n } = l
-        const w = 0.36
+        const w = TUBE
         plate(g, pal, -w, 0.5 - n, w * 2, n)
         g.save()
         g.beginPath()
@@ -477,6 +481,7 @@ export const op: Realm = {
           g.fill()
         }
         g.restore()
+        rect(g, -w, 0.5 - n, w * 2, n, null, pal.black, 0.03)
       },
     }),
     contraption<null>({
@@ -488,7 +493,7 @@ export const op: Realm = {
       },
       draw(l) {
         const { g, pal, n } = l
-        const [w, e] = [0.34, 0.47]
+        const [w, e] = [0.34, 0.5]
         plate(g, pal, -e, 0.5 - n, e * 2, n)
         g.save()
         g.beginPath()
@@ -523,8 +528,9 @@ export const op: Realm = {
       draw(l) {
         const { g, pal, n } = l
         plate(g, pal, -0.5, -0.5, 1, n)
-        const balls: Pt[] = []
-        l.near(0.7, 0.7, (b) => balls.push(b))
+        // They feel a ball coming a good way off, by little and little, and forget it the same way.
+        const balls: [number, number, number][] = []
+        l.near(1.2, 1.2, ([x, y], age) => balls.push([x, y, smooth(ramp01(age, -1.2, -0.5)) * (1 - smooth(ramp01(age - 0.62 * n, 0.5, 1.2)))]))
         g.save()
         g.beginPath()
         g.rect(-0.5, -0.5, 1, n)
@@ -536,10 +542,10 @@ export const op: Realm = {
           for (let j = 0; j <= 20; j++) {
             const x = -0.5 + j / 20
             let y = y0
-            for (const [bx, by] of balls) {
+            for (const [bx, by, much] of balls) {
               const dy = y0 - by
               const dx = x - bx
-              const push = 0.42 * Math.exp(-(dx * dx) / 0.05)
+              const push = 0.42 * much * Math.exp(-(dx * dx) / 0.05)
               y += Math.sign(dy || 1) * push * Math.exp(-Math.abs(dy) / 0.42)
             }
             pts.push([x, y])
@@ -550,25 +556,37 @@ export const op: Realm = {
         rect(g, -0.5, -0.5, 1, n, null, pal.black, 0.03)
       },
     }),
-    contraption<{ at: number[]; p: Pt[] }>({
+    contraption<{ at: number[]; on: number[]; pile: Pt[] }>({
       name: 'the blocks',
       weight: 1.4,
       on: ['RDR', 'RDRR', 'RDDR'],
       make(_rng, on) {
+        // Three rows to a cell, each set half a block along from the one it stands on, and the last of them ends where the panel does.
         const h = on === 'RDDR' ? 2 : 1
         const ex = on === 'RDRR' ? 1.5 : 0.5
-        const p = new Path()
+        const m = h * 3
+        const side = ex - BLOCK * 0.866 * (on === 'RDRR' ? 7 : 1)
+        const way = (h === 2 ? [-4, -3, -2, -3, -2, -1, 0] : [-3, -2, -1, 0]).map((k, i): Pt => [side + k * BLOCK * 0.866, i / 3])
+        const p = new Path().to(way[0][0] + 0.05, 0)
+        const last = (ex - side) / V
+        const hop = ((ex + 1.4) / 1.7 + (h * 2) * 0.27 - p.t - last) / m
         const at: number[] = []
-        const pts: Pt[] = []
-        const m = h * 2
-        p.to(-0.22, 0)
-        for (let i = 1; i <= m; i++) {
-          p.hop(i % 2 ? 0.2 : -0.12, (i * h) / m, 0.27, 0.1)
+        for (const [x, y] of way.slice(1)) {
+          p.hop(x, y, hop, 0.07)
           at.push(p.t)
-          pts.push([p.x, p.y])
         }
         p.to(ex, h)
-        return { path: p, s: { at, p: pts } }
+        // What each of them stands on, down to the bottom row, which goes on to the way out.
+        const pile: Pt[] = []
+        const put = (x: number, i: number) => {
+          if (i > m || x < -0.4 && i || x > ex - 0.1 || pile.some((q) => Math.abs(q[0] - x) < 0.01 && Math.abs(q[1] - i / 3) < 0.01)) return
+          pile.push([x, i / 3])
+          for (const d of [-1, 1]) put(x + d * BLOCK * 0.866, i + 1)
+        }
+        way.forEach(([x], i) => put(x, i))
+        for (let x = side; x < ex; x += BLOCK * 1.732) put(x, m)
+        pile.sort((a, b) => a[1] - b[1])
+        return { path: p, s: { at, on: way.slice(1).map((q) => pile.findIndex((r) => Math.hypot(q[0] - r[0], q[1] - r[1]) < 0.01)), pile } }
       },
       draw(l, s) {
         const { g, pal } = l
@@ -583,11 +601,10 @@ export const op: Realm = {
           paint(g, pal.white, pal.black, 0.02)
           for (let i = 1; i < 6; i++) line(g, pal.black, 0.024, [x + (w * i) / 6, y + q - (q * i) / 12], [x + (w * i) / 6, y + q * 2 - (q * i) / 12])
         }
-        cube(-0.42, 0.08, 0.24)
-        s.p.forEach(([x, y], i) => cube(x, y + 0.06 + kick(l.since(s.at[i]), 0.05, 0.4) * 0.07, 0.24))
-        const [lx, ly] = s.p[s.p.length - 1]
-        const ex = l.at(1e9).x
-        for (let x = lx + 0.42; x < ex; x += 0.42) cube(Math.min(x, ex - 0.06), ly + 0.08, 0.24)
+        s.pile.forEach(([x, y], i) => {
+          const hit = s.on.indexOf(i)
+          cube(x, y + BALL - BLOCK / 2 + (hit < 0 ? 0 : kick(l.since(s.at[hit]), 0.05, 0.4) * 0.05), BLOCK)
+        })
       },
     }),
     contraption<null>({
@@ -687,4 +704,5 @@ function bars(g: G, pal: Pal, n: number): void {
     const b = at(i + 0.5)
     g.fillRect(a, -0.5, b - a, 1)
   }
+  rect(g, -0.5, -0.5, n, 1, null, pal.black, 0.03)
 }

@@ -1,7 +1,7 @@
 import { H, W } from '../atlas'
-import { clouds, contraption, crack, curve, disc, elbow, even, exitOf, flat, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, sliver, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
-import { stride } from '../figures'
-import { mammoth } from '../great/old'
+import { clouds, contraption, crack, curve, disc, elbow, even, exitOf, flat, frame, kick, limb, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, sliver, smooth, TAU, V, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { stride, taper } from '../figures'
+import { fingers, mammoth } from '../great/old'
 import { vine } from '../great/second'
 import { drawn } from '../small/old'
 import { rhino } from '../small/steps'
@@ -72,11 +72,6 @@ const hunter = (g: G, ink: string, x: number, y: number, h: number, hand: [Pt, P
 
 /* ------------------------------------------------------------------ the four horses */
 
-/** Somewhere to run between one beast and the next: a row of dots, as the rest of it is. */
-function trail(g: G, pal: Pal, a: number, b: number, y: number): void {
-  for (let x = a; x < b; x += 0.17) { disc(g, x, y, 0.045); paint(g, Math.round(x * 6) % 4 ? pal.ink : pal.red) }
-}
-
 /** An ibex's horn, from the brow of it back over the shoulder, kept under whatever comes next. */
 const HORN: Pt[] = [[-0.16, -0.26], [-0.17, -0.4], [0, -0.53], [0.26, -0.52], [0.48, -0.36]]
 const HORNED = even(HORN)
@@ -104,8 +99,9 @@ const horses = contraption<{ at: number[] }>({
   },
   draw(l, s) {
     const { g, pal } = l
-    trail(g, pal, -0.42, 0.1, 0.28)
-    for (let i = 3; i >= 0; i--) {
+    fingers(g, pal, -0.5, 0.18)
+    // Each has its nose over the neck of the one in front.
+    for (let i = 0; i < 4; i++) {
       const k = l.since(s.at[i])
       const dip = l.until(s.at[i]) < 0.14 ? smooth(1 - l.until(s.at[i]) / 0.14) : 0
       const toss = kick(k, 0.12, 0.62)
@@ -125,7 +121,7 @@ const horses = contraption<{ at: number[] }>({
         curve(g, edge)
         paint(g, null, pal.ink, 0.05)
         // The mane stands straight up, as it did on those.
-        for (let n = 0; n < 15; n++) {
+        for (let n = 0; n < 12; n++) {
           const q = n / 14
           const [mx, my] = [0.44 + q * 0.92, -0.68 + q * q * 0.94 + Math.sin(q * Math.PI) * -0.02]
           line(g, pal.ink, 0.052, [mx, my + 0.05], [mx + 0.1 + q * 0.04, my - 0.13 + (n % 3) * 0.02])
@@ -149,7 +145,17 @@ const horses = contraption<{ at: number[] }>({
 /** The hand it goes round, and how long the cord is. */
 const [FIST, CORD]: [Pt, number] = [[2, -1.14], 1.14]
 /** How far round it is, in turns, `t` seconds after it has picked one up: once with it, faster and faster, and once without. */
-const whirled = (t: number): number => (t < 1 ? 0.4 * t + 0.6 * t * t : 1 + 1.6 * (t - 1) - 0.6 * (t - 1) ** 2)
+const whirled = (t: number): number => {
+  if (t < 1) return 0.4 * t + 0.6 * t * t
+  // It comes down along with the next one, and is under it all the last of the way.
+  const u = 2 - t
+  if (u < MEET) return 2 - along(u)
+  const f = (t - 1) / (1 - MEET)
+  const [m0, m1] = [1.6 * (1 - MEET), 0.24 * (1 - MEET)]
+  return 1 + m0 * (f ** 3 - 2 * f * f + f) + (1 - along(MEET)) * (3 * f * f - 2 * f ** 3) + m1 * (f ** 3 - f * f)
+}
+const MEET = 0.14
+const along = (u: number): number => Math.asin((1.7 * u) / CORD) / TAU
 const slinger = contraption<{ on: number }>({
   name: 'the slinger',
   big: true,
@@ -178,10 +184,11 @@ const slinger = contraption<{ on: number }>({
       const [u, v] = [Math.cos(d), Math.sin(d)]
       poly(g, [[p0[0] + u * w0, p0[1] + v * w0], [p1[0] + u * w1, p1[1] + v * w1], [p1[0] - u * w1, p1[1] - v * w1], [p0[0] - u * w0, p0[1] - v * w0]])
       paint(g, skin, skin, 0.03)
+      for (const [p, w] of [[p0, w0], [p1, w1]] as const) { disc(g, ...p, w + 0.012); paint(g, skin) }
     }
-    for (let i = 0; i < 24; i++) { disc(g, 0.9 + i * 0.098, 1.46 + Math.sin(i * 2.1) * 0.012, 0.034); paint(g, i % 4 ? pal.ink : pal.red) }
-    trail(g, pal, -0.42, 1.5, 0.28)
-    trail(g, pal, 2.78, 4.5, 0.28)
+    for (let i = 0; i < 24; i++) { disc(g, 0.9 + i * 0.098, 1.48 + Math.sin(i * 2.1) * 0.012, 0.034); paint(g, i % 4 ? pal.ink : pal.red) }
+    fingers(g, pal, -0.5, 1.54)
+    fingers(g, pal, 2.8, 4.5)
     // Big in the leg and no waist to speak of: that is how they saw themselves.
     for (const [knee, foot] of [[[1.66, 0.86], [1.52, 1.4]], [[2.38, 0.82], [2.42, 1.4]]] as [Pt, Pt][]) {
       taper(hip, knee, 0.13, 0.11)
@@ -196,11 +203,16 @@ const slinger = contraption<{ on: number }>({
     poly(g, [[hip[0] - 0.13, hip[1] - 0.06], [hip[0] + 0.13, hip[1] - 0.06], [hip[0] + 0.2, hip[1] + 0.2], [hip[0] + 0.02, hip[1] + 0.12], [hip[0] - 0.18, hip[1] + 0.22]])
     paint(g, pal.red, pal.ink, 0.025)
     const left: Pt = [neck[0] - 0.52 + cx * 0.1, neck[1] + 0.42 + sy * 0.08]
-    taper(neck, elbow(neck, left, 0.38, 0.38, 1), 0.07, 0.05)
-    taper(elbow(neck, left, 0.38, 0.38, 1), left, 0.05, 0.03)
+    const [ls, rs]: [Pt, Pt] = [[neck[0] - 0.12, neck[1] + 0.03], [neck[0] + 0.12, neck[1] + 0.03]]
+    taper(ls, elbow(ls, left, 0.34, 0.34, 1), 0.07, 0.05)
+    taper(elbow(ls, left, 0.34, 0.34, 1), left, 0.05, 0.03)
+    disc(g, left[0] - 0.01, left[1] + 0.03, 0.055)
+    paint(g, skin)
     const fist: Pt = [FIST[0] + cx * 0.05, FIST[1] + sy * 0.05]
-    taper(neck, elbow(neck, fist, 0.38, 0.4, 1), 0.07, 0.05)
-    taper(elbow(neck, fist, 0.38, 0.4, 1), fist, 0.05, 0.03)
+    taper(rs, elbow(rs, fist, 0.38, 0.38, 1), 0.07, 0.05)
+    taper(elbow(rs, fist, 0.38, 0.38, 1), fist, 0.05, 0.035)
+    disc(g, ...fist, 0.066)
+    paint(g, skin)
     oval(g, neck[0] + lean * 0.3 - 0.05, neck[1] - 0.24, 0.13, 0.17)
     paint(g, skin)
     for (const d of [-0.5, -0.1, 0.3]) { curve(g, [[neck[0] - 0.05, neck[1] - 0.36], [neck[0] - 0.05 + d * 0.3, neck[1] - 0.56], [neck[0] - 0.05 + d * 0.62 - cx * 0.05, neck[1] - 0.64]]); paint(g, null, d ? pal.red : pal.ochre, 0.045) }
@@ -262,11 +274,17 @@ export const cave: Realm = {
     g.fillRect(0, 0, W, H)
   },
   track(g, pal, run, rng) {
-    // Fingertips, one after another, down both sides.
-    runMarks(run, 0.17, (x, y, a, i) => {
+    // Fingertips, one after another, down both sides: as many as go into it, and fewer round the inside of a bend.
+    const len = run.cells.reduce((sum, c) => sum + (c.half ? 0.5 : c.in === c.out ? 1 : Math.PI / 4), 0)
+    const gap = len / Math.ceil((len - 0.085) / 0.17)
+    const last: Record<number, Pt> = {}
+    runMarks(run, gap, (x, y, a, i) => {
       for (const d of [-0.29, 0.29]) {
         g.globalAlpha = rng.range(0.55, 0.95)
-        disc(g, x - Math.sin(a) * d + rng.range(-0.02, 0.02), y + Math.cos(a) * d + rng.range(-0.02, 0.02), rng.range(0.035, 0.055))
+        const at: Pt = [x - Math.sin(a) * d, y + Math.cos(a) * d]
+        disc(g, at[0] + rng.range(-0.02, 0.02), at[1] + rng.range(-0.02, 0.02), rng.range(0.035, 0.055))
+        if (last[d] && Math.hypot(at[0] - last[d][0], at[1] - last[d][1]) < 0.12) continue
+        last[d] = at
         paint(g, i % 5 ? pal.ink : pal.red)
       }
     })
@@ -293,9 +311,9 @@ export const cave: Realm = {
         const { g, pal } = l
         const breath = Math.sin(l.clock * 1.6) * 0.012
         const nod = kick(l.since(s.top), 0.18, 0.9) * 0.07
-        trail(g, pal, -0.42, -0.1, 0.28)
+        fingers(g, pal, -0.5, -0.24)
         g.save()
-        const body: Pt[] = [[0.02, 0.3], [0.35, -0.04], [0.82, -0.21 - breath], [1.3, -0.05], [1.8, 0.1], [2.22, 0.2], [2.38, 0.5], [2.3, 0.9], [2.4, 1.42], [2.22, 1.44], [2.08, 1.02], [1.72, 0.98], [1.18, 1.05 + breath], [1.02, 1.12], [1.05, 1.46], [0.86, 1.46], [0.78, 1.1], [0.5, 1.0]]
+        const body: Pt[] = [[0.02, 0.3], [0.35, -0.04], [0.82, -0.21 - breath], [1.3, -0.05], [1.8, 0.1], [2.22, 0.2], [2.38, 0.5], [2.3, 0.9], [2.4, 1.46], [2.22, 1.46], [2.08, 1.02], [1.72, 0.98], [1.18, 1.05 + breath], [1.02, 1.12], [1.05, 1.46], [0.86, 1.46], [0.78, 1.1], [0.5, 1.0]]
         curve(g, body, true)
         const f = g.createLinearGradient(0, -0.3, 0.4, 1.4)
         f.addColorStop(0, pal.dark)
@@ -304,8 +322,12 @@ export const cave: Realm = {
         paint(g, f, pal.ink, 0.05)
         // The near legs, darker, and the shag of the hump.
         for (const [x, y] of [[1.9, 0.95], [0.68, 1.0]] as const) {
-          curve(g, [[x - 0.12, y - 0.1], [x + 0.14, y - 0.1], [x + 0.04, y + 0.22], [x + 0.08, y + 0.5], [x - 0.08, y + 0.5], [x - 0.08, y + 0.2]], true)
-          paint(g, pal.ink)
+          // Out of the dark under the belly.
+          const down = g.createLinearGradient(0, y - 0.2, 0, y + 0.06)
+          down.addColorStop(0, pal.ink + '00')
+          down.addColorStop(1, pal.ink)
+          curve(g, [[x - 0.17, y - 0.24], [x + 0.2, y - 0.24], [x + 0.14, y + 0.02], [x + 0.055, y + 0.22], [x + 0.07, 1.46], [x - 0.08, 1.46], [x - 0.085, y + 0.2], [x - 0.13, y + 0.02]], true)
+          paint(g, down)
         }
         g.globalAlpha *= 0.55
         for (let i = 0; i < 17; i++) line(g, pal.ink, 0.03, [0.22 + i * 0.09, 0.14 - Math.sin(i / 5.2) * 0.26], [0.2 + i * 0.085, 0.42 - Math.sin(i / 5.2) * 0.2])
@@ -313,10 +335,10 @@ export const cave: Realm = {
         frame(g, 0.3, 0.55, nod, () => {
           curve(g, [[0.05, -0.36], [-0.28, -0.24], [-0.4, 0.06], [-0.56, 0.36], [-0.42, 0.5], [-0.22, 0.42], [-0.1, 0.72], [0.12, 0.46], [0.3, 0.1]], true)
           paint(g, pal.ink)
-          for (const d of [0, 0.16]) {
-            curve(g, [[-0.22 + d, -0.2], [-0.42 + d, -0.34], [-0.38 + d, -0.56]])
-            paint(g, null, pal.white, 0.055)
-            paint(g, null, pal.ink, 0.02)
+          // Down out of the way of what goes over, like everything else about him.
+          for (const h of [[[-0.12, -0.24], [-0.3, -0.25], [-0.42, -0.21], [-0.47, -0.3]], [[0.0, -0.21], [-0.12, -0.33], [-0.27, -0.33], [-0.34, -0.41]]] as Pt[][]) {
+            taper(g, even(h), (f) => 0.09 * (1 - f * 0.85), 14, true)
+            paint(g, pal.white, pal.ink, 0.026)
           }
           disc(g, -0.3, 0.06, 0.03)
           paint(g, pal.white)
@@ -397,10 +419,10 @@ export const cave: Realm = {
         frame(g, -0.72, 0.44, -shake * 0.02, () => {
           // Antlers first: two beams, and a tine off them for every step of the way.
           const beams: Pt[][] = [
-            [[0.2, -0.44], [0.24, -0.62], [0.32, -0.9], [0.3, -0.5 - tall * 0.55], [0.4, -0.42 - tall * 0.92]],
-            [[0.28, -0.46], [0.52, -0.5], [0.92, -0.42], [1.14, -0.72], [1.16, -0.5 - tall * 0.55], [1.02, -0.42 - tall * 0.92]],
+            [[0.2, -0.44], [0.24, -0.62], [0.32, -0.9], [0.3, -0.5 - tall * 0.55], [0.4, 0.14 - n]],
+            [[0.28, -0.46], [0.52, -0.5], [0.92, -0.42], [1.14, -0.72], [1.16, -0.5 - tall * 0.55], [1.02, 0.14 - n]],
           ]
-          beams.forEach((b, i) => { curve(g, b); paint(g, null, pal.ink, i ? 0.105 : 0.09); paint(g, null, pal.dark, i ? 0.065 : 0.05) })
+          const antler: [Pt[], number, number][] = beams.map((b, i) => [b, i ? 0.105 : 0.09, i ? 0.065 : 0.05])
           s.p.forEach(([x, y], i) => {
             const d = i % 2 ? -1 : 1
             const k = kick(l.since(s.at[i]), 0.05, 0.4)
@@ -409,10 +431,12 @@ export const cave: Realm = {
             const on = even(beams[i % 2 ? 0 : 1])
             let base: Pt = on(0.5)
             for (let q = i % 2 ? 0 : 0.42; q <= 1; q += 0.02) { const c = on(q); if (Math.abs(c[1] - (y - 0.36)) < Math.abs(base[1] - (y - 0.36))) base = c }
-            curve(g, [base, [(base[0] + tx) / 2 + d * 0.04, ty + 0.05], [tx - d * 0.04, ty + 0.015], [tx - d * 0.24, ty - 0.13]])
-            paint(g, null, pal.ink, 0.085)
-            paint(g, null, pal.dark, 0.046)
+            // The first is short, and keeps clear of his lips.
+            antler.push([[base, [(base[0] + tx) / 2 + d * 0.04, ty + 0.05], [tx - d * 0.04, ty + 0.015], i ? [tx - d * 0.24, ty - 0.13] : [tx - 0.17, ty - 0.05]], 0.085, 0.046])
           })
+          // All the edges and then all the insides, so that it forks.
+          for (const [b, w] of antler) { curve(g, b); paint(g, null, pal.ink, w) }
+          for (const [b, , w] of antler) { curve(g, b); paint(g, null, pal.dark, w) }
           // Lascaux: the neck of it, the muzzle, and the rest left to the wall.
           const f = g.createLinearGradient(-0.2, -0.4, 0.2, 0.2)
           f.addColorStop(0, pal.ink)
@@ -453,11 +477,12 @@ export const cave: Realm = {
         const k = l.since(s.at)
         const u = l.until(s.at)
         // Down for it, up with it, and a good shake after.
-        const nod = u < 0.4 ? smooth(1 - u / 0.4) : k < 0.12 ? 1 - smooth(k / 0.12) * 1.5 : -0.5 * (1 - smooth(ramp01(k, 0.12, 0.7)))
-        frame(g, s.cx, 0, 0, () => {
-          const y = 0.03 * Math.max(0, nod)
-          for (const [x, d] of [[0.72, -0.05], [0.88, 0.04], [1.24, -0.03], [1.38, 0.05]] as const) { curve(g, [[x, 0.12], [x + d, 0.3], [x + d * 0.6, 0.48]]); paint(g, null, pal.ink, 0.06) }
-          const body: Pt[] = [[0.58, -0.02 + y], [0.74, -0.2 + y], [1.02, -0.2], [1.32, -0.22], [1.47, -0.08], [1.44, 0.14], [1.2, 0.2], [0.9, 0.22], [0.66, 0.18]]
+        const nod = u < 0.4 ? smooth(1 - u / 0.4) : k < 0.12 ? 1 - smooth(k / 0.12) * 1.24 : -0.24 * (1 - smooth(ramp01(k, 0.12, 0.7)))
+        frame(g, s.cx - 0.27, 0, 0, () => {
+          // It goes down at the front for it, and comes up under it.
+          const y = nod > 0 ? 0.07 * nod : 0.2 * nod
+          for (const [x, d] of [[0.72, -0.05], [0.88, 0.04], [1.24, -0.03], [1.38, 0.05]] as const) { const low = x < 1 ? y : 0; curve(g, [[x, 0.12 + low], [x + d - low * 0.8, 0.3 + low * 0.5], [x + d * 0.6, 0.48]]); paint(g, null, pal.ink, 0.06) }
+          const body: Pt[] = [[0.58, -0.02 + y], [0.74, -0.2 + y], [1.02, -0.2], [1.32, -0.22], [1.47, -0.08], [1.44, 0.14], [1.2, 0.2], [0.9, 0.22 + y * 0.8], [0.66, 0.18 + y]]
           curve(g, body, true)
           paint(g, pal.ochre, pal.ink, 0.042)
           g.globalAlpha *= 0.45
@@ -483,8 +508,8 @@ export const cave: Realm = {
             paint(g, pal.dark, pal.ink, 0.02)
           })
         })
-        trail(g, pal, s.cx + 0.34, l.at(1e9).x, -0.72)
-        trail(g, pal, -0.42, s.cx - 0.06, 0.28)
+        fingers(g, pal, s.cx + 0.3, l.at(1e9).x, -0.71)
+        fingers(g, pal, -0.5, s.cx - 0.16)
       },
     }),
     contraption<{ on: number; off: number; cx: number }>({
@@ -509,17 +534,18 @@ export const cave: Realm = {
         const d = s.off - s.on
         const a = k < d ? tip(k / d) : tip(1 - smooth(ramp01(k, d, d + 0.4))) - wobble(Math.max(0, k - d - 0.3), 1, 3) * 0.13
         const ex = l.at(1e9).x
-        for (let x = s.cx + 0.5; x < ex; x += 0.17) { disc(g, x, 1.28, 0.045); paint(g, Math.round(x * 6) % 4 ? pal.ink : pal.red) }
-        if (s.cx) for (let x = -0.42; x < s.cx - 0.4; x += 0.17) { disc(g, x, 0.28, 0.045); paint(g, Math.round(x * 6) % 4 ? pal.ink : pal.red) }
+        if (ex > s.cx + 0.5) fingers(g, pal, s.cx + 0.42, ex, 1.29)
+        if (s.cx) fingers(g, pal, -0.5, s.cx - 0.44)
         frame(g, s.cx, 0, 0, () => {
           const f = g.createLinearGradient(-0.4, 0.5, 0.3, 1.5)
           f.addColorStop(0, pal.ochre)
           f.addColorStop(0.5, pal.dark)
           f.addColorStop(1, pal.ink)
-          curve(g, [[-0.44, 1.46], [-0.46, 0.98], [-0.26, 0.62], [0.0, 0.52], [0.18, 0.66], [0.26, 1.0], [0.22, 1.46]], true)
+          // Its far shoulder is what the slab comes down on.
+          curve(g, [[-0.44, 1.46], [-0.46, 0.98], [-0.32, 0.64], [-0.12, 0.5], [0.0, 0.64], [0.14, 0.88], [0.24, 1.12], [0.22, 1.46]], true)
           paint(g, f, pal.ink, 0.045)
           // Somebody has been here and counted something.
-          for (let i = 0; i < 9; i++) { const b = i * 0.68; disc(g, -0.12 + Math.cos(b) * (0.03 + i * 0.016), 1.02 + Math.sin(b) * (0.03 + i * 0.016), 0.022); paint(g, pal.white) }
+          for (let i = 0; i < 9; i++) { const b = 2.6 * Math.sqrt(i + 0.6); const r = 0.05 + b * 0.0125; disc(g, -0.13 + Math.cos(b) * r, 1.02 + Math.sin(b) * r, 0.022); paint(g, pal.white) }
           for (let i = 0; i < 4; i++) line(g, pal.red, 0.03, [-0.3 + i * 0.07, 1.26], [-0.29 + i * 0.07, 1.38])
           frame(g, ...STONE, a, () => {
             curve(g, [[-0.5, -0.05], [-0.36, -0.12], [0.1, -0.13], [0.42, -0.08], [0.5, 0.03], [0.3, 0.11], [-0.14, 0.13], [-0.42, 0.08]], true)
@@ -544,19 +570,28 @@ export const cave: Realm = {
         p.in(x, 0.24, 0.06)
         const hit = p.t
         p.in(x, 0.1, 0.07)
-        p.hop(n - 0.86, 0, 0.34 + n * 0.1, 0.3).to(n - 0.5, 0)
+        p.hop(n - 0.56, 0, 0.34 + n * 0.1 + 0.3 / V, 0.3).to(n - 0.5, 0)
         return { path: p, s: { hit, x } }
       },
       draw(l, s) {
         const { g, pal } = l
-        const k = l.since(s.hit)
-        const sag = k < 0.1 ? 0.13 : wobble(k, 0.9, 3) * 0.1 + 0.02
-        const near = l.until(s.hit) < 0.08 ? 0.1 : 0
+        const [k, u] = [l.since(s.hit), l.until(s.hit)]
+        // As far down as the ball has it, while it has it; and then it shivers.
+        const sag = u < 0.06 ? l.at(s.hit - u).y - 0.14 : k < 0.07 ? l.at(s.hit + k).y - 0.14 : -0.04 * Math.cos((k - 0.07) * 22) * Math.exp((0.07 - k) * 6)
+        const give = kick(u < 0.12 ? 0.12 - u : k + 0.12, 0.14, 0.42)
+        const edge = 0.24 + give * 0.03
         for (const d of [-1, 1]) {
-          const x = s.x + d * 0.68
-          hunter(g, pal.ink, x, 0.5, 0.56, [[s.x + d * 0.42, 0.26], [s.x + d * 0.44, 0.3]], 0)
+          // Down in the knees for it, and up again with it.
+          const x = s.x + d * 0.7
+          const hip: Pt = [x + d * give * 0.05, 0.37 + give * 0.06]
+          const neck: Pt = [hip[0] - d * 0.01 + d * give * 0.03, hip[1] - 0.19]
+          for (const q of [-0.1, 0.1]) limb(g, hip, [x + q, 0.59], 0.13, 0.13, d as 1 | -1, pal.ink, 0.045)
+          line(g, pal.ink, 0.06, hip, neck)
+          for (const q of [0, 0.05]) limb(g, neck, [s.x + d * (0.44 + q), edge + q * 0.4], 0.15, 0.15, -d as 1 | -1, pal.ink, 0.04)
+          disc(g, neck[0] + d * give * 0.01, neck[1] - 0.08, 0.066)
+          paint(g, pal.ink)
         }
-        curve(g, [[s.x - 0.46, 0.25], [s.x - 0.2, 0.3 + sag + near], [s.x, 0.33 + (sag + near) * 1.2], [s.x + 0.2, 0.3 + sag + near], [s.x + 0.46, 0.25]])
+        curve(g, [[s.x - 0.46, edge], [s.x - 0.2, 0.352 + sag * 0.9], [s.x, 0.393 + sag], [s.x + 0.2, 0.352 + sag * 0.9], [s.x + 0.46, edge]])
         paint(g, null, pal.ink, 0.11)
         paint(g, null, pal.ochre, 0.06)
       },
@@ -576,15 +611,18 @@ export const cave: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const flare = 1 + 0.55 * kick(l.since(s.at), 0.12, 0.8)
+        log(g, pal, [-0.44, s.y + 0.26], [0.3, s.y + 0.36])
+        log(g, pal, [0.44, s.y + 0.24], [-0.32, s.y + 0.38])
         flames(g, pal, l.clock, s.y, flare, [pal.red, '#d8621a', '#f3a531'])
       },
       over(l, s) {
         const { g, pal } = l
         const flare = 1 + 0.55 * kick(l.since(s.at), 0.12, 0.8)
         g.globalAlpha *= 0.85
-        flames(g, pal, l.clock + 3, s.y + 0.08, flare * 0.62, ['#f3a531', '#ffd98a'])
+        flames(g, pal, l.clock + 3, s.y + 0.04, flare * 0.62, ['#f3a531', '#ffd98a'])
         g.globalAlpha = 1
-        for (const d of [-0.32, -0.12, 0.1, 0.3]) line(g, pal.ink, 0.075, [d - 0.14, s.y + 0.34], [d + 0.16, s.y + 0.27])
+        log(g, pal, [-0.42, s.y + 0.4], [0.24, s.y + 0.27])
+        log(g, pal, [0.4, s.y + 0.41], [-0.2, s.y + 0.29])
       },
     }),
     contraption<{ at: number[]; x: number[] }>({
@@ -605,7 +643,7 @@ export const cave: Realm = {
         const { g, pal, n } = l
         // The wing bone of something that has no more use for it.
         const lift = l.since(s.at[0]) < 1.2 ? Math.sin(l.clock * 9) * 0.004 : 0
-        curve(g, [[-0.4, 0.19], [-0.2, 0.22 + lift], [n / 2 - 0.5, 0.21], [n - 0.8, 0.22], [n - 0.6, 0.18], [n - 0.5, 0.25], [n - 0.55, 0.32], [n - 0.5, 0.39], [n - 0.6, 0.45], [n - 0.8, 0.39], [n / 2 - 0.5, 0.37], [-0.2, 0.39], [-0.4, 0.45], [-0.5, 0.4], [-0.45, 0.32], [-0.5, 0.24]], true)
+        curve(g, [[-0.37, 0.19], [-0.2, 0.22 + lift], [n / 2 - 0.5, 0.21], [n - 0.8, 0.22], [n - 0.63, 0.18], [n - 0.53, 0.25], [n - 0.58, 0.32], [n - 0.53, 0.39], [n - 0.63, 0.45], [n - 0.8, 0.39], [n / 2 - 0.5, 0.37], [-0.2, 0.39], [-0.37, 0.45], [-0.47, 0.4], [-0.42, 0.32], [-0.47, 0.24]], true)
         paint(g, pal.white, pal.ink, 0.042)
         for (let i = 0; i < n * 9; i++) { const x = -0.26 + i * 0.105; if (x < n - 0.78) line(g, pal.ochre, 0.012, [x, 0.355], [x + 0.03, 0.33]) }
         // Every hole it goes over lets out a breath of red earth: the same that they do hands with.
@@ -636,8 +674,10 @@ export const cave: Realm = {
         beast(g, pal, rng, 'deer')
         for (let i = 0; i < 2; i++) {
           const x = 2.15 + i * 0.45
-          hunter(g, pal.ink, x, 1.4 - i * 0.12, 0.72, [[x - 0.25, 0.75 - i * 0.12], [x + 0.2, 0.95]], 0.3 + i * 0.2, 0.3)
-          line(g, pal.ink, 0.03, [x - 0.5, 0.68 - i * 0.12], [x + 0.18, 0.84 - i * 0.12])
+          const [near, far]: [Pt, Pt] = [[x - 0.18, 0.87 - i * 0.12], [x + 0.13, 0.95 - i * 0.12]]
+          hunter(g, pal.ink, x, 1.4 - i * 0.12, 0.72, [near, far], 0.3 + i * 0.2, 0.3)
+          line(g, pal.ink, 0.03, [x - 0.46, 0.8 - i * 0.12], [x + 0.34, 1.0 - i * 0.12])
+          for (const q of [near, far]) { disc(g, ...q, 0.034); paint(g, pal.ink) }
         }
       },
     },
@@ -689,9 +729,9 @@ export const cave: Realm = {
           paint(g, d > 0 ? pal.dark : pal.ochre)
           g.globalAlpha = 1
           coal(g, rng, pal.ink, 0.035, hide, true)
-          coal(g, rng, pal.ink, 0.05, [[1.2, 0.54], [1.36, 0.38], [1.4, 0.1]])
-          coal(g, rng, pal.ink, 0.045, [[1.08, 0.36], [1.17, 0.24], [1.18, 0.1]])
-          coal(g, rng, pal.ink, 0.035, [[0.94, 0.26], [0.88, 0.12], [1.0, 0.2]])
+          coal(g, rng, pal.ink, 0.05, [[1.09, 0.34], [1.24, 0.27], [1.27, 0.06]])
+          coal(g, rng, pal.ink, 0.045, [[1.01, 0.27], [1.12, 0.19], [1.13, 0.04]])
+          coal(g, rng, pal.ink, 0.035, [[0.94, 0.25], [0.83, 0.15], [0.86, 0.25]], true)
           for (const x of [0.18, 0.4, 0.74, 0.92]) coal(g, rng, pal.ink, 0.055, [[x, 0.72], [x + 0.01, 0.94]])
         }, d, 1)
       },
@@ -780,19 +820,24 @@ export const cave: Realm = {
 /** Where the stone is balanced, and how far over it has gone. */
 const STONE: Pt = [-0.06, 0.38]
 const tip = (f: number): number => -0.04 + 0.98 * smooth(ramp01(f, 0.18, 1))
+/** A log, sawn off at the end that is nearer. */
+function log(g: G, pal: Pal, a: Pt, b: Pt): void {
+  line(g, pal.ink, 0.085, a, b)
+  disc(g, ...a, 0.03)
+  paint(g, pal.ochre)
+}
 function flames(g: G, _pal: Pal, t: number, y: number, s: number, inks: string[]): void {
   inks.forEach((ink, n) => {
-    const w = (0.4 - n * 0.1) * s
+    const w = (0.38 - n * 0.09) * (0.8 + s * 0.2)
     const h = (0.85 - n * 0.2) * s
-    const pts: Pt[] = [[-w, y + 0.3]]
+    const pts: Pt[] = [[0, y + 0.36], [-w * 0.8, y + 0.31]]
     for (let i = 1; i < 8; i++) {
       const f = i / 8
       const tall = i % 2 ? 1 : 0.5
       pts.push([-w + 2 * w * f + Math.sin(t * 7 + i * 1.7 + n) * 0.04, y + 0.3 - h * tall * Math.sin(f * Math.PI) * (0.85 + 0.2 * Math.sin(t * 11 + i * 2.3 + n * 2))])
     }
-    pts.push([w, y + 0.3])
-    curve(g, pts)
-    g.closePath()
+    pts.push([w * 0.8, y + 0.31])
+    curve(g, pts, true)
     paint(g, ink)
   })
 }

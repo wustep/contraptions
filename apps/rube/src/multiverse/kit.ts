@@ -175,6 +175,11 @@ export interface Live {
   flip: 1 | -1
   /** Seconds on the plain clock, for what moves whether or not a ball comes. */
   clock: number
+  /** There is no track to finish off its rail where it comes in, or where it goes out: only another machine. */
+  first: boolean
+  last: boolean
+  /** Whether it has run a rail right up to where it goes out. */
+  led?: boolean
   /** Lane seconds since a ball last reached `at`, from 0 to T. */
   since(at: number): number
   /** Lane seconds until a ball next reaches `at`, from T to 0. */
@@ -251,11 +256,11 @@ export const row = (n: number, dy: number, from = 0): Pt[] => Array.from({ lengt
 export const corners = (on: string): Pt[] => [...(on.startsWith('RR') ? [[0, -1] as Pt] : []), ...(on.endsWith('RR') ? [[on.startsWith('RR') ? 2 : 1, 0] as Pt] : [])]
 export const runOf = (on: string): number => on.length - 1
 
-export function live(g: G, pal: Pal, segs: Seg[], dur: number, T: number, tau: number, n: number, flip: 1 | -1, clock: number): Live {
+export function live(g: G, pal: Pal, segs: Seg[], dur: number, T: number, tau: number, n: number, flip: 1 | -1, clock: number, first = false, last = false): Live {
   const lane = { segs, fire: 0 }
   const m = (v: number) => ((v % T) + T) % T
   return {
-    g, pal, T, tau, n, flip, clock,
+    g, pal, T, tau, n, flip, clock, first, last,
     since: (at) => m(tau - at),
     until: (at) => T - m(tau - at),
     each(fn) {
@@ -503,12 +508,36 @@ export function runOn(g: G, run: Run, off = 0): void {
     }
   })
 }
-/** Where a stretch of track stops at a contraption, and the way out of its end there: for a lip, a cap, a tied-off vine. */
-export function ends(run: Run, fn: (x: number, y: number, a: number) => void): void {
+/** Where a stretch of track stops at a contraption, and the way out of its end there: for a lip, a cap, a tied-off vine. That is back along it at the start, so what is `off` to one side of the track is `off * side` there. */
+export function ends(run: Run, fn: (x: number, y: number, a: number, side: 1 | -1) => void): void {
   const a = run.cells[0]
   const b = run.cells[run.cells.length - 1]
-  if (a && run.head === 'stand') fn(a.x - HX[a.in] / 2, a.y - HY[a.in] / 2, Math.atan2(-HY[a.in], -HX[a.in]))
-  if (b && run.tail === 'stand') fn(b.x + HX[b.out] / 2, b.y + HY[b.out] / 2, Math.atan2(HY[b.out], HX[b.out]))
+  if (a && run.head === 'stand') fn(a.x - HX[a.in] / 2, a.y - HY[a.in] / 2, Math.atan2(-HY[a.in], -HX[a.in]), -1)
+  if (b && run.tail === 'stand') fn(b.x + HX[b.out] / 2, b.y + HY[b.out] / 2, Math.atan2(HY[b.out], HX[b.out]), 1)
+}
+/**
+ * A run in stretches, each with the side of it that a rail goes: under the ball wherever it runs level, whichever way that
+ * is, since that is where the machines have theirs. Where the track turns back on itself the rail changes sides on the way
+ * down, and both stretches end there, tied off as at a contraption.
+ */
+export function under(run: Run): { run: Run; side: 1 | -1 }[] {
+  const { cells } = run
+  const sides = cells.map((c) => (c.in === 0 || c.out === 0 ? 1 : c.in === 2 || c.out === 2 ? -1 : 0))
+  const out: { run: Run; side: 1 | -1 }[] = []
+  let from = 0
+  let side = sides.find((s) => s) ?? 1
+  for (let i = 1, last = 0; i < cells.length; i++) {
+    if (!sides[i]) continue
+    if (sides[i] !== side) {
+      const cut = Math.ceil((last + i + 1) / 2)
+      out.push({ run: { cells: cells.slice(from, cut), head: from ? 'stand' : run.head, tail: 'stand' }, side: side as 1 | -1 })
+      from = cut
+      side = sides[i]
+    }
+    last = i
+  }
+  out.push({ run: { cells: cells.slice(from), head: from ? 'stand' : run.head, tail: run.tail }, side: side as 1 | -1 })
+  return out
 }
 /** Every so many cells along a run: where, and which way it is going. */
 export function runMarks(run: Run, gap: number, fn: (x: number, y: number, a: number, i: number) => void, from = gap / 2): void {

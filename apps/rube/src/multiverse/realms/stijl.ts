@@ -1,8 +1,8 @@
 import { H, W } from '../atlas'
-import { contraption, exitOf, flat, frame, line, Path, ramp01, rect, runOf, smooth, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { contraption, exitOf, flat, frame, line, Path, ramp01, rect, runOf, smooth, type G, type Live, type Pal, type Pt, type Realm, type Rng, type Run } from '../kit'
 import { shuttle } from '../figures'
 import { boogie } from '../great/modern'
-import { quarrel } from '../great/second'
+import { quarrel, step } from '../great/second'
 import { house } from '../great/third'
 
 /**
@@ -39,6 +39,17 @@ const street = (g: G, pal: Pal, a: number, b: number, y: number): void => {
   if (b - a < 0.1) return
   for (const d of [-0.5, 0.5]) line(g, pal.line, LINE, [a, y + d], [b, y + d])
 }
+/** Every corner is a right angle. */
+const square = (g: G, cap: CanvasLineCap = 'butt'): void => { g.lineCap = cap; g.lineJoin = 'miter' }
+/** The lines on either side of a piece of plain track: the way is what is left between them. */
+const EDGE: [Pt, Pt][] = [[[0.5, -0.5], [0.5, 0.5]], [[-0.5, 0.5], [0.5, 0.5]], [[-0.5, -0.5], [-0.5, 0.5]], [[-0.5, -0.5], [0.5, -0.5]]]
+const walls = (run: Run): [Pt, Pt][] => run.cells.flatMap((c) => EDGE.flatMap(([a, b], e): [Pt, Pt][] => (c.half || e === c.out || e === ((c.in + 2) & 3) ? [] : [[[c.x + a[0], c.y + a[1]], [c.x + b[0], c.y + b[1]]]])))
+/** Something that takes a ball from `s.a` to `s.b` and is back for the next one before it comes: how far along it is. */
+const ferry = (l: Live, s: { a: number; b: number }): number => {
+  const [k, d] = [l.since(s.a), s.b - s.a]
+  const over = l.T - d - 0.38
+  return k < d ? 0.5 - Math.cos((k / d) * Math.PI) / 2 : 1 - smooth(ramp01(k - d, Math.min(0.34, over * 0.4), over))
+}
 
 /* ------------------------------------------------------------------ a chair */
 
@@ -48,10 +59,10 @@ const SEAT: [Pt, Pt] = [[1.0, 1.74], [2.2, 1.4]]
 const SLIDE: Pt[] = [[0.66, -0.09], [1.398, 1.315], [2.14, 1.105]]
 /** The sticks of it, seen from the side, and which way each one goes when it comes apart. */
 const STICKS: { at: [number, number, number, number]; off: Pt }[] = [
-  { at: [0.88, 0.7, 0.13, 1.74], off: [-0.2, 0] },
-  { at: [2.02, 0.76, 0.13, 1.68], off: [0.2, 0] },
-  { at: [0.76, 1.84, 1.5, 0.13], off: [0.26, 0] },
-  { at: [0.58, 2.14, 1.76, 0.13], off: [0, 0.2] },
+  { at: [0.88, 0.7, 0.13, 1.76], off: [-0.2, 0] },
+  { at: [2.02, 0.76, 0.13, 1.7], off: [0.2, 0] },
+  { at: [0.76, 1.84, 1.5, 0.13], off: [-0.24, 0] },
+  { at: [0.58, 2.14, 1.76, 0.13], off: [0, 0.12] },
   { at: [0.62, 0.8, 1.7, 0.17], off: [0, -0.2] },
 ]
 /** Nobody ever said that it was comfortable. It comes apart whenever nobody is on it. */
@@ -73,25 +84,31 @@ const chair = contraption<{ on: number; off: number }>({
   },
   draw(l, s) {
     const { g, pal } = l
-    g.lineCap = 'butt'
+    square(g)
     // Together for as long as there is somebody on it, and out along its own axes when there is not.
     const k = l.since(s.on)
     const held = s.off - s.on + 0.1
-    const e = k < held ? 0 : Math.sin(ramp01(k, held, l.T - 0.06) * Math.PI) ** 0.6
+    const e = k < held ? 0 : Math.sin(ramp01(k, held, l.T - 0.24) * Math.PI) ** 0.6
+    // The back goes down out of the way, for the next one to come in over the top of it, and up again behind it.
+    const down = k < held ? 1 - smooth(ramp01(k, 0, 0.16)) : smooth(ramp01(k, held, l.T - 0.42))
     const cap = pal.yellow === pal.line ? pal.white : pal.yellow
-    rect(g, -0.5, 0.2, 0.74, 0.1, pal.line)
+    step(g, pal, -0.555, 0.24, 0)
     for (const { at: [x, y, w, h], off } of STICKS) {
       const [a, b] = [x + off[0] * e, y + off[1] * e]
-      rect(g, a, b, w, h, pal.dark)
       // They were all painted yellow where they had been cut.
-      if (w > h) for (const q of [a, a + w - 0.1]) rect(g, q, b, 0.1, h, cap)
-      else rect(g, a, b, w, 0.1, cap)
+      if (w > h) {
+        for (const q of [a, a + w - 0.1]) rect(g, q, b, 0.1, h, cap)
+        rect(g, a + 0.1, b, w - 0.2, h, pal.dark)
+      } else {
+        rect(g, a, b, w, 0.11, cap)
+        rect(g, a, b + 0.1, w, h - 0.1, pal.dark)
+      }
     }
     const plank = ([a, b]: [Pt, Pt], dx: number, dy: number, fill: string) => {
       frame(g, a[0] + dx, a[1] + dy, Math.atan2(b[1] - a[1], b[0] - a[0]), () => rect(g, 0, -0.085, Math.hypot(b[0] - a[0], b[1] - a[1]), 0.17, fill, pal.line, 0.05))
     }
-    plank(SEAT, 0.26 * e, -0.074 * e, second(pal))
-    plank(BACK, -0.14 * e, -0.27 * e, pal.red)
+    plank(SEAT, 0.12 * e, -0.034 * e, second(pal))
+    plank(BACK, 0.165 * down, 0.315 * down, pal.red)
   },
 })
 
@@ -108,7 +125,8 @@ export const stijl: Realm = {
   ring: { fill: '#f4f1e6', ink: '#161512', lw: 0.055, shape: 'square' },
   // The one round thing they would have had to argue about. The line across it is straight.
   ball: (g, b) => flat(g, b, undefined, 0, (h, r) => { h.fillStyle = '#6a8ff0'; h.fillRect(-r, r * 0.3, r * 2, r * 0.17) }),
-  ground(g, pal, rng, { free }) {
+  ground(g, pal, rng, { free, runs }) {
+    square(g)
     rect(g, 0, 0, W, H, pal.ground)
     const cut = planes(rng, free)
     const bag = rng.shuffle([pal.red, pal.yellow, pal.grey, pal.dark, pal.red, pal.yellow])
@@ -124,22 +142,20 @@ export const stijl: Realm = {
         else line(g, pal.line, LINE, [p.x, p.y + p.h * at], [p.x + p.w, p.y + p.h * at])
       }
     })
-    g.lineCap = 'square'
     for (const p of cut) rect(g, p.x, p.y, p.w, p.h, null, pal.line, LINE)
     if (pal.jazz) {
-      for (const p of cut) for (let i = 0; i < p.w * 4; i++) for (const y of [p.y, p.y + p.h]) if (rng.bool(0.4)) rect(g, p.x + i * 0.25 - LINE / 2, y - LINE / 2, LINE, LINE, rng.pick([pal.red, pal.grey, pal.red]))
-      for (const p of cut) for (let i = 0; i < p.h * 4; i++) for (const x of [p.x, p.x + p.w]) if (rng.bool(0.4)) rect(g, x - LINE / 2, p.y + i * 0.25 - LINE / 2, LINE, LINE, rng.pick([pal.red, pal.grey, pal.red]))
+      // None on the lines of the track, which goes over the top of it.
+      const over = runs.flatMap(walls)
+      const spot = (x: number, y: number, fill: string): void => {
+        if (!over.some(([a, b]) => x > a[0] + 0.44 && x < b[0] + 0.56 && y > a[1] + 0.44 && y < b[1] + 0.56)) rect(g, x - LINE / 2, y - LINE / 2, LINE, LINE, fill)
+      }
+      for (const p of cut) for (let i = 0; i < p.w * 4; i++) for (const y of [p.y, p.y + p.h]) if (rng.bool(0.4)) spot(p.x + i * 0.25, y, rng.pick([pal.red, pal.grey, pal.red]))
+      for (const p of cut) for (let i = 0; i < p.h * 4; i++) for (const x of [p.x, p.x + p.w]) if (rng.bool(0.4)) spot(x, p.y + i * 0.25, rng.pick([pal.red, pal.grey, pal.red]))
     }
   },
   track(g, pal, run) {
-    // The way is what is left between the lines.
-    g.lineCap = 'square'
-    const edge: Record<number, [Pt, Pt]> = { 0: [[0.5, -0.5], [0.5, 0.5]], 1: [[-0.5, 0.5], [0.5, 0.5]], 2: [[-0.5, -0.5], [-0.5, 0.5]], 3: [[-0.5, -0.5], [0.5, -0.5]] }
-    for (const c of run.cells) for (let e = 0; e < 4; e++) {
-      if (c.half || e === c.out || e === ((c.in + 2) & 3)) continue
-      const [a, b] = edge[e]
-      line(g, pal.line, LINE, [c.x + a[0], c.y + a[1]], [c.x + b[0], c.y + b[1]])
-    }
+    square(g, 'square')
+    for (const [a, b] of walls(run)) line(g, pal.line, LINE, a, b)
   },
   kit: [
     boogie,
@@ -168,14 +184,13 @@ export const stijl: Realm = {
         const f = up ? 0.5 - Math.cos(f0 * Math.PI) / 2 : f0
         const x = -0.18 + (n - 0.64) * f
         // Whatever goes one way below, something goes the other way above.
-        const w = n - 0.1
         const y = n - 1 - x
-        rect(g, -0.45, -0.45, w, 0.2, pal.white)
-        rect(g, -0.45, 0.22, x + 0.45, 0.23, pal.grey)
-        rect(g, y + 0.22, -0.45, n - 0.67 - y, 0.2, pal.dark)
+        rect(g, -0.5, -0.45, n, 0.2, pal.white)
+        rect(g, -0.5, 0.235, x + 0.5, 0.21, pal.grey)
+        rect(g, y + 0.22, -0.45, n - 0.72 - y, 0.2, pal.dark)
         box(g, pal, y - 0.22, -0.5, 0.44, 0.25, pal.red)
-        line(g, pal.line, 0.07, [-0.5, 0.22], [n - 0.5, 0.22])
-        box(g, pal, x - 0.3, 0.2, 0.6, 0.27, pal.yellow === pal.line ? pal.red : pal.yellow)
+        rect(g, -0.5, 0.235, n, 0.265, null, pal.line, 0.07)
+        box(g, pal, x - 0.3, 0.24, 0.6, 0.23, pal.yellow === pal.line ? pal.red : pal.yellow)
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -194,12 +209,25 @@ export const stijl: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
+        square(g)
+        const d = s.b - s.a
+        // It comes out of the walls in two halves, when the ball is in and over it, and goes back into them when the ball is up.
+        g.save()
+        g.beginPath()
+        g.rect(-0.5, -n, 1, n + 0.6)
+        g.clip()
+        const go = Math.min(d - 0.1, l.T - 0.33)
+        for (const k of [l.since(s.a) + l.T, l.since(s.a), -l.until(s.a)]) {
+          const off = k < d / 2 ? 0.5 - 0.5 * smooth(ramp01(k, -0.03, 0.1)) : 0.5 * ramp01(k, go, go + 0.14)
+          if (off > 0.49) continue
+          const y = l.at(s.a + Math.max(0, Math.min(d, k))).y + 0.24
+          for (const e of [-1, 1]) line(g, pal.line, LINE, [e * off, 0.5], [e * (off + 0.5), 0.5])
+          if (off < 0.001) box(g, pal, -0.26, y, 0.52, 0.5 - y, pal.red)
+          else for (const x of [-0.26 - off, off]) box(g, pal, x, y, 0.26, 0.5 - y, pal.red)
+        }
+        g.restore()
         g.lineCap = 'square'
         for (const x of [-0.5, 0.5]) line(g, pal.line, LINE, [x, 0.5], [x, 0.5 - n])
-        const up = l.since(s.a) < s.b - s.a
-        const f0 = shuttle(l, s.a, s.b)
-        const y = 0.44 + (0.98 - n) * (up ? 0.5 - Math.cos(f0 * Math.PI) / 2 : f0)
-        if (y < 0.46) box(g, pal, -0.26, y, 0.52, 0.5 - y, pal.red)
       },
     }),
     contraption<{ a: number; d: number }>({
@@ -221,18 +249,22 @@ export const stijl: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        g.lineCap = 'square'
-        for (const x of [-0.5, 0.5]) line(g, pal.line, LINE, [x, 0.5], [x, 0.5 - n])
+        square(g, 'square')
+        // How low the next ball is: the shelves that it has to come by stay in the wall until it has.
+        const u = l.until(s.a)
+        const low = u < s.a ? l.at(s.a - u).y : 0.5 + (u - s.a) * 1.4
         const go = Math.cos((l.since(s.a) / l.T) * 3 * Math.PI * 2)
         for (const side of [-1, 1]) {
           const off = s.d * (0.5 - (side < 0 ? go : -go) / 2)
           const fills = side < 0 ? [pal.red, pal.white, second(pal)] : [second(pal), pal.red, pal.white]
-          for (let i = -1; i < n * 2; i++) {
+          for (let i = 0; i < n * 2; i++) {
             const y = 0.24 + 0.22 - (i * 2 + (side < 0 ? 0 : 1)) * s.d - off
-            if (y > 0.5 || y < 0.62 - n) continue
-            box(g, pal, side < 0 ? -0.5 : 0.04, y, 0.46, 0.12, fills[(((i % 3) + 3) % 3)], 0.045)
+            if (y < 0.62 - n) continue
+            const out = Math.max(smooth(ramp01(low - y, 0.36, 0.46)), smooth(ramp01(y - low, 0.1, 0.22)))
+            if (out > 0) box(g, pal, side < 0 ? -0.5 : 0.5 - 0.46 * out, y, 0.46 * out, 0.12, fills[i % 3], 0.045)
           }
         }
+        for (const x of [-0.5, 0.5]) line(g, pal.line, LINE, [x, 0.5], [x, 0.5 - n])
       },
     }),
     contraption<{ at: number[]; x: number[] }>({
@@ -245,8 +277,8 @@ export const stijl: Realm = {
         const x: number[] = []
         for (let i = 0; i < n * 2 - 1; i++) {
           const gx = i * 0.5
-          if (i) p.in(gx - 0.28, 0, 0.3, 'inout')
-          else p.stop(gx - 0.28, 0, 1.7, 0.2)
+          if (i) p.in(gx - 0.3, 0, 0.3, 'inout')
+          else p.stop(gx - 0.3, 0, 1.7, 0.2)
           p.wait(0.05)
           at.push(p.t)
           x.push(gx)
@@ -259,13 +291,14 @@ export const stijl: Realm = {
         sides(g, pal, n)
         g.lineCap = 'butt'
         s.at.forEach((at, i) => {
-          const k = l.since(at)
-          const open = l.until(at) < 0.1 ? 1 - l.until(at) / 0.1 : k < 0.34 ? 1 : 1 - smooth(ramp01(k, 0.34, 0.6))
+          // Out of the way as the ball gets there, and not back until all of the ball is through: the last one is slow to get going.
+          const shut = i < s.at.length - 1 ? 0.46 : 0.56
+          const open = Math.max(smooth(ramp01(-l.until(at), -0.18, -0.02)), 1 - smooth(ramp01(l.since(at), shut, shut + 0.26)))
           const d = i % 2 ? 1 : -1
-          const y0 = d < 0 ? -0.5 - open * 0.0 : -0.5 + open * 0.76
+          const y0 = d < 0 ? -0.5 : -0.5 + open * 0.76
           const y1 = d < 0 ? 0.5 - open * 0.76 : 0.5
           line(g, pal.line, LINE, [s.x[i], y0], [s.x[i], y1])
-          rect(g, s.x[i] - 0.11, (d < 0 ? y1 - 0.2 : y0), 0.22, 0.2, [pal.red, pal.yellow === pal.line ? pal.grey : pal.yellow, pal.red][i % 3])
+          rect(g, s.x[i] - 0.1, (d < 0 ? y1 - 0.2 : y0), 0.2, 0.2, [pal.red, pal.yellow === pal.line ? pal.grey : pal.yellow, pal.red][i % 3])
         })
       },
     }),
@@ -301,8 +334,14 @@ export const stijl: Realm = {
           const id = (q + 2 * m - turn) % (2 * m)
           return { x: a[0] + (b[0] - a[0]) * e, y: a[1] + (b[1] - a[1]) * e, hue: id % m === 0 ? pal.ground : id < m ? hues[(id + (n > 2 ? 0 : 0)) % 6] : under[id % m % 6] }
         })
-        g.lineCap = 'butt'
+        square(g)
+        // Open at both ends, where the ball comes in and goes out.
+        g.save()
+        g.beginPath()
+        g.rect(-0.455, -0.5, n - 0.09, 1)
+        g.clip()
         for (const { x, y, hue } of all) rect(g, x - 0.25, y - 0.25, 0.5, 0.5, hue, pal.line, 0.08)
+        g.restore()
         sides(g, pal, n)
       },
     }),
@@ -315,7 +354,7 @@ export const stijl: Realm = {
         const p = new Path().to(cx - 0.12, 0).wait(0.07)
         const at = [p.t]
         // Out from under it, one from the one side and the next from the other.
-        p.wait(0.04).in(cx - 0.02, 0.5, 0.2, 'in').wait(0.14)
+        p.wait(0.04).in(cx - 0.02, 0.36, 0.2, 'in').wait(0.14)
         at.push(p.t)
         p.wait(0.04).in(cx + 0.1, 1, 0.2, 'in')
         p.to(...exitOf(on))
@@ -325,23 +364,29 @@ export const stijl: Realm = {
         const { g, pal } = l
         const ex = l.at(1e9).x
         const [a, b] = [s.cx - 0.5, s.cx + 0.5]
-        g.lineCap = 'butt'
+        square(g)
         rect(g, a, -0.5, 1, 2, pal.white)
-        rect(g, a, 1.2, 1, 0.3, pal.grey)
+        rect(g, a, 1.255, 1, 0.245, pal.grey)
         const hues = [pal.red, second(pal)]
+        // Shut, there is nothing of either on this side of its wall.
+        g.save()
+        g.beginPath()
+        g.rect(a, -0.5, 1, 2)
+        g.clip()
         s.at.forEach((at, i) => {
           const k = l.since(at)
           const out = k < 0.07 ? 1 - smooth(k / 0.07) : k < 0.5 ? 0 : smooth(ramp01(k, 0.5, 0.85))
-          const w = 0.1 + 0.62 * out
-          const y = 0.2 + i * 0.5
-          rect(g, i ? b - w : a, y, w, 0.26, hues[i], pal.line, 0.08)
+          const w = 0.72 * out
+          const y = 0.235 + i * 0.36
+          rect(g, i ? b - w : a - 0.1, y, w + 0.1, 0.17, hues[i], pal.line, 0.07)
           // A handle, for whoever it is.
-          rect(g, i ? b - w + 0.09 : a + w - 0.17, y + 0.09, 0.08, 0.08, pal.line)
+          rect(g, i ? b - w + 0.09 : a + w - 0.17, y + 0.05, 0.08, 0.07, pal.line)
         })
-        line(g, pal.line, LINE, [a - 0.05, 1.22], [b + 0.05, 1.22])
-        line(g, pal.line, LINE, [a, 0.44], [a, 1.55])
-        line(g, pal.line, LINE, [b, -0.55], [b, 0.78])
-        for (const y of [-0.5, 1.5]) line(g, pal.line, LINE, [y < 0 ? -0.5 : a - 0.05, y], [y < 0 ? b + 0.05 : ex, y])
+        g.restore()
+        line(g, pal.line, LINE, [a, 1.255], [b, 1.255], [b, 1.5])
+        line(g, pal.line, LINE, [a, 0.2], [a, 1.555])
+        line(g, pal.line, LINE, [b, -0.555], [b, 0.8])
+        for (const y of [-0.5, 1.5]) line(g, pal.line, LINE, [y < 0 ? -0.5 : a - 0.055, y], [y < 0 ? b + 0.055 : ex, y])
         if (s.cx) line(g, pal.line, LINE, [-0.5, 0.5], [a, 0.5])
         if (ex > b + 0.1) line(g, pal.line, LINE, [b, 0.5], [ex, 0.5])
       },
@@ -367,15 +412,15 @@ export const stijl: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        g.lineCap = 'square'
-        for (const x of [-0.5, 0.5]) line(g, pal.line, LINE, [x, -0.5], [x, n - 0.5])
+        square(g, 'square')
         s.at.forEach((at, i) => {
           const k = l.since(at)
           const open = l.until(at) < 0.14 ? smooth(1 - l.until(at) / 0.14) : 1 - smooth(ramp01(k, 0.3, 0.7))
           const d = i % 2 ? 1 : -1
-          const w = 0.88 - open * 0.7
-          box(g, pal, d > 0 ? 0.45 - w : -0.45, s.y[i], w, 0.14, [pal.grey, pal.yellow, pal.red][i % 3], 0.06)
+          const w = 1 - open * 0.77
+          box(g, pal, d > 0 ? 0.5 - w : -0.5, s.y[i] + 0.03, w, 0.14, [pal.grey, pal.yellow, pal.red][i % 3], 0.06)
         })
+        for (const x of [-0.5, 0.5]) line(g, pal.line, LINE, [x, -0.5], [x, n - 0.5])
       },
     }),
     contraption<{ a: number; b: number; x: number }>({
@@ -405,9 +450,10 @@ export const stijl: Realm = {
         g.clip()
         frame(g, s.x, 0.33, turn + (l.count(s.a) % 4) * (Math.PI / 2), () => {
           const inks = [pal.red, second(pal), pal.white, pal.dark]
-          for (let i = 0; i < 4; i++) frame(g, 0, 0, (i * Math.PI) / 2, () => rect(g, 0, 0, 0.44, 0.44, inks[i]))
-          line(g, pal.line, 0.085, [-0.66, 0], [0.66, 0])
-          line(g, pal.line, 0.085, [0, -0.66], [0, 0.66])
+          for (let i = 0; i < 4; i++) frame(g, 0, 0, (i * Math.PI) / 2, () => rect(g, 0, 0, 0.36, 0.36, inks[i]))
+          // As long as there is room for between the two ledges.
+          line(g, pal.line, 0.085, [-0.49, 0], [0.49, 0])
+          line(g, pal.line, 0.085, [0, -0.49], [0, 0.49])
         })
         g.restore()
       },
@@ -430,12 +476,11 @@ export const stijl: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const x = s.cx
-        const f0 = shuttle(l, s.a, s.b)
-        const f = l.since(s.a) < s.b - s.a ? 0.5 - Math.cos(f0 * Math.PI) / 2 : f0
-        g.lineCap = 'butt'
-        if (x) rect(g, -0.5, 0.22, 1, 0.23, pal.grey, pal.line, 0.07)
+        const f = ferry(l, s)
+        square(g)
+        if (x) step(g, pal, -0.555, x - 0.44, 0)
         // It grows, and the white one above it is what it grows into.
-        const y = 0.22 - f
+        const y = 0.255 - f
         rect(g, x - 0.45, -0.78, 0.9, 1.23, pal.white)
         rect(g, x - 0.45, y, 0.9, 0.45 - y, pal.red)
         line(g, pal.line, LINE, [x - 0.45, y], [x + 0.45, y])
@@ -446,7 +491,7 @@ export const stijl: Realm = {
         street(g, pal, -0.5, x - 0.5, 0)
         street(g, pal, x + 0.5, l.at(1e9).x, -1)
         // A weight that comes down as it goes up.
-        rect(g, x + 0.45, 0.45 - (1 - f) * 0.9, 0.16, 0.16 + 0.0, second(pal), pal.line, 0.05)
+        rect(g, x + 0.42, 0.45 - (1 - f) * 0.9, 0.16, 0.16, second(pal), pal.line, 0.05)
       },
     }),
     contraption<{ a: number; b: number; cx: number }>({
@@ -467,12 +512,11 @@ export const stijl: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const x = s.cx
-        const f0 = shuttle(l, s.a, s.b)
-        const f = l.since(s.a) < s.b - s.a ? 0.5 - Math.cos(f0 * Math.PI) / 2 : f0
+        const f = ferry(l, s)
         const ink = pal.yellow === pal.line ? pal.grey : pal.yellow
-        g.lineCap = 'butt'
-        if (x) rect(g, -0.5, 0.22, 1, 0.23, pal.grey, pal.line, 0.07)
-        const y = 0.22 + f
+        square(g)
+        if (x) step(g, pal, -0.555, x - 0.44, 0)
+        const y = 0.255 + f
         rect(g, x - 0.45, -0.45, 0.9, 1.9, pal.white)
         rect(g, x - 0.45, y, 0.9, 1.45 - y, ink)
         // It comes down with a dark one after it.
@@ -483,13 +527,13 @@ export const stijl: Realm = {
         line(g, pal.line, LINE, [x - 0.5, 0.5], [x - 0.5, 1.5], [x + 0.5, 1.5])
         street(g, pal, -0.5, x - 0.5, 0)
         street(g, pal, x + 0.5, l.at(1e9).x, 1)
-        rect(g, x - 0.61, 0.62 + (1 - f) * 0.7, 0.16, 0.16, pal.red, pal.line, 0.05)
+        rect(g, x - 0.58, 0.62 + (1 - f) * 0.7, 0.16, 0.16, pal.red, pal.line, 0.05)
       },
     }),
   ],
   props: [],
 }
 function sides(g: G, pal: Pal, n: number): void {
-  g.lineCap = 'square'
+  square(g, 'square')
   for (const y of [-0.5, 0.5]) line(g, pal.line, LINE, [-0.5, y], [n - 0.5, y])
 }

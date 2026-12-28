@@ -18,41 +18,72 @@ function tubes(g: G, pal: Pal, fill: string, w: number, parts: Pt[][], head?: [n
 }
 function dancer(g: G, pal: Pal, fill: string, hip: Pt, h: number, hands: [Pt, Pt], feet: [Pt, Pt], lean = 0, knee: [1 | -1, 1 | -1] = [1, -1], elb: [1 | -1, 1 | -1] = [-1, 1]): void {
   const w = h * 0.13
-  const neck: Pt = [hip[0] + Math.sin(lean) * h * 0.3, hip[1] - Math.cos(lean) * h * 0.3]
-  const head: [number, number, number] = [neck[0] + Math.sin(lean) * h * 0.2, neck[1] - Math.cos(lean) * h * 0.2, h * 0.11]
+  const lw = Math.min(LW, h * 0.045)
+  const up = (p: Pt, d: number, off = 0): Pt => [p[0] + Math.sin(lean) * d + Math.cos(lean) * off, p[1] - Math.cos(lean) * d + Math.sin(lean) * off]
+  const neck = up(hip, h * 0.3)
+  const head = up(neck, h * 0.2)
   const l = h * 0.24
-  const a = h * 0.21
+  const a = h * 0.23
   const sh = (d: number): Pt => [neck[0] + d * h * 0.05, neck[1] + h * 0.02]
+  // The legs carry on down from the two sides of the body, whichever way round the feet are.
+  const side = feet[0][0] > feet[1][0] ? -1 : 1
+  const legs = [up(hip, 0, -side * h * 0.025), up(hip, 0, side * h * 0.025)] as const
   tubes(g, pal, fill, w, [
-    [hip, elbow(hip, feet[0], l, l, knee[0]), feet[0]],
-    [hip, elbow(hip, feet[1], l, l, knee[1]), feet[1]],
+    [legs[0], elbow(legs[0], feet[0], l, l, knee[0]), feet[0]],
+    [legs[1], elbow(legs[1], feet[1], l, l, knee[1]), feet[1]],
     [sh(-1), elbow(sh(-1), hands[0], a, a, elb[0]), hands[0]],
     [sh(1), elbow(sh(1), hands[1], a, a, elb[1]), hands[1]],
-    [[hip[0] - h * 0.02, hip[1]], neck],
-    [[hip[0] + h * 0.03, hip[1]], [neck[0] + h * 0.02, neck[1]]],
-  ], head, Math.min(LW, h * 0.045))
+    [up(hip, 0, -h * 0.025), up(neck, 0, -h * 0.015)],
+    [up(hip, 0, h * 0.025), up(neck, 0, h * 0.015)],
+  ], undefined, lw)
+  // The head goes in front of the arms, so that it is a head whatever they are doing.
+  disc(g, ...head, h * 0.11 + lw / 2)
+  paint(g, fill, pal.ink, lw)
 }
 /** Short lines off a thing, for noise, or light, or joy. */
 function rays(g: G, ink: string, x: number, y: number, r: number, len: number, a0: number, a1: number, n: number, lw = 0.045): void {
+  // One that is dying away gets thin as well as short, or it would end as a dot.
+  const w = lw * Math.min(1, len / 0.07)
   for (let i = 0; i < n; i++) {
     const a = a0 + ((a1 - a0) * i) / Math.max(1, n - 1)
-    line(g, ink, lw, [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + len), y + Math.sin(a) * (r + len)])
+    line(g, ink, w, [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + len), y + Math.sin(a) * (r + len)])
   }
 }
-function hound(g: G, pal: Pal, fill: string, x: number, y: number, s: number, jaw: number, hop: number): void {
+/** `run` is how far its legs are out, front and back, and `wide` how much of its length is to be seen when it turns round. */
+function hound(g: G, pal: Pal, fill: string, x: number, y: number, s: number, jaw: number, hop: number, run = 0, wide = 1): void {
   frame(g, x, y - hop, 0, () => {
-    const body: Pt[] = [[-0.5, -0.36], [-0.62, -0.56], [-0.5, -0.5], [-0.3, -0.52], [0.12, -0.52], [0.2, -0.78], [0.3, -0.7], [0.62, -0.7 - jaw * 0.12], [0.62, -0.58 - jaw * 0.1], [0.42, -0.52], [0.62, -0.46 + jaw * 0.1], [0.58, -0.36 + jaw * 0.1], [0.34, -0.34], [0.32, 0], [0.16, 0], [0.14, -0.22], [-0.2, -0.22], [-0.24, 0], [-0.42, 0]]
-    poly(g, body)
+    const [r, up] = [run * 0.15, -Math.abs(run) * 0.05]
+    const body: Pt[] = [[-0.5, -0.36], [-0.62, -0.56], [-0.5, -0.5], [-0.3, -0.52], [0.12, -0.52], [0.2, -0.78], [0.3, -0.7], [0.62, -0.7 - jaw * 0.12], [0.62, -0.58 - jaw * 0.1], [0.42, -0.52], [0.62, -0.46 + jaw * 0.1], [0.58, -0.36 + jaw * 0.1], [0.34, -0.34], [0.32 + r, up], [0.16 + r, up], [0.14, -0.22], [-0.2, -0.22], [-0.24 - r, up], [-0.42 - r, up]]
+    poly(g, body.map(([a, b]): Pt => [a * wide, b]))
     g.lineJoin = 'round'
     paint(g, null, pal.ink, LW * 2.6)
     paint(g, fill)
   }, s)
 }
-function baby(g: G, pal: Pal, x: number, y: number, s: number, fill: string): void {
-  frame(g, x, y, 0, () => {
-    rays(g, pal.ink, 0.06, -0.04, 0.56, 0.17, 0.35, 0.35 + TAU * 0.92, 13, 0.05)
-    tubes(g, pal, fill, 0.15, [[[-0.22, 0.02], [0.12, -0.06]], [[-0.22, 0.04], [-0.12, 0.24], [-0.32, 0.26]], [[0.1, -0.04], [0.14, 0.22], [0.24, 0.24]]], [0.26, -0.17, 0.15])
+/** On all fours: where its hands and its knees are, the near ones first. */
+type Fours = [Pt, Pt, Pt, Pt]
+const [REST, SHOULDER, SEAT]: [Fours, Pt, Pt] = [[[0.18, 0.23], [0.04, 0.22], [-0.1, 0.24], [-0.2, 0.22]], [0.1, -0.04], [-0.2, 0.03]]
+function baby(g: G, pal: Pal, x: number, y: number, s: number, fill: string, [ha, hb, ka, kb]: Fours = REST, a = 0): void {
+  frame(g, x, y, a, () => {
+    const arm = (p: Pt): Pt[] => [SHOULDER, p, [p[0] + 0.09, p[1] + 0.02]]
+    const leg = (p: Pt): Pt[] => [SEAT, p, [p[0] - 0.18, p[1] + 0.02]]
+    tubes(g, pal, fill, 0.13, [arm(hb), leg(kb)])
+    tubes(g, pal, fill, 0.15, [[[-0.22, 0.02], [0.12, -0.06]], arm(ha), leg(ka)], [0.26, -0.17, 0.15])
   }, s)
+}
+/** A ledge for a ball to come in along, or go out by. It is cut off square at the cap on the end of the track, or at the very edge if there is only another machine there; `rail` is the kind with a light line in it. */
+function ledge(l: Live, x0: number, x1: number, y: number, rail = false): void {
+  const { g, pal } = l
+  const ex = l.at(1e9).x
+  const a = x0 > -0.5 ? -9 : l.first ? -0.5 : -0.42
+  const b = x1 < ex ? 9 : l.last ? ex : ex - 0.08
+  g.save()
+  g.beginPath()
+  g.rect(a, y - 1, b - a, 2)
+  g.clip()
+  line(g, pal.ink, rail ? 0.13 : 0.12, [x0, y], [x1, y])
+  if (rail) line(g, pal.c, 0.05, [x0, y], [x1, y])
+  g.restore()
 }
 
 /* ------------------------------------------------------------------ two more, the size of a wall */
@@ -77,8 +108,8 @@ const headspin = contraption<{ on: number }>({
   draw(l, s) {
     const { g, pal } = l
     const a = (l.count(s.on) * 2 + l.since(s.on)) * SPIN
-    line(g, pal.ink, 0.12, [-0.46, 0.27], [0.06, 0.27])
-    line(g, pal.ink, 0.12, [3.98, 0.27], [4.46, 0.27])
+    ledge(l, -0.5, 0.06, 0.27)
+    ledge(l, 3.98, 4.5, 0.27)
     // Cardboard, flat on the floor, and the one with the music.
     poly(g, [[0.5, 1.2], [3.5, 1.2], [3.86, 1.44], [0.14, 1.44]])
     paint(g, pal.d, pal.ink, 0.07)
@@ -94,26 +125,20 @@ const headspin = contraption<{ on: number }>({
     const turn = a % (TAU * 2)
     const hip: Pt = [2, 0.36]
     const legTo = (o: number): Pt[] => { const [x, y] = soles(turn + o); const m: Pt = [hip[0] + (x - hip[0]) * 0.52, hip[1] - 0.02 + (y - 0.06) * 0.5 + 0.06]; return [[hip[0], hip[1]], m, [x, y + 0.05]] }
-    // How fast: marks that go round with it.
-    for (const [r, y, o] of [[1.5, 0.12, 0], [0.86, 0.72, 1.4]] as const) for (const q of [0, Math.PI]) {
-      const b = turn + o + q
-      const pts: Pt[] = []
-      for (let i = 0; i <= 8; i++) pts.push([2 - Math.cos(b - i * 0.09) * r, y + Math.sin(b - i * 0.09) * r * 0.16])
-      if (Math.sin(b - 0.36) > -0.2) line(g, pal.ink, 0.055, ...pts)
-    }
-    const armTo = (o: number): Pt[] => { const c = -Math.cos(turn * 0.5 + o); const z = Math.sin(turn * 0.5 + o); return [[2 + c * 0.1, 0.84], [2 + c * 0.5, 0.96 + z * 0.03], [2 + c * 0.62, 1.24 + z * 0.08]] }
+    // The arms go round with the rest of it, off the floor.
+    const armTo = (o: number): Pt[] => { const c = -Math.cos(turn + o); const z = Math.sin(turn + o); return [[2 + c * 0.1, 0.84], [2 + c * 0.5, 0.94 + z * 0.03], [2 + c * 0.62, 1.2 + z * 0.06]] }
     const behind = Math.sin(turn) > 0 ? Math.PI : 0
     tubes(g, pal, pal.a, 0.23, [legTo(behind)], undefined, 0.07)
-    tubes(g, pal, pal.a, 0.17, [armTo(Math.sin(turn * 0.5) > 0 ? Math.PI : 0)], undefined, 0.07)
+    tubes(g, pal, pal.a, 0.17, [armTo(behind)], undefined, 0.07)
     tubes(g, pal, pal.a, 0.3, [[[2, 0.4], [2, 0.86]]], [2, 1.12, 0.17], 0.07)
-    tubes(g, pal, pal.a, 0.17, [armTo(Math.sin(turn * 0.5) > 0 ? 0 : Math.PI)], undefined, 0.07)
+    tubes(g, pal, pal.a, 0.17, [armTo(Math.PI - behind)], undefined, 0.07)
     tubes(g, pal, pal.a, 0.23, [legTo(Math.PI - behind)], undefined, 0.07)
     line(g, pal.a, 0.28, [2, 0.44], [2, 0.84])
   },
 })
 
 const FACE: Pt = [1.5, -0.24]
-const tongue = (f: number): Pt => [1.62 + f * 1.86, 0.62 + 0.62 * Math.sin(Math.min(1, f * 1.15) * 1.5) - Math.max(0, f - 0.8) * 1.0]
+const tongue = (f: number): Pt => [1.5 + f * 1.98, 0.93 + 0.155 * (1 - Math.cos(Math.min(1, f * 1.15) * Math.PI)) - Math.max(0, f - 0.8) * 1.0]
 /** In at one ear. It thinks about it, with all three. */
 const threeEyes = contraption<{ in: number; out: number; off: number }>({
   name: 'the one with three eyes',
@@ -125,7 +150,8 @@ const threeEyes = contraption<{ in: number; out: number; off: number }>({
   make() {
     const p = new Path().to(0.12, 0)
     const in_ = p.t
-    p.hide(1.72, 0.44, 0.9)
+    // In behind the edge of the face before it is out of sight, and out from behind the lip.
+    p.in(0.62, 0.1, 0.28).hide(1.5, 0.16, 0.48).in(1.5, tongue(0)[1] - 0.26, 0.14, 'in')
     const out = p.t
     p.along((f) => { const [x, y] = tongue(f); return [x, y - 0.26] }, 0.86, 26)
     const off = p.t
@@ -135,53 +161,89 @@ const threeEyes = contraption<{ in: number; out: number; off: number }>({
   draw(l, s) {
     const { g, pal } = l
     const t = l.since(s.in)
-    const inside = s.out - s.in
     const [x, y] = FACE
-    const jump = kick(t, 0.1, 0.4) * 0.05
-    line(g, pal.ink, 0.12, [-0.46, 0.27], [0.1, 0.27])
-    line(g, pal.ink, 0.12, [3.96, 1.27], [4.46, 1.27])
-    if (t < inside + 0.3) rays(g, pal.ink, x, y, 1.42, 0.2 + 0.1 * Math.sin(l.clock * 20), -2.75, -0.4, 9, 0.065)
+    ledge(l, -0.5, 0.1, 0.27)
+    ledge(l, 3.96, 4.5, 1.27)
+    const hum = smooth(ramp01(t, 0, 0.12)) * (1 - smooth(ramp01(t, s.out - s.in + 0.1, s.out - s.in + 0.3)))
+    if (hum > 0.02) rays(g, pal.ink, x, y, 1.42, (0.2 + 0.1 * Math.sin(l.clock * 20)) * hum, -2.75, -0.4, 9, 0.065)
     // Ears, and the head.
     for (const d of [-1, 1]) { disc(g, x + d * 1.18, 0.02, 0.27); paint(g, pal.b, pal.ink, 0.08) }
     disc(g, 0.26, 0.0, 0.13)
     paint(g, pal.ink)
-    curve(g, [[0.34, -0.3], [0.5, -0.98 - jump], [1.5, -1.34 - jump], [2.5, -0.98 - jump], [2.66, -0.3], [2.6, 0.5], [2.16, 1.14], [1.5, 1.3], [0.84, 1.14], [0.4, 0.5]], true)
-    paint(g, pal.b, pal.ink, 0.085)
-    // Three eyes, which follow it round in there.
-    const chase = t < inside ? t * 9 : 0
-    const bored = l.until(s.in)
-    const idle: Pt = [-0.95 * smooth(1 - Math.min(1, bored / 0.8)) + 0.2, 0.25]
-    const blend = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
-    for (const [i, ex] of [0.82, 1.5, 2.18].entries()) {
-      const ey = -0.42 - (i === 1 ? 0.14 : 0) - jump
-      disc(g, ex, ey, 0.29)
-      paint(g, pal.c, pal.ink, 0.075)
-      const spun: Pt = [Math.cos((t < inside ? chase : inside * 9) + i * 2.1), Math.sin((t < inside ? chase : inside * 9) + i * 2.1)]
-      const turn = t < inside ? blend(idle, spun, smooth(ramp01(t, 0, 0.16))) : t < inside + 0.9 ? blend(spun, [0.7, 0.8], smooth(ramp01(t, inside, inside + 0.16))) : blend([0.7, 0.8], idle, smooth(ramp01(t, inside + 0.9, inside + 1.15)))
-      disc(g, ex + turn[0] * 0.12, ey + turn[1] * 0.12, 0.13)
-      paint(g, pal.ink)
-    }
-    for (const d of [-1, 1]) line(g, pal.ink, 0.06, [1.5 + d * 0.06, 0.12], [1.5 + d * 0.1, 0.16])
+    face(l, s)
     // The mouth, and what comes out of it.
-    g.beginPath()
-    g.moveTo(0.78, 0.36)
-    g.quadraticCurveTo(1.5, 0.52, 2.22, 0.36)
-    g.quadraticCurveTo(2.14, 1.08, 1.5, 1.1)
-    g.quadraticCurveTo(0.86, 1.08, 0.78, 0.36)
-    g.closePath()
+    mouth(g)
     paint(g, pal.ink, pal.ink, 0.07)
     const o = l.since(s.out - 0.2)
-    const long = o < 0.24 ? smooth(o / 0.24) : 1 - smooth(ramp01(o, 1.12, 1.5))
-    if (long > 0.02) {
-      const pts: Pt[] = [[1.4, 0.72]]
-      for (let i = 0; i <= 14; i++) pts.push(tongue((i / 14) * long))
-      line(g, pal.ink, 0.47, ...pts)
-      line(g, pal.a, 0.33, ...pts)
-      line(g, pal.ink, 0.045, ...pts.slice(1, 11).map(([a, b]) => [a, b + 0.03] as Pt))
-    } else { oval(g, 1.5, 0.92, 0.32, 0.13); paint(g, pal.a) }
-    for (let i = 0; i < 5; i++) { const q = 0.98 + i * 0.22; rect(g, q, 0.42 + Math.sin((i / 4) * Math.PI) * 0.035, 0.18, 0.13, pal.c, pal.ink, 0.035) }
+    const long = 0.08 + 0.92 * (o < 0.24 ? smooth(o / 0.24) : 1 - smooth(ramp01(o, 1.12, 1.5)))
+    const w = 0.26 + 0.07 * Math.min(1, (long - 0.08) * 4)
+    const pts: Pt[] = [[1.34, 0.93]]
+    for (let i = 0; i <= 14; i++) pts.push(tongue((i / 14) * long))
+    line(g, pal.ink, w + 0.14, ...pts)
+    line(g, pal.a, w, ...pts)
+    if (long > 0.2) line(g, pal.ink, 0.045, ...Array.from({ length: 11 }, (_, i): Pt => { const [a, b] = tongue(0.1 + (i / 10) * (long * 0.75 - 0.1)); return [a, b + 0.03] }))
+    teeth(g, pal)
+  },
+  over(l, s) {
+    // The near side of the ear hole is the face; and a ball is behind the lip and the teeth until it is past them.
+    const { g, pal } = l
+    let [ear, lip] = [false, false]
+    l.each((q, age) => { ear ||= age > s.in && q.x < 0.9; lip ||= age > s.in && age < s.out + 0.34 && q.x > 1.4 })
+    if (ear || lip) {
+      g.save()
+      g.beginPath()
+      if (lip) { upper(g); g.lineTo(2.22, -0.08); g.lineTo(0.78, -0.08); g.closePath() } else poly(g, CHEEK)
+      g.clip()
+      face(l, s)
+      g.restore()
+    }
+    if (!lip) return
+    g.beginPath()
+    upper(g)
+    paint(g, null, pal.ink, 0.07)
+    teeth(g, pal)
   },
 })
+function upper(g: G): void {
+  g.moveTo(0.78, 0.36)
+  g.quadraticCurveTo(1.5, 0.52, 2.22, 0.36)
+}
+function mouth(g: G): void {
+  g.beginPath()
+  upper(g)
+  g.quadraticCurveTo(2.14, 1.08, 1.5, 1.1)
+  g.quadraticCurveTo(0.86, 1.08, 0.78, 0.36)
+  g.closePath()
+}
+function teeth(g: G, pal: Pal): void {
+  for (let i = 0; i < 5; i++) { const q = 0.98 + i * 0.22; rect(g, q, 0.42 + Math.sin((i / 4) * Math.PI) * 0.035, 0.18, 0.13, pal.c, pal.ink, 0.035) }
+}
+/** As much of it as a ball in the ear goes behind, round the eye and short of the mouth. */
+const CHEEK: Pt[] = [[0.2, -0.24], [0.5, -0.24], [0.55, -0.2], [0.64, -0.13], [0.74, -0.085], [0.86, -0.085], [0.86, 0.29], [0.74, 0.3], [0.66, 0.34], [0.2, 0.34]]
+/** All of it but the mouth. */
+function face(l: Live, s: { in: number; out: number }): void {
+  const { g, pal } = l
+  const t = l.since(s.in)
+  const inside = s.out - s.in
+  const jump = kick(t, 0.1, 0.4) * 0.05
+  curve(g, [[0.34, -0.3], [0.5, -0.98 - jump], [1.5, -1.34 - jump], [2.5, -0.98 - jump], [2.66, -0.3], [2.6, 0.5], [2.16, 1.14], [1.5, 1.3], [0.84, 1.14], [0.4, 0.5]], true)
+  paint(g, pal.b, pal.ink, 0.085)
+  // Three eyes, which follow it round in there.
+  const chase = t < inside ? t * 9 : 0
+  const bored = l.until(s.in)
+  const idle: Pt = [-0.95 * smooth(1 - Math.min(1, bored / 0.8)) + 0.2, 0.25]
+  const blend = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+  for (const [i, ex] of [0.82, 1.5, 2.18].entries()) {
+    const ey = -0.42 - (i === 1 ? 0.14 : 0) - jump
+    disc(g, ex, ey, 0.29)
+    paint(g, pal.c, pal.ink, 0.075)
+    const spun: Pt = [Math.cos((t < inside ? chase : inside * 9) + i * 2.1), Math.sin((t < inside ? chase : inside * 9) + i * 2.1)]
+    const turn = t < inside ? blend(idle, spun, smooth(ramp01(t, 0, 0.16))) : t < inside + 0.9 ? blend(spun, [0.7, 0.8], smooth(ramp01(t, inside, inside + 0.16))) : blend([0.7, 0.8], idle, smooth(ramp01(t, inside + 0.9, inside + 1.15)))
+    disc(g, ex + turn[0] * 0.12, ey + turn[1] * 0.12, 0.13)
+    paint(g, pal.ink)
+  }
+  for (const d of [-1, 1]) line(g, pal.ink, 0.06, [1.5 + d * 0.06, 0.12], [1.5 + d * 0.1, 0.16])
+}
 
 /** Where the hole is, and how wide: anything that is going his way goes that way. */
 const HOLE: Pt = [2, -0.3]
@@ -207,8 +269,8 @@ const holed = contraption<Holed>({
   },
   draw(l, s) {
     const { g, pal } = l
-    line(g, pal.ink, 0.12, [-0.46, 0.27], [0.02, 0.27])
-    line(g, pal.ink, 0.12, [3.98, 0.27], [4.46, 0.27])
+    ledge(l, -0.5, 0.02, 0.27)
+    ledge(l, 3.98, 4.5, 0.27)
     line(g, pal.ink, 0.1, [0.16, 1.45], [3.84, 1.45])
     // Two dogs, turn about, each a beat after a ball: first whatever is behind him, then him, then whatever is in front.
     const at = s.go + 0.94
@@ -227,13 +289,7 @@ const holed = contraption<Holed>({
           g.arc(...HOLE, BORE, 0, TAU)
           g.clip()
         }
-        const f = w / LEAP
-        const fill = i ? pal.d : pal.c
-        const back = ramp01(w, 1.16, 3.6)
-        if (leaping) frame(g, 0.72 + 2.56 * f, 1.14 - 4 * 1.44 * f * (1 - f), -0.95 + 1.9 * f, () => hound(g, pal, fill, 0, 0.27, 0.62, 0.4, 0))
-        else if (w < 1.16) hound(g, pal, fill, 3.28, 1.4, 0.62, 0.6, 0)
-        else if (back < 1) frame(g, 3.3 - 2.6 * back, 1.4, 0, () => hound(g, pal, fill, 0, 0, 0.62, 0.3, Math.abs(Math.sin(back * 7 * Math.PI)) * 0.1), -1, 1)
-        else hound(g, pal, fill, 0.7, 1.4 + smooth(ramp01(w, 3.7, 3.95)) * 0.02, 0.62, Math.max(0, Math.sin(w * 18)) * 0.6, 0)
+        dog(g, pal, i ? pal.d : pal.c, w)
         g.restore()
       }
     }
@@ -271,11 +327,25 @@ function tickle(l: Live, s: Holed, half = false): void {
 }
 /** How long a dog is in the air. */
 const LEAP = 0.96
+/** One of them, `w` seconds after it sets off: through, down, about, home along the floor, and about again. */
+function dog(g: G, pal: Pal, fill: string, w: number): void {
+  const f = w / LEAP
+  const home = smooth(ramp01(w, 1.52, 3.46))
+  const [tilt] = posed(w, [[0, -0.55], [0.2, -0.8], [LEAP / 2, 0], [0.76, 0.8], [LEAP, 0.55], [1.1, 0], [3.7, 0], [4, -0.55]])
+  const turn = Math.cos(Math.PI * (ramp01(w, 1.26, 1.54) - ramp01(w, 3.44, 3.7)))
+  const land = kick(w - LEAP, 0.07, 0.3) * (w > LEAP ? 0.2 : 0)
+  const going = Math.min(1, home * 9, (1 - home) * 9)
+  const step = Math.abs(Math.sin(home * 8 * Math.PI))
+  // Its lowest paw is on the floor, unless it is in the air.
+  const y = f < 1 ? 1.064 - 5.456 * f * (1 - f) : 1.4 - Math.abs(Math.sin(tilt)) * 0.2 - Math.cos(tilt) * 0.27 * (1 - land)
+  const jaw = f < 1 ? 0.4 : w < 3.72 ? 0.3 + Math.max(0, Math.sin((w - 1.1) * 18)) * 0.3 * (1 - going) : 0.3
+  frame(g, f < 1 ? 0.5 + 3 * f : 3.5 - 3 * home, y, tilt, () => hound(g, pal, fill, 0, 0.27, 0.62, jaw, going * step * 0.1 + Math.sin(Math.acos(turn)) * 0.05, f < 1 ? Math.sin(f * Math.PI) * 0.9 : going * (step * 1.6 - 0.6), facing(turn)), 1 + land * 0.5, 1 - land)
+}
 /** All of him but the hole. */
 function him(l: Live, s: Holed): void {
   const { g, pal } = l
-  const [a, b] = posed(l.since(s.in), [[0, 0.5, 0.27], [0.13, 0.46, 0.34], [0.26, 0.66, 0.24], [0.44, 0.94, -0.06], [0.95, 0.5, 0.25], [1.8, 0.5, 0.25], [2, 0.5, 0.27]])
-  const [c, d] = posed(l.since(s.got), [[0, 3.34, 0.24], [0.13, 3.54, 0.34], [0.27, 3.5, 0.26], [0.42, 3.62, 0.08], [0.9, 3.46, 0.26], [1.7, 3.36, 0.22], [2, 3.34, 0.24]])
+  const [a, b] = posed(l.since(s.in), [[0, 0.5, 0.39], [0.13, 0.46, 0.46], [0.26, 0.66, 0.36], [0.44, 0.94, 0.06], [0.95, 0.5, 0.37], [1.8, 0.5, 0.37], [2, 0.5, 0.39]])
+  const [c, d] = posed(l.since(s.got), [[0, 3.34, 0.36], [0.13, 3.54, 0.46], [0.27, 3.5, 0.38], [0.42, 3.62, 0.2], [0.9, 3.46, 0.38], [1.7, 3.36, 0.34], [2, 3.34, 0.36]])
   const jig = Math.sin(l.clock * Math.PI) * 0.05
   g.save()
   g.lineCap = 'round'
@@ -290,8 +360,8 @@ function him(l: Live, s: Holed): void {
     const ink = more ? pal.ink : pal.a
     const w = (q: number) => q + more * 2
     for (const e of [-1, 1]) line(g, ink, w(0.33), [2 + e * 0.38, 0.34], [2 + e * (0.5 + jig * e), 0.92], [2 + e * 0.62, 1.26], [2 + e * 0.92, 1.26])
-    line(g, ink, w(0.25), [1.36, -0.6], [0.84, -0.44], [a, b])
-    line(g, ink, w(0.25), [2.64, -0.6], [3.16, -0.44], [c, d])
+    line(g, ink, w(0.25), [1.36, -0.6], elbow([1.36, -0.6], [a, b], 0.55, 0.9, 1), [a, b])
+    line(g, ink, w(0.25), [2.64, -0.6], elbow([2.64, -0.6], [c, d], 0.55, 0.9, -1), [c, d])
     oval(g, 2, -0.16, 0.8 + more, 0.84 + more)
     paint(g, ink)
     disc(g, 2 + jig, -1.17, 0.21 + more)
@@ -304,30 +374,57 @@ function him(l: Live, s: Holed): void {
   g.restore()
 }
 
-/** Bent to it, and then holding it up as high as it goes: where everything is, `f` of the way. */
+/** Bent to it, up with it in his hands, and under it with both arms out: where everything is, `f` of the way. */
 function hoist(f: number): { ball: Pt; hip: Pt; hands: [Pt, Pt]; lean: number } {
   const ball: Pt = [-0.16 + f * 0.22, -1.0 * f - Math.sin(f * Math.PI) * 0.02]
-  return { ball, hip: [0.18 - f * 0.12, 0.16 - f * 0.2], hands: [[ball[0] - 0.17, ball[1] + 0.17], [ball[0] + 0.17, ball[1] + 0.17]], lean: 0.42 * (1 - f) }
+  const [x, y, lean] = posed(f, [[0, 0.25, 0.0, -0.75], [0.3, 0.16, -0.08, -0.35], [0.55, 0.06, -0.1, 0], [1, 0.06, -0.11, 0]])
+  return { ball, hip: [x, y], hands: [[ball[0] - 0.15, ball[1] + 0.13 + f * 0.04], [ball[0] + 0.15, ball[1] + 0.17]], lean }
 }
 /** Taken from one side and put down on the other, straight over the head. */
 const PIVOT: Pt = [0.06, 0.72]
-const over = (f: number): Pt => { const a = -2.04 + f * 2.5; return [PIVOT[0] + Math.cos(a) * (0.56 + f * 0.05), PIVOT[1] + Math.sin(a) * (0.81 - f * 0.19)] }
+const over = (f: number): Pt => { const a = -2.04 + f * 2.5; return [PIVOT[0] + Math.cos(a) * (0.56 - f * 0.11), PIVOT[1] + Math.sin(a) * (0.81 - f * 0.19)] }
+/** The floor, wherever there is somebody to stand on it: its top is where their soles are. */
+const floor = (g: G, pal: Pal, x0: number, x1: number, y: number): void => line(g, pal.ink, 0.06, [x0, y + 0.03], [x1, y + 0.03])
 
 /** Where the water is; and a leap out of it: how long it takes, how far into it the ball is on its nose, and how long a dolphin is, in leaps. */
 const SEA = 0.98
 const DIVE = { t: 0.98, up: 0.25, long: 0.5 }
-/** The way the nose goes, `u` of the way from under to under. */
+/** The way the nose goes, `u` of the way from under to under. It goes in steeper than it flies, so as to do it within its own water. */
 function leap(i: number, u: number): Pt {
   const v = u * 2 - 1
-  return [i + 0.5 + v, -0.05 + (SEA + 0.05) * v * v]
+  return [i + 0.5 + v * (1.0667 - 0.2667 * Math.min(1.15, Math.abs(v)) ** 2), -0.05 + (SEA + 0.05) * v * v]
 }
 
+/** Where the snake's neck begins. */
+const GULLET = 0.08
+
+/** The stairs: the middle of where a baby stops on each of them. */
+const TREAD: Pt[] = [[-0.24, 0.52], [-0.02, 0.87], [0.17, 1.22]]
+/** The same from the foot of them, for somebody going up: who is drawn the other way round, so that is still from the left. */
+const HOME = TREAD.map(([x, y]): Pt => [-x, y]).reverse()
 /** How a baby gets a ball down three stairs: where the ball is, `f` of the way. */
-const crawl = (f: number): Pt => {
+const crawl = (f: number, tread = TREAD): Pt => {
   const q = f * 3
   const i = Math.min(2, Math.floor(q))
-  const h = smooth(Math.min(1, (q - i) / 0.8))
-  return [-0.28 + (i + h) * 0.24 - 0.02, i === 0 ? -0.03 * Math.sin(h * Math.PI) : 0.35 * (i - 1 + (q - i < 0.8 ? ((q - i) / 0.8) ** 2 : 1)) - 0.05 * Math.sin(Math.min(1, (q - i) / 0.8) * Math.PI)]
+  if (!i) return [tread[0][0], tread[0][1] - 0.52 + 0.03 * Math.sin(q * Math.PI)]
+  const h = Math.min(1, (q - i) / 0.8)
+  const [a, b] = [tread[i - 1], tread[i]]
+  return [a[0] + (b[0] - a[0]) * smooth(h), a[1] - 0.52 + (b[1] - a[1]) * (b[1] > a[1] ? h * h : 1 - (1 - h) ** 2) - 0.05 * Math.sin(h * Math.PI)]
+}
+/** And its hands and knees, from where its middle is: a hand and the other knee, and then the other two, each put down on the next stair and left there. */
+function onStairs(f: number, x: number, y: number, s: number, tread = TREAD): Fours {
+  const q = f * 3
+  const i = Math.min(2, Math.floor(q))
+  const set = (off: number, from: number, at: Pt): Pt => {
+    const m = i ? smooth(ramp01(q - i, from, from + 0.6)) : 0
+    const [a, b] = [tread[Math.max(0, i - 1)], tread[i]]
+    const p: Pt = [(a[0] + (b[0] - a[0]) * m + off - x) / s, (a[1] + (b[1] - a[1]) * m - 0.08 - Math.sin(m * Math.PI) * 0.06 - y) / s]
+    // As far as it can reach, and no farther.
+    const d = Math.hypot(p[0] - at[0], p[1] - at[1])
+    const k = Math.min(1, 0.34 / d)
+    return [at[0] + (p[0] - at[0]) * k, at[1] + (p[1] - at[1]) * k]
+  }
+  return [set(0.1, 0, SHOULDER), set(0.02, 0.3, SHOULDER), set(-0.05, 0.3, SEAT), set(-0.11, 0, SEAT)]
 }
 
 export const haring: Realm = {
@@ -402,24 +499,25 @@ export const haring: Realm = {
         const at = (t: number, up = 0.12, end = 0.5) => kick(l.since(t - 0.06), up, end)
         const bob = Math.abs(Math.sin(l.clock * Math.PI)) * 0.06
         const nod = at(s.head) * 0.1
+        floor(g, pal, 0, 3, 0.46)
         // Two small ones, who will do anything it does.
         for (const [x, c, o] of [[0.62, pal.b, 0], [2.4, pal.d, 1]] as const) {
           const u = Math.sin((l.clock + o) * Math.PI)
-          dancer(g, pal, c, [x, 0.0 - Math.abs(u) * 0.04], 0.72, [[x - 0.3, -0.16 - u * 0.22], [x + 0.3, -0.16 + u * 0.22]], [[x - 0.16, 0.42 - Math.max(0, u) * 0.1], [x + 0.16, 0.42 - Math.max(0, -u) * 0.1]])
+          dancer(g, pal, c, [x, 0.05 - Math.abs(u) * 0.03], 0.86, [[x - 0.3, -0.16 - u * 0.2], [x + 0.3, -0.16 + u * 0.2]], [[x - 0.16, 0.404 - Math.max(0, u) * 0.1], [x + 0.16, 0.404 - Math.max(0, -u) * 0.1]])
         }
+        // It gets down to a kick, as it has to.
         const kl = at(s.kick)
         const kr = at(s.foot)
-        const hip: Pt = [1.5, -0.5 + bob + nod * 0.6]
-        dancer(g, pal, pal.a, hip, 2.05, [[0.66 + at(s.left) * 0.06, -1.5 - at(s.left) * 0.12], [2.34 - at(s.right) * 0.06, -1.5 - at(s.right) * 0.12]], [[1.04 - kl * 0.42, 0.42 - kl * 0.18], [1.96 + kr * 0.4, 0.42 - kr * 0.18]], 0, [1, -1], [1, -1])
+        const down = 1 - (1 - kl) * (1 - kr)
+        const hip: Pt = [1.5, -0.545 + (bob + nod * 0.6) * (1 - down) + down * 0.22]
+        dancer(g, pal, pal.a, hip, 2.05, [[0.6, -1.44 - at(s.left) * 0.08 + down * 0.08], [2.4, -1.44 - at(s.right) * 0.08 + down * 0.08]], [[1.04 - kl * 0.32, 0.327 - kl * 0.06], [1.96 + kr * 0.32, 0.327 - kr * 0.06]])
         // Its heart, which jumps when the ball is on its head.
         const beat = 0.8 + nod * 3 + Math.abs(Math.sin(l.clock * Math.PI * 2)) * 0.12
-        frame(g, 1.5, -0.86 + bob, 0, () => { curve(g, [[0, 0.17], [-0.17, 0], [-0.14, -0.14], [-0.04, -0.13], [0, -0.06], [0.04, -0.13], [0.14, -0.14], [0.17, 0]], true); paint(g, pal.c, pal.ink, 0.045) }, beat)
-        for (const [t, x, y, a] of [[s.kick, 0.42, 0.06, 2.4], [s.left, 0.62, -1.78, 3.5], [s.head, 1.5, -2.06, -Math.PI / 2], [s.right, 2.38, -1.78, -0.36], [s.foot, 2.56, 0.02, 0.7]] as const) {
+        frame(g, 1.5, hip[1] - 0.36, 0, () => { curve(g, [[0, 0.17], [-0.17, 0], [-0.14, -0.14], [-0.04, -0.13], [0, -0.06], [0.04, -0.13], [0.14, -0.14], [0.17, 0]], true); paint(g, pal.c, pal.ink, 0.045) }, beat)
+        for (const [t, x, y, a] of [[s.kick, 0.42, 0.06, 3.3], [s.left, 0.62, -1.78, 3.5], [s.head, 1.5, -2.06, -Math.PI / 2], [s.right, 2.38, -1.78, -0.36], [s.foot, 2.56, 0.02, -0.16]] as const) {
           const k = l.since(t)
-          if (k < 0.32) rays(g, pal.ink, x, y, 0.3 + k * 0.5, 0.15, a - 0.75, a + 0.75, 5)
+          if (k < 0.32) rays(g, pal.ink, x, y, 0.3 + k * 0.5, 0.15 * (1 - (k / 0.32) ** 3), a - 0.75, a + 0.75, 5)
         }
-        g.lineCap = 'round'
-        line(g, pal.ink, 0.06, [0, 0.49], [3, 0.49])
       },
     }),
     headspin,
@@ -448,6 +546,7 @@ export const haring: Realm = {
       },
       draw(l, s) {
         const { g, pal } = l
+        floor(g, pal, -0.42, l.n - 0.58, 1.44)
         s.at.forEach((at, i) => {
           const k = l.since(at)
           const near = l.until(at) < 0.26 || k < 0.17
@@ -455,11 +554,11 @@ export const haring: Realm = {
           const dip = k < 0.17 ? Math.sin((k / 0.17) * Math.PI) * 0.08 : 0
           const groove = Math.sin((l.clock * 2 + i * 0.5) * Math.PI) * 0.05
           const up = near ? 1 : k < 0.6 ? 1 - smooth(ramp01(k, 0.17, 0.6)) : smooth(ramp01(l.T - k, 0.5, 0.26))
-          const hy = 0.28 + dip + (1 - up) * 0.34
-          const hx = 0.16 + (1 - up) * 0.2
+          const hy = 0.3 + dip + (1 - up) * 0.32
+          const hx = 0.2 + (1 - up) * 0.16
           const dir = i % 2 ? 1 : -1
-          dancer(g, pal, [pal.a, pal.b, pal.d][i % 3], [x + groove, 1.02 + dip * 0.6], 1.12, [[x - hx + groove * dir, hy + (1 - up) * groove * 2], [x + hx + groove * dir, hy - (1 - up) * groove * 2]], [[x - 0.2, 1.42], [x + 0.2, 1.42]], groove * 1.5)
-          if (k < 0.35) rays(g, pal.ink, x, 0.05, 0.32 + k * 0.4, 0.14, -2.9, -0.24, 6)
+          dancer(g, pal, [pal.a, pal.b, pal.d][i % 3], [x + groove, 0.99 + dip * 0.6], 1.04, [[x - hx + groove * dir, hy + (1 - up) * groove * 2], [x + hx + groove * dir, hy - (1 - up) * groove * 2]], [[x - 0.2, 1.372], [x + 0.2, 1.372]], groove * 1.5)
+          if (k < 0.35) rays(g, pal.ink, x, 0.05, 0.32 + k * 0.4, 0.14 * (1 - (k / 0.35) ** 2), -2.36, -0.78, 4)
         })
       },
     }),
@@ -493,7 +592,17 @@ export const haring: Realm = {
           if (nose > 1 + DIVE.long + 0.05) return
           const back = (f: number): Pt => leap(i, nose - DIVE.long * f)
           const fill = [pal.a, pal.c, pal.b][i % 3]
-          const wide = (f: number) => 0.06 + 0.27 * Math.sin(Math.min(1, f * 1.18 + 0.1) * Math.PI) ** 0.75 * (f < 0.12 ? 0.35 + f * 5.4 : 1)
+          // A beak, a brow behind it, and the rest.
+          const wide = (f: number) => (f < 0.18 ? 0.075 + f * 0.17 : 0.09 + 0.24 * Math.sin(Math.min(1, (f - 0.18) * 1.26 + 0.12) * Math.PI) ** 0.75)
+          // Where it came out, and where it goes in: on either side of it.
+          for (const u of [0, 1]) {
+            const w = (nose - u) * DIVE.t
+            const [x] = leap(i, u)
+            if (w > 0 && w < 0.42) for (const e of [-1, 1]) for (const [d, a] of [[0.23, 0.12], [0.31, 0.2]] as const) {
+              const [p, q, len] = [x + e * (d + w * 0.12), SEA - 0.07 - w * (0.75 - d), 0.13 * (1 - w / 0.42)]
+              if (p > -0.48 && p < n - 0.52) line(g, pal.ink, 0.045, [p, q], [p + e * a * len * 3, q - len])
+            }
+          }
           const fin = (f: number, side: 1 | -1, len: number, lie: number): Pt[] => {
             const [x, y] = back(f)
             const [u, v] = back(f + 0.02)
@@ -515,21 +624,15 @@ export const haring: Realm = {
             taper(g, back, wide, 22, true)
             paint(g, pass ? fill : pal.ink, pass ? null : pal.ink, LW * 2)
           }
-          const [ex, ey] = back(0.17)
-          const [bx, by] = back(0.24)
+          const [ex, ey] = back(0.28)
+          const [bx, by] = back(0.33)
           const a = Math.atan2(ey - by, ex - bx)
           frame(g, ex, ey, a, () => {
-            disc(g, 0, -0.035, 0.024)
+            disc(g, 0, -0.045, 0.026)
             paint(g, pal.ink)
-            curve(g, [[0.16, 0.05], [0.05, 0.075], [-0.04, 0.045]])
+            curve(g, [[0.27, 0.0], [0.15, 0.015], [0.04, 0.05], [-0.05, 0.03]])
             paint(g, null, pal.ink, 0.032)
           })
-          // Where it came out, and where it goes in.
-          for (const [u, side] of [[0, -1], [1, 1]] as const) {
-            const w = (nose - u) * DIVE.t
-            const [x] = leap(i, u)
-            if (w > -0.02 && w < 0.42) rays(g, pal.ink, x + side * 0.02, SEA + 0.02, 0.12 + w * 0.7, 0.16 * (1 - w / 0.42) + 0.02, -2.5, -0.64, 4)
-          }
         })
         g.restore()
         // The sea, which is one line, and the marks that say it is moving.
@@ -561,10 +664,13 @@ export const haring: Realm = {
         const { g, pal } = l
         const k = l.since(s.off)
         const u = l.until(s.off)
-        const jaw = u < 0.12 ? smooth(1 - u / 0.12) : k < 0.35 ? 1 - smooth(k / 0.35) : 0.1 + 0.1 * Math.sin(l.clock * TAU)
+        // Panting; and, out of whatever that has got to and back into it, a bark.
+        const bark = u < 0.12 ? smooth(1 - u / 0.12) : k < 0.35 ? 1 - smooth(k / 0.35) : 0
+        const jaw = bark + (1 - bark) * (0.1 + 0.1 * Math.sin(l.clock * TAU))
         const hop = u < 0.2 ? Math.sin((1 - u / 0.2) * Math.PI) * 0.1 : 0
+        floor(g, pal, -0.5, 1.44, 1.46)
         hound(g, pal, pal.d, 0.3, 1.42, 1.72 * 0.95, jaw, hop)
-        if (k < 0.45) rays(g, pal.ink, 1.24, 0.5, 0.14 + k * 0.5, 0.18, -0.75, 0.6, 4)
+        if (k < 0.4) rays(g, pal.ink, 1.26, 0.6, 0.23 + k * 0.3, 0.15 * (1 - (k / 0.4) ** 2), -0.2, 0.55, 3)
       },
     }),
     contraption<{ at: number[] }>({
@@ -585,12 +691,18 @@ export const haring: Realm = {
       },
       draw(l, s) {
         const { g, pal } = l
+        const sway = (i: number) => Math.sin((l.clock * 2 + i * 0.5) * Math.PI) * 0.02
         s.at.forEach((at, i) => {
           const k = l.since(at)
-          const f = k < 0.3 ? 0.5 - Math.cos((k / 0.3) * Math.PI) / 2 : 1 - smooth(Math.min(1, (k - 0.3) / 0.7))
-          const y = 0.24 - i - 0.54 * f
-          const b = Math.sin((l.clock * 2 + i * 0.5) * Math.PI) * 0.02
-          dancer(g, pal, [pal.b, pal.a, pal.d][i % 3], [b, 0.13 - i], 0.86, [[-0.21, y + 0.03], [0.21, y + 0.03]], [[-0.23, 0.46 - i], [0.23, 0.46 - i]], 0, [1, -1], [f > 0.4 ? 1 : -1, f > 0.4 ? -1 : 1])
+          // Up with the ball; out to the sides, to keep the whole thing standing; and down for the next.
+          const up = 0.5 - Math.cos(Math.min(1, k / 0.3) * Math.PI) / 2
+          const rest = smooth(ramp01(k, 0.3, 0.62)) * smooth(ramp01(l.until(at), 0.02, 0.34))
+          const from: Pt = k < l.T / 2 ? [0.25 - up * 0.04, 0.2 - up * 0.47] : [0.25, 0.2]
+          const hand: Pt = [from[0] + (0.37 - from[0]) * rest, from[1] + (-0.16 - from[1]) * rest + sway(i) * rest * 2 - i]
+          const b = sway(i)
+          // The bottom one stands on the end of the track, and each of the others on a head.
+          const [fx, fy, on] = i ? [0.07, 0.48 - i, sway(i - 1)] : [0.2, 0.347, 0]
+          dancer(g, pal, [pal.b, pal.a, pal.d][i % 3], [b, 0.13 - i], 0.92, [[b - hand[0], hand[1]], [b + hand[0], hand[1]]], [[on - fx, fy], [on + fx, fy]])
         })
       },
     }),
@@ -603,7 +715,7 @@ export const haring: Realm = {
         const p = new Path(0, 0.5)
         p.to(0, 0)
         const a = p.t
-        p.in(0, 1 - n, 0.4 * n + 0.1, 'out')
+        p.in(0, 1 - n, Math.min(1.16, 0.4 * n + 0.1), 'out')
         const b = p.t
         p.to(0, 0.5 - n)
         return { path: p, s: { a, b } }
@@ -617,19 +729,24 @@ export const haring: Realm = {
         // As tall as is needed, and back with a twang.
         const f = up ? 1 - (1 - f0) ** 2 : f0 + Math.sin(ramp01(k, d, l.T) * Math.PI * 6) * 0.05 * (1 - ramp01(k, d, l.T))
         const y = (1 - n) * f
-        const hand = y + 0.17
-        const tall = 0.45 - hand
+        const hand = y + 0.1
+        // Up from the end of the track.
+        const foot = 0.345
+        const tall = foot - hand
         const s1 = Math.max(0, f)
-        const [hip, neck] = [0.45 - tall * 0.44, 0.45 - tall * 0.76]
+        const [hip, neck] = [foot - tall * 0.44, foot - tall * 0.76]
         const w = 0.13 - s1 * 0.025
         const parts: Pt[][] = []
         for (const e of [-1, 1]) {
-          parts.push([[0, hip], [e * (0.13 + 0.25 * (1 - s1)), (hip + 0.45) / 2], [e * 0.2, 0.45]])
+          parts.push([[0, hip], [e * (0.13 + 0.25 * (1 - s1)), (hip + foot) / 2], [e * 0.2, foot]])
           parts.push([[0, neck], [e * (0.2 + 0.2 * (1 - s1)), (neck + hand) / 2 + 0.03], [e * 0.21, hand]])
         }
         parts.push([[0, hip], [0, neck]])
-        if (up) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) line(g, pal.ink, 0.045, [e * 0.42, neck + 0.12 + i * 0.16 * (1 + s1)], [e * 0.42, neck + 0.2 + i * 0.16 * (1 + s1)])
-        tubes(g, pal, pal.a, w, parts, [0, neck - 0.1, 0.1])
+        const rush = up ? 0.08 * Math.sin(Math.min(1, (k / d) * 1.1) * Math.PI) : 0
+        if (rush > 0.001) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const q = neck + 0.12 + i * 0.16 * (1 + s1); if (q < 0.22) line(g, pal.ink, 0.045 * Math.min(1, rush / 0.05), [e * 0.42, q], [e * 0.42, q + rush]) }
+        tubes(g, pal, pal.a, w, parts)
+        disc(g, 0, neck - 0.12, 0.1 + LW / 2)
+        paint(g, pal.a, pal.ink, LW)
       },
     }),
     contraption<{ into: number; out: number }>({
@@ -641,8 +758,9 @@ export const haring: Realm = {
         const p = new Path(0, -0.5)
         p.to(0, -0.1)
         const into = p.t
-        p.wait(0.36 * n, true)
-        p.hide(0, n - 0.62, 0.02)
+        // Down as far as it can be seen to go, along with the swelling, and out at the end of that.
+        const d = 0.36 * n + 0.02
+        p.in(0, 0.28, 0.12).hide(0, GULLET + (n - 0.62 - GULLET) * (1 - 0.1 / d), d - 0.22).in(0, n - 0.62, 0.1)
         const out = p.t
         p.in(0, n - 0.5, 0.08)
         return { path: p, s: { into, out } }
@@ -652,33 +770,36 @@ export const haring: Realm = {
         const { g, pal, n } = l
         const k = l.since(s.into)
         const d = s.out - s.into
-        const top = 0.08
+        const top = GULLET
         const end = n - 0.62
-        const lump = k < d ? k / d : -1
-        const w = (f: number) => 0.15 + (lump >= 0 ? 0.12 * Math.exp(-(((f - lump) * (end - top)) ** 2) / 0.03) : 0)
+        const lump = k < d + 0.2 ? k / d : -1
+        const fat = (f: number) => (lump >= 0 ? 0.12 * Math.exp(-(((f - lump) * (end - top)) ** 2) / 0.03) : 0)
+        const w = (f: number) => 0.15 + fat(f)
         const mid = (f: number) => Math.sin(f * Math.PI * n * 1.0 + l.clock * Math.PI) * 0.12 * Math.sin(f * Math.PI)
-        const L: Pt[] = []
-        const R: Pt[] = []
+        // Its jaws, open to the sky, are the same line as the rest of it.
+        const near = l.until(s.into)
+        const open = smooth(near < 0.25 ? 1 - near / 0.25 : k < 0.12 ? 1 - k / 0.12 : 0)
+        const cheek = fat(0.1) * 0.5
+        const jaw = (e: 1 | -1): Pt[] => [[e * (0.015 + open * 0.13), -0.12 + open * 0.02], [e * (0.1 + open * 0.2), -0.3 + open * 0.02], [e * (0.26 + open * 0.13 + cheek), -0.1], [e * (0.24 + open * 0.03 + cheek), 0.14]]
+        const L: Pt[] = [[0, 0.06 + open * 0.06], ...jaw(-1)]
+        const R: Pt[] = jaw(1).reverse()
         for (let i = 0; i <= 26; i++) {
           const f = i / 26
-          L.push([mid(f) - w(f), top + (end - top) * f])
-          R.unshift([mid(f) + w(f), top + (end - top) * f])
+          const y = top + (end - top) * f
+          if (y < 0.32) continue
+          L.push([mid(f) - w(f), y])
+          R.unshift([mid(f) + w(f), y])
         }
         curve(g, [...L, ...R], true)
         paint(g, pal.a, pal.ink, LW)
-        for (let i = 1; i < n * 4; i++) { const f = i / (n * 4); line(g, pal.ink, 0.045, [mid(f) - w(f) * 0.62, top + (end - top) * f], [mid(f), top + (end - top) * f + 0.06], [mid(f) + w(f) * 0.62, top + (end - top) * f]) }
-        // Two jaws, open to the sky.
-        const near = l.until(s.into)
-        const open = near < 0.25 ? 1 - near / 0.25 : k < 0.12 ? 1 - k / 0.12 : 0
-        for (const e of [-1, 1]) frame(g, e * 0.1, 0.14, e * (0.12 + open * 0.42), () => {
-          round(g, -0.13, -0.4, 0.26, 0.42, 0.12)
-          paint(g, pal.a, pal.ink, LW)
-          disc(g, e * 0.02, -0.12, 0.045)
+        for (let i = 1; i < n * 4; i++) { const f = i / (n * 4); if (f * (end - top) > 0.24) line(g, pal.ink, 0.045, [mid(f) - w(f) * 0.62, top + (end - top) * f], [mid(f), top + (end - top) * f + 0.06], [mid(f) + w(f) * 0.62, top + (end - top) * f]) }
+        for (const e of [-1, 1]) {
+          disc(g, e * (0.14 + open * 0.1 + cheek), 0.0, 0.045)
           paint(g, pal.c, pal.ink, 0.03)
-        })
-        round(g, -0.2, end - 0.06, 0.4, 0.12, 0.05)
+        }
+        const tail = Math.max(0.2, w(1) + 0.03)
+        round(g, -tail, end - 0.06, tail * 2, 0.12, 0.05)
         paint(g, pal.c, pal.ink, LW)
-        if (l.since(s.out) < 0.3) rays(g, pal.ink, 0, end + 0.04, 0.26, 0.12, 0.2, Math.PI - 0.2, 5)
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -692,7 +813,7 @@ export const haring: Realm = {
         const p = new Path()
         p.to(-0.2, 0.05)
         const a = p.t
-        p.along((f) => [-0.2 + (n - 0.6) * smooth(f), 0.05 - Math.sin(f * Math.PI) * 0.3], 0.5 * n)
+        p.along((f) => [-0.2 + (n - 0.6) * smooth(f), 0.05 - Math.sin(f * Math.PI) * 0.3], Math.min(1.16, 0.5 * n))
         const b = p.t
         p.to(n - 0.5, 0)
         return { path: p, s: { a, b } }
@@ -705,9 +826,14 @@ export const haring: Realm = {
         const f = k < d ? smooth(f0) : f0
         const x = -0.2 + (n - 0.6) * f
         const y = -1.02 + Math.sin(l.clock * Math.PI) * 0.05
-        if (k < d) for (const e of [-0.24, -0.08, 0.08, 0.24]) for (let i = 0; i < 4; i++) {
-          const q = (i / 4 + l.clock * 1.5) % 0.25 + i * 0.25
-          line(g, pal.ink, 0.045, [x + e * (1 + q * 0.7), y + 0.24 + q * 1.1], [x + e * (1 + q * 0.7 + 0.1), y + 0.24 + q * 1.1 + 0.12])
+        // It lets the beam down for a ball, and takes it up again after: narrower at the two ends, where the track is.
+        const reach = k < d ? 1 : Math.max(1 - (k - d) / 0.16, 1 - l.until(s.a) / 0.2)
+        const slim = 0.5 + 0.5 * smooth(Math.min(1, Math.min(x + 0.2, n - 0.8 - x) / 0.5))
+        for (const e of [-0.24, -0.08, 0.08, 0.24]) for (let i = -1; i < 4; i++) {
+          const q = ((l.clock * 1.5) % 0.25) + i * 0.25
+          const [a, b] = [Math.max(0, q), Math.min(reach, q + 0.11)]
+          const at = (c: number): Pt => [x + e * slim * (1 + c * 0.5), y + 0.2 + c * 1.02]
+          if (b > a) line(g, pal.ink, 0.045, at(a), at(b))
         }
         g.beginPath()
         g.arc(x, y - 0.04, 0.24, Math.PI, 0)
@@ -737,17 +863,19 @@ export const haring: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        const bar = (x0: number, x1: number, y: number) => { line(g, pal.ink, 0.13, [x0, y], [x1, y]); line(g, pal.c, 0.05, [x0, y], [x1, y]) }
-        if (s.cx) bar(-0.5, s.cx - 0.36, 0.27)
-        if (ex > s.cx + 0.6) bar(s.cx + 0.46, ex, -0.73)
+        if (s.cx) ledge(l, -0.5, s.cx - 0.36, 0.27, true)
+        if (ex > s.cx + 0.6) ledge(l, s.cx + 0.46, ex, -0.73, true)
         const k = l.since(s.at)
         const d = s.top - s.at
         const f = k < d ? smooth(k / d) : 1 - smooth(ramp01(k, d + 0.14, d + 0.62))
         frame(g, s.cx, 0, 0, () => {
           const h = hoist(f)
-          if (k < d + 0.06) rays(g, pal.ink, h.ball[0], h.ball[1], 0.3, 0.09 + f * 0.06, -Math.PI * 0.95, -Math.PI * 0.05, 7)
-          dancer(g, pal, pal.a, h.hip, 1.12, h.hands, [[-0.12, 0.44], [0.24, 0.44]], h.lean, [-1, 1], f > 0.55 ? [-1, 1] : [1, -1])
-          if (f > 0.5) for (const e of [-1, 1]) line(g, pal.ink, 0.04, [e * 0.36 + 0.06, 0.16], [e * 0.42 + 0.06, 0.02])
+          floor(g, pal, -0.26, 0.62, 0.43)
+          const cheer = k < d + 0.06 ? smooth(ramp01(f, 0.1, 0.4)) * (1 - ramp01(k, d - 0.1, d + 0.06)) : 0
+          if (cheer > 0.05) rays(g, pal.ink, h.ball[0], h.ball[1], 0.3, 0.14 * cheer, -Math.PI * 0.8, -Math.PI * 0.2, 5)
+          // The one hand goes up past its shoulder with that elbow out where it is, and the other all the way round.
+          const step = smooth(ramp01(f, 0.25, 0.75))
+          dancer(g, pal, pal.a, h.hip, 1.0, h.hands, [[-0.03, 0.365], [0.38 - step * 0.2, 0.365 - Math.sin(step * Math.PI) * 0.05]], h.lean, [1, 1], [-1, f > 0.55 ? 1 : -1])
         })
       },
     }),
@@ -758,36 +886,36 @@ export const haring: Realm = {
       clear: (on) => (on.startsWith('RR') ? [[0, 1]] : []),
       make(_rng, on) {
         const cx = on.startsWith('RR') ? 1 : 0
-        const p = new Path().to(cx - 0.28, 0)
+        const p = new Path().to(cx + TREAD[0][0], 0)
         const at = p.t
         // One at a time.
         p.along((f) => { const [x, y] = crawl(f); return [cx + x, y] }, 0.72, 30)
         const off = p.t
-        p.hop(cx + 0.5, 1, 0.2, 0.06).to(...exitOf(on))
+        p.hop(cx + 0.5, 1, 0.2, 0.14).to(...exitOf(on))
         return { path: p, s: { on: at, off, cx } }
       },
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        const bar = (x0: number, x1: number, y: number) => { line(g, pal.ink, 0.13, [x0, y], [x1, y]); line(g, pal.c, 0.05, [x0, y], [x1, y]) }
-        if (s.cx) bar(-0.5, s.cx - 0.6, 0.27)
-        if (ex > s.cx + 0.6) bar(s.cx + 0.6, ex, 1.27)
+        if (s.cx) ledge(l, -0.5, s.cx - 0.52, 0.27, true)
+        if (ex > s.cx + 0.6) ledge(l, s.cx + 0.46, ex, 1.27, true)
         frame(g, s.cx, 0, 0, () => {
-          poly(g, [[-0.5, 0.52], [-0.08, 0.52], [-0.08, 0.87], [0.2, 0.87], [0.2, 1.22], [0.5, 1.22], [0.5, 1.46], [-0.5, 1.46]])
+          poly(g, [[-0.5, 0.52], [-0.1, 0.52], [-0.1, 0.87], [0.1, 0.87], [0.1, 1.22], [0.35, 1.22], [0.35, 1.46], [-0.5, 1.46]])
           g.lineJoin = 'round'
           paint(g, pal.a, pal.ink, 0.08)
-          for (const [x, y, a] of [[-0.36, 0.72, 0.2], [-0.22, 0.98, 1.1], [-0.4, 1.12, 0.6], [-0.1, 1.24, -0.4], [0.06, 1.06, 0.9], [-0.3, 1.32, -0.2], [0.3, 1.34, 0.3]] as const) frame(g, x, y, a, () => line(g, pal.ink, 0.045, [-0.045, 0], [0.045, 0]))
+          for (const [x, y, a] of [[-0.36, 0.72, 0.2], [-0.22, 0.98, 1.1], [-0.4, 1.12, 0.6], [-0.1, 1.24, -0.4], [-0.02, 1.02, 0.9], [-0.3, 1.32, -0.2], [0.2, 1.34, 0.3]] as const) frame(g, x, y, a, () => line(g, pal.ink, 0.045, [-0.045, 0], [0.045, 0]))
           const k = l.since(s.on)
           const d = s.off - s.on
-          // Down with it; about; up again by itself, which is easier; and about.
-          const back = ramp01(k, d + 0.2, l.T - 0.16)
-          const f = k < d ? k / d : 1 - back
-          const [x, y] = crawl(f)
-          const lift = back > 0 && back < 1 ? Math.abs(Math.sin(back * 3 * Math.PI)) * 0.05 : 0
-          const turned = smooth(ramp01(k, d + 0.06, d + 0.2)) - smooth(ramp01(k, l.T - 0.16, l.T - 0.03))
-          const face = facing(Math.cos(turned * Math.PI))
-          const h = (f * 3) % 1
-          frame(g, x, y + 0.31 - lift, k < d && f > 0.02 ? Math.sin(h * Math.PI) * 0.3 : 0, () => baby(g, pal, 0, 0, 1, pal.c), 0.56 * face, 0.56)
+          // Down with it; and then about, and up again on hands and knees, and about.
+          const w = Math.cos(Math.PI * (ramp01(k, d + 0.06, d + 0.22) - ramp01(k, l.T - 0.16, l.T)))
+          const back = ramp01(k, Math.max(d + 0.18, l.T - 0.94), l.T - 0.13)
+          const f = w < 0 ? (1 + back * 2) / 3 : k < d ? k / d : back < 1 ? 1 : 0
+          const tread = w < 0 ? HOME : TREAD
+          const [x, y] = crawl(f, tread)
+          const beam = 0.17 * (smooth(ramp01(back, 0, 0.2)) - smooth(ramp01(back, 0.8, 1)))
+          const mid: Pt = [Math.sign(w || 1) * x, y + 0.31]
+          if (beam > 0.01) frame(g, ...mid, 0, () => rays(g, pal.ink, 0.06, -0.04, 0.56, beam, -2.1, -0.85, 4, 0.05), 0.54)
+          frame(g, ...mid, 0, () => baby(g, pal, 0, 0, 0.54, pal.c, onStairs(f, x, mid[1], 0.54, tread)), facing(w), 1)
         })
       },
     }),
@@ -804,33 +932,43 @@ export const haring: Realm = {
         const at = p.t
         p.along((f) => { const [x, y] = over(smooth(f)); return [cx + x, y] }, 0.66, 26)
         const off = p.t
-        p.hop(cx + 0.62, 1, 0.08, 0.0)
-        p.to(...(on.endsWith('RR') ? exitOf(on) : [cx + 0.5, 1] as Pt))
+        p.hop(cx + 0.5, 1, 0.08, 0.0)
+        p.to(...exitOf(on))
         return { path: p, s: { on: at, off, cx } }
       },
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        const bar = (x0: number, x1: number, y: number) => { line(g, pal.ink, 0.13, [x0, y], [x1, y]); line(g, pal.c, 0.05, [x0, y], [x1, y]) }
-        if (s.cx) bar(-0.5, s.cx - 0.46, 0.27)
-        if (ex > s.cx + 0.6) bar(s.cx + 0.5, ex, 1.27)
+        if (s.cx) ledge(l, -0.5, s.cx - 0.46, 0.27, true)
+        if (ex > s.cx + 0.6) ledge(l, s.cx + 0.46, ex, 1.27, true)
         const k = l.since(s.on)
         const d = s.off - s.on
         const f = k < d ? smooth(k / d) : 1 - smooth(ramp01(k, d + 0.1, d + 0.62))
         frame(g, s.cx, 0, 0, () => {
+          floor(g, pal, -0.4, 0.42, 1.44)
           const [x, y] = over(f)
-          const [u, v] = [x - PIVOT[0], y - PIVOT[1]]
-          const r = Math.hypot(u, v) || 1
+          // Up on straight legs for it, and down and over with it: his arms are as long as they are.
+          const [hx, hy, lean] = posed(f, [[0, 0.03, 0.875, -0.1], [0.2, 0.05, 0.875, 0], [0.55, 0.0, 0.9, 0.3], [1, -0.05, 0.97, 0.55]])
+          const [u, v] = [x - hx - Math.sin(lean) * 0.31, y - hy + Math.cos(lean) * 0.31]
+          const r = Math.hypot(u, v)
           const [px, py] = [u / r, v / r]
-          const hand = (e: number): Pt => [x - px * 0.14 - py * 0.2 * e, y - py * 0.14 + px * 0.2 * e]
-          dancer(g, pal, pal.b, [PIVOT[0] - 0.02 - px * 0.06, 1.0], 1.02, [hand(-1), hand(1)], [[-0.3, 1.44], [0.2, 1.44]], 0.02 + px * 0.42, [-1, 1], Math.abs(px) < 0.6 ? [-1, 1] : [px > 0 ? 1 : -1, px > 0 ? 1 : -1])
-          for (const [a, b] of [[-2.7, -2.3], [-1.9, -1.5]] as const) { if (f < 0.1 || f > 0.9) continue; g.beginPath(); g.ellipse(PIVOT[0], PIVOT[1], 0.86, 0.92, 0, a, b); paint(g, null, pal.ink, 0.045) }
+          const hand = (e: number): Pt => [x - px * 0.165 - py * 0.16 * e, y - py * 0.165 + px * 0.16 * e]
+          dancer(g, pal, pal.b, [hx, hy], 1.08, [hand(-1), hand(1)], [[-0.13, 1.37], [0.22, 1.37]], lean)
         })
       },
     }),
   ],
   props: [
-    { w: 2, h: 2, max: 1, weight: 1.6, draw() {}, live: (g, pal, clock) => baby(g, pal, 0.95 + Math.sin(clock * 1.6) * 0.05, 1.1 - Math.abs(Math.sin(clock * 3.2)) * 0.03, 1.25 + (Math.floor(clock * 2) % 2) * 0.05, pal.c) },
+    { w: 2, h: 2, max: 1, weight: 1.6, draw() {}, live(g, pal, clock) {
+      // On the spot: a hand and the other knee, and then the other two.
+      const [a, b] = [Math.max(0, Math.sin(clock * 5)), Math.max(0, -Math.sin(clock * 5))]
+      const lift = ([x, y]: Pt, q: number): Pt => [x + q * 0.04, y - q * 0.09]
+      // All round it, but for where its foot is.
+      frame(g, 0.95, 1.08 - (a + b) * 0.012, 0, () => {
+        rays(g, pal.ink, 0.06, -0.04, 0.58, 0.17, 2.92, 2.92 + TAU - 0.95, 12, 0.05)
+        baby(g, pal, 0, 0, 1, pal.c, [lift(REST[0], a), lift(REST[1], b), lift(REST[2], b), lift(REST[3], a)])
+      }, 1.28)
+    } },
     {
       w: 2, h: 2, max: 1,
       draw() {},
@@ -839,8 +977,8 @@ export const haring: Realm = {
         const f = rng.sign()
         const u = Math.sin(clock * Math.PI) * f
         const j = Math.abs(u) * 0.07
-        dancer(g, pal, hue, [1 + u * 0.05, 1.12 - j], 1.55, [[1 - 0.62, 0.46 + u * 0.2], [1 + 0.66, 0.46 - u * 0.2]], [[1 - 0.46, 1.84 - Math.max(0, u) * 0.2], [1 + 0.42, 1.84 - Math.max(0, -u) * 0.2]], 0.14 * u)
-        for (const [x, y, a] of [[0.2, 0.5, 2.6], [1.8, 0.4, -0.5], [0.24, 1.3, 3.0], [1.74, 1.4, 0.2]]) rays(g, pal.ink, x, y, 0, 0.16, a - 0.3, a + 0.3, 2)
+        dancer(g, pal, hue, [1 + u * 0.05, 1.24 - j], 1.55, [[1 - 0.58, 0.54 + u * 0.18], [1 + 0.6, 0.54 - u * 0.18]], [[1 - 0.4, 1.82 - Math.max(0, u) * 0.2], [1 + 0.38, 1.82 - Math.max(0, -u) * 0.2]], 0.14 * u)
+        for (const [x, y, a] of [[0.2, 0.36, 3.5], [1.8, 0.36, -0.36], [0.3, 1.36, 3.0], [1.7, 1.36, 0.14]]) rays(g, pal.ink, x, y, 0.05, 0.12, a - 0.35, a + 0.35, 2)
       },
     },
     {
@@ -848,12 +986,13 @@ export const haring: Realm = {
       draw() {},
       live(g, pal, clock) {
         // Two of them, and one heart.
-        const up = Math.abs(Math.sin(clock * Math.PI)) * 0.1
-        for (const [x, c] of [[0.52, pal.a], [1.48, pal.b]] as const) dancer(g, pal, c, [x, 1.26 + up * 0.3], 1.2, [[x - 0.34, 0.5], [x + 0.34, 0.5]], [[x - 0.24, 1.84], [x + 0.24, 1.84]])
-        g.translate(0, -up)
-        curve(g, [[1, 0.62], [0.72, 0.36], [0.76, 0.12], [0.94, 0.1], [1, 0.22], [1.06, 0.1], [1.24, 0.12], [1.28, 0.36]], true)
-        paint(g, pal.d, pal.ink, LW)
-        rays(g, pal.ink, 1, 0.34, 0.4, 0.12, -2.7, -0.44, 6)
+        const up = Math.abs(Math.sin(clock * Math.PI)) * 0.06
+        for (const [x, c] of [[0.52, pal.a], [1.48, pal.b]] as const) dancer(g, pal, c, [x, 1.32 + up * 0.5], 1.2, [[x - 0.34, 0.64 - up], [x + 0.34, 0.64 - up]], [[x - 0.24, 1.84], [x + 0.24, 1.84]])
+        frame(g, 1, 0.76 - up, 0, () => {
+          curve(g, [[0, 0], [-0.28, -0.26], [-0.24, -0.5], [-0.06, -0.52], [0, -0.4], [0.06, -0.52], [0.24, -0.5], [0.28, -0.26]], true)
+          paint(g, pal.d, pal.ink, LW)
+          rays(g, pal.ink, 0, -0.28, 0.36, 0.1, -2.7, -0.44, 6)
+        })
       },
     },
     {
@@ -923,7 +1062,13 @@ export const haring: Realm = {
     {
       w: 2, h: 1, max: 1,
       draw(g, pal) {
-        // A dolphin. It got in because it was already smiling.
+        // A dolphin, at the top of the sea. It got in because it was already smiling.
+        const sea = (y: number, o: number, a: number, b: number): Pt[] => Array.from({ length: 17 }, (_, i): Pt => { const x = a + (i / 16) * (b - a); return [x, y + Math.sin(x * 9 + o) * 0.03] })
+        g.save()
+        poly(g, [[0, -0.2], ...sea(0.86, 0, 0, 2), [2, -0.2]])
+        g.clip()
+        g.translate(0.07, -0.02)
+        g.scale(0.94, 0.94)
         curve(g, [[0.12, 0.66], [0.3, 0.66], [0.52, 0.42], [0.86, 0.24], [1.0, 0.04], [1.14, 0.22], [1.46, 0.36], [1.62, 0.52], [1.88, 0.58], [1.86, 0.68], [1.56, 0.7], [1.2, 0.7], [1.02, 0.92], [0.94, 0.68], [0.6, 0.7], [0.36, 0.84], [0.14, 0.94], [0.2, 0.78]], true)
         paint(g, pal.b, pal.ink, LW)
         disc(g, 1.5, 0.5, 0.035)
@@ -931,6 +1076,9 @@ export const haring: Realm = {
         curve(g, [[1.86, 0.62], [1.66, 0.62], [1.52, 0.6]])
         paint(g, null, pal.ink, 0.035)
         rays(g, pal.ink, 1.36, 0.44, 0.3, 0.13, -1.0, -0.2, 3)
+        g.restore()
+        line(g, pal.ink, LW, ...sea(0.86, 0, 0.06, 1.94))
+        for (const x of [0.3, 0.94, 1.5]) line(g, pal.ink, 0.045, ...sea(0.97, 1.4, x, x + 0.3))
       },
     },
   ],

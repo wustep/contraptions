@@ -14,6 +14,8 @@ export interface Build {
   cloth?: string
   trunk?: number
   head?: number
+  /** False for somebody whose legs are drawn some other way. */
+  legs?: boolean
 }
 
 export interface Pose {
@@ -23,12 +25,14 @@ export interface Pose {
   hands: [Pt, Pt]
   feet: [Pt, Pt]
   face?: 1 | -1
+  /** Or, for somebody turning round, how far: the pose is given as it is facing right, at 1, and -1 is the same facing left. */
+  turn?: number
   /** Which way the elbows bend. */
   bend?: 1 | -1
 }
 
-export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: number) => void): void {
-  const face = p.face ?? 1
+export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: number, turn: number) => void): void {
+  const face = p.turn === undefined ? p.face ?? 1 : 1
   const a = (p.lean ?? 0) * face
   const trunk = b.h * 0.33
   const neck: Pt = [p.hip[0] + Math.sin(a) * trunk, p.hip[1] - Math.cos(a) * trunk]
@@ -37,17 +41,27 @@ export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: 
   const leg = b.h * 0.26
   const arm = b.h * 0.21
   const bend = (p.bend ?? face) as 1 | -1
-  // The far side first.
-  line(g, b.skin, b.limb, neck, elbow(neck, p.hands[1], arm, arm, bend), p.hands[1])
-  for (const f of [p.feet[1], p.feet[0]]) {
-    line(g, b.skin, b.limb * 1.25, p.hip, elbow(p.hip, f, leg, leg, (-face) as 1 | -1), f)
-    line(g, b.skin, b.limb * 0.8, f, [f[0] + face * b.h * 0.07, f[1]])
+  // Somebody coming about is as thick as ever: it is only how far out from the middle everything is that changes.
+  const round = (q: Pt): Pt => (p.turn === undefined ? q : [p.hip[0] + (q[0] - p.hip[0]) * p.turn, q[1]])
+  const draw = (ink: string, lw: number, ...pts: Pt[]) => line(g, ink, lw, ...pts.map(round))
+  // An arm comes from the shoulder, which is a little way down from the neck, and has a hand at the end of it.
+  const from: Pt = [neck[0] - Math.sin(a) * trunk * 0.1, neck[1] + Math.cos(a) * trunk * 0.1]
+  const reach = (hand: Pt) => {
+    draw(b.skin, b.limb, from, elbow(from, hand, arm, arm, bend), hand)
+    disc(g, ...round(hand), b.limb * 0.68)
+    paint(g, b.skin)
   }
-  line(g, b.cloth ?? b.skin, b.trunk ?? b.limb * 2.1, p.hip, neck)
-  disc(g, head[0], head[1], r)
+  // The far side first.
+  reach(p.hands[1])
+  if (b.legs !== false) for (const f of [p.feet[1], p.feet[0]]) {
+    draw(b.skin, b.limb * 1.25, p.hip, elbow(p.hip, f, leg, leg, (-face) as 1 | -1), f)
+    draw(b.skin, b.limb * 0.8, f, [f[0] + face * b.h * 0.07, f[1]])
+  }
+  draw(b.cloth ?? b.skin, b.trunk ?? b.limb * 2.1, p.hip, neck)
+  disc(g, ...round(head), r)
   paint(g, b.skin)
-  dress?.(neck, head, r)
-  line(g, b.skin, b.limb, neck, elbow(neck, p.hands[0], arm, arm, bend), p.hands[0])
+  dress?.(round(neck), round(head), r, p.turn ?? face)
+  reach(p.hands[0])
 }
 
 /** Two feet walking on the flat under `x`, `f` of the way through a pair of steps. */
@@ -59,8 +73,8 @@ export function stride(x: number, y: number, f: number, step: number, lift = 0.3
   return [foot(0), foot(0.5)]
 }
 
-/** How wide to draw somebody who is turning round, from 1 through to -1: nobody is as thin as a line on the way. */
-export const facing = (a: number): number => (a < 0 ? -1 : 1) * Math.max(0.74, Math.abs(a))
+/** How wide to draw a creature that is turning round, from 1 through to -1: seen from in front on the way, and nobody is as thin as a line. For a `person`, there is `turn`. */
+export const facing = (a: number): number => (a < 0 ? -1 : 1) * Math.max(0.3, Math.abs(a))
 
 /** What goes up with a ball from `a` to `b` and is back for the next: 0 at the foot, 1 at the head. */
 export function shuttle(l: Live, a: number, b: number): number {
@@ -74,6 +88,8 @@ export function about(l: Live, a: number, b: number, q = 0.24): number {
   const over = l.since(a) - (b - a)
   if (over < 0) return 1
   const left = l.until(a)
+  // There has to be time for both, however short the way back is.
+  q = Math.min(q, (l.T - (b - a)) / 2)
   return left < q ? Math.cos((left / q) * Math.PI) : Math.cos(ramp01(over, 0, q) * Math.PI)
 }
 
