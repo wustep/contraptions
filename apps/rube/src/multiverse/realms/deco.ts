@@ -1,15 +1,13 @@
 import { H, W } from '../atlas'
-import { contraption, frame, glass, kick, line, oval, paint, Path, ramp01, rect, row, sliver, smooth, type G, type Pal, type Realm } from '../kit'
-import { bank, course, dot, ferry, hand, rail, rollers, rowOf, shaft, shape, slalom, step, stripe, track, wash, type Pen } from '../rides'
+import { contraption, exitOf, frame, glass, kick, line, oval, paint, Path, ramp01, rect, row, sliver, smooth, type G, type Pal, type Realm } from '../kit'
+import { bank, course, dot, ferry, hand, rail, rollers, rowOf, shaft, shape, slalom, stage, step, stripe, track, trip, wash, type Pen } from '../rides'
 import { belt } from '../works'
 
 // Stepped setbacks, fluted brass and the light from the lobby at night.
 const brass: Pen = (g, p) => {
-  stripe(g, p.ink, 0.56)
-  stripe(g, p.ground, 0.51)
-  stripe(g, p.a, 0.41)
-  stripe(g, p.pale, 0.365)
-  stripe(g, p.b, 0.036)
+  stripe(g, p.ink, 0.36)
+  stripe(g, p.pale, 0.314)
+  stripe(g, p.a, 0.028)
 }
 function fan(g: G, p: Pal, x: number, y: number, r: number, open: number): void {
   frame(g, x, y, 0, () => {
@@ -53,48 +51,73 @@ export const deco: Realm = {
   ground(g, p, rng) {
     g.fillStyle = wash(g, 0, 7, p.pale, p.ground, p.b)
     g.fillRect(0, 0, W, H)
-    for (let i = -24; i <= 24; i++) frame(g, 4.5, 4.38, i * 0.068, () => shape(g, p.b + '68', [0, 0], [-0.12, -7], [0.12, -7]))
+    for (let i = -13; i <= 13; i++) frame(g, 4.5, 4.38, i * 0.121, () => shape(g, p.b + '58', [0, 0], [-0.12, -7], [0.12, -7]))
     dot(g, 4.5, 4.38, 1.66, p.a)
     for (let i = 0; i < 9; i++) rect(g, 2.73, 4.07 + 0.22 * i, 3.54, i * 0.014 + 0.018, p.ground)
-    for (let i = 0; i < 11; i++) tower(g, p, 0.4 + i * 0.82, H, rng.range(1.21, 3.33), rng.next() * 10)
-    for (const d of [0.08, 0.14]) rect(g, d, d, W - 2 * d, H - 2 * d, null, p.a, 0.023)
+    g.globalAlpha = 0.55
+    for (let i = 0; i < 11; i++) tower(g, p, 0.4 + i * 0.82, H, rng.range(1.21, 2.83), rng.next() * 10)
   },
   kit: [
     contraption({
       name: 'the ballroom staircase', big: true, on: ['RRURURRR'],
       clear: () => [[0, -1], [0, -2], [1, -2], [2, 0], [3, 0], [3, -1], [4, 0], [4, -1], ...row(5, -3)],
       make() {
-        const path = new Path()
+        const path = new Path().to(0, 0)
         const lifts = []
         for (let i = 0; i < 5; i++) {
-          path.to(i, -i * 0.4)
+          const top = -(i + 1) * 0.4
           lifts.push(path.t)
-          path.in(i, -(i + 1) * 0.4, 0.36, 'inout')
+          path.in(i, top, 0.31, 'inout')
+          if (i < 4) {
+            // A long step, a short one, then repeat.
+            if (i % 2) path.in(i + 1, top, 0.43)
+            else path.hop(i + 1, top, 0.61, 0.28)
+          }
         }
         path.to(4.5, -2)
         return { path, s: lifts }
       },
       draw(l, lifts) {
         const { g, pal: p } = l
-        fan(g, p, 1.98, -1.05, 2.28, 1.3 + 0.17 * Math.sin(l.clock * 2))
+        const flourish = kick(l.since(lifts[4]), 0.32, 1.37)
+        fan(g, p, 1.96, -1.16, 2.15, 0.78 + 0.63 * flourish)
         rail(l, brass, [-0.5, 0], [0, 0])
         rail(l, brass, [4, -2], [4.5, -2])
         for (let i = 0; i < 5; i++) {
           const s = l.since(lifts[i])
           // Hold the landing until the ball has rolled the half-cell to the next step.
-          const q = s < 0.36 ? (1 - Math.cos(Math.PI * s / 0.36)) / 2 : 1 - smooth(ramp01(s, 0.68, 1.05))
-          const y = -(i + q) * 0.4 + 0.2
+          const y = 0.2 + (s < 0.31 ? l.at(lifts[i] + s).y : (smooth(ramp01(s, 0.63, 1.08)) - 1 - i) * 0.4)
+          const lit = s < 0.63
           rect(g, i - 0.48, y, 0.96, 0.45 - y, p.pale, p.ink, 0.032)
-          rect(g, i - 0.48, y, 0.96, 0.09, p.a, p.ink, 0.021)
-          for (let j = -2; j <= 2; j++) rect(g, i + j * 0.13 - 0.026, y + 0.13, 0.052, 0.29 - y, j ? p.b : p.a)
+          rect(g, i - 0.48, y, 0.96, 0.09, lit ? p.ink : p.a, p.ink, 0.021)
+          for (let j = -1; j <= 1; j++) rect(g, i + j * 0.2 - 0.031, y + 0.13, 0.062, 0.29 - y, lit ? p.a : p.b)
         }
       },
     }),
-    ferry(brass, { name: 'the observation lift', on: 'RRUURR', top: -3, bottom: 0, via: [[0.93, -0.21], [1, -1.92]],
-      draw({ g, pal: p, clock }, { x, y }) {
-        for (const i of [0, 1, 2]) tower(g, p, i, 0.42, i === 1 ? 3.76 : 2.92, clock + i)
-        line(g, p.ink, 0.031, [x, y], [x, -3.17])
-        cab(g, p, x, y, 0.89)
+    contraption({
+      name: 'the observation lift', on: ['RRUURR'], big: true, firm: true,
+      clear: (on) => stage(on, -3, 0),
+      make() {
+        const path = new Path().to(1, 0)
+        const start = path.t
+        path.in(1, -2, 1.06, 'inout').to(2.5, -2)
+        return { path, s: start }
+      },
+      draw(l, start) {
+        const { g, pal: p, clock } = l
+        for (const i of [0, 2]) tower(g, p, i, 0.42, 2.82, clock + i)
+        rail(l, brass, [-0.5, 0], [1, 0])
+        rail(l, brass, [1, -2], [2.5, -2])
+        const y = l.at(start + 1.06 * trip(l, start, 1.06)).y
+        const weight = -2 - y
+        line(g, p.ink, 0.031, [1, y], [1, -3.02], [1.64, -3.02], [1.64, weight])
+        frame(g, 1.32, -3.02, -y / 0.32, () => {
+          dot(g, 0, 0, 0.32, p.pale, p.ink)
+          for (const a of [0, Math.PI / 2]) frame(g, 0, 0, a, () => line(g, p.a, 0.047, [-0.29, 0], [0.29, 0]))
+          dot(g, 0, 0, 0.07, p.ink)
+        })
+        rect(g, 1.52, weight - 0.29, 0.24, 0.58, p.a, p.ink, 0.027)
+        cab(g, p, 1, y, 0.89)
       },
     }),
     course(brass, { name: 'the sunburst', on: 'RRRRRR', top: -3, bottom: 0, via: [[0, 0], [0.41, -1.42], [2, -2.54], [3.59, -1.42], [4, 0]],
@@ -121,13 +144,40 @@ export const deco: Realm = {
     }),
     step(brass, 'the service car', -1, ({ g, pal }, x, y) => cab(g, pal, x, y, 0.84)),
     step(brass, 'the fan dance', 1, ({ g, pal }, x, y, f) => fan(g, pal, x, y + 0.23, 0.68, 0.65 + f * 0.29)),
-    bank(brass, 'the pendulum', 1, ({ g, pal: p, clock }, x, y) => frame(g, x, y - 0.67, 0.38 * Math.sin(clock * 4), () => {
-      line(g, p.ink, 0.029, [0, 0], [0, 0.85])
-      dot(g, 0, 0.85, 0.16, p.a, p.ink)
-    })),
+    bank(brass, 'the pendulum', 1, (l, x, y, middle) => {
+      const { g, pal: p } = l
+      // Furthest to the inside when the ball comes through the bend.
+      const a = 0.48 * Math.cos(2 * Math.PI * l.since(middle) / l.T)
+      frame(g, x, y - 0.69, a, () => {
+        line(g, p.ink, 0.033, [0, 0], [0, 0.78])
+        dot(g, 0, 0, 0.075, p.b, p.ink)
+        dot(g, 0, 0.78, 0.13, p.a, p.ink)
+      })
+    }),
     shaft(brass, 'the penthouse', -1, ({ g, pal }) => cab(g, pal, 0, 0, 0.87)),
     slalom(brass, 'the palm', -1, ({ g, pal, clock }, x, y) => fan(g, pal, x, y, 0.28, 0.67 + 0.1 * Math.sin(clock))),
-    shaft(brass, 'the fountain', 1, ({ g, pal: p }) => { oval(g, 0, 0, 0.27, 0.41); paint(g, p.b, p.ink) }),
+    contraption({
+      name: 'the fountain', on: ['UU', 'UUU', 'UUUU'],
+      make(_rng, on) {
+        const path = new Path(0, 0.5).to(...exitOf(on), 1.8, 'out')
+        return { path, s: path.t }
+      },
+      draw(l, dur) {
+        const { g, pal: p } = l
+        l.near(0, 0.38, ([, y], age) => {
+          if (age > dur) y = 0.5 - l.n * (1 - ((age - dur) / 0.38) ** 2)
+          const spray = Math.min(0.5 - y, 0.42)
+          for (const d of [-1, 1]) {
+            g.beginPath()
+            g.moveTo(0, 0.49)
+            g.quadraticCurveTo(d * 0.04, y, d * spray, y + spray)
+            paint(g, null, p.a, 0.033)
+            dot(g, d * spray, y + spray, spray * 0.166, p.ink)
+          }
+          line(g, p.ink, 0.048, [0, 0.49], [0, y])
+        })
+      },
+    }),
   ],
   props: [
     { w: 1, h: 2, max: 1, draw(g, p) {
@@ -151,7 +201,7 @@ export const deco: Realm = {
       for (let i = 0; i < 3; i++) frame(g, 0.5 + i * 0.5, 1.46, 0, () => tower(g, p, 0, 0, i === 1 ? 2.23 : 1.33, i + t), 0.57)
       line(g, p.ink, 0.038, [0.26, 1.46], [1.74, 1.46])
     } },
-    { w: 2, h: 1, max: 1, draw(g, p) { fan(g, p, 1, 0.91, 0.88, 1.46) } },
+    { w: 2, h: 1, max: 1, of: 'ballroom staircase', draw(g, p) { fan(g, p, 1, 0.91, 0.88, 1.46) } },
     { w: 1, h: 1, draw(g, p) { frame(g, 0.5, 0.5, Math.PI / 4, () => { for (const r of [0.3, 0.22, 0.14]) rect(g, -r, -r, r * 2, r * 2, p.pale, p.ink, 0.027) }) } },
   ],
 }

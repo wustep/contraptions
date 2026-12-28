@@ -1,8 +1,8 @@
 import { bumper } from '../../pieces/arcade/bumper'
 import { trampoline } from '../../pieces/workshop/trampoline'
 import { H, W } from '../atlas'
-import { contraption, disc, frame, glass, line, oval, paint, Path, rect, round, row, sliver, TAU, wobble, type G, type Pal, type Realm } from '../kit'
-import { bank, course, dot, ferry, loan, rail, rollers, rowOf, shaft, slalom, step, stripe, track, wash, type Pen } from '../rides'
+import { contraption, disc, exitOf, frame, glass, line, oval, paint, Path, rect, round, row, sliver, TAU, wobble, type G, type Pal, type Realm } from '../kit'
+import { bank, course, dot, loan, rail, rollers, rowOf, shaft, slalom, stage, step, stripe, track, trip, wash, type Pen } from '../rides'
 
 const flavours = [
   { ground: '#ffc2ce', ink: '#81384f', a: '#ed315b', b: '#40cfae', c: '#ffbf3c', pale: '#fff8e8' },
@@ -10,11 +10,10 @@ const flavours = [
   { ground: '#d9bef7', ink: '#5d3161', a: '#c94479', b: '#58c8d1', c: '#ffb863', pale: '#fff9ef' },
 ]
 const twist: Pen = (g, p) => {
-  stripe(g, p.ink, 0.53)
-  stripe(g, p.a, 0.465)
-  g.lineCap = 'butt'
-  stripe(g, p.pale, 0.47, 0.19, 0.16)
-  stripe(g, '#ffffff77', 0.12)
+  stripe(g, p.ink, 0.39)
+  stripe(g, p.a, 0.33)
+  stripe(g, p.pale, 0.33, 0.19, 0.16)
+  stripe(g, '#ffffff77', 0.076)
 }
 function sweet(g: G, p: Pal, x: number, y: number, r: number, c: string): void {
   const grad = g.createRadialGradient(x - r * 0.35, y - r * 0.5, 0, x, y, r)
@@ -50,7 +49,7 @@ export const candy: Realm = {
   ground(g, p, rng) {
     g.fillStyle = wash(g, 0, 5, p.ground, p.pale)
     g.fillRect(0, 0, W, H)
-    for (let i = 0; i < 110; i++) frame(g, rng.next() * W, rng.next() * H, rng.next() * TAU, () => line(g, rng.pick([p.a, p.b, p.pale, p.c]), 0.043, [0, 0], [0.117, 0]))
+    for (let i = 0; i < 78; i++) frame(g, rng.next() * W, rng.next() * H, rng.next() * TAU, () => line(g, rng.pick([p.a, p.b, p.pale, p.c]), 0.043, [0, 0], [0.117, 0]))
     for (let i = 0; i < 11; i++) {
       const y = rng.range(3.6, 5.8)
       round(g, i - 1, y, 1.58, 4.4, 0.79)
@@ -66,10 +65,16 @@ export const candy: Realm = {
       clear: () => [...row(5, -2), ...row(5, -1), ...row(5, 1)],
       make() {
         const path = new Path().to(0, 0)
-        const hits = [path.t]
-        for (let i = 1; i <= 4; i++) {
-          path.hop(i, i % 2 ? -0.51 : 0, 0.53, i === 2 || i === 3 ? 1.64 : 0.8)
+        const hits = []
+        for (let i = 0; i <= 4; i++) {
           hits.push(path.t)
+          // Ride the squash all the way down and up before leaving the spring.
+          const y = i % 2 ? -0.51 : 0
+          path.hop(i, y, 0.12, -0.128)
+          if (i < 4) {
+            const height = i === 1 || i === 2 ? 1.58 : 0.78
+            path.hop(i + 1, i % 2 ? 0 : -0.51, Math.sqrt(height / 4.25), height)
+          }
         }
         path.to(4.5, 0)
         return { path, s: hits }
@@ -79,36 +84,64 @@ export const candy: Realm = {
         rail(l, twist, [-0.5, 0], [0, 0])
         rail(l, twist, [4, 0], [4.5, 0])
         for (let i = 0; i < 5; i++) {
-          const y = 0.2 - i % 2 * 0.51 + wobble(l.since(hits[i]), 0.85, 2.3) * 0.135
+          const t = l.since(hits[i])
+          const y = 0.2 + (t < 0.12 ? l.at(hits[i] + t).y : -(i % 2) * 0.51 - 0.081 * wobble(t - 0.12, 0.57, 1.65))
           const c = [p.a, p.b, p.c, p.b, p.a][i]
           round(g, i - 0.46, y, 0.92, 1.41 - y, 0.44)
           paint(g, wash(g, y, 1.4, p.pale, c, c, p.ink), p.ink, 0.036)
-          for (let j = 0; j < 8; j++) dot(g, i - 0.29 + j % 3 * 0.23, y + 0.37 + (j * 5 % 8) * 0.071, 0.035, p.pale)
+          for (let j = 0; j < 6; j++) dot(g, i + Math.sin(j * 2.45) * 0.27, y + 0.44 + j * 0.093, 0.031, p.pale)
+          if (t < 0.39) for (const d of [-1, 1]) {
+            const s = t / 0.39
+            dot(g, i + d * (0.23 + 0.23 * s), y - 1.27 * s * (1 - s), 0.054 * (1 - s), p.a)
+          }
           oval(g, i - 0.18, y + 0.23, 0.126, 0.052, -0.84)
           paint(g, '#ffffffbe')
         }
         rect(g, -0.42, 1.31, 4.84, 0.11, p.a, p.ink)
       },
     }),
-    course(twist, { name: 'the lollipop loop', on: 'RRRRR', top: -3, bottom: 0,
+    course(twist, { name: 'the lollipop loop', firm: true, on: 'RRRRR', top: -3, bottom: 0,
       via: [[0, 0], [1.26, 0], [2.66, -1.4], [1.52, -2.68], [0.28, -1.36], [1.86, 0], [3, 0]],
       behind({ g, pal: p, clock }) { swirl(g, p, 1.5, -1.38, 1.17, clock) },
     }),
     course(twist, { name: 'the layer cake', on: 'RRDDRRR', top: -1, bottom: 2,
       via: [[0, 0], [2.66, 0], [2.83, 0.82], [0.36, 1.1], [0.3, 1.99], [3, 2]],
-      behind({ g, pal: p, clock }) {
+      behind(l) {
+        const { g, pal: p } = l
         for (let i = 0; i < 3; i++) {
           round(g, -0.1 - i * 0.14, i - 0.41, 3.2 + i * 0.28, 0.86, 0.16)
           paint(g, i % 2 ? p.c : p.a, p.ink)
           for (let j = 0; j <= 9; j++) dot(g, (3 + i * 0.24) * j / 9 - i * 0.12, i - 0.37, 0.17, p.pale)
         }
-        for (let i = 0; i < 4; i++) sweet(g, p, i * 0.8 + 0.24, -0.76 + Math.sin(clock * 4 + i) * 0.1, 0.23, p.a)
+        for (let i = 0; i < 4; i++) {
+          const x = i * 0.8 + 0.24
+          let rise = 0
+          l.each((b) => { if (b.y < 0.25) rise = Math.max(rise, 1 - ((b.x - x) / 0.54) ** 2) })
+          sweet(g, p, x, -0.72 - 0.31 * rise, 0.23, p.a)
+        }
       },
     }),
-    ferry(twist, { name: 'the ice cream scoop', on: 'RRURR', top: -2, bottom: 1, via: [[1.15, -1.66]],
-      draw({ g, pal: p }, { x, y }) {
-        line(g, p.ink, 0.18, [0, 1.36], [x, y])
-        line(g, p.c, 0.1, [0, 1.36], [x, y])
+    contraption({
+      name: 'the ice cream scoop', big: true, firm: true, on: ['RRURR'],
+      clear: (on) => stage(on, -2, 1),
+      make() {
+        const path = new Path().to(0, 0)
+        const start = path.t
+        const a = Math.atan2(-0.5, -1.5)
+        path.along((f) => {
+          const turn = a + Math.PI / 4 * (1 - Math.cos(Math.PI * f))
+          return [1.5 + Math.sqrt(2.5) * Math.cos(turn), 0.5 + Math.sqrt(2.5) * Math.sin(turn)]
+        }, 1.12, 32).to(2.5, -1)
+        return { path, s: start }
+      },
+      draw(l, start) {
+        const { g, pal: p } = l
+        rail(l, twist, [-0.5, 0], [0, 0])
+        rail(l, twist, [2, -1], [2.5, -1])
+        const { x, y } = l.at(start + 1.12 * trip(l, start, 1.12))
+        line(g, p.ink, 0.19, [1.5, 0.5], [x, y])
+        line(g, p.c, 0.1, [1.5, 0.5], [x, y])
+        swirl(g, p, 1.5, 0.5, 0.4, Math.atan2(y - 0.5, x - 1.5))
         sweet(g, p, x, y + 0.13, 0.41, p.b)
       },
     }),
@@ -121,10 +154,31 @@ export const candy: Realm = {
         swirl(g, p, i, -0.92, 0.42, clock * (i % 2 ? 2 : -2))
       }
     }, true),
-    step(twist, 'the jelly lift', -1, ({ g, pal: p }, x, y) => sweet(g, p, x, y, 0.37, p.b)),
+    contraption({
+      name: 'the jelly lift', on: ['RUR', 'RRUR', 'RURR', 'RRURR'],
+      make(_rng, on) {
+        const x = on.indexOf('U') - 1
+        const path = new Path().to(x, 0)
+        const press = path.t
+        path.hop(x, 0, 0.19, -0.16).hop(x + 0.22, -1, 0.56, 0.58).to(...exitOf(on))
+        return { path, s: { x, press, end: exitOf(on)[0] } }
+      },
+      draw(l, { x, press, end }) {
+        const { g, pal: p } = l
+        rail(l, twist, [-0.5, 0], [x, 0])
+        rail(l, twist, [x + 0.16, -1], [end, -1])
+        const t = l.since(press)
+        const y = t < 0.19 ? l.at(press + t).y : -0.29 * wobble(t - 0.19, 0.74, 1.61)
+        frame(g, x, 0.48, 0, () => sweet(g, p, 0, -0.21, 0.21, p.b), 1.72 + y * 2.3, (0.28 - y) / 0.42)
+      },
+    }),
     step(twist, 'the wafer', 1, ({ g, pal: p }, x, y) => { for (let i = 0; i < 3; i++) rect(g, x - 0.37, y + 0.2 + i * 0.073, 0.74, 0.067, p.c, p.ink, 0.019) }),
     bank(twist, 'the peppermint', -1, ({ g, pal, clock }, x, y) => swirl(g, pal, x + 0.19, y + 0.24, 0.27, -clock * 4)),
-    bank(twist, 'the truffle', 1, ({ g, pal: p, clock }, x, y) => sweet(g, p, x - 0.19, y + 0.24, 0.22 + Math.sin(clock * 4) * 0.05, p.a)),
+    bank(twist, 'the truffle', 1, (l, x, y, middle) => {
+      const t = l.since(middle - 0.18)
+      const squash = t < 0.44 ? Math.sin(Math.PI * t / 0.44) : 0
+      sweet(l.g, l.pal, x - 0.24 - 0.07 * squash, y + 0.27, 0.235 - 0.064 * squash, l.pal.a)
+    }),
     shaft(twist, 'the bubble', -1, ({ g, pal: p }) => sweet(g, p, 0, 0, 0.42, p.ground)),
     slalom(twist, 'the mint mill', -1, ({ g, pal, clock }, x, y) => swirl(g, pal, x, y, 0.18, clock * 3)),
     slalom(twist, 'the bonbons', 1, ({ g, pal: p, clock }, x, y, i) => sweet(g, p, x, y, 0.13 + 0.05 * Math.sin(clock * 5 + i), p.c)),

@@ -1,8 +1,8 @@
 import { flipper } from '../../pieces/workshop/flipper'
 import { seesaw } from '../../pieces/workshop/seesaw'
 import { H, W } from '../atlas'
-import { frame, glass, kick, line, paint, rect, round, say, sliver, specks, TAU, type G, type Pal, type Realm } from '../kit'
-import { around, bank, course, dot, ferry, loan, rollers, rowOf, shaft, shape, slalom, step, stripe, track, wash, type Pen } from '../rides'
+import { Path, contraption, even, frame, glass, kick, line, paint, rect, round, say, sliver, specks, TAU, type G, type Pal, type Pt, type Realm } from '../kit'
+import { around, bank, course, dot, loan, rail, rollers, rowOf, shaft, shape, slalom, stage, step, stripe, track, wash, type Pen } from '../rides'
 
 // In the projection booth the sound of the piano comes through the wall.
 const reels = [
@@ -11,10 +11,10 @@ const reels = [
   { ground: '#a9b3bb', ink: '#1a202b', a: '#65727f', b: '#81909f', c: '#39424a', pale: '#f8fbff' },
 ]
 const strip: Pen = (g, p) => {
-  stripe(g, p.ink, 0.62)
-  stripe(g, p.pale, 0.54, 0.089, 0.071)
-  stripe(g, p.ink, 0.41)
-  stripe(g, p.b, 0.35, 0.37, 0.034)
+  stripe(g, p.ink, 0.47)
+  stripe(g, p.pale, 0.406, 0.075, 0.084)
+  stripe(g, p.ink, 0.305)
+  stripe(g, p.b, 0.264, 0.42, 0.026)
 }
 function spool(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   dot(g, x, y, r, p.ink, p.pale, 0.02)
@@ -23,6 +23,36 @@ function spool(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   dot(g, x, y, r * 0.18, p.pale)
   dot(g, x, y, r * 0.083, p.ink)
 }
+// A two-second silent short, stepped at twelve frames per second like the film in the gate.
+function chase(g: G, p: Pal, phase: number): void {
+  const f = Math.floor(phase * 24) / 24
+  const stride = Math.sin(3 * TAU * f)
+  const jump = Math.max(0, 1 - ((f - 0.5) / 0.24) ** 2)
+  rect(g, 0.48, -1.12, 1.79, 1.19, p.pale)
+  g.save()
+  g.clip()
+  for (let i = 0; i < 8; i++) {
+    const h = [0.32, 0.45, 0.27, 0.53][i % 4]
+    const x = 0.48 + (i - 4 * f) * 0.45
+    rect(g, x, -h, 0.39, h, p.b)
+    for (const d of [0.07, 0.24]) rect(g, x + d, 0.07 - h, 0.085, 0.12, p.pale)
+  }
+  frame(g, 1.3, -0.37 - 0.33 * jump, 0.14, () => {
+    for (const d of [-1, 1]) {
+      const swing = d * (stride * 0.18 + 0.19 * jump)
+      line(g, p.ink, 0.069, [0, 0.1], [swing, 0.29 - 0.09 * jump], [swing + 0.064, 0.29 - 0.09 * jump])
+      line(g, p.ink, 0.055, [0, -0.09], [-swing, -0.12 * jump], [-swing + 0.037, -0.12 - 0.12 * jump])
+    }
+    rect(g, -0.083, -0.12, 0.166, 0.25, p.ink)
+    dot(g, 0, -0.19, 0.094, p.ink)
+    rect(g, -0.15, -0.28, 0.3, 0.04, p.ink)
+    rect(g, -0.086, -0.37, 0.172, 0.11, p.ink)
+  })
+  dot(g, 2.5 - 2.4 * f, -0.18, 0.114, p.ink)
+  rect(g, 0.48, -0.072, 1.79, 0.15, p.ink)
+  g.restore()
+}
+
 function card(g: G, p: Pal, word: string, flip: 1 | -1 = 1): void {
   rect(g, -0.94, -0.42, 1.88, 0.84, p.ink)
   rect(g, -0.88, -0.36, 1.76, 0.72, null, p.pale, 0.016)
@@ -44,7 +74,7 @@ export const film: Realm = {
     glow.addColorStop(1, p.a)
     g.fillStyle = glow
     g.fillRect(0, 0, W, H)
-    for (let i = 0; i < 22; i++) rect(g, rng.range(0, W), 0, 0.013, H, p.pale + '57')
+    for (let i = 0; i < 7; i++) rect(g, rng.range(0, W), 0, 0.011, H, p.pale + '45')
     for (const x of [0, W - 0.24]) {
       rect(g, x, 0, 0.24, H, p.ink)
       for (let i = 0; i < 20; i++) { round(g, x + 0.055, i * 0.35 + 0.06, 0.13, 0.22, 0.026); paint(g, p.pale) }
@@ -52,48 +82,85 @@ export const film: Realm = {
     specks(g, rng, W, H, 820, [0.006, 0.017], [p.c, p.pale], 0.48)
   },
   weather(g, p, t) {
-    for (let i = 0; i < 4; i++) {
-      const f = Math.floor(t * 16) + i
-      rect(g, 4.5 + 4.3 * Math.sin(f * 53), 0, 0.014, H, p.pale + '80')
-    }
+    const frameNo = Math.floor(t * 16)
+    if (frameNo % 9 < 2) rect(g, 4.5 + 4.3 * Math.sin(frameNo * 53), 0, 0.012, H, p.pale + '66')
   },
   kit: [
-    course(strip, { name: 'the projector', on: 'RRRRRR', top: -3, bottom: 0,
-      via: [[0.09, -0.34], [-0.11, -2.06], [0.58, -2.93], [1.56, -2.57], [2.2, -1.56], [3.35, -1.48], [3.86, -0.41]],
-      behind({ g, pal: p, clock }) {
+    contraption({
+      name: 'the projector', on: ['RRRRRR'], big: true,
+      clear: (on) => stage(on, -3, 0),
+      make() {
+        // Wrap over the feed reel, cross on the common tangent, then wind under the take-up reel.
+        const r = 0.86
+        const a = Math.acos(r / 1.02)
+        const path = new Path().to(-0.33, 0, 2)
+          .along(even([[-0.33, 0], [0.04, -0.38], [0.04, -2.18]]), 1.18)
+          .round(0.9, -2.18, r, -Math.PI, -a, (Math.PI - a) * r / 2)
+          .to(2.94 - r * Math.cos(a), -2.18 + r * Math.sin(a), 2)
+          .round(2.94, -2.18, r, Math.PI - a, Math.PI / 2, (Math.PI / 2 - a) * r / 2)
+          .along(even([[2.94, -1.32], [3.62, -1.19], [3.91, -0.19], [4.32, 0]]), 1.02)
+          .to(4.5, 0, 2)
+        const road: Pt[] = [[-0.5, 0], ...path.segs.map((s) => s.to)]
+        return { path, s: road }
+      },
+      draw(l, road) {
+        const { g, pal: p, clock } = l
+        const turn = l.tau / l.T * Math.PI * 4 / 3
         const flicker = 0.06 * Math.sin(clock * 22)
         shape(g, p.pale, [2.24, -0.36], [4.46, -1.39 + flicker], [4.46, 0.43], [2.24, 0])
         round(g, 0.33, -1.31, 2.11, 1.56, 0.14)
         paint(g, p.ink, p.pale, 0.028)
-        rect(g, 0.49, -1.07, 1.66, 1.12, p.c, p.b, 0.023)
-        for (let i = 0; i < 7; i++) rect(g, 0.63, -0.92 + i * 0.12, 0.56, 0.042, p.b)
-        line(g, p.ink, 0.15, [1.38, -0.86], [2.94, -2.27])
-        spool(g, p, 0.78, -2.05, 0.91, -clock * 2)
-        spool(g, p, 2.94, -2.27, 0.92, clock * 2)
-        spool(g, p, 1.67, -0.5, 0.36, clock * 4)
+        chase(g, p, l.since(0.62) / l.T)
+        spool(g, p, 0.9, -2.18, 0.91, turn)
+        spool(g, p, 2.94, -2.18, 0.91, -turn)
         shape(g, p.ink, [2.3, -0.57], [2.85, -0.75], [2.85, 0.1], [2.3, -0.12])
         rect(g, 2.72, -0.65, 0.06, 0.68, p.b)
+        rail(l, strip, ...road)
       },
     }),
     course(strip, { name: 'the clapperboard', on: 'RRRRR', top: -2, bottom: 0,
       behind(l) {
         const { g, pal: p } = l
         rect(g, -0.21, -1.36, 3.42, 1.74, p.ink)
-        frame(g, 1.5, -0.82, 0, () => card(g, p, 'Take ' + (1 + Math.abs(l.count(1) % 9)), l.flip))
-        for (const j of [0, 1]) frame(g, -0.21, -1.35 - j * 0.28, -j * 0.17 * (1 - kick(l.since(0.79), 0.31, 1.5)), () => {
+        const clap = 2 / 2.1
+        frame(g, 1.5, -0.82, 0, () => card(g, p, 'Take ' + (1 + Math.abs(l.count(clap) % 9)), l.flip))
+        const shut = kick(l.since(clap - 0.17), 0.17, 0.86)
+        for (const j of [0, 1]) frame(g, -0.21, -1.35 - j * 0.25, -j * 0.17 * (1 - shut), () => {
           rect(g, 0, -0.25, 3.42, 0.26, p.ink)
-          for (let i = 0; i < 6; i++) frame(g, 0.34 + i * 0.54, -0.13, j ? -0.68 : 0.68, () => rect(g, -0.11, -0.16, 0.22, 0.32, p.pale))
+          for (let i = 0; i < 6; i++) {
+            const x = 0.24 + i * 0.54
+            const d = j ? -0.17 : 0.17
+            shape(g, p.pale, [x, 0], [x + 0.22, 0], [x + 0.22 + d, -0.25], [x + d, -0.25])
+          }
         })
+        dot(g, -0.12, -1.6, 0.06, p.b)
       },
     }),
-    ferry(strip, { name: 'the countdown', on: 'RRRRR', top: -2, bottom: 0, via: [[0.12, -1.36], [1.5, -2.09], [2.85, -1.36]],
-      draw({ g, pal: p, flip }, { x, y, f }) {
-        for (const r of [1.18, 1.06]) dot(g, 1.5, -0.87, r, p.ground, p.ink)
-        line(g, p.ink, 0.022, [0, -0.87], [3, -0.87])
-        line(g, p.ink, 0.022, [1.5, -2.29], [1.5, 0.43])
-        line(g, p.ink, 0.09, [1.5, -0.87], [x, y])
-        say(g, String(Math.ceil(1 + 4.99 * (1 - f))), 1.5, -0.79, 1.74, 'bold $ sans-serif', p.ink, flip)
-        dot(g, x, y, 0.28, p.ink, p.pale)
+    contraption({
+      name: 'the countdown', on: ['RRRRR'], big: true, firm: true,
+      clear: (on) => stage(on, -2, 0),
+      make() {
+        const r = 1.2
+        const dx = Math.sqrt(r * r - 1)
+        const a = Math.atan2(1, dx)
+        const path = new Path().to(1.5 - dx, 0)
+        const start = path.t
+        path.round(1.5, -1, r, Math.PI - a, TAU + a, 1 + 2 * a / Math.PI).to(3.5, 0)
+        return { path, s: { start, a, dx, r } }
+      },
+      draw(l, { start, a, dx, r }) {
+        const { g, pal: p, flip } = l
+        rail(l, strip, [-0.5, 0], [1.5 - dx, 0])
+        rail(l, strip, [1.5 + dx, 0], [3.5, 0])
+        const f = l.since(start) / l.T
+        for (const radius of [1.14, 1.02]) dot(g, 1.5, -1, radius, p.ground, p.ink)
+        line(g, p.ink, 0.022, [0, -1], [3, -1])
+        line(g, p.ink, 0.022, [1.5, -2.38], [1.5, 0.38])
+        frame(g, 1.5, -1, Math.PI - a + TAU * f, () => {
+          line(g, p.ink, 0.075, [0, 0], [r, 0])
+          dot(g, r, 0, 0.26, p.ink, p.pale)
+        })
+        say(g, String(6 - Math.floor(f * 6)), 1.5, -0.91, 1.66, 'bold $ sans-serif', p.ink, flip)
       },
     }),
     course(strip, { name: 'the pit piano', on: 'RRRRRR', top: -1, bottom: 1,
@@ -102,7 +169,7 @@ export const film: Realm = {
         rect(g, -0.42, -1.34, 4.84, 2.76, p.ink)
         for (let i = 0; i < 14; i++) {
           const x = -0.34 + 0.335 * i
-          const s = kick(l.since((x + 0.65) / 2.1), 0.055, 0.41)
+          const s = kick(l.since((x + 0.656) / 2.1 - 0.055), 0.055, 0.38)
           rect(g, x, -1.2 + s * 0.19, 0.312, 2.32, p.pale)
           if (i < 13 && ![2, 6].includes(i % 7)) rect(g, x + 0.23, -1.21, 0.19, 0.93, p.ink)
         }

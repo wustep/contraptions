@@ -1,19 +1,18 @@
 import { H, W } from '../atlas'
 import { person, stride } from '../figures'
-import { curve, flat, frame, kick, line, oval, paint, rect, sliver, type G, type Pal, type Realm } from '../kit'
-import { bank, course, dot, ferry, hand, rowOf, shaft, shape, slalom, step, stripe, track, wash, type Pen } from '../rides'
+import { Path, TAU, contraption, curve, even, exitOf, flat, frame, kick, line, oval, paint, ramp01, rect, sliver, smooth, type G, type Pal, type Realm } from '../kit'
+import { bank, course, dot, ferry, hand, rail, rowOf, shaft, shape, slalom, stage, step, stripe, track, wash, type Pen } from '../rides'
 import { swing } from '../works'
 
 // Cut from one sheet of black paper. Every eye, rib and light is a hole in it.
 const wire: Pen = (g, p) => {
-  stripe(g, p.ink, 0.52)
-  stripe(g, p.a, 0.38)
-  stripe(g, p.ink, 0.048)
+  stripe(g, p.ink, 0.36)
+  stripe(g, p.a, 0.21)
 }
-function bat(g: G, p: Pal, x: number, y: number, t: number): void {
+function bat(g: G, p: Pal, x: number, y: number, phase: number): void {
   frame(g, x, y, 0, () => {
     for (const d of [-1, 1]) frame(g, 0, 0, 0, () => {
-      const w = -0.43 + 0.38 * Math.sin(t * 6)
+      const w = -0.43 + 0.38 * Math.sin(phase)
       g.beginPath()
       g.moveTo(0.14, 0)
       g.quadraticCurveTo(0.6, w - 0.53, 1.36, w)
@@ -68,20 +67,42 @@ export const shadow: Realm = {
     }, d, 1)
   },
   kit: [
-    ferry(wire, { name: 'the night courier', on: 'RRRRRR', top: -2, bottom: 0,
-      from: 0.86, to: 3.14, via: [[1.42, -1.3], [2.32, -1.32]],
-      draw({ g, pal: p, clock }, { x, y }) {
-        rect(g, 0.12, -2.46, 3.76, 0.08, p.ink)
-        for (const a of [0.1, 3.9]) dot(g, a, -2.4, 0.075, p.c, p.ink)
-        for (const d of [-1, 1]) line(g, p.ink, 0.026, [x + d * 0.21, y], [x + d * 0.52, -2.46])
-        bat(g, p, x, y, clock)
+    contraption({
+      name: 'the night courier', big: true, firm: true, on: ['RRRRRR'],
+      clear: (on) => stage(on, -2, 0),
+      make() {
+        const path = new Path().to(0.88, 0, 2)
+        const catchAt = path.t
+        const flight = even([[0.88, 0], [1.38, -1.06], [2.16, -1.26], [2.94, -1.04]])
+        path.along((f) => flight(f * f * (2 - f)), 1.04, 40)
+        path.hop(3.91, 0, 0.47, 0.21).hop(4.24, 0, 0.21, 0.11).to(4.5, 0)
+        return { path, s: catchAt }
+      },
+      draw(l, catchAt) {
+        const { g, pal: p } = l
+        rail(l, wire, [-0.5, 0], [0.88, 0])
+        rail(l, wire, [3.72, 0], [4.5, 0])
+        const t = l.since(catchAt)
+        // Release over the far ledge. The puppeteer draws the empty bat back high.
+        const f = ramp01(t, 1.04, 2)
+        const { x, y } = t < 1.04 ? l.at(catchAt + t) : {
+          x: 2.94 + 0.16 * Math.sin(Math.PI * f) - 2.06 * smooth(f),
+          y: -1.04 * (1 - smooth(f)) - 0.65 * Math.sin(Math.PI * f) ** 2,
+        }
+        line(g, p.ink, 0.067, [0.1, -2.39], [3.9, -2.39])
+        for (const d of [-1, 1]) {
+          const hook = x + d * 0.52
+          line(g, p.ink, 0.025, [x + d * 0.21, y], [hook, -2.39])
+          dot(g, hook, -2.39, 0.068, p.c, p.ink)
+        }
+        bat(g, p, x, y, TAU * 2 * t + 0.4)
       },
     }),
     ferry(wire, { name: 'the stilt walker', on: 'RRRRRR', top: -2, bottom: 0,
       from: 0.54, to: 3.56, via: [[1.3, -0.21], [2, 0], [2.7, -0.21]],
       draw({ g, pal: p }, { x, y, back }) {
         line(g, p.ink, 0.071, [-0.48, 0.44], [4.48, 0.44])
-        const feet = stride(x - 0.36, 0.44, x * 0.74, 0.61)
+        const feet = stride(x - 0.45, 0.44, x / 1.22, 0.61)
 
         person(g, { h: 2.04, skin: p.ink, limb: 0.072, head: 0.22 }, {
           hip: [x - 0.52, y - 0.53], lean: -0.12, hands: [[x - 0.13, y + 0.14], [x + 0.12, y + 0.14]], feet,
@@ -109,23 +130,42 @@ export const shadow: Realm = {
     rowOf(wire, 'the footlights', (l, at) => {
       for (let i = 0; i < l.n; i++) {
         const s = kick(l.since(at(i) - 0.2), 0.19, 0.97)
-        shape(l.g, l.pal.pale + '99', [i - 0.34, -1.35 * s], [i, 0.1], [i + 0.34, -1.35 * s])
+        if (s) shape(l.g, l.pal.pale + '99', [i - 0.41 * s, 0.31 - 1.62 * s], [i, 0.31], [i + 0.41 * s, 0.31 - 1.62 * s])
         dot(l.g, i, 0.31, 0.125, s > 0.4 ? l.pal.pale : l.pal.b, l.pal.ink)
       }
     }, true),
     rowOf(wire, 'the watching eyes', (l, at) => {
       for (let i = 0; i < l.n; i++) for (const d of [-1, 1]) {
         dot(l.g, i + d * 0.14, -0.28, 0.135, l.pal.ink)
-        dot(l.g, i + d * 0.14 + (l.since(at(i)) < 0.65 ? 0.04 : -0.04), -0.28, 0.044, l.pal.pale)
+        const gaze = Math.sin(TAU * l.since(at(i)) / l.T)
+        dot(l.g, i + d * 0.14 + gaze * 0.067, -0.25, 0.044, l.pal.pale)
       }
     }),
     step(wire, 'the puppet', -1, ({ g, pal }, x, y) => { line(g, pal.ink, 0.027, [x, -1.46], [x, y]); dot(g, x, y, 0.35, pal.ink) }),
-    step(wire, 'the trapdoor', 1, ({ g, pal }, x, y) => rect(g, x - 0.4, y + 0.19, 0.8, 0.11, pal.ink)),
+    contraption({
+      name: 'the trapdoor', on: ['RDR', 'RDRR', 'RRDR', 'RRDRR'],
+      make(_rng, on) {
+        const x = on.indexOf('D') - 1
+        const path = new Path().to(x, 0, 1.72, 'out')
+        const open = path.t
+        path.wait(0.09).in(x, 1, 0.43, 'in').hop(x + 0.31, 1, 0.21, 0.11).to(...exitOf(on))
+        return { path, s: { x, open, end: exitOf(on)[0] } }
+      },
+      draw(l, { x, open, end }) {
+        const { g, pal: p } = l
+        rail(l, wire, [-0.5, 0], [x - 0.37, 0])
+        rail(l, wire, [x - 0.17, 1], [end, 1])
+        const t = l.since(open)
+        const turn = smooth(ramp01(t, 0, 0.22)) - smooth(ramp01(t, 0.58, 1.09))
+        frame(g, x - 0.37, 0.19, turn * 1.54, () => rect(g, 0, 0, 0.72, 0.072, p.ink))
+        dot(g, x - 0.37, 0.19, 0.079, p.c, p.ink)
+      },
+    }),
     bank(wire, 'the lapping flames', -1, ({ g, pal, clock }, x, y) => {
       for (const d of [-1, 1]) shape(g, pal.c, [x, y + 0.22], [x + 0.3 * d, y - 0.47 + 0.17 * Math.sin(clock * 8 + d)], [x + 0.44 * d, y + 0.22])
     }),
     bank(wire, 'the rook', 1, ({ g, pal, clock }, x, y) => turret(g, pal, x, y + 0.72, 0.51, 0.88, clock)),
-    shaft(wire, 'the flying fox', -1, ({ g, pal, clock }) => frame(g, 0, 0, 0, () => bat(g, pal, 0, 0, clock), 0.34)),
+    shaft(wire, 'the flying fox', -1, ({ g, pal, clock }) => frame(g, 0, 0, 0, () => bat(g, pal, 0, 0, clock * 6), 0.34)),
     shaft(wire, 'the eclipse', 1, ({ g, pal }, f) => { dot(g, 0, 0, 0.36, pal.pale); dot(g, (f - 0.5) * 0.22, 0, 0.31, pal.ink) }),
     slalom(wire, 'the catwalk', -1, ({ g, pal, clock }, x, y) => { oval(g, x, y, 0.12, 0.045, Math.sin(clock)); paint(g, pal.pale, pal.ink) }),
     slalom(wire, 'the falling stars', 1, ({ g, pal, clock }, x, y) => dot(g, x, y, 0.1 + 0.05 * Math.sin(clock * 4 + y), pal.pale, pal.ink)),
@@ -147,7 +187,7 @@ export const shadow: Realm = {
       for (const d of [-1, 1]) { oval(g, 0.5 + d * 0.15, 0.51, 0.094, 0.043, -0.36 * d); paint(g, p.c) }
     } },
     { w: 2, h: 2, max: 1, of: 'ramparts', draw(g, p) { for (let i = 0; i < 3; i++) turret(g, p, 0.42 + i * 0.58, 1.85, 0.55, 0.78 + 0.49 * (i % 2), i) } },
-    { w: 2, h: 1, of: 'night courier', draw() {}, live(g, p, t) { frame(g, 1, 0.65, 0, () => bat(g, p, 0, 0, t), 0.49) } },
+    { w: 2, h: 1, of: 'night courier', draw() {}, live(g, p, t) { frame(g, 1, 0.65, 0, () => bat(g, p, 0, 0, t * 6), 0.49) } },
     { w: 1, h: 1, draw(g, p) { dot(g, 0.5, 0.5, 0.38, p.ink); dot(g, 0.6, 0.42, 0.29, p.c) } },
   ],
 }
