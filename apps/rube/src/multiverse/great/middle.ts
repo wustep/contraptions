@@ -10,6 +10,7 @@ const CX = 1.72
 const CR = 0.84
 export const dragon: Contraption = contraption<{ fire: number }>({
   name: 'the dragon in the margin',
+  firm: true,
   big: true,
   on: ['RRRRRR'],
   clear: () => [...row(5, -1), ...row(4, -2, 1)],

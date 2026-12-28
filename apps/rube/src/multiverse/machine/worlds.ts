@@ -803,7 +803,7 @@ const harbor: Realm = {
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6
-        for (let i = 0; i < 4; i++) { const f = (clock * 0.28 + i / 4 + o) % 1; g.save(); g.globalAlpha *= 1 - f; disc(g, 1.22 - f * 0.7, 0.44 - f * 0.34, 0.07 + f * 0.13); paint(g, p.e, p.ink, lw * 0.7); g.restore() }
+        for (let i = 0; i < 4; i++) { const f = (clock * 0.28 + i / 4 + o) % 1; disc(g, 1.24 - f * 0.7, 0.48 - f * 0.34, 0.17 * Math.sin(Math.sqrt(f) * Math.PI)); paint(g, p.e, p.ink, lw * 0.7) }
         g.translate(1, 1.7 + Math.sin(clock * 1.5 + o) * 0.03)
         g.rotate(Math.sin(clock * 1.2 + o) * 0.05)
         g.lineJoin = 'round'
@@ -1007,11 +1007,6 @@ const midway: Realm = {
           const y = 0.12 + 0.38 * Math.sin(((f * 2) % 1) * Math.PI) ** 0.8
           const on = (i + Math.floor(clock * 4)) % 3 === 0
           const c = [p.a, p.b, p.c, p.d][i % 4]
-          if (on) {
-            g.globalAlpha = 0.28
-            disc(g, f * 3, y + 0.1, 0.2)
-            paint(g, c)
-          }
           g.globalAlpha = on ? 1 : 0.5
           disc(g, f * 3, y + 0.1, 0.085)
           paint(g, c, p.ink, LW(p) * 0.6)
@@ -1184,10 +1179,6 @@ const midway: Realm = {
       live(g, p, clock) {
         const lw = LW(p)
         const f = 0.5 + 0.5 * Math.sin(clock * 1.7)
-        g.globalAlpha = 0.12 + f * 0.2
-        disc(g, 1, 1.38, 0.34)
-        paint(g, p.c)
-        g.globalAlpha = 1
         disc(g, 1, 1.38, 0.19)
         paint(g, p.c, p.ink, lw)
         g.globalAlpha = 0.4 + f * 0.6

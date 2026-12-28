@@ -727,7 +727,7 @@ export const matisse: Realm = {
         // The hand comes up under it, and one leg goes with it.
         acrobat(g, pal.ink, 1, [-0.06, 0.98 - f * 0.08 + b], 0.12 - f * 0.2, [[-0.42, 0.72 - f * 0.1], [-0.2 + f * 0.16, 0.56 - f * 0.3]], [[-0.34, 1.44], [0.24 + f * 0.1, 1.4 - f * 0.12]], [-0.16, 0.16, 0.1, -0.16])
         cut(g, pal.pink, () => { g.beginPath(); g.ellipse(-0.08, 0.68 - f * 0.08 + b, 0.035, 0.045, 0, 0, TAU) }, 0)
-        for (let i = 0; i < n; i++) if (i) cut(g, pal.ink, () => { g.beginPath(); g.rect(i - 0.34, 0.26, 0.68, 0.06) })
+        cut(g, pal.ink, () => poly(g, [[n - 1.06, 0.22], [n - 0.5, 0.22], [n - 0.5, 0.29], [n - 1.06, 0.29]]))
       },
     }),
     contraption<{ at: number; top: number; cx: number }>({

@@ -310,9 +310,6 @@ export interface Realm {
   ball(g: G, b: BallLook, pal: Pal): void
   /** The door's ring on this side of the border: its fill and its line, and what is beaded round it. */
   ring: { fill: string; ink: string; lw: number; bead?: string; n?: number; shape?: 'square' | 'pixel' }
-  /** A texture laid over everything in it, balls and all, so nothing looks pasted on. */
-  glaze?: 'paper' | 'canvas' | 'rock' | 'plaster'
-  glazeAlpha?: number
 }
 
 export interface Ground {

@@ -273,17 +273,19 @@ const parachute = contraption<{ open: number; shut: number }>({
     const { g, pal } = l
     const d = s.shut - s.open
     const n = l.n
-    // One to a ball: it opens, comes down with it, and is dropped.
-    for (let age = l.since(s.open); age < d + 0.55; age += l.T) {
+    // One to a ball: it opens, comes down with it, and folds to follow it in.
+    g.save()
+    g.beginPath()
+    g.rect(-1, -2, 2, n + 1.5)
+    g.clip()
+    for (let age = l.since(s.open); age < d + 0.62; age += l.T) {
       const f = Math.min(1, age / d)
       const x = Math.sin(f * TAU) * 0.09
-      const y = 0.02 + (n - 0.86) * f + Math.max(0, age - d) * 0.5
-      const wide = smooth(ramp01(age, -0.02, 0.24)) * (1 - 0.7 * ramp01(age, d, d + 0.5))
-      g.save()
-      g.globalAlpha *= 1 - ramp01(age, d + 0.1, d + 0.55)
+      const y = 0.02 + (n - 0.86) * f + Math.max(0, age - d) * 2
+      const wide = smooth(ramp01(age, -0.02, 0.24)) * (1 - 0.86 * smooth(ramp01(age, d - 0.06, d + 0.16)))
       frame(g, x, y, Math.cos(f * TAU) * 0.09, () => {
         const w = 0.14 + wide * 0.36
-        const top = -0.42 - wide * 0.56
+        const top = -0.5 - wide * 0.48
         const hem = -0.46
         if (age < d) for (const q of [-1, -0.34, 0.34, 1]) line(g, pal.ink, 0.014, [q * w, hem + 0.02 + (1 - Math.abs(q)) * 0.05], [q * 0.08, -0.17])
         poly(g, [[0, top], [w, hem], [w * 0.36, hem + 0.07], [-w, hem]])
@@ -293,8 +295,8 @@ const parachute = contraption<{ open: number; shut: number }>({
         g.globalAlpha *= 0.55
         for (const q of [-0.62, -0.2]) line(g, pal.ink, 0.012, [0, top], [q * w, hem + 0.03])
       })
-      g.restore()
     }
+    g.restore()
   },
 })
 

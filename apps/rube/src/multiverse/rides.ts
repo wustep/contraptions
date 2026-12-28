@@ -1,5 +1,3 @@
-import { makeRng } from '../../../../src/core/rng'
-import { borrow, themeOf, type Loan } from './machine/borrow'
 import { BALL, Path, cellsOf, contraption, disc, even, exitOf, frame, paint, poly, row, runPath, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from './kit'
 import type { HandOf } from './works'
 
@@ -41,6 +39,29 @@ export function around(g: G, x: number, y: number, n: number, angle: number, dra
   for (let i = 0; i < n; i++) frame(g, x, y, angle + i * Math.PI * 2 / n, () => draw(i))
 }
 
+/** The turns of track that a small machine is made for: along, up or down a step, and straight up or down. */
+export const ALONG = ['RRR', 'RRRR']
+export const UP = ['RUR', 'RURR', 'RRUR', 'RRURR']
+export const DOWN = ['RDR', 'RDRR', 'RRDR', 'RRDRR']
+export const LIFT = ['UUU', 'UUUU']
+export const FALL = ['DDD', 'DDDD']
+/** Which cell along the step is in. */
+export const stepAt = (on: string): number => on.search(/[UD]/) - 1
+/** `corners`, for a step down: what is left of the block is under the way in, and over the way out. */
+export const nooks = (on: string): Pt[] => [...(on.startsWith('RR') ? [[0, 1] as Pt] : []), ...(on.endsWith('RR') ? [[stepAt(on) + 1, 0] as Pt] : [])]
+/** What a ball rolls on, all along its way: the same line, a ball's radius (or `off`) to the under side of it. */
+export function bed(way: Pt[], off = BALL): Pt[] {
+  return way.map(([x, y], i) => {
+    const [ax, ay] = way[Math.max(0, i - 1)]
+    const [bx, by] = way[Math.min(way.length - 1, i + 1)]
+    const d = Math.hypot(bx - ax, by - ay) || 1
+    const side = bx >= ax ? 1 : -1
+    return [x - ((by - ay) / d) * off * side, y + ((bx - ax) / d) * off * side]
+  })
+}
+/** The places a path goes through, from its start. */
+export const wayOf = (path: Path): Pt[] => [path.segs[0].from, ...path.segs.map((s) => s.to)]
+
 /** A rectangular stage, with the track's own cells already accounted for. */
 export function stage(on: string, top: number, bottom: number): Pt[] {
   const own = cellsOf(on)
@@ -59,34 +80,6 @@ interface Scene {
   on: string
   top: number
   bottom: number
-}
-
-/** A winding road. Draw the very same samples the ball rides, even where it doubles back on itself. */
-export function course(pen: Pen, scene: Scene & {
-  via?: Pt[]
-  firm?: boolean
-  behind?(l: Live): void
-  beside?(l: Live): void
-}): Contraption {
-  const { name, on, top, bottom, via, behind, beside } = scene
-  const [ex, ey] = exitOf(on)
-  // Leave a straight stub at each joint. A diagonal cut here opens a wedge on the neighbouring run.
-  const path = new Path()
-  if (via) {
-    const way = even([[-0.33, 0], ...via, [ex - 0.17, ey]])
-    path.to(-0.33, 0, 2.1).coast(way, 2.1, 1.45, 80, 3.5)
-  }
-  path.to(ex, ey, 2.1)
-  const road = [path.segs[0].from, ...path.segs.map((seg) => seg.to)]
-  return contraption({
-    name, on: [on], big: true, firm: scene.firm, clear: () => stage(on, top, bottom),
-    make: () => ({ path, s: null }),
-    draw(l) {
-      behind?.(l)
-      rail(l, pen, ...road)
-      beside?.(l)
-    },
-  })
 }
 
 // These paths already ease to a stop. Run the empty trip backwards in lane time so it eases only once.
@@ -142,114 +135,4 @@ export function rowOf(pen: Pen, name: string, draw: (l: Live, at: (x: number) =>
       draw(l, at)
     },
   })
-}
-
-type Carrier = (l: Live, x: number, y: number, f: number) => void
-/** The narrow lift or drop, a cell wide. Its ends are open, so a car leaving the shaft folds away. */
-export function shaft(pen: Pen, name: string, dir: 1 | -1, carry: (l: Live, f: number) => void, height = 0.5): Contraption {
-  const d = dir > 0 ? 'D' : 'U'
-  return contraption({
-    name, on: [d.repeat(2), d.repeat(3), d.repeat(4)],
-    make(_rng, on) {
-      const end = exitOf(on)[1]
-      const path = new Path(0, -dir * 0.5).to(0, end, dir > 0 ? 2.4 : 1.5)
-      return { path, s: end }
-    },
-    draw(l, end) {
-      rail(l, pen, [0, -dir * 0.5], [0, end])
-      l.each(({ x, y }) => {
-        const f = (dir * y + 0.5) / l.n
-        const size = Math.min(1, (0.5 + y * dir) / height, Math.abs(end - y) / height)
-        frame(l.g, x, y, 0, () => carry(l, f), size)
-      })
-    },
-  })
-}
-
-/** A step with a landing at each end, sometimes extended by a cell. */
-export function step(pen: Pen, name: string, dir: 1 | -1, carry: Carrier): Contraption {
-  const d = dir > 0 ? 'D' : 'U'
-  return contraption({
-    name, on: ['R' + d + 'R', 'RR' + d + 'R', 'R' + d + 'RR', 'RR' + d + 'RR'],
-    make(_rng, on) {
-      const x = on.indexOf(d) - 1
-      const path = new Path().to(x, 0)
-      const start = path.t
-      path.in(x, dir, 0.68, 'inout').to(...exitOf(on))
-      return { path, s: { x, start, end: exitOf(on)[0] } }
-    },
-    draw(l, { x, start, end }) {
-      rail(l, pen, [-0.5, 0], [x, 0])
-      rail(l, pen, [x, dir], [end, dir])
-      const f = trip(l, start, 0.68)
-      carry(l, x, l.at(start + f * 0.68).y, f)
-    },
-  })
-}
-
-/** A whole number of turns per beat so there is no hitch where it repeats. */
-export function rollers(name: string, turn: (l: Live, i: number) => void): Contraption {
-  return contraption({
-    name, on: ['RR', 'RRR', 'RRRR'],
-    make(_rng, on) {
-      const path = new Path().to(...exitOf(on))
-      return { path, s: path.t }
-    },
-    draw(l, dur) {
-      const n = l.n * 4
-      const phase = l.tau / l.T * Math.PI * 2 * Math.round(l.T * l.n / dur / (0.125 * Math.PI * 2))
-      for (let i = 0; i < n; i++) frame(l.g, (i + 0.5) / 4 - 0.5, BALL + 0.12, phase, () => turn(l, i))
-    },
-  })
-}
-
-/** A sinuous shaft. The feet and crown are always straight on the neighbouring track. */
-export function slalom(pen: Pen, name: string, dir: 1 | -1, draw: (l: Live, x: number, y: number, i: number) => void): Contraption {
-  const d = dir > 0 ? 'D' : 'U'
-  return contraption({
-    name, on: [d.repeat(3), d.repeat(4), d.repeat(5)],
-    make(_rng, on) {
-      const n = on.length - 1
-      const samples = n * 16
-      const way = (f: number): Pt => {
-        const wave = f <= 1 / samples || f >= (samples - 1) / samples ? 0 : Math.sin(Math.PI * n * f)
-        return [0.15 * wave * Math.abs(wave), dir * (n * f - 0.5)]
-      }
-      const path = new Path(0, -dir * 0.5).along(way, n * 0.63, samples)
-      return { path, s: [path.segs[0].from, ...path.segs.map((s) => s.to)] }
-    },
-    draw(l, road) {
-      rail(l, pen, ...road)
-      for (let i = 0; i < l.n; i++) draw(l, i % 2 ? 0.29 : -0.29, dir * i, i)
-    },
-  })
-}
-
-/** A short winding incline with a device working alongside the road. */
-export function bank(pen: Pen, name: string, dir: 1 | -1, draw: (l: Live, x: number, y: number, middle: number) => void): Contraption {
-  const d = dir > 0 ? 'D' : 'U'
-  return contraption({
-    name, on: ['R' + d + 'R', 'RR' + d + 'R', 'R' + d + 'RR', 'RR' + d + 'RR'],
-    make(_rng, on) {
-      const x = on.indexOf(d) - 1
-      // Two quarter turns with room for the inside edge of even the widest pen.
-      const r = 0.38
-      const path = new Path().to(x - r, 0)
-        .round(x - r, dir * r, r, -dir * Math.PI / 2, 0, 0.31)
-        .in(x, dir * (1 - r), 0.12)
-        .round(x + r, dir * (1 - r), r, dir * Math.PI, dir * Math.PI / 2, 0.31)
-      const middle = (path.t + path.segs[0].dur) / 2
-      path.to(...exitOf(on))
-      return { path, s: { x, middle, road: [path.segs[0].from, ...path.segs.map((s) => s.to)] } }
-    },
-    draw(l, { x, middle, road }) {
-      rail(l, pen, ...road)
-      draw(l, x, dir * 0.5, middle)
-    },
-  })
-}
-
-/** Use Machine's placement and drawing for pieces that fit a two-second beat. */
-export function loan(p: Pal, piece: Parameters<typeof borrow>[0], spec: Loan): Contraption {
-  return borrow(piece, spec, makeRng(piece.name), themeOf({ d: p.b, e: p.pale, ...p }))
 }

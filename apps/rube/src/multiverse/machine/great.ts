@@ -166,13 +166,12 @@ export const beamEngine: Contraption = contraption<{ in: number }>({
     const joint: Pt = [PIVOT[0] - (tail[0] - PIVOT[0]) * k, PIVOT[1] - (tail[1] - PIVOT[1]) * k]
     for (const q of [0, 1]) {
       const puff = l.since(s.in + q)
-      if (puff > 0.9) continue
       for (let i = 0; i < 3; i++) {
-        g.globalAlpha = 0.7 * (1 - puff / 0.9)
-        disc(g, 1.16 + puff * 0.3 + i * 0.1, 0.62 - puff * 0.5 - i * 0.09, 0.07 + puff * 0.12)
-        paint(g, p.e, p.ink, w * 0.5)
+        const age = (puff - i * 0.08) / 0.7
+        if (age <= 0 || age >= 1) continue
+        disc(g, 1.12 + age * 0.34, 0.62 - age * 0.52, 0.17 * Math.sin(Math.sqrt(age) * Math.PI))
+        paint(g, p.e, p.ink, w * 0.6)
       }
-      g.globalAlpha = 1
     }
     line(g, p.ink, w * 1.5, joint, [0.8, 0.62])
     round(g, 0.56, 0.58, 0.5, 0.8, 0.06)
@@ -699,11 +698,8 @@ export const swell: Contraption = contraption<{ on: number }>({
       // The house and the funnel, smoking.
       for (let i = 0; i < 4; i++) {
         const f = (l.clock * 0.55 + i / 4) % 1
-        g.save()
-        g.globalAlpha *= 0.8 * (1 - f)
-        disc(g, -0.98 - f * 0.5, -2.06 - f * 0.55, 0.09 + f * 0.15)
+        disc(g, -0.95 - f * 0.5, -2.02 - f * 0.6, 0.19 * Math.sin(Math.sqrt(f) * Math.PI))
         paint(g, p.e, p.ink, w * 0.6)
-        g.restore()
       }
       poly(g, [[-1.12, -1.1], [-1.06, -1.96], [-0.76, -1.96], [-0.7, -1.1]])
       paint(g, p.b, p.ink, w)
