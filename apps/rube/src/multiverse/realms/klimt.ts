@@ -80,10 +80,13 @@ function face(g: G, pal: Pal, x: number, y: number, s: number, tip: number, hair
   }, s)
 }
 
+/** How far under the way a small whorl's middle is, where a ball rolls over the top of it. */
+const CROWN = 0.4
+
 /* ------------------------------------------------------------------ the water serpents */
 
 /** How long a wave of them is, how high, and how wide a body: a ball goes along in the eye between two. */
-const [LONG, HIGH, BODY] = [2.2, 0.44, 0.24]
+const [LONG, HIGH, BODY] = [2.2, 0.355, 0.24]
 const [HEAD, TAIL] = [4.3, -0.3]
 /** Where the back of one of them is at `x`, `turns` waves in. */
 const coil = (x: number, turns: number, d: 1 | -1): number => d * HIGH * Math.cos(((x - TAIL) / LONG - turns) * TAU)
@@ -103,21 +106,6 @@ const serpents = contraption<{ on: number }>({
   draw(l, s) {
     const { g, pal } = l
     const turns = l.since(s.on) / 2
-    // Dark water, and somebody's hair going by in it.
-    g.save()
-    g.globalAlpha *= 0.34
-    curve(g, [[-0.4, 0.2], [0.2, -0.86], [1.6, -1.16], [3.2, -1.02], [4.4, -0.5], [4.3, 0.62], [3, 1.12], [1.2, 1.08], [-0.1, 0.8]], true)
-    paint(g, pal.umber)
-    g.restore()
-    for (let i = 0; i < 9; i++) {
-      const up = i < 5 ? -1 : 1
-      const y = up * (0.72 + (i % 5) * 0.085)
-      const pts: Pt[] = []
-      for (let n = 0; n <= 14; n++) { const x = 0.2 + (i % 3) * 0.12 + n * 0.25; pts.push([x, y + Math.sin(n * 0.7 - l.clock * 1.6 + i * 0.5) * 0.07 * Math.sin((n / 14) * Math.PI)]) }
-      curve(g, pts)
-      paint(g, null, [pal.rust, pal.lit, pal.amber][i % 3], 0.026)
-    }
-    for (let i = 0; i < 18; i++) { const x = ((i * 0.618) % 1) * 4.2; const y = (i % 2 ? 1 : -1) * (0.66 + ((i * 0.37) % 1) * 0.36); disc(g, x, y + Math.sin(l.clock * 0.9 + i) * 0.03, 0.022 + (i % 3) * 0.01); paint(g, [pal.lit, pal.ivory, pal.gold][i % 3]) }
     const part = (d: 1 | -1, from: number, to: number, whole: boolean) => {
       // Both ends come to nothing much, and one of them has a head on it.
       const at = (x: number): Pt => [x, coil(x, turns, d)]
@@ -323,17 +311,6 @@ const kithara = contraption<{ at: number[] }>({
       const k = l.since(s.at[i] + PLUCK)
       disc(g, x, YOKE - 0.01, 0.055 + kick(k, 0.05, 0.4) * 0.02)
       paint(g, [pal.ivory, pal.rust, pal.green][i % 3], pal.umber, 0.018)
-      // A note of it, going up.
-      if (k > 1.1) continue
-      const f = k / 1.1
-      g.save()
-      g.globalAlpha *= 1 - f * f
-      const [u, v, r] = [x + Math.sin(f * 4 + i) * 0.06, YOKE - 0.14 - f * 0.66, 0.045 + f * 0.05]
-      disc(g, u, v, r)
-      paint(g, pal.lit, pal.umber, 0.014)
-      disc(g, u, v, r * 0.55)
-      paint(g, [pal.rust, pal.violet, pal.green][i % 3])
-      g.restore()
     }
     // Her face, and the hand she has on it.
     face(g, pal, 3.4, -1.3 + hum, 1.6, -0.42, pal.dark)
@@ -435,11 +412,6 @@ export const klimt: Realm = {
         gilt(g, pal, [[3.5, 0.24], [3.1, 0.18], [2.76, -0.1], [2.68, -0.6], [2.7, -0.95]], 0.075)
         gilt(g, pal, [[LEFT[0] + 0.3, -1.88], [1.5, -1.87], [RIGHT[0] - 0.3, -1.88]], 0.06)
         const ends = (c: Pt, a: number) => {
-          disc(g, ...c, WHEEL + 0.24)
-          g.save()
-          g.globalAlpha *= 0.28
-          paint(g, pal.umber)
-          g.restore()
           for (const h of [0, Math.PI]) {
             const pts: Pt[] = []
             for (let i = 0; i <= 30; i++) { const f = i / 30; const q = 0.05 + (WHEEL + 0.2) * f; const th = a + h - (1 - f) * 3.6 + 0.34; pts.push([c[0] + Math.cos(th) * q, c[1] + Math.sin(th) * q]) }
@@ -469,20 +441,19 @@ export const klimt: Realm = {
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
-        const a = 0
-        p.along((f) => [-0.5 + n * f, -Math.sin(f * Math.PI * n) * 0.27], 0.72 * n, 40)
-        return { path: p, s: { a, b: p.t, x: Array.from({ length: n }, (_, i) => i) } }
+        // A row of them, close enough that it goes from the top of one to the top of the next.
+        const m = Math.round(n / 0.42)
+        const step = n / m
+        p.along((f) => { const u = f * m; const off = (u - Math.round(u)) * step; return [-0.5 + n * f, CROWN - Math.sqrt(CROWN ** 2 - off ** 2)] }, 0.72 * n, m * 8)
+        return { path: p, s: { a: 0, b: p.t, x: Array.from({ length: m - 1 }, (_, i) => -0.5 + step * (i + 1)) } }
       },
       draw(l, s) {
         const { g, pal } = l
         s.x.forEach((x, i) => {
-          const d = i % 2 ? -1 : 1
-          const y = d * 0.21
-          const a = d * (l.clock / 2) * TAU * 0.5
-          disc(g, x, y, 0.29)
+          disc(g, x, CROWN, CROWN - BALL)
           paint(g, pal.umber)
-          whorl(g, pal, x, y, 0.265, 2.4, a, 0.05, d as 1 | -1)
-          disc(g, x, y, 0.035)
+          whorl(g, pal, x, CROWN, CROWN - BALL - 0.03, 1.9, (l.clock / 2) * TAU * 0.5, 0.036, 1)
+          disc(g, x, CROWN, 0.03)
           paint(g, i % 2 ? pal.rust : pal.ivory)
         })
       },
@@ -515,8 +486,6 @@ export const klimt: Realm = {
           poly(g, [[s.x[i] - 0.25, 0.48], [s.x[i] + 0.25, 0.48], [s.x[i], 0.2]])
           paint(g, i % 2 ? pal.gold : pal.dark, pal.umber, 0.02)
           eye(g, pal, s.x[i], 0.4, 0.46, 0.08 + open, look)
-          // And the ones over it.
-          eye(g, pal, s.x[i], -0.38, 0.4, 0.08 + open * 0.9, look)
         })
       },
     }),
@@ -654,8 +623,6 @@ export const klimt: Realm = {
             if (i % 3 === 1) eye(g, pal, q, y + 0.085, 0.2, out, e * -0.4)
             else { disc(g, q, y + 0.085, 0.045); paint(g, i % 3 ? pal.ivory : pal.rust, pal.umber, 0.014); disc(g, q, y + 0.085, 0.016); paint(g, pal.dark) }
           }
-          const hit = l.since(at)
-          if (hit < 0.3) for (let j = 0; j < 5; j++) { const a = -Math.PI / 2 + (j - 2) * 0.6; const r = 0.12 + hit * 0.7; g.globalAlpha = 1 - hit / 0.3; rect(g, e * 0.13 + Math.cos(a) * r - 0.02, y + Math.sin(a) * r * 0.5 - 0.02, 0.04, 0.04, pal.lit); g.globalAlpha = 1 }
         })
       },
     }),

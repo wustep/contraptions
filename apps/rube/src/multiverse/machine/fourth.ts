@@ -332,7 +332,7 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
     paint(g, p.ink)
     const press = kick(l.since(s.grab[0]), 0.05, 0.3)
     oval(g, 2.6, 1.2 - 0.03 * (1 - press), 0.14, 0.08)
-    paint(g, press > 0.2 ? '#ffffff' : p.c, p.ink, w * 0.8)
+    paint(g, p.c, p.ink, w * 0.8)
     // The rail they run on, and the lamps along the top.
     line(g, p.ink, w * 2.6, [0.1, RAIL], [3.9, RAIL])
     line(g, p.e, w * 0.9, [0.1, RAIL], [3.9, RAIL])
@@ -357,12 +357,8 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
         paint(g, p.c, p.ink, w)
       })
     })
-    // The chute's lip, and light on the glass.
+    // The chute's lip.
     line(g, p.ink, w, [2.94, 0.86], [3.96, 0.86])
-    g.save()
-    g.globalAlpha *= 0.16
-    for (const [x, d] of [[0.5, 0.16], [0.76, 0.06], [2.5, 0.12]]) { poly(g, [[x + 0.8, -1.74], [x + 0.8 + d, -1.74], [x + d - 0.24, 0.6], [x - 0.24, 0.6]]); paint(g, '#ffffff') }
-    g.restore()
     rect(g, -0.02, -2.42, 4.04, 0.42, p.b, p.ink, w)
     for (let i = 0; i < 13; i++) {
       const on = (((i - Math.floor(l.clock * 5)) % 3) + 3) % 3 === 0

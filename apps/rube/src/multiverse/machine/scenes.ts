@@ -196,8 +196,6 @@ export const allotment: Scene = (g, p, rng) => {
   const at = (f: number, ink = p.a) => mixHex(p.ground, ink, f)
   wash(g, [[0, at(0.3, '#8ec3dc')], [0.55, at(0.05, '#8ec3dc')], [1, p.ground]], 0, 4.4)
   const sun: Pt = [rng.range(1.4, W - 1.4), rng.range(1.0, 1.7)]
-  disc(g, sun[0], sun[1], 0.86)
-  paint(g, at(0.13, p.c))
   disc(g, sun[0], sun[1], 0.54)
   paint(g, at(0.36, p.c))
   const white = mixHex(p.ground, '#ffffff', 0.7)
@@ -249,8 +247,6 @@ export const offing: Scene = (g, p, rng) => {
   const edge = rng.range(2.5, 3.2)
   wash(g, [[0, at(dark ? 0.0 : 0.17)], [1, at(dark ? 0.2 : 0.02)]], 0, edge)
   const sun: Pt = [rng.range(1.6, W - 1.6), edge - rng.range(0.3, 1.2)]
-  disc(g, sun[0], sun[1], 0.95)
-  paint(g, at(0.1, p.c))
   disc(g, sun[0], sun[1], 0.62)
   paint(g, at(dark ? 0.4 : 0.36, p.c))
   const pale = dark ? at(0.1, p.ink) : mixHex(p.ground, '#ffffff', 0.72)
@@ -312,7 +308,7 @@ export const showground: Scene = (g, p, rng) => {
   }
   const far = at(1.0)
   const near = mixHex(p.ground, '#000000', 0.36)
-  const lamp = (x: number, y: number, i: number, r = 0.028) => { disc(g, x, y, r * 2.4); g.globalAlpha = 0.16; paint(g, lamps[i & 3]); g.globalAlpha = 0.75; disc(g, x, y, r); paint(g, lamps[i & 3]); g.globalAlpha = 1 }
+  const lamp = (x: number, y: number, i: number, r = 0.028) => { g.globalAlpha = 0.75; disc(g, x, y, r); paint(g, lamps[i & 3]); g.globalAlpha = 1 }
   // The far side of the field.
   const wheel = rng.range(1.4, W - 1.4)
   for (const r of [0.98, 0.86]) { disc(g, wheel, foot - 1.2, r); paint(g, null, far, 0.035) }

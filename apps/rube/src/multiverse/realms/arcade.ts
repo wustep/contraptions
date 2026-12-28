@@ -166,21 +166,20 @@ const blocks = contraption<{ on: number }>({
     px(g, -0.5, 0.2, 1.2, Q, pal.leaf)
     // Rows that come up from under the floor, wanting one more piece.
     const rise = t < 0.6 ? Math.ceil((1 - t / 0.6) * 4) / 4 : 0
-    const flash = t > 1.6
-    if (!flash) {
-      g.save()
-      g.beginPath()
-      g.rect(-0.25, -1.35, 2.5, 4.6)
-      g.clip()
-      const inks = [pal.orange, pal.green, pal.pink, pal.yellow]
-      for (const [c, r, i] of [[0, 0, 0], [4, 0, 1], [0, 1, 0], [1, 1, 0], [3, 1, 3], [4, 1, 1]]) block(g, pal, c * U, 2.5 + r * U + rise, inks[i])
-      g.restore()
-    } else if (Math.floor(t * 16) % 2) for (const y of [2.25, 2.75]) px(g, -0.25, y, 2.5, U, pal.white)
-    // The piece it is standing on, and the one after.
-    const piece = (y: number) => { for (const [c, r] of [[1, 0], [2, 0], [3, 0], [2, 1]]) if (y + r * U > -1.4) block(g, pal, c * U, y + r * U, pal.pink) }
-    if (!flash) piece(0.5 + drop(t))
-    if (t > 1.2) piece(0.5 - Math.ceil((2 - t) / 0.8 * 4 - 1e-6) * U)
-    if (flash) letters(g, '+100', 1, 1.2 - (t - 1.6) * 0.5, Q, pal.yellow, l.flip)
+    // Made up, they go from the middle outwards: so many columns either side of it by now.
+    const gone = t > 1.6 ? Math.floor((t - 1.6) / 0.11) : -1
+    const left = (c: number) => Math.abs(c - 2) > gone
+    g.save()
+    g.beginPath()
+    g.rect(-0.25, -1.35, 2.5, 4.6)
+    g.clip()
+    const inks = [pal.orange, pal.green, pal.pink, pal.yellow]
+    for (const [c, r, i] of [[0, 0, 0], [4, 0, 1], [0, 1, 0], [1, 1, 0], [3, 1, 3], [4, 1, 1]]) if (left(c)) block(g, pal, c * U, 2.5 + r * U + rise, inks[i])
+    g.restore()
+    // The piece it is standing on, and the one after, which is down before there is a ball in the way of it.
+    const piece = (y: number, all = true) => { for (const [c, r] of [[1, 0], [2, 0], [3, 0], [2, 1]]) if (y + r * U > -1.4 && (all || left(c))) block(g, pal, c * U, y + r * U, pal.pink) }
+    piece(0.5 + drop(t), false)
+    if (t > 0.6) piece(0.5 - Math.max(0, Math.ceil((1.4 - t) / 0.2 - 1e-6)) * U)
   },
 })
 
@@ -327,7 +326,6 @@ export const arcade: Realm = {
         px(g, s.ex - 0.25, 0.45, 0.5, 0.05, pal.green)
         for (let i = 0; i < 3; i++) px(g, s.ex - 0.15 + (i % 2) * 0.05, 0.45 - h + (i * h) / 3, 0.25, 0.05, pal.white)
         px(g, s.ex - 0.25, 0.4 - h, 0.5, 0.05, pal.orange)
-        if (k < 0.6) letters(g, 'BOING!', s.ex + 0.02, -0.5 - Math.floor(k * 8) * Q, Q * 0.8, pal.say, l.flip)
       },
     }),
     contraption<{ on: number; steps: number }>({
@@ -356,7 +354,8 @@ export const arcade: Realm = {
           const q = (((t - j * 4) % all) + all) % all
           const x = -0.25 + q * 0.2
           const hue = [pal.leaf, pal.pink, pal.yellow, pal.lit][(j + 4 * l.count(s.on)) % 4]
-          if (q <= s.steps) { if (q || Math.floor(l.clock * 24) % 2) sprite(g, MARCH[t % 2], { X: hue }, x - 0.275, 0.2) } else if (q <= s.steps + 2) sprite(g, BURST, { X: q > s.steps + 1 ? hue : pal.white }, end - 0.275, 0.18)
+          if (q <= s.steps) sprite(g, MARCH[t % 2], { X: hue }, x - 0.275, 0.2)
+          else if (q <= s.steps + 2) sprite(g, BURST, { X: q > s.steps + 1 ? hue : pal.white }, end - 0.275, 0.18)
         }
         // Whoever is down there gets one at the end of every row, a little late.
         const gun = snap(end - 0.05)
@@ -399,7 +398,6 @@ export const arcade: Realm = {
         frame(g, snap(x), -0.02, face === 'up' ? -Math.PI / 2 : 0, () => sprite(g, GOB[wide], { Y: pal.yellow, K: pal.dark, O: pal.orange }, -0.2, -0.2, false, Q), face === -1 ? -1 : 1, 1)
         const step = Math.floor(l.clock * 8) % 2
         for (const d of [-0.1, 0.05]) px(g, x + d + (face === 'up' ? 0 : (d < 0 ? step : 1 - step) * Q), 0.15, 0.1, Q, pal.pink)
-        if (l.since(s.up + 0.3) < 0.4) letters(g, 'MISS', 0.6, -0.72 - snap(k * 0.3), Q * 0.9, pal.say, l.flip)
       },
     }),
     contraption<{ at: number }>({

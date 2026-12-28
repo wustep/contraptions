@@ -33,18 +33,6 @@ export const twitter: Contraption = contraption<{ on: number }>({
     const { g, pal } = l
     const t = l.since(s.on)
     const ink = pal.ink
-    // Washes, that have run a little.
-    for (const [x, y, r, c, a] of [[1.2, 0.0, 1.5, pal.blush, 0.95], [3.1, 0.1, 1.5, pal.sand, 0.9], [2.1, 0.9, 1.2, pal.grey, 0.4]] as const) {
-      const w = g.createRadialGradient(x, y, 0.1, x, y, r)
-      w.addColorStop(0, c)
-      w.addColorStop(0.62, `${c}b0`)
-      w.addColorStop(1, `${c}00`)
-      g.save()
-      g.globalAlpha *= a
-      g.fillStyle = w
-      g.fillRect(x - r, Math.max(-1.45, y - r), r * 2, Math.min(1.46, y + r) - Math.max(-1.45, y - r))
-      g.restore()
-    }
     line(g, ink, 0.055, [-0.5, 0.23], [0.2, 0.23])
     line(g, ink, 0.055, [4.1, 0.23], [4.5, 0.23])
     // The pit, and the posts at either end of it.
@@ -101,16 +89,6 @@ function bird({ g, pal, clock }: Live, x: number, y: number, k: number, t: numbe
       for (const q of [-0.5, 0, 0.5]) line(g, ink, 0.022, [-0.12 * Math.cos(q), 0.12 * Math.sin(q)], [-0.2 * Math.cos(q * 1.3), 0.2 * Math.sin(q * 1.3)])
     })
   })
-  // What it sings: the same three shapes, going up.
-  if (t < 0.9) {
-    const f = t / 0.9
-    g.save()
-    g.globalAlpha *= 1 - f * f
-    frame(g, x + 0.4 + f * 0.1, y - 0.76 - f * 0.42, f * (k % 2 ? 0.8 : -0.8), () => {
-      if (k % 3 === 0) { disc(g, 0, 0, 0.055); paint(g, pal.red) } else if (k % 3 === 1) { rect(g, -0.05, -0.05, 0.1, 0.1, ink) } else { poly(g, [[-0.06, 0.05], [0.06, 0.05], [0, -0.06]]); paint(g, pal.ochre) }
-    })
-    g.restore()
-  }
 }
 
 /* ------------------------------------------------------------------ the white room: a universe */

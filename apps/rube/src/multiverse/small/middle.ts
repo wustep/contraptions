@@ -1,11 +1,13 @@
 import { clamp } from '../../../../../src/core/ease'
-import { contraption, curve, disc, frame, line, oval, paint, Path, poly, ramp01, rect, round, runOf, smooth, TAU, type G, type Pal, type Pt } from '../kit'
-import { facing, person, stride, taper } from '../figures'
+import { contraption, curve, disc, frame, line, oval, paint, Path, poly, rect, round, runOf, smooth, TAU, type G, type Pal, type Pt } from '../kit'
+import { about, facing, person, stride, taper } from '../figures'
 
 /** One more thing for a level track, for the ones in the middle. */
 
 /* ------------------------------------------------------------------ the print */
 
+/** Whole steps, two and a half to a cell or as near as it comes, so that it sets down level. */
+const paces = (cells: number): number => Math.round(cells * 2.5)
 /** Fifty-three stations to the capital, and there are people who will carry you between them at a run. */
 export const litter = contraption<{ on: number; off: number }>({
   name: 'the litter',
@@ -15,7 +17,7 @@ export const litter = contraption<{ on: number; off: number }>({
     const n = runOf(on)
     const p = new Path().to(0, 0.02).wait(0.04)
     const a = p.t
-    p.along((f) => [f * (n - 1), 0.02 - Math.abs(Math.sin(f * Math.PI * (n - 1) * 2.5)) * 0.035], 0.42 + 0.36 * (n - 1), 14 * (n - 1))
+    p.along((f) => [f * (n - 1), 0.02 - Math.abs(Math.sin(f * Math.PI * paces(n - 1))) * 0.035], 0.42 + 0.36 * (n - 1), 14 * (n - 1))
     const b = p.t
     p.wait(0.04).to(n - 0.5, 0)
     return { path: p, s: { on: a, off: b } }
@@ -27,12 +29,12 @@ export const litter = contraption<{ on: number; off: number }>({
     const k = l.since(s.on)
     // There at a run with somebody, and back at a run without.
     const rest = l.T - d
-    const v = clamp((k - d - 0.1) / (rest - 0.3))
+    const v = clamp((k - d - 0.12) / (rest - 0.24))
     const x = k < d ? (k / d) * far : far * (1 - v)
     const went = k < d ? x : 2 * far - x
     const moving = k < d || (v > 0 && v < 1)
-    const bob = moving ? Math.abs(Math.sin(went * Math.PI * 2.5)) * 0.035 : 0
-    const turn = k < d ? 1 : v <= 0 ? Math.cos(ramp01(k, d, d + 0.1) * Math.PI) : v >= 1 ? -Math.cos(ramp01(k, l.T - 0.2, l.T - 0.08) * Math.PI) : -1
+    const bob = moving ? Math.abs(Math.sin((went / far) * Math.PI * paces(far))) * 0.035 : 0
+    const turn = about(l, s.on, s.off)
     // The road, with a mark on it at every few paces.
     curve(g, [[-0.5, 0.47], [0, 0.455], [n / 2 - 0.5, 0.475], [n - 1, 0.455], [n - 0.5, 0.47]])
     paint(g, null, pal.ink, 0.035)

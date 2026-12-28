@@ -376,8 +376,6 @@ export const gogh: Realm = {
     { ground: '#4a4460', ink: '#1c1830', teal: '#6a5f86', green: '#8f9a8a', mid: '#3d3752', dark: '#282340', pale: '#e6d6c0', yellow: '#f5b83a', lemon: '#fde9a8', orange: '#e2702f', pine: '#23382f', moss: '#55683a', wheat: '#d99a34', hill: '#4a5a58', deep: '#e2702f', glow: '#fde9a8' },
   ],
   ring: { fill: '#f2c233', ink: '#0e2227', lw: 0.05, bead: '#e58a24', n: 20 },
-  glaze: 'canvas',
-  glazeAlpha: 0.8,
   ball: (g, b) => {
     // Put on in short strokes that go round with it, none of them far from the blue.
     inBall(g, b, BLUE, (h, r) => {
@@ -555,12 +553,12 @@ export const gogh: Realm = {
       on: ['RRRR'],
       clear: (on) => row(runOf(on), -1),
       make() {
-        // Up and right round it, and away.
+        // Up and right round it, and away: two radians a second, so that it is well over on the far side as the next comes in.
         const p = new Path()
         const r = 0.74
         p.to(0.5, 0.06)
         const a = p.t
-        p.along((f) => { const t = Math.PI * 0.63 + 0.0 - f * (TAU + 0.8); return [1 + Math.cos(t) * r * (0.94 + 0.06 * f), -0.52 + Math.sin(t) * r] }, 2.3, 60)
+        p.along((f) => { const t = Math.PI * 0.63 - f * (TAU + 0.8); return [1 + Math.cos(t) * r * (0.94 + 0.06 * f), -0.52 + Math.sin(t) * r] }, (TAU + 0.8) / 2, 60)
         const b = p.t
         p.to(2.5, 0)
         return { path: p, s: { a, b, x: 1, r } }
@@ -570,7 +568,7 @@ export const gogh: Realm = {
         g.lineCap = 'round'
         const rng = makeRng('orbit')
         for (let i = 0; i < 64; i++) {
-          const a = (i / 64) * TAU - l.clock * 1.6
+          const a = (i / 64) * TAU - l.clock * 2
           const q = s.r + (rng.next() - 0.5) * 0.34
           stroke(g, s.x + Math.cos(a) * q, -0.52 + Math.sin(a) * q, a + Math.PI / 2, 0.22, 0.05, rng.pick([pal.pale, pal.green, pal.teal, pal.lemon, pal.dark]), 0.12)
         }

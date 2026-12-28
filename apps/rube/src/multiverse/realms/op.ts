@@ -184,8 +184,6 @@ export const op: Realm = {
     { ground: '#ffd9cf', ink: '#8f1626', black: '#a01b2b', white: '#ffe3da', deep: '#8f1626', glow: '#ffe3da' },
   ],
   ring: { fill: '#fbfbf8', ink: '#0c0c0d', lw: 0.05, bead: '#0c0c0d', n: 18 },
-  glaze: 'paper',
-  glazeAlpha: 0.4,
   // The one thing here that keeps still: flat, in a clear white ring, so nothing behind it can get at its edge.
   ball(g, b, pal) {
     rim(g, b, pal.white, 0.052, 0.022)
@@ -269,11 +267,11 @@ export const op: Realm = {
         p.along((f) => { const r = 0.16 + (R - 0.16) * (1 - f) ** 0.85; const a = Math.PI + f * 2.5 * Math.PI; return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
         const dark = p.t
         const [x, y] = [p.x, p.y]
-        p.hide(4 - x, -y, 0.25)
-        const a1 = Math.atan2(-y, 2 - x)
-        const span = (((-a1 % TAU) + TAU) % TAU) + TAU
+        p.add({ from: [x, y], to: [2, 0], dur: 0.125, portal: 'out' })
+        p.add({ from: [2, 0], to: [x, y], dur: 0.125, portal: 'in' })
         const out = p.t
-        p.along((f) => { const r = 0.16 + (R - 0.16) * f ** 0.85; const a = a1 + f * span; return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
+        // By the way it went in, a quarter turn behind whichever is going down as it comes up.
+        p.along((f) => { const r = 0.16 + (R - 0.16) * f ** 0.85; const a = Math.PI * (3.5 + f * 2.5); return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
         p.to(4.5, 0)
         return { path: p, s: { in: at, dark, out } }
       },

@@ -351,7 +351,9 @@ export const pop: Realm = {
         const hold = p.t
         p.wait(0.42)
         const hit = p.t
-        p.hop(n - 0.5, 0, 0.18 + n * 0.17, 0.12)
+        // Off like a shot, along the pipe, and down to a roll by the end of it.
+        const [dur, far] = [0.18 + n * 0.17, n - 0.55]
+        p.add({ from: [0.05, 0], to: [n - 0.5, 0], dur, ramp: [(2 * far) / dur - 1.8, 1.8] })
         return { path: p, s: { hold, hit } }
       },
       draw(l, s) {
@@ -768,8 +770,7 @@ export const pop: Realm = {
           const k = l.since(at)
           const y = s.y[i]
           if (k < 0.42) {
-            frame(g, 0, y - 0.1, i, () => { star(g, 0, 0, 0.26, 0.5, 11, 0, spiky); paint(g, pal.yellow, pal.ink, 0.04) }, 0.8 + k)
-            shout(g, pal, i % 2 ? 'PAF!' : 'POP!', 0, y - 0.08, 0.3, -0.15, l.flip)
+            frame(g, 0, y - 0.1, i, () => { star(g, 0, 0, 0.26, 0.5, 11, 0, spiky); paint(g, '#ff9ec2', pal.ink, 0.04) }, said(k, 0.42))
           } else {
             const r = 0.26 * smooth(ramp01(k, 0.5, l.T - 0.15)) + 0.02
             const sq = l.until(at) < 0.13 ? 0.75 : 1

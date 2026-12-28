@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { BALL, BLUE, clouds, contraption, curve, disc, ends, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, round, row, runOf, runPath, say, sliver, smooth, TAU, turned, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
-import { facing, person, shuttle } from '../figures'
+import { about, facing, person, shuttle } from '../figures'
 import { wave } from '../great/middle'
 import { onden } from '../great/second'
 import { litter } from '../small/middle'
@@ -254,7 +254,7 @@ const crane = contraption<{ a: number; b: number; from: Pt; to: Pt }>({
     const [x, y0] = aloft(s.from, s.to, f)
     const y = y0 - (laden ? 0 : Math.sin(f * Math.PI) * 0.12)
     // It comes about at either end.
-    const face = facing(laden ? Math.cos((1 - ramp01(k, 0, 0.09)) * (Math.PI / 2)) : k < d + 0.2 ? Math.cos(ramp01(k, d, d + 0.2) * Math.PI) : -Math.cos((1 - ramp01(l.until(s.a), 0, 0.09)) * (Math.PI / 2)))
+    const face = facing(about(l, s.a, s.b))
     const flap = Math.sin(l.clock * 11)
     // The ball is in its feet; its neck is out in front, and its legs would be behind if it had one free.
     frame(g, x - face * 0.02, y - 0.36, -0.2 * face, () => {
@@ -492,7 +492,6 @@ export const ukiyo: Realm = {
     { ground: '#e9d6c4', ink: '#2a2738', sea: '#5a5f82', deepsea: '#3a3d5e', pale: '#b9b5c6', foam: '#f8efe4', red: '#c43d43', sky: '#d98a94', green: '#5b6a58', deep: '#3a3d5e', glow: '#f8efe4' },
   ],
   ring: { fill: '#cf4a36', ink: '#1c2f3d', lw: 0.035 },
-  glaze: 'paper',
   // Three commas, chasing.
   // Wiped on the block, so it goes from deep at the top to pale at the foot.
   ball: (g, b, pal) => {
@@ -737,7 +736,6 @@ export const ukiyo: Realm = {
         const k = l.since(s.in)
         const d = s.out - s.in
         const a = k < d ? UPRIGHT + (OVER - UPRIGHT) * smooth(k / d) : UPRIGHT + (OVER - UPRIGHT) * (1 - ramp01(k, d + 0.08, d + 0.42) ** 2) - wobble(Math.max(0, k - d - 0.42), 0.4, 2) * 0.05
-        const clack = k - d - 0.42
         const cane = (x0: number, x1: number, y: number) => { line(g, pal.ink, 0.1, [x0, y], [x1, y]); line(g, pal.green, 0.062, [x0, y], [x1, y]) }
         if (s.cx) cane(-0.5, s.cx - 0.36, 0.25)
         if (ex > s.cx + 0.6) cane(s.cx + 0.42, ex, 1.25)
@@ -757,7 +755,6 @@ export const ukiyo: Realm = {
             curve(g, [[0.44, 0.17], [0.32, 0.0], [0.4, -0.17], [0.54, -0.04]], true)
             paint(g, pal.ink)
           })
-          if (clack > 0 && clack < 0.36) for (const q of [-2.7, -2.2, -1.7]) { const r = 0.26 + clack * 0.3; line(g, pal.red, 0.034, [-0.36 + Math.cos(q) * r, 1.1 + Math.sin(q) * r], [-0.36 + Math.cos(q) * (r + 0.1), 1.1 + Math.sin(q) * (r + 0.1)]) }
         })
       },
       over(l, s) {

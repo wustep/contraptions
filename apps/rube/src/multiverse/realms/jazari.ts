@@ -285,7 +285,6 @@ const elephant: Contraption = contraption<{ drop: number; bite: number; gone: nu
     const fist: Pt = [2.62 - 0.04 * hit, 0.98 + hit * 0.26]
     figure(g, pal, 2.38, 1.62, 0.92, { robe: pal.saffron, trim: pal.red, sit: true }, [fist, [2.16, 1.3]], 0.03 * hit)
     frame(g, ...fist, -0.7 + hit * 1.5, () => { line(g, pal.ink, 0.06, [0, 0.05], [0, -0.28]); line(g, pal.umber, 0.034, [0, 0.05], [0, -0.28]); round(g, -0.09, -0.36, 0.18, 0.12, 0.02); paint(g, pal.gold, pal.ink, LW * 0.8) })
-    if (clang < 0.4) for (const q of [-2.7, -2.1, -1.5]) { const r = 0.34 + clang * 0.5; line(g, pal.glow, 0.03, [1.98 + Math.cos(q) * r, 1.7 + Math.sin(q) * r * 0.8], [1.98 + Math.cos(q) * (r + 0.1), 1.7 + Math.sin(q) * (r + 0.1) * 0.8]) }
   },
 })
 
@@ -354,7 +353,6 @@ const castle: Contraption = contraption<{ at: number[]; on: number; off: number 
     for (let i = 0; i < 12; i++) {
       const x = 0.075 + i * 0.35
       const on = i < lit
-      if (on) { g.save(); g.globalAlpha *= 0.35; disc(g, x, -1.27, 0.13); paint(g, pal.glow); g.restore() }
       disc(g, x, -1.27, 0.066)
       paint(g, on ? pal.glow : pal.umber, pal.ink, LW * 0.7)
     }
@@ -727,8 +725,6 @@ const knockers = contraption<{ in: number; knock: number; out: number; c: number
     paint(g, null, pal.gold, 0.024)
     beam(g, pal, -0.5, s.c - 0.62, 0.23, false)
     beam(g, pal, s.c + 0.62, n - 0.5, 0.23, false)
-    const k = l.since(s.knock)
-    if (k < 0.4) for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU + 0.3; const r = 0.26 + k * 0.5; g.save(); g.globalAlpha *= 1 - k / 0.4; line(g, pal.glow, 0.03, [s.c + Math.cos(a) * r, 0.3 + Math.sin(a) * r], [s.c + Math.cos(a) * (r + 0.09), 0.3 + Math.sin(a) * (r + 0.09)]); g.restore() }
   },
   over(l, s) {
     const { g, pal } = l
@@ -1285,11 +1281,6 @@ export const jazari: Realm = {
       },
       live(g, pal, clock, rng) {
         const f = 1 + Math.sin(clock * 7 + rng.next() * 6) * 0.12 + Math.sin(clock * 11.3) * 0.08
-        g.save()
-        g.globalAlpha *= 0.22
-        disc(g, 0.5, 0.56, 0.3 * f)
-        paint(g, pal.glow)
-        g.restore()
         curve(g, [[0.42, 0.68], [0.43, 0.58], [0.5 + Math.sin(clock * 5) * 0.015, 0.4 - (f - 1) * 0.2], [0.57, 0.58], [0.58, 0.68]], true)
         paint(g, pal.saffron, pal.ink, 0.016)
       },
@@ -1488,11 +1479,6 @@ export const jazari: Realm = {
       live(g, pal, clock, rng) {
         const o = rng.next() * 6
         const f = 1 + Math.sin(clock * 6 + o) * 0.1 + Math.sin(clock * 10.7) * 0.07
-        g.save()
-        g.globalAlpha *= 0.2
-        disc(g, 0.5, 0.36, 0.28 * f)
-        paint(g, pal.glow)
-        g.restore()
         curve(g, [[0.43, 0.46], [0.44, 0.34], [0.5 + Math.sin(clock * 4 + o) * 0.02, 0.16 - (f - 1) * 0.24], [0.56, 0.34], [0.57, 0.46]], true)
         paint(g, pal.saffron, pal.ink, 0.018)
       },

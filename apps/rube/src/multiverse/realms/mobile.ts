@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { clouds, contraption, curve, disc, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { BALL, clouds, contraption, curve, disc, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
 import { makeRng } from '../../../../../src/core/rng'
 import { shuttle } from '../figures'
 import { hangers, trapeze } from '../great/modern'
@@ -143,6 +143,16 @@ function half(g: G, l: Live, s: { a: number; b: number; cx: number }, side: 1 | 
 const down = even([[-0.3, -0.02], [-0.1, 0.0], [0.09, 0.14], [0.2, 0.42], [0.27, 0.7], [0.38, 0.92], [0.5, 1]])
 /** How low the wire is where he is on it. */
 const slack = (x: number, n: number): number => 1.12 + 0.44 * ((x + 0.46) / (n - 0.08)) * ((n - 0.54 - x) / (n - 0.08))
+
+/** The gong: the peg it hangs from, how far down, how big, and how near a ball is when they touch. */
+const [PEG, DROP, GONG] = [-0.56, 0.3, 0.17]
+const TOUCH = Math.sqrt((GONG + BALL) ** 2 - (PEG + DROP) ** 2)
+/** How far round a ball `d` cells past the middle has to have lifted it to get by. */
+const lifted = (d: number): number => {
+  let a = 0
+  while (a < 1.4 && Math.hypot(Math.sin(a) * DROP - d, PEG + Math.cos(a) * DROP) < GONG + BALL) a += 0.01
+  return a
+}
 
 export const mobile: Realm = {
   id: 'mobile',
@@ -605,7 +615,7 @@ export const mobile: Realm = {
         const n = runOf(on)
         const x = n / 2 - 0.5
         const p = new Path()
-        p.to(x - 0.2, 0, 1.9)
+        p.to(x - TOUCH, 0, 1.9)
         const hit = p.t
         p.to(n - 0.5, 0, 1.6)
         return { path: p, s: { hit, x } }
@@ -615,33 +625,23 @@ export const mobile: Realm = {
         lit(g, (ink) => {
           curve(g, [[-0.5, 0.22], [n / 2 - 0.5, 0.27], [n - 0.5, 0.22]])
           paint(g, null, ink(pal.wire), 0.03)
-          curve(g, [[s.x - 0.42, 0.5], [s.x - 0.42, -0.28], [s.x, -0.47], [s.x + 0.42, -0.28], [s.x + 0.42, 0.5]])
+          curve(g, [[s.x - 0.5, 0.5], [s.x - 0.5, -0.32], [s.x, -0.58], [s.x + 0.5, -0.32], [s.x + 0.5, 0.5]])
           paint(g, null, ink(pal.black), 0.05)
         })
-      },
-      over(l, s) {
-        const { g, pal } = l
         const k = l.since(s.hit)
-        // It is pushed aside, and comes back ringing.
-        const a = k < 0.24 ? smooth(k / 0.24) * 1.25 : 1.25 * Math.cos(Math.min(1, (k - 0.24) / 1.1) * 7) * (1 - Math.min(1, (k - 0.24) / 1.1)) ** 1.4
-        lit(g, (ink) => frame(g, s.x, -0.45, -a, () => {
-          line(g, ink(pal.wire), 0.014, [-0.06, 0], [-0.08, 0.2])
-          line(g, ink(pal.wire), 0.014, [0.06, 0], [0.08, 0.2])
-          disc(g, 0, 0.42, 0.24)
+        // The ball lifts it over itself, and it swings when it is let go of.
+        const past = (2 * TOUCH) / 1.6
+        const q = Math.min(1, (k - past) / 1.3)
+        const a = k < past ? lifted(k * 1.6 - TOUCH) : lifted(TOUCH - 0.01) * Math.cos(q * 8) * (1 - q) ** 1.6
+        lit(g, (ink) => frame(g, s.x, PEG, -a, () => {
+          for (const d of [-0.05, 0.05]) line(g, ink(pal.wire), 0.014, [d, 0], [d * 1.4, 0.16])
+          disc(g, 0, DROP, GONG)
           paint(g, ink(pal.brass))
-          disc(g, 0, 0.42, 0.16)
-          paint(g, null, ink('#8a6426'), 0.02)
-          disc(g, 0, 0.42, 0.055)
+          disc(g, 0, DROP, 0.115)
+          paint(g, null, ink('#8a6426'), 0.018)
+          disc(g, 0, DROP, 0.042)
           paint(g, ink('#e6c37a'))
         }))
-        if (k < 0.6) for (let i = 0; i < 3; i++) {
-          const r = 0.34 + k * 0.7 + i * 0.12
-          g.globalAlpha = Math.max(0, 0.6 - k)
-          g.beginPath()
-          g.arc(s.x, -0.03, r, -2.4, -0.74)
-          paint(g, null, pal.brass, 0.022)
-        }
-        g.globalAlpha = 1
       },
     }),
   ],

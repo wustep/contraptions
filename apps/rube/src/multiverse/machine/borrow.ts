@@ -25,6 +25,8 @@ export interface Loan {
   /** How fast it is played. */
   rate?: number
   weight?: number
+  /** What colour it is, where it matters: otherwise whichever comes. */
+  hue?: (theme: Theme) => string
   /** Plain rail before it, in cells here; what is left over goes after. */
   lead?: number
   /** Cells wide it is made up to. */
@@ -47,7 +49,8 @@ export function penFor(g: G): Pen {
 export const themeOf = (pal: Pal): Theme => ({ name: 'here', label: 'Here', bg: pal.ground, ink: pal.ink, colors: [pal.a, pal.b, pal.c, pal.d, pal.e], weight: Number(pal.lw ?? 1) })
 
 function placed(piece: Piece<any>, rng: Rng, theme: Theme, loan: Loan): Placement<any> {
-  const color = rng.pick(theme.colors)
+  const any = rng.pick(theme.colors)
+  const color = loan.hue?.(theme) ?? any
   for (let n = 0; n < 40; n++) {
     const p = piece.place({ rng, color, theme, taste: { weights: {} }, ball: { color: BLUE, ghost: false, id: 0 }, earned: 0, fits: (_, e) => e[0] === loan.exit[0] && e[1] === loan.exit[1] })
     if (p && p.exit.dir === (loan.dir ?? 1)) return p
