@@ -105,7 +105,7 @@ const sewing = contraption<{ on: number; top: number }>({
   name: 'the sewing machine', on: ['RRRRR'], big: true, firm: true,
   clear: (on) => stage(on, -2, 0),
   make() {
-    const path = new Path().to(SEW.x, 0, 1.7, 'out')
+    const path = new Path().stop(SEW.x, 0)
     const on = path.t
     path.in(SEW.x, SEW.arm, SEW.lift, 'inout').to(SEW.wx, SEW.arm, 2.3)
     const top = path.t
@@ -159,7 +159,7 @@ const zip = contraption<number>({
   name: 'the zip', on: ['RRURR'], big: true, firm: true,
   clear: (on) => stage(on, -1, 0),
   make() {
-    const path = new Path().to(0.12, 0, 1.7, 'out')
+    const path = new Path().stop(0.12, 0)
     const on = path.t
     path.along((f) => [0.12 + 1.76 * pulled(f), -pulled(f)], ZIP.up, 40).to(2.5, -1)
     return { path, s: on }
@@ -216,7 +216,7 @@ const tape = contraption<{ on: number; off: number; far: number }>({
   clear: (on) => row(runOf(on), 1),
   make(_rng, on) {
     const far = runOf(on) - 1.14
-    const path = new Path().to(0.02, 0, 1.7, 'out').wait(0.04)
+    const path = new Path().stop(0.02, 0).wait(0.04)
     const start = path.t
     path.along((f) => [0.02 + far * (0.35 * f + 0.65 * smooth(f)), 0], 0.28 + 0.34 * far, 30)
     const off = path.t
@@ -346,7 +346,7 @@ const safetyPin = contraption<{ x: number; on: number }>({
   make(_rng, on) {
     const x = stepAt(on)
     const at = (a: number): Pt => [x + 0.98 - FLICK.r * Math.cos(a) + FLICK.h * Math.sin(a), 0.35 - FLICK.r * Math.sin(a) - FLICK.h * Math.cos(a)]
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.14)
+    const path = new Path().stop(x, 0).wait(0.14)
     const start = path.t
     path.along((f) => at(FLICK.go * f * f), FLICK.dur, 14).hop(x + 0.84, -1, 0.3, 0.16).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -382,7 +382,7 @@ const dummy = contraption<{ x: number; on: number }>({
   clear: (on) => [[stepAt(on), 1]],
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.08)
+    const path = new Path().stop(x, 0).wait(0.08)
     const start = path.t
     path.in(x, -1.05, RISE, 'inout')
     // She bows, and off it comes.
@@ -420,7 +420,7 @@ const thimble = contraption<{ x: number; on: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.1)
+    const path = new Path().stop(x, 0).wait(0.1)
     const start = path.t
     path.in(x, -1.02, WEIGH, 'inout').along((f) => [x + 0.2 * f * f, -1.02 - 0.03 * f], 0.14, 8).hop(x + 0.44, -1, 0.14, 0.02).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -527,7 +527,7 @@ const loose = contraption<{ x: number; on: number }>({
   name: 'the loose button', on: DOWN, weight: 1.4,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x + 0.02, 0, 1.7, 'out').wait(0.16)
+    const path = new Path().stop(x + 0.02, 0).wait(0.16)
     const start = path.t
     path.along((f) => {
       const a = STRAP.a * f * f
@@ -630,7 +630,7 @@ const elastic = contraption<{ on: number; off: number }>({
   name: 'the elastic', on: LIFT, weight: 1.3,
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, 0.5).to(0, 0.16, 1.7, 'out').in(0, 0.24, 0.12, 'inout')
+    const path = new Path(0, 0.5).stop(0, 0.16).in(0, 0.24, 0.12, 'inout')
     const start = path.t
     path.along((f) => [0, 0.24 - (n - 0.26) * (0.26 * f + 0.74 * smooth(f))], 0.2 + 0.12 * n, 30)
     return { path, s: { on: start, off: path.t } }
@@ -759,13 +759,10 @@ export const stitch: Realm = {
   ring: { fill: '#a4273c', ink: '#4f2f33', lw: 0.037, bead: '#fff1ce', n: 22 },
   ball(g, b, p) { flat(g, b, p.ink, 0.024, (h, r) => { for (let i = -1; i <= 1; i++) cross(h, r * 0.44 * i, 0.04, p.pale, r * 0.12) }) },
   track: track(seam),
-  ground(g, p, rng) {
+  ground(g, p) {
     rect(g, 0, 0, W, H, p.ground)
     for (let x = 0; x < W; x += 0.052) rect(g, x, 0, 0.025, H, p.pale + '62')
     for (let y = 0; y < H; y += 0.052) rect(g, 0, y, W, 0.018, p.ink + '29')
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      if (rng.bool(0.31)) rect(g, i, j, 1, 1, p.b + '18')
-    }
     for (const y of [0.26, H - 0.26]) for (let i = 0; i < 50; i++) cross(g, i * 0.18, y, i % 3 ? p.a : p.b)
   },
   kit: [

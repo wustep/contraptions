@@ -1,7 +1,8 @@
 import { H, W } from '../atlas'
 import { taper } from '../figures'
 import { BALL, contraption, corners, curve, disc, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, sliver, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
-import { ALONG, DOWN, FALL, LIFT, UP, dot, nooks, rail, shape, stage, stepAt, stripe, track, wash, type Pen } from '../rides'
+import { ALONG, DOWN, FALL, LIFT, UP, dot, nooks, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
+import { mixHex } from '../../parts'
 
 const flavours = [
   { ground: '#ffc2ce', ink: '#81384f', a: '#ed315b', b: '#40cfae', c: '#ffbf3c', pale: '#fff8e8' },
@@ -15,8 +16,6 @@ const twist: Pen = (g, p) => {
 }
 function sweet(g: G, p: Pal, x: number, y: number, r: number, c: string): void {
   dot(g, x, y, r, c, p.ink, 0.04)
-  oval(g, x - r * 0.42, y - r * 0.42, r * 0.24, r * 0.11, -0.7)
-  paint(g, p.pale)
 }
 function swirl(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   frame(g, x, y, a, () => {
@@ -116,8 +115,6 @@ const cake = contraption<{ on: number[]; off: number[] }>({
     curve(g, [[1.5, -0.66], [1.54, -0.92], [1.72, -1.08]])
     paint(g, null, p.ink, 0.04)
     dot(g, 1.5, -0.62, 0.21, p.a, p.ink, 0.036)
-    oval(g, 1.43, -0.69, 0.05, 0.03, -0.7)
-    paint(g, p.pale)
   },
 })
 const TIERS = [{ y: 0.26, half: 0.92, a: 0.07 }, { y: 1.21, half: 1.38, a: -0.09 }, { y: 2.15, half: 1.76, a: 0.03 }]
@@ -156,8 +153,6 @@ const scoop = contraption<number>({
     for (const d of [-1, 1]) for (const k of [0.24, 0.5]) line(g, p.ink, 0.026, [1.5 + d * (0.36 - k * 0.92), 0.66], [1.5 + d * (0.36 - k * 0.46), 0.66 + k * 0.78])
     curve(g, [[1.09, 0.66], [1.08, 0.4], [1.28, 0.14], [1.5, 0.08], [1.72, 0.14], [1.92, 0.4], [1.91, 0.66], [1.76, 0.73], [1.62, 0.65], [1.46, 0.75], [1.3, 0.65], [1.18, 0.74]], true)
     paint(g, p.a, p.ink, 0.045)
-    oval(g, 1.3, 0.3, 0.1, 0.045, -0.8)
-    paint(g, p.pale)
   },
 })
 const SCOOP = { r: Math.sqrt(2.5), a: Math.atan2(-0.5, -1.5) }
@@ -169,9 +164,9 @@ const wrapper = contraption<{ x: number; on: number }>({
   name: 'the wrapper', on: ALONG, weight: 1.3,
   make(_rng, on) {
     const x = (runOf(on) - 1) / 2
-    const path = new Path().to(x, 0, 1.7, 'out')
+    const path = new Path().stop(x, 0)
     const start = path.t
-    path.wait(0.18).hop(x, 0, 0.4, 0.24).wait(0.16).to(...exitOf(on))
+    path.wait(0.18).hop(x, 0, 0.4, 0.24).wait(0.16).start(...exitOf(on))
     return { path, s: { x, on: start } }
   },
   draw(l, { x }) {
@@ -215,7 +210,7 @@ const pancake = contraption<{ x: number; on: number; up: number }>({
   clear: (on) => row(runOf(on), -1),
   make(_rng, on) {
     const x = (runOf(on) - 2) / 2
-    const path = new Path().to(x, 0, 1.7, 'out')
+    const path = new Path().stop(x, 0)
     const start = path.t
     path.in(x, 0.05, 0.1, 'out')
     for (let k = 1; k <= 8; k++) { const a = PAN.dip + (PAN.flick - PAN.dip) * (k / 8) ** 2; path.in(...inPan(x, a), 0.02) }
@@ -310,11 +305,11 @@ const macaroon = contraption<{ x: number; on: number; off: number }>({
   name: 'the macaroon', on: ALONG, firm: true, weight: 1.4,
   make(_rng, on) {
     const x = (runOf(on) - 2) / 2
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.12)
+    const path = new Path().stop(x, 0).wait(0.12)
     const start = path.t
     path.along((f) => [x + smooth(f), 0], 0.62, 24)
     const off = path.t
-    path.wait(0.09).to(...exitOf(on))
+    path.wait(0.09).start(...exitOf(on))
     return { path, s: { x, on: start, off } }
   },
   draw(l, { x, on, off }) {
@@ -352,7 +347,7 @@ const spoon = contraption<{ x: number; hit: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.14)
+    const path = new Path().stop(x, 0).wait(0.14)
     const hit = path.t
     path.in(x + 0.03, -0.33, 0.12, 'in').hop(x + 0.52, -1, 0.42, 0.26).to(...exitOf(on))
     return { path, s: { x, hit } }
@@ -408,7 +403,7 @@ const souffle = contraption<{ x: number; on: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.05)
+    const path = new Path().stop(x, 0).wait(0.05)
     const start = path.t
     path.in(x, -1, 0.72, 'inout').to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -446,11 +441,11 @@ const toffee = contraption<{ x: number; on: number; off: number }>({
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.05)
+    const path = new Path().stop(x, 0).wait(0.05)
     const start = path.t
     path.along((f) => [x + 0.06 * Math.sin(Math.PI * f), f * f * (2.6 - 1.6 * f)], 0.78, 24)
     const off = path.t
-    path.to(...exitOf(on), 1.7, 'in')
+    path.start(...exitOf(on))
     return { path, s: { x, on: start, off } }
   },
   draw(l, { x, on, off }) {
@@ -481,11 +476,11 @@ const bear = contraption<{ x: number; on: number; off: number }>({
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out')
+    const path = new Path().stop(x, 0)
     const start = path.t
     path.in(x, 0.16, 0.1, 'out').in(x, 0.05, 0.12, 'inout').in(x, 1, 0.42, 'inout')
     const off = path.t
-    path.to(...exitOf(on), 1.7, 'in')
+    path.start(...exitOf(on))
     return { path, s: { x, on: start, off } }
   },
   draw(l, { x, on, off }) {
@@ -520,11 +515,11 @@ const dispenser = contraption<{ on: number; off: number }>({
   clear: (on) => [[1, 1 - runOf(on)]],
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, 0.5).to(0, 0.02, 1.9, 'out').wait(0.05)
+    const path = new Path(0, 0.5).stop(0, 0.02).wait(0.05)
     const start = path.t
     path.in(0, 1.04 - n, 0.43 * (n - 1), 'inout')
     const off = path.t
-    path.in(...exitOf(on), 0.3, 'in')
+    path.in(...exitOf(on), 0.46, 'in')
     return { path, s: { on: start, off } }
   },
   draw(l, { on, off }) {
@@ -643,6 +638,9 @@ function ring(g: G, p: Pal, y: number, i: number, near: boolean): void {
   g.restore()
 }
 
+/** How long a gumdrop has hold of a ball for. */
+const SQUASH = 0.17
+
 export const candy: Realm = {
   id: 'candy', school: 'Sugar and spun glass',
   names: [['Cherry', 'Sugar', 'Toffee', 'Lemon', 'Peach'], ['Parade', 'Drops', 'Twist', 'Whirl', 'Springs']],
@@ -650,15 +648,12 @@ export const candy: Realm = {
   ball: (g, b) => glass(g, b, '#fffaff', 0.024, sliver('#8abbff', 0.25)),
   track: track(twist),
   ground(g, p, rng) {
-    g.fillStyle = wash(g, 0, 5, p.ground, p.pale)
-    g.fillRect(0, 0, W, H)
-    for (let i = 0; i < 78; i++) frame(g, rng.next() * W, rng.next() * H, rng.next() * TAU, () => line(g, rng.pick([p.a, p.b, p.pale, p.c]), 0.043, [0, 0], [0.117, 0]))
+    rect(g, 0, 0, W, H, mixHex(p.ground, p.pale, 0.35))
+    for (let i = 0; i < 40; i++) frame(g, rng.next() * W, rng.next() * H, rng.next() * TAU, () => line(g, rng.pick([p.a, p.b, p.pale, p.c]), 0.043, [0, 0], [0.117, 0]))
     for (let i = 0; i < 11; i++) {
       const y = rng.range(3.6, 5.8)
       round(g, i - 1, y, 1.58, 4.4, 0.79)
-      paint(g, wash(g, y, y + 3, i % 2 ? p.b : p.ground, p.pale))
-      oval(g, i - 0.65, y + 0.46, 0.09, 0.23, 0.62)
-      paint(g, p.pale)
+      paint(g, mixHex(p.pale, i % 2 ? p.b : p.ground, i % 2 ? 0.42 : 0.72))
     }
     for (let i = 0; i < 24; i++) dot(g, i * 0.41, 7.17, rng.range(0.44, 0.94), p.pale)
   },
@@ -673,10 +668,10 @@ export const candy: Realm = {
           hits.push(path.t)
           // Ride the squash all the way down and up before leaving the spring.
           const y = i % 2 ? -0.51 : 0
-          path.hop(i, y, 0.12, -0.128)
+          path.hop(i, y, SQUASH, -0.19)
           if (i < 4) {
             const height = i === 1 || i === 2 ? 1.58 : 0.78
-            path.hop(i + 1, i % 2 ? 0 : -0.51, Math.sqrt(height / 4.25), height)
+            path.hop(i + 1, i % 2 ? 0 : -0.51, Math.sqrt(height / 2.9), height)
           }
         }
         path.to(4.5, 0)
@@ -688,13 +683,11 @@ export const candy: Realm = {
         rail(l, twist, [4, 0], [4.5, 0])
         for (let i = 0; i < 5; i++) {
           const t = l.since(hits[i])
-          const y = 0.2 + (t < 0.12 ? l.at(hits[i] + t).y : -(i % 2) * 0.51 - 0.081 * wobble(t - 0.12, 0.57, 1.65))
+          const y = 0.2 + (t < SQUASH ? l.at(hits[i] + t).y : -(i % 2) * 0.51 - 0.081 * wobble(t - SQUASH, 0.57, 1.65))
           const c = [p.a, p.b, p.c, p.b, p.a][i]
           round(g, i - 0.46, y, 0.92, 1.41 - y, 0.44)
           paint(g, c, p.ink, 0.04)
           for (let j = 0; j < 6; j++) dot(g, i + Math.sin(j * 2.45) * 0.27, y + 0.44 + j * 0.093, 0.031, p.pale)
-          oval(g, i - 0.18, y + 0.23, 0.126, 0.052, -0.84)
-          paint(g, p.pale)
         }
         rect(g, -0.42, 1.31, 4.84, 0.11, p.a, p.ink)
       },
@@ -740,9 +733,5 @@ export const candy: Realm = {
       for (let i = 0; i < 7; i++) dot(g, 0.5 + 0.194 * Math.sin(i * 2.3), 0.49 + 0.231 * Math.cos(i * 2.3), 0.039, p.ink)
     } },
     { w: 2, h: 2, max: 1, draw(g, p) { rect(g, 0.94, 1, 0.12, 0.94, p.pale, p.ink) }, live(g, p, t) { swirl(g, p, 1, 0.84, 0.76, t * 0.55) } },
-    { w: 2, h: 1, max: 1, draw(g, p) {
-      for (let i = 0; i < 3; i++) sweet(g, p, 0.44 + i * 0.54, 0.55, 0.37, [p.c, p.a, p.b][i])
-    } },
-    { w: 1, h: 1, draw(g, p) { sweet(g, p, 0.5, 0.5, 0.31, p.a) } },
   ],
 }

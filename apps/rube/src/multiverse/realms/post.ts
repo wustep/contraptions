@@ -778,25 +778,27 @@ export const post: Realm = {
   track: track(route),
   ground(g, p, rng) {
     rect(g, 0, 0, W, H, p.ground)
-    for (let i = 0; i < 7; i++) {
-      const x = rng.range(-0.6, 9.6)
-      const y = rng.range(-0.2, 7.2)
-      const r = rng.range(0.56, 2.05)
-      const shore = Array.from({ length: 45 }, (_, i): Pt => {
-        const a = i * TAU / 45
-        const h = rng.range(0.82, 1.24) + 0.31 * Math.sin(5 * a)
+    // Four bits of land, each to its own quarter of the sheet: a coast, and one line for the shallows off it.
+    for (let i = 0; i < 4; i++) {
+      const r = rng.range(1.1, 1.9)
+      const bays = [2, 3, 5, 8].map((n, k) => ({ n, by: [0.2, 0.15, 0.08, 0.045][k], at: rng.range(0, TAU) }))
+      const shore = Array.from({ length: 60 }, (_, i): Pt => {
+        const a = (i * TAU) / 60
+        const h = 1 + bays.reduce((s, b) => s + b.by * Math.sin(b.n * a + b.at), 0)
         return [h * Math.cos(a), h * Math.sin(a)]
       })
-      for (const k of [1.055, 1, 0.71, 0.46]) frame(g, x, y, 0, () => {
+      frame(g, 2 + (i % 2) * 4.8 + rng.range(-1, 1), 1.6 + Math.floor(i / 2) * 3.8 + rng.range(-0.7, 0.7), 0, () => {
+        curve(g, shore.map(([x, y]): Pt => [x * 1.09, y * 1.09]), true)
+        paint(g, null, p.b + '59', 0.013 / r)
         curve(g, shore, true)
-        paint(g, k === 1 ? p.pale : null, k === 1 ? p.b : p.b + '59', (k === 1 ? 0.016 : 0.009) / r)
-      }, r * k, r * k * 0.76)
+        paint(g, p.pale, p.b, 0.02 / r)
+      }, r, r * 0.78)
     }
     for (let i = 0; i <= 9; i += 2) {
       line(g, p.b + '54', 0.014, [i, 0], [i, H])
       line(g, p.b + '54', 0.014, [0, i], [W, i])
     }
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 6; i++) {
       const x = rng.next() * W
       const y = rng.next() * H
       dot(g, x, y, 0.037, p.a)

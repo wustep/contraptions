@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { person, posed, stride, type Pose } from '../figures'
-import { BALL, Path, TAU, clouds, contraption, corners, curve, disc, elbow, exitOf, flat, frame, kick, line, oval, paint, poly, ramp01, rect, row, runOf, sliver, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, Path, TAU, contraption, corners, curve, disc, elbow, exitOf, flat, frame, kick, line, oval, paint, poly, ramp01, rect, row, runOf, sliver, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
 import { ALONG, DOWN, FALL, LIFT, around, dot, nooks, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
 import { WR, WX, WY } from '../works'
 
@@ -160,7 +160,7 @@ const ringOfBells = contraption<number[]>({
       paint(g, p.b, p.c, 0.17)
       g.save()
       g.clip()
-      for (let i = -2; i < 4; i++) for (const d of [-1, 1]) line(g, p.ink, 0.03, [x - 0.6 * d, i * 0.5 - 0.5], [x + 0.6 * d, i * 0.5 + 0.5])
+      for (const y of [-0.5, 1.02]) line(g, p.ink, 0.045, [x - 0.6, y], [x + 0.6, y])
       g.restore()
     }
     line(g, p.ink, 0.17, [0.02, RING.y], [3.98, RING.y])
@@ -196,7 +196,7 @@ const peacock = contraption<number>({
   clear: (on) => stage(on, -2, 0),
   make() {
     const at = (a: number): Pt => [FAN.x + FAN.r * Math.cos(a), FAN.y + FAN.r * Math.sin(a)]
-    const path = new Path().to(...at(Math.PI + fold), 1.8, 'out')
+    const path = new Path().stop(...at(Math.PI + fold))
     const start = path.t
     path.along((f) => at(Math.PI + fold + (Math.PI - 2 * fold) * (1 - Math.cos(Math.PI * f)) / 2), FAN.dur, 44).to(4.5, 0, 1.9)
     return { path, s: start }
@@ -254,7 +254,7 @@ const christopher = contraption<number>({
   clear: (on) => stage(on, -1, 1),
   make() {
     const [sx, sy] = shoulder(0)
-    const path = new Path().to(0.12, 0).to(sx, sy, 1.7, 'out')
+    const path = new Path().to(0.12, 0).stop(sx, sy)
     const start = path.t
     path.along((f) => shoulder(f * FORD.dur), FORD.dur, 48).to(2.86, 1).to(3.5, 1)
     return { path, s: start }
@@ -354,10 +354,10 @@ const censer = contraption<{ c: number; top: number; long: number; amp: number; 
     const top = -1.36
     const long = Math.hypot(half, top)
     const amp = Math.asin(half / long)
-    const path = new Path().to(0.02, 0, 1.7, 'out').wait(0.03)
+    const path = new Path().stop(0.02, 0).wait(0.03)
     const start = path.t
     path.along((f) => { const a = -amp * Math.cos(Math.PI * f); return [far / 2 + long * Math.sin(a), top + long * Math.cos(a)] }, CENSER, 36)
-    path.wait(0.03).to(...exitOf(on), 1.7, 'in')
+    path.wait(0.03).start(...exitOf(on))
     return { path, s: { c: far / 2, top, long, amp, on: start } }
   },
   draw(l, { c, top, long, amp, on }) {
@@ -442,9 +442,9 @@ const treadwheel = contraption<{ x: number; on: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.06)
+    const path = new Path().stop(x, 0).wait(0.06)
     const start = path.t
-    path.in(x, -1, HOIST, 'inout').to(...exitOf(on), 1.7, 'in')
+    path.in(x, -1, HOIST, 'inout').start(...exitOf(on))
     return { path, s: { x, on: start } }
   },
   draw(l, { x, on }) {
@@ -485,7 +485,7 @@ const bishop = contraption<{ x: number; on: number }>({
     const x = stepAt(on)
     const a0 = Math.PI + Math.asin(-CROOK.y / CROOK.r) * -1
     const at = (a: number): Pt => [x + CROOK.x + CROOK.r * Math.cos(a), CROOK.y + CROOK.r * Math.sin(a)]
-    const path = new Path().to(...at(a0), 1.7, 'out').wait(0.05)
+    const path = new Path().stop(...at(a0)).wait(0.05)
     const start = path.t
     path.along((f) => at(a0 + 1.42 * f * f * (1.6 - 0.6 * f)), CROOK.dur, 24).hop(x + 1.2, -1, 0.17, 0.06).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -535,10 +535,10 @@ const imp = contraption<{ x: number; on: number }>({
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x + 0.04, 0, 1.7, 'out').wait(0.16)
+    const path = new Path().stop(x + 0.04, 0).wait(0.16)
     const start = path.t
     path.in(x + 0.04, 1.04, 0.3, 'in').in(x + 0.04, 1, 0.06, 'out').wait(0.1)
-    path.to(...exitOf(on), 1.9, on.endsWith('RR') ? undefined : 'in')
+    path.start(...exitOf(on))
     return { path, s: { x, on: start } }
   },
   draw(l, { x, on }) {
@@ -573,7 +573,7 @@ const portcullis = contraption<{ x: number; on: number }>({
   clear: (on) => [...nooks(on), [stepAt(on), 2]],
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.06)
+    const path = new Path().stop(x, 0).wait(0.06)
     const start = path.t
     path.in(x, 1, GATE, 'in').hop(x + 0.06, 1, 0.14, 0.07).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -611,7 +611,7 @@ const ringer = contraption<{ on: number; off: number }>({
   clear: (on) => Array.from({ length: runOf(on) }, (_, i): Pt => [1, -i]),
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, 0.5).to(0, 0.16, 1.7, 'out')
+    const path = new Path(0, 0.5).stop(0, 0.16)
     const start = path.t
     path.along((f) => [0, 0.16 - (n - 0.74) * hauled(f)], 0.36 * PULLS, 54)
     const off = path.t
@@ -748,7 +748,9 @@ const dove = contraption<{ on: number; off: number }>({
     const [x, y] = t < d ? [l.at(on + t).x, l.at(on + t).y] : [-0.1 * Math.sin(back * Math.PI), b.y + (a.y - b.y) * smooth(back)]
     // Held out on the way down, and flapped on the way up.
     const wing = t < d ? -0.3 - 0.35 * smooth(ramp01(t, d - 0.25, d)) + 0.08 * Math.sin(t * 9) : back > 0 && back < 1 ? -0.15 + 0.6 * Math.sin(back * TAU * 3) : -0.4
-    frame(g, x, y - 0.02, 0, () => {
+    // It comes back up head first, too.
+    const turn = Math.PI * (t < d ? 0 : smooth(ramp01(t, d + 0.02, d + 0.26)) + smooth(ramp01(t, l.T - 0.32, l.T - 0.08)))
+    frame(g, x, y - 0.02, turn, () => {
       poly(g, [[-0.15, -0.34], [0.15, -0.34], [0.06, 0], [-0.06, 0]])
       paint(g, p.pale, p.ink, 0.045)
       for (const s of [-1, 1]) frame(g, s * 0.05, -0.02, s * wing, () => {
@@ -780,11 +782,10 @@ export const vitrail: Realm = {
     for (let y = 0; y <= 10; y++) for (let x = 0; x <= 9; x++) {
       frame(g, x + (y % 2) * 0.5, y * 0.72, 0, () => {
         poly(g, [[-0.5, 0], [0, -0.72], [0.5, 0], [0, 0.72]])
-        paint(g, rng.pick([p.ground, p.ground, p.b + '65', p.a + '42']), p.ink, 0.054)
-        if ((x + y) % 3 === 0) dot(g, 0, 0, 0.054, p.c, p.ink)
+        // One colour to a pane, and all of them dark: it is the figures that the light comes through.
+        paint(g, rng.pick([null, null, p.ink + '55', p.b + '38', p.a + '26']), p.ink, 0.054)
       })
     }
-    clouds(g, rng, W, H, p.ink, p.pale, 0.26)
   },
   track: track(lead),
   kit: [

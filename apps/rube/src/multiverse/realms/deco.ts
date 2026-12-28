@@ -1,7 +1,8 @@
 import { H, W } from '../atlas'
 import { person, stride, type Build } from '../figures'
 import { BALL, Path, TAU, V, contraption, curve, elbow, even, exitOf, frame, glass, kick, line, oval, paint, poly, ramp01, rect, round, row, runOf, sliver, smooth, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
-import { DOWN, UP, dot, ferry, rail, shape, stage, stepAt, stripe, track, trip, wash, type Pen } from '../rides'
+import { DOWN, UP, dot, ferry, rail, shape, stage, stepAt, stripe, track, trip, type Pen } from '../rides'
+import { mixHex } from '../../parts'
 
 // Stepped setbacks, fluted brass and the light from the lobby at night.
 const brass: Pen = (g, p) => {
@@ -11,11 +12,10 @@ const brass: Pen = (g, p) => {
 }
 function fan(g: G, p: Pal, x: number, y: number, r: number, open: number): void {
   frame(g, x, y, 0, () => {
-    for (let i = -6; i <= 6; i++) frame(g, 0, 0, i * open / 6, () => {
-      const h = 1 - Math.abs(i) * 0.028
-      shape(g, i % 2 ? p.a : p.b, [0, 0], [-0.12, -h], [0.12, -h])
-      line(g, p.ink, 0.018, [0, 0], [-0.12, -h], [0.12, -h], [0, 0])
-      line(g, p.ink, 0.016, [0, -0.48], [0, -h + 0.12])
+    for (let i = -4; i <= 4; i++) frame(g, 0, 0, i * open / 4, () => {
+      const h = 1 - Math.abs(i) * 0.04
+      poly(g, [[0, 0], [-0.17, -h], [0.17, -h]])
+      paint(g, i % 2 ? p.a : p.b, p.ink, 0.018)
     })
     dot(g, 0, 0, 0.13, p.c, p.ink, 0.028)
   }, r)
@@ -27,15 +27,16 @@ function cab(g: G, p: Pal, x: number, y: number, r: number): void {
     dot(g, 0, 0, 0.248, p.b, p.ink)
   }, r)
 }
+/** One outline, with three setbacks in it. */
+function tower(g: G, x: number, y: number, h: number): void {
+  const side = (d: number): Pt[] => [[0.12, 0], [0.12, 0.16], [0.215, 0.16], [0.215, 0.32], [0.31, 0.32], [0.31, 0.48], [0.405, 0.48], [0.405, h]].map(([u, v]) => [x + d * u, y - h + v])
+  poly(g, [...side(-1), ...side(1).reverse()])
+}
 /** `lit` says who is still at the office. */
-function tower(g: G, p: Pal, x: number, y: number, h: number, lit: number): void {
-  for (let i = 0; i < 4; i++) {
-    const a = y - h + i * 0.16
-    const w = 0.12 + i * 0.095
-    rect(g, x - w, a, 2 * w, y - a, p.pale, p.ink, 0.016)
-    for (const d of [-1, 1]) rect(g, x + d * (w - 0.036), a + 0.07, 0.015, y - a - 0.1, p.a)
-  }
-  for (let j = 0; j < 3; j++) for (let i = 0; i < (h - 0.7) * 6; i++) rect(g, x + (j - 1) * 0.18 - 0.047, y - 0.21 - i / 6, 0.094, 0.097, Math.sin(i * 4 + j * 7 + lit) > 0.21 ? p.ink : p.b)
+function office(g: G, p: Pal, x: number, y: number, h: number, lit: number): void {
+  tower(g, x, y, h)
+  paint(g, p.pale, p.ink, 0.03)
+  for (let j = 0; j < 3; j++) for (let i = 0; i < (h - 0.75) * 4; i++) rect(g, x + (j - 1) * 0.22 - 0.055, y - 0.25 - i / 4, 0.11, 0.13, Math.sin(i * 4 + j * 7 + lit) > 0.21 ? p.ink : p.b)
 }
 
 /* ------------------------------------------------------------------ the great one */
@@ -848,13 +849,12 @@ export const deco: Realm = {
   ball: (g, b, p) => glass(g, b, p.ink, 0.024, sliver('#fff2c7', 0.12)),
   track: track(brass),
   ground(g, p, rng) {
-    g.fillStyle = wash(g, 0, 7, p.pale, p.ground, p.b)
-    g.fillRect(0, 0, W, H)
-    for (let i = -13; i <= 13; i++) frame(g, 4.5, 4.38, i * 0.121, () => shape(g, p.b + '58', [0, 0], [-0.12, -7], [0.12, -7]))
-    dot(g, 4.5, 4.38, 1.66, p.a)
+    rect(g, 0, 0, W, H, p.ground)
+    for (let i = -6; i <= 6; i++) frame(g, 4.5, 4.38, i * 0.262, () => shape(g, mixHex(p.ground, p.b, 0.2), [0, 0], [-0.62, -9.5], [0.62, -9.5]))
+    dot(g, 4.5, 4.38, 1.66, mixHex(p.ground, p.a, 0.82))
     for (let i = 0; i < 9; i++) rect(g, 2.73, 4.07 + 0.22 * i, 3.54, i * 0.014 + 0.018, p.ground)
-    g.globalAlpha = 0.55
-    for (let i = 0; i < 11; i++) tower(g, p, 0.4 + i * 0.82, H, rng.range(1.21, 2.83), rng.next() * 10)
+    // The rest of the town, with nobody in.
+    for (let i = 0; i < 11; i++) { tower(g, 0.4 + i * 0.82, H + 0.1, rng.range(1.1, 2.5)); paint(g, mixHex(p.ground, p.pale, 0.62)) }
   },
   kit: [
     contraption({
@@ -878,8 +878,7 @@ export const deco: Realm = {
       },
       draw(l, lifts) {
         const { g, pal: p } = l
-        const flourish = kick(l.since(lifts[4]), 0.32, 1.37)
-        fan(g, p, 1.96, -1.16, 2.15, 0.78 + 0.63 * flourish)
+        fan(g, p, 1.96, -1.16, 2.15, 1.36)
         rail(l, brass, [-0.5, 0], [0, 0])
         rail(l, brass, [4, -2], [4.5, -2])
         for (let i = 0; i < 5; i++) {
@@ -903,7 +902,7 @@ export const deco: Realm = {
       },
       draw(l, start) {
         const { g, pal: p } = l
-        for (const i of [0, 2]) tower(g, p, i, 0.42, 2.82, i)
+        office(g, p, 2.02, 0.42, 2.22, 2)
         rail(l, brass, [-0.5, 0], [1, 0])
         rail(l, brass, [1, -2], [2.5, -2])
         const y = l.at(start + 1.06 * trip(l, start, 1.06)).y
@@ -958,11 +957,6 @@ export const deco: Realm = {
       for (const d of [-1, 1]) for (let i = 0; i < 4; i++) rect(g, 1 + d * (0.29 + i * 0.08), 0.26 + i * 0.12, d * (0.62 - i * 0.24), 0.06, p.a)
       dot(g, 1, 0.46, 0.26, p.b, p.ink)
       dot(g, 1, 0.46, 0.13, p.ink)
-    } },
-    { w: 2, h: 2, max: 1, draw(g, p) {
-      dot(g, 1, 1, 0.94, p.pale, p.a, 0.05)
-      for (let i = 0; i < 3; i++) frame(g, 0.5 + i * 0.5, 1.46, 0, () => tower(g, p, 0, 0, i === 1 ? 2.23 : 1.33, i), 0.57)
-      line(g, p.ink, 0.038, [0.26, 1.46], [1.74, 1.46])
     } },
     { w: 2, h: 1, max: 1, of: 'ballroom staircase', draw(g, p) { fan(g, p, 1, 0.91, 0.88, 1.46) } },
     { w: 1, h: 1, draw(g, p) { frame(g, 0.5, 0.5, Math.PI / 4, () => { for (const r of [0.3, 0.22, 0.14]) rect(g, -r, -r, r * 2, r * 2, p.pale, p.ink, 0.027) }) } },

@@ -1,10 +1,11 @@
 import { H, W } from '../atlas'
 import { person, posed, star, type Pose } from '../figures'
-import { BALL, Path, TAU, clouds, contraption, corners, curve, elbow, exitOf, frame, glass, kick, line, oval, paint, poly, ramp01, rect, round, row, runOf, sliver, smooth, specks, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
-import { ALONG, DOWN, FALL, LIFT, UP, around, dot, ferry, hand, nooks, rail, shape, stage, stepAt, stripe, track, wash, type Pen } from '../rides'
+import { BALL, Path, TAU, contraption, corners, curve, elbow, exitOf, frame, glass, kick, line, oval, paint, poly, ramp01, rect, round, row, runOf, sliver, smooth, specks, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { ALONG, DOWN, FALL, LIFT, UP, around, dot, ferry, hand, nooks, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
+import { mixHex } from '../../parts'
 import { vortex } from '../works'
 
-// Airbrushed planets, long exposure trails and the two halves of a ring.
+// Planets cut out of flat colour, dashed trajectories, and the two halves of a ring.
 const trail: Pen = (g, p) => {
   stripe(g, p.b + '30', 0.31)
   stripe(g, p.ink, 0.25)
@@ -12,24 +13,21 @@ const trail: Pen = (g, p) => {
 }
 function planet(g: G, p: Pal, r: number, angle: number): void {
   frame(g, 0, 0, angle, () => {
-    oval(g, 0, 0, 1.48, 0.32)
-    paint(g, null, p.c, 0.11)
-    const shade = g.createRadialGradient(-0.47, -0.54, 0.04, -0.23, -0.23, 1.25)
-    for (const [i, c] of [p.pale, p.a, p.a, p.ink].entries()) shade.addColorStop(i / 3, c)
-    dot(g, 0, 0, 1, p.a, p.pale, 0.025)
-    paint(g, shade)
+    oval(g, 0, 0, 1.52, 0.33)
+    paint(g, null, p.c, 0.13)
+    dot(g, 0, 0, 1, p.a)
     g.save()
     g.clip()
-    for (let i = 0; i < 7; i++) {
-      oval(g, 0, -1.24 + i * 0.27, 1.2, 0.31)
-      paint(g, null, i % 3 ? '#fff3ce49' : '#6607474d', i % 3 ? 0.023 : 0.097)
-    }
+    for (const [y, h] of [[-0.62, 0.16], [0.3, 0.26]]) rect(g, -1, y, 2, h, p.c)
+    // The night side of it: everything out of reach of a sun somewhere up to the left.
+    g.beginPath()
+    g.rect(-1.2, -1.2, 2.4, 2.4)
+    g.arc(-0.36, -0.3, 1.12, 0, TAU, true)
+    paint(g, p.ink + 'b8')
     g.restore()
-    for (const r of [1.48, 1.61]) {
-      g.beginPath()
-      g.ellipse(0, 0, r, r * 0.215, 0, 0, Math.PI)
-      paint(g, null, p.c, r < 1.5 ? 0.11 : 0.021)
-    }
+    g.beginPath()
+    g.ellipse(0, 0, 1.52, 0.33, 0, 0, Math.PI)
+    paint(g, null, p.c, 0.13)
   }, r)
 }
 function saucer(g: G, p: Pal, x: number, y: number, t: number): void {
@@ -205,9 +203,9 @@ const robotArm = contraption<{ c: number; on: number; far: number }>({
   clear: (on) => row(runOf(on), -1),
   make(_rng, on) {
     const far = runOf(on) - 1.24
-    const path = new Path().to(0.12, 0, 1.7, 'out').wait(0.07)
+    const path = new Path().stop(0.12, 0).wait(0.07)
     const start = path.t
-    path.along((f) => swungOver(smooth(f), far), ARM, 36).wait(0.05).to(...exitOf(on), 1.7, 'in')
+    path.along((f) => swungOver(smooth(f), far), ARM, 36).wait(0.05).start(...exitOf(on))
     return { path, s: { c: 0.12 + far / 2, on: start, far } }
   },
   draw(l, { c, on, far }) {
@@ -281,7 +279,7 @@ const booster = contraption<{ x: number; on: number }>({
   clear: (on) => [[stepAt(on), 1], ...corners(on)],
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.12)
+    const path = new Path().stop(x, 0).wait(0.12)
     const start = path.t
     path.in(x, -0.92, BURN, 'in').hop(x + 0.42, -1, 0.26, 0.14).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -324,7 +322,7 @@ const inflatable = contraption<{ x: number; on: number }>({
   name: 'the moon base', on: UP, weight: 1.6,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.05)
+    const path = new Path().stop(x, 0).wait(0.05)
     const start = path.t
     path.along((f) => [x, -1.04 * blown(f)], PUFF, 36)
     path.along((f) => [x + 0.36 * f * (0.5 + 0.5 * f), -1.04 + 0.04 * f], 0.26, 8).to(...exitOf(on))
@@ -364,9 +362,9 @@ const lander = contraption<{ x: number; on: number }>({
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.05)
+    const path = new Path().stop(x, 0).wait(0.05)
     const start = path.t
-    path.along((f) => [x, landed(f * TOUCH)], TOUCH, 40).wait(0.1).to(...exitOf(on), 1.7, on.endsWith('RR') ? 'in' : undefined)
+    path.along((f) => [x, landed(f * TOUCH)], TOUCH, 40).wait(0.1).start(...exitOf(on))
     return { path, s: { x, on: start } }
   },
   draw(l, { x, on }) {
@@ -563,11 +561,11 @@ const crane = contraption<{ on: number; off: number }>({
   name: 'the sky crane', on: FALL, weight: 1.6,
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, -0.5).to(0, 0.1, 1.8, 'out')
+    const path = new Path(0, -0.5).stop(0, 0.1)
     const start = path.t
     path.in(0, n - 0.82, 0.3 + (n - 0.92) * 0.34, 'inout')
     const off = path.t
-    return { path: path.wait(0.04).to(0, n - 0.5, 1.9, 'in'), s: { on: start, off } }
+    return { path: path.wait(0.04).start(0, n - 0.5), s: { on: start, off } }
   },
   draw(l, { on, off }) {
     const { g, pal: p } = l
@@ -613,14 +611,11 @@ export const orbit: Realm = {
   track: track(trail),
   ground(g, p, rng) {
     rect(g, 0, 0, W, H, p.ground)
-    clouds(g, rng, W, H, p.ink, p.a, 0.28, [[4, 1], [10, 0.62], [38, 0.35]])
-    specks(g, rng, W, H, 620, [0.003, 0.017], [p.b, p.pale, p.c], 0.86)
-    for (let i = 0; i < 23; i++) { star(g, rng.next() * W, rng.next() * H, 0.016, rng.range(0.045, 0.118), 4); paint(g, p.pale) }
-    frame(g, 6, 12.58, 0, () => {
-      dot(g, 0, 0, 7, p.b, p.pale, 0.034)
-      paint(g, wash(g, -7, -5.55, p.b, p.ground, p.ink))
-      for (const r of [7.09, 7.2]) { oval(g, 0, 0, r, r); paint(g, null, p.b + '54', 0.026) }
-    })
+    specks(g, rng, W, H, 240, [0.006, 0.017], [p.b, p.pale, p.c], 0.8)
+    for (let i = 0; i < 14; i++) { star(g, rng.next() * W, rng.next() * H, 0.016, rng.range(0.045, 0.118), 4); paint(g, p.pale) }
+    // Whatever it is that all of this is going round, and the lit edge of it.
+    dot(g, 6, 12.58, 7, mixHex(p.ground, p.b, 0.62))
+    dot(g, 6, 12.76, 7.02, mixHex(p.ground, p.b, 0.24))
   },
   weather(g, p, t, rng) {
     for (let i = 0; i < 4; i++) {

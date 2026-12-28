@@ -2,6 +2,7 @@ import { H, W } from '../atlas'
 import { about, facing, person, stride, type Pose } from '../figures'
 import { Path, TAU, contraption, curve, even, exitOf, frame, glass, kick, limb, line, oval, paint, poly, ramp01, rect, round, row, runOf, say, sliver, smooth, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { ALONG, DOWN, FALL, LIFT, UP, around, dot, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
+import { mixHex } from '../../parts'
 
 // In the projection booth the sound of the piano comes through the wall.
 const reels = [
@@ -85,7 +86,7 @@ const clapper = contraption<{ on: number; up: number }>({
   name: 'the clapperboard', on: ['RRRRR'], big: true,
   clear: (on) => stage(on, -2, 1),
   make(_rng, on) {
-    const path = new Path().to(...onArm(0), 1.7, 'out').wait(0.05)
+    const path = new Path().stop(...onArm(0)).wait(0.05)
     const start = path.t
     for (let i = 1; i <= 24; i++) { const f = i / 24; path.in(...onArm(ARM.up * (0.4 * f + 0.6 * f * f)), 0.56 / 24) }
     const up = path.t
@@ -221,7 +222,7 @@ const hat = contraption<{ on: number; off: number }>({
   name: 'the runaway hat', on: ALONG, firm: true, weight: 1.2,
   make(_rng, on) {
     const far = runOf(on) - 1
-    const path = new Path().to(0, 0, 1.7, 'out').wait(0.12)
+    const path = new Path().stop(0, 0).wait(0.12)
     const start = path.t
     path.along((f) => [far * smooth(f), 0], 0.2 + 0.26 * far, 24).wait(0.1)
     const off = path.t
@@ -314,7 +315,7 @@ const house = contraption<{ x: number; hit: number }>({
   clear: (on) => [...row(runOf(on), -1), ...row(runOf(on), -2)],
   make(_rng, on) {
     const x = (runOf(on) - 1) / 2
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.26)
+    const path = new Path().stop(x, 0).wait(0.26)
     const hit = path.t
     path.wait(0.3).to(...exitOf(on), 1.7)
     return { path, s: { x, hit } }
@@ -416,7 +417,7 @@ const crane = contraption<{ x: number; on: number }>({
   clear: (on) => [[stepAt(on) + 1, 0]],
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.05)
+    const path = new Path().stop(x, 0).wait(0.05)
     const start = path.t
     path.along((f) => boom(x, smooth(f)), 0.74, 24).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -495,7 +496,7 @@ const inkwell = contraption<{ x: number; on: number; off: number }>({
   name: 'the inkwell', on: UP, weight: 1.8,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.08)
+    const path = new Path().stop(x, 0).wait(0.08)
     const start = path.t
     // Down a little, to come up the better.
     path.in(x, 0.05, 0.12, 'inout').in(x, -1.04, 0.42, 'inout').in(x, -1, 0.09, 'inout')
@@ -545,7 +546,7 @@ const title = contraption<{ x: number; on: number; off: number }>({
   clear: (on) => [[stepAt(on) + 1, 0]],
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x - 0.05, 0, 1.7, 'out').wait(0.08)
+    const path = new Path().stop(x - 0.05, 0).wait(0.08)
     const start = path.t
     // It goes down the top of the card as the card goes down.
     for (let i = 1; i <= 24; i++) { const f = i / 24; path.in(...onCard(x, 0.36 + 0.5 * f * f, CARD.a * smooth(Math.min(1, f * 1.15))), 0.62 / 24) }
@@ -582,7 +583,7 @@ const lighter = contraption<{ x: number; on: number; off: number }>({
   clear: (on) => { const x = stepAt(on); return [[x, -1], [x + 1, -1], [x + 1, 0]] },
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.06)
+    const path = new Path().stop(x, 0).wait(0.06)
     const start = path.t
     path.in(x, 1, 0.62, 'in')
     const off = path.t
@@ -630,9 +631,9 @@ const lighter = contraption<{ x: number; on: number; off: number }>({
 const running = contraption<null>({
   name: 'the running film', on: LIFT, firm: true, weight: 1.4,
   make(_rng, on) {
-    const path = new Path(0, 0.5).to(0, 0.25, 1.7, 'out')
+    const path = new Path(0, 0.5).stop(0, 0.25)
     for (let i = 0; i < runOf(on) * 2 - 1; i++) path.wait(0.5 - 0.2).in(0, -0.25 - i * 0.5, 0.2, 'inout')
-    path.wait(0.12).to(...exitOf(on))
+    path.wait(0.12).start(...exitOf(on))
     return { path, s: null }
   },
   draw(l) {
@@ -664,7 +665,7 @@ const curtain = contraption<{ on: number; off: number }>({
   name: 'the curtain', on: LIFT, weight: 1.4,
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, 0.5).to(0, 0.1, 1.7, 'out')
+    const path = new Path(0, 0.5).stop(0, 0.1)
     const start = path.t
     path.in(0, 0.86 - n, 0.24 + 0.36 * (n - 1), 'inout')
     const off = path.t
@@ -753,12 +754,9 @@ export const film: Realm = {
   ball: (g, b, p) => glass(g, b, p.pale, 0.026, sliver('#ffffff99')),
   track: track(strip),
   ground(g, p) {
-    const glow = g.createRadialGradient(4.5, 3.5, 1, 4.5, 3.5, 6)
-    glow.addColorStop(0, p.pale)
-    glow.addColorStop(0.63, p.ground)
-    glow.addColorStop(1, p.a)
-    g.fillStyle = glow
-    g.fillRect(0, 0, W, H)
+    // The iris, open as wide as it goes.
+    rect(g, 0, 0, W, H, mixHex(p.ground, p.a, 0.3))
+    dot(g, 4.5, 3.5, 4.75, mixHex(p.ground, p.pale, 0.6))
     for (const x of [0, W - 0.24]) {
       rect(g, x, 0, 0.24, H, p.ink)
       for (let i = 0; i < 20; i++) { round(g, x + 0.055, i * 0.35 + 0.06, 0.13, 0.22, 0.026); paint(g, p.pale) }
@@ -783,10 +781,8 @@ export const film: Realm = {
         return { path, s: road }
       },
       draw(l, road) {
-        const { g, pal: p, clock } = l
+        const { g, pal: p } = l
         const turn = l.tau / l.T * Math.PI * 4 / 3
-        const flicker = 0.06 * Math.sin(clock * 22)
-        shape(g, p.pale, [2.24, -0.36], [4.46, -1.39 + flicker], [4.46, 0.43], [2.24, 0])
         round(g, 0.33, -1.31, 2.11, 1.56, 0.14)
         paint(g, p.ink, p.pale, 0.028)
         chase(g, p, l.since(0.62) / l.T)
@@ -859,6 +855,5 @@ export const film: Realm = {
     } },
     { w: 2, h: 1, max: 1, of: 'falling title', draw(g, p, rng) { frame(g, 1, 0.5, 0, () => card(g, p, rng.pick(['Fin', 'Later…', 'Alas!', 'Exit']))) } },
     { w: 2, h: 2, max: 1, of: 'projector', draw() {}, live(g, p, t) { spool(g, p, 1, 1, 0.83, t) } },
-    { w: 1, h: 1, draw(g, p) { around(g, 0.5, 0.5, 4, TAU / 8, () => rect(g, 0.04, -0.09, 0.35, 0.18, p.ink)) } },
   ],
 }
