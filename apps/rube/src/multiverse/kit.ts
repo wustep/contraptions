@@ -57,6 +57,31 @@ export class Path {
   in(x: number, y: number, dur: number, ease?: Seg['ease']): this {
     return this.push({ from: [this.x, this.y], to: [x, y], dur, ease })
   }
+  /** Straight to a point, the speed going evenly from `v0` to `v1`. */
+  ramp(x: number, y: number, v0: number, v1: number): this {
+    return this.push({ from: [this.x, this.y], to: [x, y], dur: Math.max(1e-4, Math.hypot(x - this.x, y - this.y) / ((v0 + v1) / 2)), ramp: [v0, v1] })
+  }
+  /**
+   * To a point and to rest there. It comes on at the pace it was going and brakes over the last `over` cells: a ball
+   * that eases the whole way at an average of `v` would come in off the track at twice the track's speed.
+   */
+  stop(x: number, y: number, v = V, over = 0.3): this {
+    const far = Math.hypot(x - this.x, y - this.y)
+    const f = Math.max(0, 1 - over / far)
+    if (f > 0) this.to(this.x + (x - this.x) * f, this.y + (y - this.y) * f, v)
+    return this.ramp(x, y, v, 0)
+  }
+  /** From rest to a point, and up to the track's pace over the first `over` cells of it. */
+  start(x: number, y: number, v = V, over = 0.3): this {
+    const far = Math.hypot(x - this.x, y - this.y)
+    const f = Math.min(1, over / far)
+    this.ramp(this.x + (x - this.x) * f, this.y + (y - this.y) * f, 0, v)
+    return f < 1 ? this.to(x, y, v) : this
+  }
+  /** Straight down (or along a slope) to a point, coming to it at `v` already: a ball let go of by a track does not stop at the mouth first. */
+  fall(x: number, y: number, v = V, g = 14): this {
+    return this.ramp(x, y, v, Math.sqrt(v * v + 2 * g * Math.abs(y - this.y)))
+  }
   /** A flight to a point, peaking `arc` cells above the chord. */
   hop(x: number, y: number, dur: number, arc: number): this {
     return this.push({ from: [this.x, this.y], to: [x, y], dur, arc })
@@ -91,6 +116,12 @@ export class Path {
       y = by
     }
     return this
+  }
+  /** Along a curve that is even in length, the speed going evenly from `v0` to `v1`: braking after a drop, or gathering way. */
+  run(at: (f: number) => Pt, v0: number, v1: number, n = 24): this {
+    let far = 0
+    for (let i = 1, a = at(0); i <= 60; i++) { const b = at(i / 60); far += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b }
+    return this.along((f) => at((f * (2 * v0 + (v1 - v0) * f)) / (v0 + v1)), (2 * far) / (v0 + v1), n)
   }
   /** Round on something that turns evenly: from one angle to another in `dur` seconds. */
   round(cx: number, cy: number, r: number, a0: number, a1: number, dur: number, ry = r): this {

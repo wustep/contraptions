@@ -20,7 +20,7 @@ export const dragon: Contraption = contraption<{ fire: number }>({
     p.coast((f) => [CX + Math.sin(f * TAU) * CR, -CR + Math.cos(f * TAU) * CR], 4.9, 1.7, 44, 6)
     p.to(3.1, 0, 3.6)
     const fire = p.t
-    p.to(3.4, 0, 2).to(4.5, 0, 4.4, 'in')
+    p.to(3.4, 0, 2).ramp(3.8, 0, 2, 4.6).ramp(4.5, 0, 4.6, 2.2)
     return { path: p, s: { fire } }
   },
   draw(l, s) {

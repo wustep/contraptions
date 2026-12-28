@@ -1,5 +1,5 @@
 import { makeRng } from '../../../../../src/core/rng'
-import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, said, say, smooth, TAU, wobble, type Contraption, type G, type Pal, type Pt } from '../kit'
+import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, said, say, smooth, TAU, V, wobble, type Contraption, type G, type Pal, type Pt } from '../kit'
 import { cableway, cannon, swing, type Hand } from '../works'
 
 /** The great works of the panel, the white room, the grid and the poster. */
@@ -187,11 +187,12 @@ export const boogie: Contraption = contraption<{ at: { p: Pt; t: number; d: Pt }
     const p = new Path()
     const at: { p: Pt; t: number; d: Pt }[] = []
     STEPS.forEach(([q, go, wait], i) => {
-      p.in(q[0], q[1], i ? go : go / 2, wait ? 'out' : undefined)
+      if (i) p.in(q[0], q[1], go, wait ? 'out' : undefined)
+      else p.to(...q)
       const n = STEPS[i + 1]?.[0] ?? [4.5, 0]
       if (wait) { p.wait(wait); at.push({ p: q, t: p.t, d: [Math.sign(n[0] - q[0]), Math.sign(n[1] - q[1])] }) }
     })
-    p.in(4.5, 0, 0.125)
+    p.ramp(4.5, 0, 4, 1.8)
     return { path: p, s: { at } }
   },
   draw(l, s) {
@@ -247,11 +248,11 @@ export const rings: Contraption = contraption<{ in: number; out: number }>({
   clear: () => [...row(5, -1), ...row(3, -2, 1)],
   leans: () => [[RX, -3]],
   make() {
-    const p = new Path().to(0.5, 0, 3).to(RX, 0, 4.6)
+    const p = new Path().ramp(RX, 0, V, 6.4)
     const at = p.t
-    p.coast((f) => [RX + Math.sin(f * 2 * TAU) * RR, -RR + Math.cos(f * 2 * TAU) * RR], 6.4, 2.6, 80, 6.4)
+    p.coast((f) => [RX + Math.sin(f * TAU) * RR, -RR + Math.cos(f * TAU) * RR], 6.4, 2.6, 48, 6.4)
     const out = p.t
-    p.to(4.5, 0, 4.4)
+    p.ramp(4.5, 0, 6.4, 2)
     return { path: p, s: { in: at, out } }
   },
   draw(l) {

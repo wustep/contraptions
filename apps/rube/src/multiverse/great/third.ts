@@ -147,15 +147,7 @@ export const universe: Contraption = contraption<{ on: number }>({
       paint(g, null, wire, 0.034)
       hoop(g, l.clock * 0.42, 0.16)
       paint(g, null, wire, 0.026)
-      hoop(g, l.clock * 0.42 + 1.9, -0.32)
-      paint(g, null, wire, 0.026)
-      // What was in it already: a red one that goes up and over, and a white one that takes its time.
-      const s = (f: number): Pt => [SUN[0] + Math.sin(f * TAU) * 0.62, SUN[1] - Math.cos(f * Math.PI) * 0.98]
-      curve(g, Array.from({ length: 25 }, (_, i) => s(i / 24)))
-      paint(g, null, wire, 0.024)
-      const white = s(0.5 - Math.cos(l.clock * 0.55) * 0.46)
-      disc(g, white[0], white[1], 0.1)
-      paint(g, ink(pal.white))
+      // What was in it already: a red one that goes up and over.
       const b = l.clock * 1.15
       const tilt = (a: number): Pt => { const [u, v] = [Math.cos(a) * 0.86, Math.sin(a) * 0.2]; return [SUN[0] + u * 0.86 - v * 0.5, SUN[1] + u * 0.5 + v * 0.86] }
       curve(g, Array.from({ length: 28 }, (_, i) => tilt((i / 28) * TAU)), true)

@@ -478,7 +478,7 @@ export const dodgems: Contraption = contraption<{ go: number; hit: number; end: 
     p.hop(b[0] + 0.06, -0.02, 0.24, 0.16)
     p.along((f) => [b[0] + 0.06 + (b[1] - b[0] - 0.06) * smooth(f), -0.02], 0.14 + 0.18 * (n - 1), 12)
     const end = p.t
-    p.hop(n - 0.5, 0, 0.18, 0.08)
+    p.hop(n - 0.5, 0, 0.26, 0.08)
     return { path: p, s: { go, hit, end } }
   },
   draw(l, s) {

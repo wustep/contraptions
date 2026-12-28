@@ -2,6 +2,8 @@ import { BALL, TAU, V, contraption, curve, disc, frame, kick, line, oval, paint,
 import { shuttle, star } from '../figures'
 import { LW } from './great'
 
+const lerp = (a: number, b: number, f: number): number => a + (b - a) * f
+
 /**
  * Straight up and straight down, for Machine's own worlds, whose pieces were all made to go across: two to each, in its
  * hand and out of its things.
@@ -18,7 +20,7 @@ export const bellows: Contraption = contraption<{ blow: number; top: number }>({
   make(_rng, on) {
     const n = runOf(on)
     const p = new Path(0, 0.5)
-    p.to(0, 0.02, 1.7, 'out')
+    p.stop(0, 0.02)
     p.wait(0.16)
     const blow = p.t
     p.in(0, 0.62 - n, 0.2 * n + 0.12, 'out')
@@ -80,14 +82,14 @@ export const escapement: Contraption = contraption<{ on: number; m: number }>({
     const n = runOf(on)
     const m = n * 2 + 1
     const p = new Path(0, -0.5)
-    p.to(0, TOOTH0, 1.7, 'in')
+    p.fall(0, TOOTH0)
     const at = p.t
     for (let i = 1; i < m; i++) {
       p.wait(0.1)
       p.in(i % 2 ? 0.05 : -0.05, TOOTH0 + i * toothGap(n), 0.13, 'in')
     }
     p.wait(0.08)
-    p.in(0, n - 0.5, 0.16, 'in')
+    p.ramp(0, n - 0.5, 0.6, 2.4)
     return { path: p, s: { on: at, m } }
   },
   draw(l, s) {
@@ -160,7 +162,7 @@ export const inchworms: Contraption = contraption<{ on: number; off: number }>({
     const k = l.since(s.on)
     const d = s.off - s.on
     const up = k < d ? k / d : 1
-    const worm = (y0: number, y1: number, gather: number, x: number, side: 1 | -1, ink: string) => {
+    const worm = (y0: number, y1: number, gather: number, x: number, side: number, ink: string) => {
       // Its tail holds, its middle goes up in the air, and its head goes on ahead: then the other way about.
       const hump = 0.05 + gather * 0.17
       const pts: Pt[] = [[x, y0], [x + side * hump * 0.75, y0 + (y1 - y0) * 0.22], [x + side * hump, (y0 + y1) / 2], [x + side * hump * 0.75, y0 + (y1 - y0) * 0.78], [x, y1]]
@@ -176,12 +178,22 @@ export const inchworms: Contraption = contraption<{ on: number; off: number }>({
     }
     const pace = (f: number) => { const q = f * n * 3; const h = q % 1; return { head: (Math.floor(q) + smooth(Math.min(1, h * 2))) / (n * 3), tail: (Math.floor(q) + smooth(Math.max(0, h * 2 - 1))) / (n * 3) } }
     const far = n - 0.42
-    const at = pace(up)
-    if (k < d) worm(0.5 - far * at.tail + 0.02, 0.36 - far * at.head - 0.12 + 0.12, Math.abs(1 - (at.head - at.tail) * n * 3), 0.02, -1, pal.b)
-    // Down the back of it, in as long as there is.
-    const v = pace(ramp01(k < d ? k + l.T - d : k - d, 0, l.T))
-    const y = 0.36 - far
-    worm(y + far * v.tail - 0.02, y + far * v.head + 0.14, Math.abs(1 - (v.head - v.tail) * n * 3), 0.27, 1, k < d ? pal.d : pal.b)
+    // They change places every time, and keep their own colours while they do it.
+    const own = (i: number) => (((l.count(s.on) + i) % 2) + 2) % 2 ? pal.d : pal.b
+    const climb = (f: number, ink: string) => { const at = pace(f); worm(0.52 - far * at.tail, 0.36 - far * at.head, Math.abs(1 - (at.head - at.tail) * n * 3), 0.02, -1, ink) }
+    const descend = (f: number, ink: string) => { const v = pace(f); worm(0.34 - far + far * v.tail, 0.5 - far + far * v.head, Math.abs(1 - (v.head - v.tail) * n * 3), 0.27, 1, ink) }
+    // Round to the other side of the cane, and the other way up: `q` of the way, at the top or at the foot.
+    const round = (q: number, rise: number, ink: string) => { const e = smooth(q); worm(lerp(0.52, 0.34, e) - rise, lerp(0.36, 0.5, e) - rise, 1, lerp(0.02, 0.27, e), lerp(-1, 1, e), ink) }
+    const TURN = 0.24
+    if (k < d) {
+      climb(up, own(0))
+      descend((k + l.T - d - TURN) / (l.T - TURN), own(1))
+    } else {
+      const q = (k - d) / TURN
+      if (q < 1) round(q, far, own(0))
+      else descend((k - d - TURN) / (l.T - TURN), own(0))
+      round(1 - Math.min(1, q), 0, own(1))
+    }
   },
 })
 /** One seed to a ball, and an even chance of ending up in next door's lawn. */
@@ -227,10 +239,8 @@ export const dandelion: Contraption = contraption<{ on: number; off: number }>({
       const f = Math.min(1, k / (s.off - s.on))
       const tilt = Math.cos(f * n * 3.4) * 0.16 * Math.min(1, k * 4)
       const [bx, by] = gone ? [0.02 + drift(1, n) + gone * 0.16, 1.2 - n - gone * 0.1] : [x, y]
-      g.save()
-      g.globalAlpha *= 1 - gone
-      seed(g, pal, bx, by - 0.18, tilt + gone * 0.7, Math.min(1, 0.3 + k * 5), w)
-      g.restore()
+      // Let go of, it shuts, and is gone.
+      if (gone < 1) seed(g, pal, bx, by - 0.18, tilt + gone * 0.7, Math.min(1, 0.3 + k * 5) * (1 - gone * gone), w)
     })
   },
 })
@@ -264,7 +274,7 @@ export const spider: Contraption = contraption<{ take: number; let: number }>({
     const take = p.t
     p.along((f) => [Math.sin(f * Math.PI * 2) * 0.03 * f, (n - 0.86) * smooth(f) ** 0.9], 0.42 * n, 26)
     const done = p.t
-    p.in(0, n - 0.5, 0.2, 'in')
+    p.ramp(0, n - 0.5, 0, 2.4)
     return { path: p, s: { take, let: done } }
   },
   draw(l, s) {
@@ -319,7 +329,7 @@ export const striker: Contraption = contraption<{ hit: number; ding: number }>({
   make(_rng, on) {
     const n = runOf(on)
     const p = new Path(0, 0.5)
-    p.to(0, 0.16, 1.7, 'out')
+    p.stop(0, 0.16)
     p.wait(0.2)
     const hit = p.t
     p.in(0, 0.78 - n, 0.22 * n + 0.1, 'out')
@@ -540,7 +550,7 @@ export const crabPot: Contraption = contraption<{ in: number; top: number }>({
   make(_rng, on) {
     const n = runOf(on)
     const p = new Path(0, 0.5)
-    p.to(0, 0.12, 1.8, 'out')
+    p.stop(0, 0.12)
     const at = p.t
     p.along((f) => [Math.sin(f * Math.PI * 2) * 0.03, 0.12 - (n - 0.66) * smooth(f)], 0.44 * n, 26)
     const top = p.t
@@ -650,12 +660,12 @@ export const barrel: Contraption = contraption<{ on: number; off: number }>({
   make(_rng, on) {
     const n = runOf(on)
     const p = new Path(0, -0.5)
-    p.to(-0.1, 0.02, 1.8, 'out')
+    p.stop(-0.1, 0.02)
     const at = p.t
     p.along((f) => [-0.1, 0.02 + (n - 0.78) * f * f * (1.9 - 0.9 * f)], 0.4 * n, 24)
     const off = p.t
     p.wait(0.05)
-    p.in(0, n - 0.5, 0.18, 'in')
+    p.ramp(0, n - 0.5, 0, 2.2)
     return { path: p, s: { on: at, off } }
   },
   draw(l, s) {
@@ -727,7 +737,7 @@ export const pelican: Contraption = contraption<{ at: number; tip: number; out: 
     const tip = p.t
     p.along((f) => { const [u, v] = inBill(UPWARD + (DOWNWARD - UPWARD) * smooth(f)); return [cx + u, v] }, 0.42, 20)
     const out = p.t
-    p.in(cx + 0.5, 1, 0.16, 'in')
+    p.ramp(cx + 0.5, 1, 1.4, 2.4)
     p.to(...exitOf(on))
     return { path: p, s: { at, tip, out, cx } }
   },

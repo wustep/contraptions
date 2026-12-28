@@ -574,7 +574,7 @@ export const greatLight: Contraption = contraption<{ on: number; off: number }>(
       const c = Math.cos(a + q)
       const reach = 1.42 * c
       g.save()
-      g.globalAlpha *= 0.12 + 0.34 * Math.abs(c)
+      g.globalAlpha *= 0.4
       poly(g, [[TOWER, -3.34], [TOWER + reach, -3.34 - 0.3 * Math.abs(c) - 0.04], [TOWER + reach, -3.34 + 0.3 * Math.abs(c) + 0.04]])
       paint(g, p.c)
       g.restore()
@@ -587,11 +587,8 @@ export const greatLight: Contraption = contraption<{ on: number; off: number }>(
     const lit = kick(l.since(s.off - 0.15), 0.12, 0.8)
     round(g, 0.68, -3.62, 0.64, 0.6, 0.05)
     paint(g, p.c, p.ink, w)
-    g.save()
-    g.globalAlpha *= 0.35 + lit * 0.6
-    disc(g, TOWER, -3.34, 0.16 + lit * 0.1)
+    disc(g, TOWER, -3.34, 0.13 + lit * 0.1)
     paint(g, '#ffffff')
-    g.restore()
     for (const x of [0.88, 1.12]) line(g, p.ink, w * 0.7, [x, -3.62], [x, -3.02])
     rect(g, 0.44, -3.02, 1.12, 0.13, p.e, p.ink, w)
     g.beginPath()
@@ -746,7 +743,7 @@ export const dipper: Contraption = contraption<{ on: number; top: number }>({
     p.coast(PLUNGE, 1.2, 1.1, 26, 7)
     // Round, as fast as the hill has made it.
     p.coast((f) => { const a = Math.PI / 2 - f * TAU; return [LOOP[0] + Math.cos(a) * LOOP[2], LOOP[1] + Math.sin(a) * LOOP[2]] }, 5.2, 1.6, 44, 6.6)
-    p.to(4.5, 0, 3.4, 'out')
+    p.ramp(4.5, 0, 5, 1.9)
     return { path: p, s: { on, top } }
   },
   draw(l, s) {
@@ -759,19 +756,15 @@ export const dipper: Contraption = contraption<{ on: number; top: number }>({
     })
     const way = [...Array.from({ length: 25 }, (_, i) => HILL(i / 24)), ...Array.from({ length: 24 }, (_, i) => PLUNGE((i + 1) / 24))]
     const rail = under(way)
-    // The trestle: a post every so often, and a brace between each and the next.
+    // The trestle: a post every so often, and rungs between each and the next.
     const feet = 0.42
     const posts: Pt[] = []
-    for (let x = 0.1; x < 2.7; x += 0.32) posts.push(rail.reduce((m, q) => (Math.abs(q[0] - x) < Math.abs(m[0] - x) ? q : m)))
+    for (let x = 0.1; x < 2.7; x += 0.5) posts.push(rail.reduce((m, q) => (Math.abs(q[0] - x) < Math.abs(m[0] - x) ? q : m)))
     posts.forEach(([x, y], i) => {
       line(g, p.ink, w * 0.7, [x, y], [x, feet])
       const after = posts[i + 1]
       if (!after) return
-      for (let q = feet; q > Math.min(y, after[1]) + 0.16; q -= 0.42) {
-        const up = Math.max(q - 0.42, i & 1 ? y : after[1])
-        line(g, p.e, w * 0.7, i & 1 ? [after[0], q] : [x, q], i & 1 ? [x, up] : [after[0], up])
-        if (q < feet) line(g, p.e, w * 0.7, [x, q], [after[0], q])
-      }
+      for (let q = feet - 0.5; q > Math.max(y, after[1]) + 0.1; q -= 0.5) line(g, p.e, w * 0.7, [x, q], [after[0], q])
     })
     line(g, p.ink, w, [-0.3, feet], [4.3, feet])
     const ring = (r: number) => { g.beginPath(); g.arc(LOOP[0], LOOP[1], r, 0, TAU) }
@@ -790,12 +783,6 @@ export const dipper: Contraption = contraption<{ on: number; top: number }>({
       const [x, y] = under([HILL(f * 0.86), HILL(f * 0.86 + 0.02)])[0]
       disc(g, x, y, 0.035)
       paint(g, p.c)
-    }
-    // Lamps round the loop.
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * TAU
-      disc(g, LOOP[0] + Math.cos(a) * 1.18, LOOP[1] + Math.sin(a) * 1.18, 0.045)
-      if (Math.sin(a) * 1.18 + LOOP[1] < feet - 0.05) paint(g, [p.c, p.b, p.d][i % 3], p.ink, w * 0.4)
     }
     // And a flag at the top.
     line(g, p.ink, w, [1.7, -1.96], [1.7, -2.42])
