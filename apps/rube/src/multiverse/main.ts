@@ -12,9 +12,10 @@ import { Stage, type Camera, type Dive } from './stage'
 /**
  * Blue Ball Multiverse: a plane of universes with no edge, and one blue ball after another going through them.
  *
- * It opens on its name (`opening.ts`), which ends on a ball. Drag, scroll or the arrow keys go any way you like, for as long as you like; a ball clicked is ridden; a wormhole clicked is gone through; a world picked
- * from the panel is flown to. Leave it alone and there is nothing on the screen but the wall. The seed and the place are
- * in the URL, so anywhere is a link; but load the page again and it opens again.
+ * It opens on its name (`opening.ts`), which ends on a ball. Drag, scroll or the arrow keys go any way you like, for as
+ * long as you like; a ball clicked is ridden; a wormhole clicked is gone through; a world picked from the panel is flown
+ * to. Leave it alone and there is nothing on the screen but the wall. The seed and the place are in the URL, so anywhere
+ * is a link; but refresh the page and it opens on its name again.
  *
  *   ?seed=<seed>  the plane      ?at=<x>,<y>,<k>  where the camera is, in cells, and how near
  *   ?realm=<id>   every universe of one realm, to look at its set   ?bare=1  no chrome

@@ -120,7 +120,7 @@ export class Opening {
     if (hurried) this.made += dt * Math.max(0, 1 - this.pace(this.s)) * smooth((this.s - this.go) / 0.5)
     this.prepare(size)
     this.draw(size)
-    if (this.s < (this.calm ? STILLS.length * 1.5 : this.go + this.long)) return null
+    if (this.calm ? !hurried && this.s < STILLS.length * 1.5 : this.s < this.go + this.long) return null
     this.stage.act = null
     const { cam, t } = this.see(this.s, size)
     return { cam, t, rider: this.ball(t).rider }
