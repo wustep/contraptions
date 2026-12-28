@@ -2,7 +2,24 @@
 
 At `/multiverse/`. An endless plane of small universes with blue balls going through them. It starts from an eighteen-panel collage, each panel in another style; here the collage is home, the seams are portals, and it carries on past the frame in every direction.
 
-There are twenty-four worlds: the eighteen of the picture, and six that hang in a row under it. Four of those (workshop, garden, harbor, midway) run on Machine's own pieces. The other two were made for this: **The deep** (`deep`), after the plates of Haeckel's *Kunstformen der Natur*, and **Tilework** (`jazari`), after the machines in al-Jazari's *Book of Knowledge of Ingenious Mechanical Devices* (1206). Between them they have 354 contraptions, and 96 of those are showpieces: four to a world.
+There are thirty-six worlds. The first eighteen are the picture. In the next row four (workshop, garden, harbor, midway) run on Machine's own pieces. The other two were made for this: **The deep** (`deep`), after the plates of Haeckel's *Kunstformen der Natur*, and **Tilework** (`jazari`), after the machines in al-Jazari's *Book of Knowledge of Ingenious Mechanical Devices* (1206).
+
+Two more rows hang beneath those. Their first showpieces, in order across the wall, are below. The thirty-six worlds have 526 contraptions between them, including 144 showpieces, four to a world.
+
+| World | `?realm=` | At home |
+| --- | --- | --- |
+| Alpine | `alpine` | The red express runs over a five-arch viaduct. |
+| Stained glass | `vitrail` | Twelve cups turn round a rose window. |
+| Needlework | `stitch` | A shuttle carries a ball through the warp. |
+| Orbit | `orbit` | A gravity assist sends it round a ringed planet. |
+| Porcelain | `willow` | A blue and white pot pours it into a bowl. |
+| Shadow play | `shadow` | A bat on two strings flies it across the stage. |
+| Blueprint | `blueprint` | A compass draws an arc with it. |
+| Candy | `candy` | Five gumdrops bounce it from one to the next. |
+| Film | `film` | It runs through the reels of a projector. |
+| Rainforest | `jungle` | A toucan watches it pass beneath its bill. |
+| Air mail | `post` | A biplane takes it across the map. |
+| Deco | `deco` | A ballroom staircase rises under it, one step at a time. |
 
 `npm run dev`, then <http://localhost:8791/multiverse/>. It is not on the mode switch, and it asks not to be indexed.
 
@@ -27,7 +44,7 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 **Two kinds of portal.** A door is in the border and leads next door. About one universe in five also has a wormhole, a live view of another universe at least five away and of another school. They come in pairs, so they lead back.
 
-**Worlds are dealt, not drawn at random.** The plane is cut into deals of six by four, and each deal has every world in it once. Within a deal they are shuffled so that no world is near its like in the next one, and so that two of the same temper (old paper, night, the loud ones) are seldom side by side. Then the deal is cast (`castOf`): each universe is given its colours and its great work together with all the rest. A deal goes by one of four bills, which put each world down for a different great work, and no deal touches another with the same bill. So a wide view, some forty-eight universes, hardly ever has the same showpiece in it twice. A universe departs from the bill only when one near it is known by the same mechanism (`kind`): there is more than one wheel on the plane, and more than one cannon.
+**Worlds are dealt, not drawn at random.** The plane is cut into deals of six by six, and each deal has every world in it once. Within a deal they are shuffled so that no world is near its like in the next one, and so that two of the same temper (old paper, night, the loud ones) are seldom side by side. Then the deal is cast (`castOf`): each universe is given its colours and its great work together with all the rest. A deal goes by one of four bills, which put each world down for a different great work, and no deal touches another with the same bill. So a wide view, some forty-eight universes, hardly ever has the same showpiece in it twice. A universe departs from the bill only when one near it is known by the same mechanism (`kind`): there is more than one wheel on the plane, and more than one cannon.
 
 **The great work goes first.** Every world has four showpieces, too large for a track to happen to fit. So the planner stands the one it was cast with somewhere first and leads the track to it, then does the same for a small machine that would seldom find itself suited (`particular`), and only then fills in the rest. It does that twenty times over and keeps the liveliest: the most different machines, the least plain climbing, and a clear piece of ground for a picture. A machine that is there already is never put within `APART` cells of itself, and about one universe in a hundred has two of one at all: the planner would sooner leave the track plain. Nor does it like to put anything that goes up or down right at a door, which has a ring, and the ring would be in front of it. The same goes for what hangs on the walls. A picture may say what it is `of`, and a universe has no second one of anything, moving or still.
 
@@ -41,7 +58,7 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 ## A realm
 
-One file in `realms/`: three palettes or more, names (two halves, which together have to fit on the bar), a ground, a track, a ball, props, and its own contraptions. Props are the pictures on its walls, and the best of them move. Its edge is in `fringe.ts`, its voice in `sound.ts`, its letter in `title.ts`. The ball is always the same blue and the same size, and only its surface is the world's own.
+One file in `realms/`: three palettes or more, names (two halves, which together have to fit on the bar), a ground, a track, a ball, props, and its own contraptions. Props are the pictures on its walls, and the best of them move. Its edge is in `fringe.ts`, its voice in `sound.ts`. The eighteen realms of the original picture also have a letter apiece in `title.ts`. The ball is always the same blue and the same size, and only its surface is the world's own.
 
 A contraption says which turns of track it stands on (`RRR` is two cells along, `UUU` two up, `RDR` a step down; left-facing is a mirror), what clear cells it needs (`clear`), which it leans over (`leans`: track may go there, but no other machine, and no picture) and which only its tip reaches (`tips`), whether it is `big` (a showpiece) or `firm` (keeps the beat itself), the ball's path through it, and how to draw it at any moment. The planner sees to it that every turn of track a world is likely to be dealt has something to go on it.
 
@@ -54,7 +71,7 @@ A contraption says which turns of track it stands on (`RRR` is two cells along, 
       over(l, s) {},                      // in front of it
     })
 
-`l` is the machine at one moment. `l.since(at)` and `l.until(at)` are the seconds from and to when a ball is at that point of its path; `l.near` is the balls close by, on it or not, for whatever shies from one; `l.count` is which ball this is, for whatever does not do the same thing twice. Showpieces and small machines that would crowd a realm's own file are in `great/` and `small/`; machines that several worlds have, each in its own hand, are in `works.ts`; people and animals are drawn with `figures.ts`.
+`l` is the machine at one moment. `l.since(at)` and `l.until(at)` are the seconds from and to when a ball is at that point of its path; `l.near` is the balls close by, on it or not, for whatever shies from one; `l.count` is which ball this is, for whatever does not do the same thing twice. Showpieces and small machines that would crowd a realm's own file are in `great/` and `small/`; machines that several worlds have, each in its own hand, are in `works.ts` and `rides.ts`. In the latter, `course` draws the rail from the samples of the ball’s path and `ferry` uses the same path for the trip back empty. People and animals are drawn with `figures.ts`.
 
 A ball should always have something to roll on. The path is what the ball does and the drawing is what it does it on, and nothing but looking will tell you that they agree.
 
