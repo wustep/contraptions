@@ -6,7 +6,7 @@ import { ctxOf } from './kit'
 import { HOLE, boarded, ballsOn, next, trackAt, type Rider } from './plan'
 import { CALLED, REALMS } from './realms'
 import { Opening, type Left } from './opening'
-import { Sound, type Heard } from './sound'
+import { Sound } from './sound'
 import { Stage, type Camera, type Dive } from './stage'
 
 /**
@@ -447,7 +447,7 @@ function nearer(by: number): void {
 }
 const sound = new Sound()
 function hear(): void {
-  sound.toggle(t)
+  sound.toggle()
   sync()
 }
 const COMMANDS: Record<string, () => void> = {
@@ -608,22 +608,6 @@ const stir = () => {
 }
 for (const e of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'focusin'] as const) addEventListener(e, stir, { passive: true, capture: true })
 
-/* ------------------------------------------------------------------ what is heard */
-
-function heard(): Heard[] {
-  const near = clamp((cam.k - 10) / 60, 0.12, 1) * (dive ? 1 - dive.f * 0.8 : 1)
-  const out: Heard[] = []
-  const ci = Math.floor(cam.x / W)
-  const cj = Math.floor(cam.y / H)
-  for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
-    const dx = i + 0.5 - cam.x / W
-    const dy = j + 0.5 - cam.y / H
-    const gain = Math.exp(-((Math.hypot(dx, dy) / 0.62) ** 2)) * near
-    if (gain > 0.03) out.push({ u: stage.make(i, j), gain, pan: clamp(dx * 0.8, -0.8, 0.8) })
-  }
-  return out
-}
-
 let written = 0
 function address(): void {
   if (opening || performance.now() - written < 700 || dive) return
@@ -683,7 +667,7 @@ function step(dt: number): void {
   stage.draw(cam, t, clock, dive, rider)
   tell()
   look()
-  if (sound.on && !paused) sound.play(t, heard())
+  sound.hold(paused)
   chrome()
 }
 const icon = $<HTMLCanvasElement>('#ball')

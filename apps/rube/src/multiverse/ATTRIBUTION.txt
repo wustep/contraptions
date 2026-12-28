@@ -1,0 +1,21 @@
+goldberg-ishizaka.m4a — the music of the Blue Ball Multiverse, played when sound is turned on
+
+Composition: Johann Sebastian Bach, Goldberg Variations, BWV 988 (1741). Public domain.
+
+Performance and recording: Kimiko Ishizaka, piano, The Open Goldberg Variations (2012), released by the
+Open Goldberg Variations project.
+  https://opengoldbergvariations.org/
+  https://archive.org/details/The_Open_Goldberg_Variations-11823
+License: Creative Commons CC0 1.0 Universal (public domain dedication).
+  https://creativecommons.org/publicdomain/zero/1.0/
+No attribution is required; it is given here with thanks.
+
+Tracks used, in this order:
+  - Aria (01)
+  - Variatio 1 a 1 Clav. (02)
+  - Variatio 4 a 1 Clav. (05)
+
+Prepared for the multiverse: the silence at the start and end of each track is trimmed to a short breath, the three
+are joined with 1.2-second crossfades, the level is set to about -18 LUFS, and the result is encoded as AAC at
+96 kbps stereo (about 5.8 MB, 7:59). It plays round and round. The credit is kept here and in the README, never on
+the screen.
