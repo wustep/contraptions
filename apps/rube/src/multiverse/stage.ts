@@ -98,7 +98,7 @@ interface Plate {
 /** What of a universe is in view, in its own cells. */
 interface Box { x0: number; y0: number; x1: number; y1: number }
 interface Going { p: Placed; l: Live }
-interface Shown { look: BallLook; mine: boolean; door: boolean; alpha: number }
+interface Shown { look: BallLook; mine: boolean; alpha: number }
 
 const key = (i: number, j: number) => `${i},${j}`
 const mod = (v: number, m: number) => ((v % m) + m) % m
@@ -386,7 +386,7 @@ export class Stage {
       over.g.scale(w / W, h / H)
       over.g.translate(0.5, 0.5)
       over.g.lineCap = over.g.lineJoin = 'round'
-      this.fronts(over.g, going)
+      this.fronts(over.g, u, going)
       over.g.restore()
     }
     const plate: Plate = { under, over, ground: ground.scale, at: this.now, used: this.frame }
@@ -415,7 +415,7 @@ export class Stage {
     g.translate(0.5, 0.5)
     for (const b of this.shown(u, k, 0, 0, t, 1, null, null)) this.ball(g, u, b, k, 1)
     g.globalAlpha = 1
-    this.fronts(g, going)
+    this.fronts(g, u, going)
     g.restore()
     return true
   }
@@ -640,14 +640,11 @@ export class Stage {
     } else {
       const going = this.machines(g, u, k, L, Tp, box, t, clock, depth, dive)
       g.translate(0.5, 0.5)
-      // A ball at a door is in front of the door, and that is in front of whatever stands beside it.
-      for (const b of shown) if (!b.door) this.ball(g, u, b, k, fade)
+      for (const b of shown) this.ball(g, u, b, k, fade)
       g.globalAlpha = fade
-      this.fronts(g, going)
+      this.fronts(g, u, going)
       g.translate(-0.5, -0.5)
-      this.doors(g, u, k, t)
-      g.translate(0.5, 0.5)
-      for (const b of shown) if (b.door) this.ball(g, u, b, k, fade)
+      this.doors(g, u, k, t, shown, fade)
       g.restore()
     }
     g.restore()
@@ -688,8 +685,17 @@ export class Stage {
     return going
   }
 
-  /** What of the machines stands in front of the balls. */
-  private fronts(g: G, going: Going[]): void {
+  /** What of the machines stands in front of the balls; but not in front of a round window, any more than the rest of them does. */
+  private fronts(g: G, { hole, realm }: Universe, going: Going[]): void {
+    g.save()
+    if (hole) {
+      const r = HOLE + 0.13 + realm.ring.lw
+      g.beginPath()
+      g.rect(-1, -1, W + 1, H + 1)
+      g.moveTo(hole.x + r, hole.y)
+      g.arc(hole.x, hole.y, r, 0, TAU)
+      g.clip('evenodd')
+    }
     for (const { p, l } of going) {
       if (!p.c.over) continue
       l.g = g
@@ -699,13 +705,19 @@ export class Stage {
       p.c.over(l, p.s)
       g.restore()
     }
+    g.restore()
   }
 
-  private doors(g: G, u: Universe, k: number, t: number): void {
+  /** A door is in front of whatever stands beside it, and a ball in front of the door for as long as it is over it. */
+  private doors(g: G, u: Universe, k: number, t: number, shown: Shown[] = [], fade = 1): void {
     if (k <= 9) return
     g.save()
     g.translate(0.5, 0.5)
-    for (const side of [0, 1, 2, 3] as const) this.door(g, u, side, t)
+    for (const side of [0, 1, 2, 3] as const) {
+      this.door(g, u, side, t, (x, y) => {
+        for (const b of shown) if (Math.hypot(b.look.x - x, b.look.y - y) < 0.9) this.ball(g, u, b, k, fade)
+      })
+    }
     g.restore()
   }
 
@@ -733,8 +745,7 @@ export class Stage {
         const look = { x: p.x, y: p.y, r: BALL * scale, spin: past ? rollPast(u, track, b.age, (i, j) => this.made.get(key(i, j))) : rollAt(track, b.age), stretch: 1, angle: p.angle }
         const mine = !!rider && !depth && rider.i === u.i && rider.j === u.j && rider.track === n && rider.n === b.n && !past
         if (mine) this.on = { x: L + (look.x + 0.5) * k, y: Tp + (look.y + 0.5) * k, r: look.r * k }
-        const door = !!((track.from && b.age < 0.4) || (track.to && track.dur - b.age < 0.4))
-        out.push({ look, mine, door, alpha: mouth ? 1 - clamp(dive.f * 2.6) : 1 })
+        out.push({ look, mine, alpha: mouth ? 1 - clamp(dive.f * 2.6) : 1 })
       }
     })
     return out
@@ -798,7 +809,7 @@ export class Stage {
    * This universe's half of a door: the whole ring in its own hand, which the edge of the panel cuts. The eye is the
    * colour of the place beyond, turning.
    */
-  private door(g: G, u: Universe, side: Dir, t: number): void {
+  private door(g: G, u: Universe, side: Dir, t: number, front?: (x: number, y: number) => void): void {
     const door = this.atlas.doors(u.i, u.j)[side]
     const wall = side === 0 || side === 2
     const x = side === 0 ? W - 0.5 : side === 2 ? -0.5 : door.at
@@ -832,6 +843,14 @@ export class Stage {
       n ? g.lineTo(px, py) : g.moveTo(px, py)
     }
     g.stroke()
+    if (front) {
+      rim(g, ring, 0.31 + ring.lw, 0.56 + ring.lw)
+      g.clip()
+      g.scale(1 / grow, 1 / grow)
+      if (!wall) g.rotate(-Math.PI / 2)
+      g.translate(-x, -y)
+      front(x, y)
+    }
     g.restore()
   }
 
@@ -932,8 +951,8 @@ export class Stage {
 const TURNS = 16
 const ROOM = 0.42
 
-/** The ring of a door or a wormhole, in a realm's own hand: outside radii and inside radii. */
-function hoop(g: G, ring: Realm['ring'], ax: number, ay: number, bx: number, by: number): void {
+/** The outside of a ring. */
+function rim(g: G, ring: Realm['ring'], ax: number, ay: number): void {
   if (ring.shape) {
     g.beginPath()
     if (ring.shape === 'square') g.rect(-ax, -ay, ax * 2, ay * 2)
@@ -944,6 +963,11 @@ function hoop(g: G, ring: Realm['ring'], ax: number, ay: number, bx: number, by:
       g.closePath()
     }
   } else oval(g, 0, 0, ax, ay)
+}
+
+/** The ring of a door or a wormhole, in a realm's own hand: outside radii and inside radii. */
+function hoop(g: G, ring: Realm['ring'], ax: number, ay: number, bx: number, by: number): void {
+  rim(g, ring, ax, ay)
   paint(g, ring.fill, ring.ink, ring.lw * 2)
   if (ring.bead) {
     const n = ring.n ?? 14
