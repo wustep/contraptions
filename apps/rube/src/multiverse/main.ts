@@ -56,11 +56,8 @@ const drift = { x: 0, y: 0 }
 let goal: number | null = null
 
 let rider: Rider | null = null
-/** Universes the ball has been through since it was boarded, and how many there are till it is back; null if no end is in sight. */
+/** Universes the ball has been through since it was boarded. */
 let crossed = 0
-let round: number | null = null
-/** How far ahead a ball's way is looked along. */
-const AHEAD = 1000
 let dive: (Dive & { from: Camera; t0: number; dur: number }) | null = null
 /** Going to somewhere: out, over and in again. */
 let flight: { from: Camera; to: Camera; dip: number; t0: number; dur: number } | null = null
@@ -81,13 +78,11 @@ function ride(r: Rider | null): void {
   drift.x = drift.y = 0
   if (r) {
     goal = rideNear()
-    round = circuit(r, AHEAD)
   }
   sync()
 }
 /** With the panel open the ball is kept in the middle of what is left above it. */
 const lift = () => (panel.hidden ? 0 : Math.max(0, size().h - panel.offsetTop) / 2)
-const circuit = (r: Rider, most: number) => atlas.circuit(r.i, r.j, stage.make(r.i, r.j).tracks[r.track].from?.side ?? null, most)
 
 /** The ball nearest a point of the plane, within `reach` cells; or `far`, the one of them with the longest way to go. */
 function ballNear(x: number, y: number, reach: number, far = false): Rider | null {
@@ -155,6 +150,7 @@ function move(dt: number): void {
       const was = where(rider, t)
       rider = next(stage.make, rider)
       crossed++
+      remember(atlas.realm(rider.i, rider.j))
       if (!track.to && !dive) {
         // No dive (motion reduced, or the ball boarded in its mouth): the camera is just there.
         const now = where(rider, t)
@@ -182,6 +178,7 @@ function move(dt: number): void {
       cam.y = j * H + there.y + 0.5
       cam.k = dive.from.k
       dive = null
+      remember(atlas.realm(i, j))
       boarding = 0.6
       if (rider) goal = rideNear()
       sync()
@@ -519,18 +516,9 @@ try {
 } catch {
   // Nowhere to have written it.
 }
-let looked = 0
-let looking = ''
-function look(dt: number): void {
-  const [i, j] = here()
-  if (looking !== `${i},${j}`) {
-    looking = `${i},${j}`
-    looked = 0
-    if (!panel.hidden) mark()
-  }
-  if (cam.k > 34 && !flight && !dive) looked += dt
-  const id = atlas.realm(i, j)
-  if (looked < 0.5 || seen.has(id)) return
+let looking: string | null = null
+function remember(id: RealmId): void {
+  if (seen.has(id)) return
   seen.add(id)
   if (!panel.hidden) mark()
   try {
@@ -538,6 +526,18 @@ function look(dt: number): void {
   } catch {
     // Then it is only for now.
   }
+}
+function look(): void {
+  if (opening) return
+  const [i, j] = here()
+  const first = looking === null
+  if (looking !== `${i},${j}`) {
+    looking = `${i},${j}`
+    if (!panel.hidden) mark()
+  }
+  // The starting universe always counts. After that, count close views and rides,
+  // but not the worlds passed over in flight or shown on the zoomed-out wall.
+  if (first || (!flight && !dive && (rider || cam.k > 34))) remember(atlas.realm(i, j))
 }
 const tiles = EVERY.map((id) => {
   const b = document.createElement('button')
@@ -563,9 +563,7 @@ function mark(under?: RealmId): void {
     o.b.classList.toggle('here', o.id === id)
   }
   $('#called').textContent = CALLED[under ?? id]
-  $('#count').textContent = rider && !under
-    ? round === null ? `${crossed} universe${crossed === 1 ? '' : 's'}, no end in sight` : `${crossed} of ${round} universes`
-    : `${seen.size} of ${EVERY.length} seen`
+  $('#count').textContent = `${seen.size} of ${EVERY.length} seen`
 }
 function open(on: boolean): void {
   panel.hidden = !on
@@ -573,6 +571,7 @@ function open(on: boolean): void {
   buttons.more.setAttribute('aria-expanded', String(on))
   if (!on) return
   stir()
+  look()
   mark()
 }
 let turn = 0
@@ -672,7 +671,10 @@ function opened(left?: Left): void {
 function step(dt: number): void {
   if (opening) {
     const left = opening.step(dt, size())
-    if (left) opened(left)
+    if (left) {
+      opened(left)
+      look()
+    }
     return
   }
   if (!paused) t += dt * speed
@@ -680,7 +682,7 @@ function step(dt: number): void {
   move(dt)
   stage.draw(cam, t, clock, dive, rider)
   tell()
-  look(dt)
+  look()
   if (sound.on && !paused) sound.play(t, heard())
   chrome()
 }
@@ -726,6 +728,7 @@ function loop(now: number): void {
 sync()
 // The first of it now, and not on the next frame: until then the canvas is black.
 if (opening) step(0)
+else look()
 requestAnimationFrame(loop)
 
 /** For the console, and for whoever takes the stills. */
