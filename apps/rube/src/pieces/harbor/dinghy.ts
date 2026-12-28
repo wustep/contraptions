@@ -67,6 +67,11 @@ function pitchAt(t: number): number {
   const nod = s < 0 ? 0 : -0.09 * Math.exp(-s * 3.5) * Math.cos(s * 9)
   return aboard + way + nod
 }
+/**
+ * The pitch she is drawn at. The jolt puts her bow down all at once, which is what throws the ball, and drawn so
+ * the whole boat jumped in one frame; the ball is in the air by then, so her drawing takes a few frames over it.
+ */
+const heelAt = (t: number) => pitchAt(t) + (t < T_BUMP ? 0 : 0.09 * Math.exp(-(t - T_BUMP) * 22))
 const bobAt = (t: number) => 0.006 * Math.sin(t * 2.2) + 0.012 * over(t, T_ABOARD, T_ABOARD + 0.1) * (1 - over(t, T_OFF, T_OFF + 0.3))
 
 /** A point of the boat's own frame, in the cell's. */
@@ -134,13 +139,13 @@ export const dinghy = definePiece<{ color: string }>({
     const slipped = since < 0 ? 0 : easeOutCubic(over(since, 0, 0.25))
     const end: Pt = [lerp(CLEAT, ring[0] - 0.2, slipped), lerp(FLOOR + 0.09, WATER + 0.02, slipped)]
     rope(p, k, ink, weight, end[0], end[1], ring[0], ring[1], since < 0 ? 0.07 * (1 - over(t, T_ABOARD, FIRE)) : 0.05)
-    if (since > 0) splash(p, k, seaWater(theme), weight, CLEAT + 0.06, WATER, over(since, 0.12, 0.6), 0.5)
+    if (since > 0) splash(p, k, seaWater(theme), CLEAT + 0.06, WATER, over(since, 0.12, 0.6), 0.5)
 
     // The rig, in her frame: the mast, the boom kicked up over the stern sheets, the sail and the pennant.
     const [ox, oy] = afloat(PIVOT, t)
     p.push()
     p.translate(ox * k, oy * k)
-    p.rotate(-pitchAt(t))
+    p.rotate(-heelAt(t))
     p.translate(-PIVOT[0] * k, -PIVOT[1] * k)
     const head: Pt = [MAST, -0.44]
     const tack: Pt = [MAST, -0.13]
@@ -191,7 +196,7 @@ export const dinghy = definePiece<{ color: string }>({
     const [ox, oy] = afloat(PIVOT, t)
     p.push()
     p.translate(ox * k, oy * k)
-    p.rotate(-pitchAt(t))
+    p.rotate(-heelAt(t))
     p.translate(-PIVOT[0] * k, -PIVOT[1] * k)
     solid(p, ink, weight, s.color)
     p.beginShape()
@@ -228,6 +233,6 @@ export const dinghy = definePiece<{ color: string }>({
       p.pop()
     }
     // The bump: water thrown up between her stem and the fender.
-    splash(p, k, seaWater(theme), weight, EAST - 0.06, WATER, over(t, T_BUMP, T_BUMP + 0.45), 0.6)
+    splash(p, k, seaWater(theme), EAST - 0.06, WATER, over(t, T_BUMP, T_BUMP + 0.45), 0.6)
   },
 })

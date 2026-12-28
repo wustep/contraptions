@@ -1,7 +1,8 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, mixHex, over, rail, ramp, rankBy, wait, type Lane, type Pt } from '../../parts'
-import { piling, water } from './sea'
+import { luminance, piling, water } from './sea'
+import type { Theme } from '../../../../../src/core/themes'
 
 /**
  * A lighthouse. The deck runs to its door; the door opens and the ball
@@ -48,6 +49,12 @@ const ROOM_H = 0.34
 const climbTime = (floors: number) => 0.35 + 0.45 * floors
 /** How lit the lamp is: on over a tenth of a second at the fire, and down again after three. */
 const litAt = (since: number) => (since > 0 ? over(since, 0, 0.1) * (1 - over(since, 3.2, 4)) : 0)
+/** What the lamp burns: the tower's colour, unless that is so near the paper that the beam could not be seen on it; then the palette's yellowest. */
+function lampColor(theme: Theme, color: string): string {
+  if (Math.abs(luminance(color) - luminance(theme.bg)) > 0.12) return color
+  const gilt = (hex: string) => Math.min(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16)) - parseInt(hex.slice(5, 7), 16)
+  return [...theme.colors].sort((a, b) => gilt(b) - gilt(a))[0]
+}
 /** The beam: how far it reaches from the lamp when it points straight across, and how fast it turns. */
 const BEAM = 0.85
 const TURN = 1.4
@@ -97,7 +104,7 @@ export const lighthouse = definePiece<LighthouseState>({
     }
     return null
   },
-  draw: (p, s, { k, since, ink, bg, weight }) => {
+  draw: (p, s, { k, since, ink, bg, weight, theme }) => {
     const { floors, turn } = s
     const gallery = -floors + FLOOR
     const ctx = p.drawingContext as CanvasRenderingContext2D
@@ -126,8 +133,8 @@ export const lighthouse = definePiece<LighthouseState>({
     // straight up into the sky.
     const lit = litAt(since)
     if (lit > 0.02) {
-      const beam = p.color(s.color)
-      beam.setAlpha(42 * lit)
+      const beam = p.color(lampColor(theme, s.color))
+      beam.setAlpha((s.color === lampColor(theme, s.color) ? 42 : 80) * lit)
       const reach = BEAM * Math.cos(since * TURN)
       const lampY = gallery - 0.06 - ROOM_H / 2
       p.push()
@@ -145,7 +152,7 @@ export const lighthouse = definePiece<LighthouseState>({
     p.line(-0.32 * k, (gallery - 0.2) * k, 0.32 * k, (gallery - 0.2) * k)
     rail(p, k, ink, weight, turn * ROOM, turn * 0.5, gallery)
   },
-  over: (p, s, { k, t, since, ink, bg, weight }) => {
+  over: (p, s, { k, t, since, ink, bg, weight, theme }) => {
     const { floors, turn } = s
     const top = -floors
     const gallery = top + FLOOR
@@ -223,7 +230,7 @@ export const lighthouse = definePiece<LighthouseState>({
     for (let i = 0; i < floors; i++) {
       const wy = -i - 0.45
       const near = Math.max(0, 1 - Math.abs(up - (wy + 0.15)) / 0.4)
-      solid(p, ink, weight, mixHex(bg, s.color, over(near, 0.15, 0.45)))
+      solid(p, ink, weight, mixHex(bg, lampColor(theme, s.color), over(near, 0.15, 0.45)))
       ctx.beginPath()
       arched(ctx, k, 0.02 - WIN_W / 2, wy + 0.045, WIN_W, WIN_H)
       ctx.fill()
@@ -248,7 +255,7 @@ export const lighthouse = definePiece<LighthouseState>({
     // harbor. A beam a cell and a half out at twice the alpha swept the next
     // machines along for four seconds and was the biggest shape in the frame
     // after the ball had gone.
-    solid(p, ink, weight, mixHex(ink, s.color, lit))
+    solid(p, ink, weight, mixHex(ink, lampColor(theme, s.color), lit))
     p.circle(0, (gallery - 0.06 - ROOM_H / 2) * k, 0.1 * k)
   },
 })

@@ -7,20 +7,23 @@ import { WATER, bodyColor, luminance, water } from './sea'
 /**
  * A sandcastle. For one cell the pier gives way to a sandbank, an island
  * of sand standing out of the sea as high as the deck, and a sandcastle
- * stands on it in the ball's way: two round
- * towers with a wall between, crenellated, a flag on the far tower. The
- * ball runs into the near tower and does not stop, and the castle goes
- * part by part as the ball gets to it. The near tower cracks into its
- * courses and they are thrown up and on, turning; the wall's top goes
- * after them; the far tower bursts last and flings the flag off its head.
- * Sand sprays up from each blow, a bow wave of it rides ahead of the ball
- * and a furrow is left behind. The blocks come down and break into lumps,
- * the lumps hop and break again; the near tower's cap lands whole on the
- * ruin, battlements and all. Then the flag comes down out of its spin and
- * sticks in the heap, quivering, and the jolt is too much for the cap:
- * its battlements crumble, it slumps, sand runs down the heap's sides and
- * the whole ruin settles. Some time later the castle is patted back up
- * out of the heap, tower by tower, and lifts the flag with it.
+ * stands on it in the ball's way: two square towers with a wall between,
+ * crenellated, a flag on the far tower. The ball runs into the near tower and does not stop: it takes the foot out
+ * from under each tower as it gets to it, ploughing through the wall
+ * between, and what stood on that foot goes up whole. The near tower's
+ * top topples back over the ball and lands on its end in the ruin; the
+ * far tower's goes on ahead and breaks in two where it comes down; the
+ * flag is flung off its head. A bow wave of sand
+ * rides ahead of the ball and a furrow is left behind. Then the flag comes
+ * down out of its spin and sticks in the heap, quivering, and the jolt is
+ * too much for the tower's top: its battlements crumble and it slumps into
+ * the ruin. Some time later the castle is patted back up out of the heap,
+ * tower by tower, and lifts the flag with it.
+ *
+ * Two pieces and a flag thrown, each up its own stretch of air. It was six blocks,
+ * five lumps that broke into fifteen and eighty grains of sand, crossing
+ * one another over the ball: a tangle no part of the castle could be read
+ * in.
  */
 /** The castle: the towers' footprints and height, the wall's, the merlons on top. */
 const T0 = -0.11
@@ -70,18 +73,13 @@ function reach(x: number): number {
 const NEAR = { x0: T0, w: TW, h: TOWER_H, at: reach(T0) }
 const WALL = { x0: T0 + TW - 0.01, w: T1 - T0 - TW + 0.02, h: WALL_H, at: reach(T0 + TW) }
 const FAR = { x0: T1, w: TW, h: TOWER_H, at: reach(T1) }
-/** The course of each the ball goes through; what stands on it is thrown off whole. */
+/** The course of a tower the ball goes through; what stands on it is thrown off whole. */
 const COURSE = 0.13
-const WALL_COURSE = 0.12
 
 /** Sand falls slowly enough to follow. */
 const G = 4.6
 /** Nothing thrown leaves the cell: this far inside its edges. */
 const EDGE = 0.46
-const hash = (i: number, s: number) => {
-  const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453
-  return v - Math.floor(v)
-}
 /** How long a thing thrown up at `vy` from `y0` takes to come down to `land`. */
 const flight = (y0: number, vy: number, land: number) => (-vy + Math.sqrt(vy * vy + 2 * G * Math.max(0, land - y0))) / G
 /** A throw held inside the cell: no higher than its roof, no further than its edges by the time it lands. */
@@ -107,121 +105,60 @@ const LIP: [number, number, number][] = [
   [0.27, 0.18, 0.042],
 ]
 
-/** A grain of sand in the air. */
-interface Grain {
-  x: number
-  y: number
-  at: number
-  vx: number
-  vy: number
-  r: number
-  dur: number
-}
-const GRAINS: Grain[] = []
-/** A spray: `n` grains from round (x, y) at `at`, fanned from angle `a0` to `a1`, at speeds from `v0` to `v1`. */
-function spray(seed: number, n: number, x: number, y: number, dx: number, dy: number, at: number, a0: number, a1: number, v0: number, v1: number): void {
-  for (let i = 0; i < n; i++) {
-    const a = a0 + ((a1 - a0) * (i + hash(i, seed))) / n
-    const v = v0 + (v1 - v0) * hash(i, seed + 1)
-    const gx = x + dx * (hash(i, seed + 2) - 0.5)
-    const gy = y + dy * (hash(i, seed + 3) - 0.5)
-    const r = 0.011 + 0.009 * hash(i, seed + 4)
-    const [vx, vy, dur] = held(gx, gy, Math.cos(a) * v, Math.sin(a) * v, FLOOR - r, r)
-    GRAINS.push({ x: gx, y: gy, at: at + 0.04 * hash(i, seed + 5), vx, vy, r, dur })
-  }
-}
-
-/** A lump of wet sand: thrown, it lands and either breaks in two or hops once and lies there. */
+/** What a block breaks into where it lands: a lump that hops once, turning, and lies there. */
 interface Lump {
   x: number
-  y: number
   at: number
-  vx: number
-  vy: number
   r: number
-  dur: number
   turn: number
-  breaks: boolean
-  /** The hop after landing: how long, how high, how far. */
+  /** The hop: how long, how high, how far. */
   hop: [number, number, number]
 }
 const LUMPS: Lump[] = []
-function lump(seed: number, x: number, y: number, at: number, vx0: number, vy0: number, r: number): void {
-  const ground = FLOOR - r * 0.7
-  const [vx, vy, dur] = held(x, y, vx0, vy0, ground, r)
-  const breaks = r > 0.036
-  const lx = x + vx * dur
-  const far = clamp(vx * 0.12, -0.05, 0.05)
-  const hop: [number, number, number] = [0.2 + 0.06 * hash(seed, 1), 0.035 + 0.03 * hash(seed, 2), clamp(lx + far, -EDGE + r, EDGE - r) - lx]
-  LUMPS.push({ x, y, at, vx, vy, r, dur, turn: (1 + Math.floor(hash(seed, 3) * 3)) * (Math.PI / 2) * Math.sign(vx || 1) + 0.5 * (hash(seed, 4) - 0.5), breaks, hop })
-  if (!breaks) return
-  // What it breaks into: two smaller, one on and one back, and a puff of grains.
-  lump(seed + 17, lx, ground, at + dur, 0.28 + 0.2 * hash(seed, 5), -0.75, r * 0.62)
-  lump(seed + 31, lx, ground, at + dur, -0.2 - 0.15 * hash(seed, 6), -0.6, r * 0.55)
-  spray(seed + 47, 3, lx, ground, 0.03, 0.01, at + dur, -2.4, -0.7, 0.4, 0.75)
+function lump(x: number, at: number, r: number, far: number): void {
+  LUMPS.push({ x, at, r, turn: Math.sign(far) * Math.PI, hop: [0.26, 0.07, clamp(x + far, -EDGE + r, EDGE - r) - x] })
 }
 
-/** A block of the castle thrown off whole: a course of a tower, a cap with its merlons, the top of the wall. */
+/** The top of a tower, merlons and all, thrown off whole. */
 interface Block {
   x: number
   y: number
   w: number
   h: number
-  /** Which merlons it carries: the near one, the far one. */
-  merlons: [boolean, boolean]
   at: number
   vx: number
   vy: number
   dur: number
   turn: number
-  /** It lands whole and sits on the ruin, rather than breaking. */
-  sits: boolean
 }
 const BLOCKS: Block[] = []
-function block(seed: number, x: number, y: number, w: number, h: number, merlons: [boolean, boolean], at: number, vx0: number, vy0: number, turn: number, rest: number, sits = false): Block {
+/** Thrown at `at`, to come down with its middle `rest` over the ground. */
+function block(x: number, y: number, w: number, h: number, at: number, vx0: number, vy0: number, turn: number, rest: number): Block {
   const [vx, vy, dur] = held(x, y, vx0, vy0, FLOOR - rest, Math.hypot(w, h) / 2)
-  const b: Block = { x, y, w, h, merlons, at, vx, vy, dur, turn, sits }
+  const b: Block = { x, y, w, h, at, vx, vy, dur, turn }
   BLOCKS.push(b)
-  if (sits) return b
-  // It breaks where it lands: lumps on and back, a puff of grains, and a hump more on the ruin.
-  const lx = x + vx * dur
-  lump(seed, lx, FLOOR - rest, at + dur, 0.32, -0.8, Math.min(0.045, w * 0.26))
-  lump(seed + 5, lx, FLOOR - rest, at + dur, -0.26, -0.65, Math.min(0.034, w * 0.2))
-  spray(seed + 9, 5, lx, FLOOR - rest, 0.08, 0.02, at + dur, -2.6, -0.55, 0.45, 0.9)
-  RUIN.push([lx, 0.09, 0.028, at + dur])
   return b
 }
+/** It breaks in two where it lands, and is a hump more on the ruin. */
+function breaks(b: Block, r: number): void {
+  const lx = b.x + b.vx * b.dur
+  lump(lx + r * 0.6, b.at + b.dur, r, 0.09)
+  lump(lx - r * 0.6, b.at + b.dur, r * 0.8, -0.08)
+  RUIN.push([lx, 0.1, 0.03, b.at + b.dur])
+}
 
-// The near tower: its middle course on over the wall, its cap up and on to land whole where the wall stood.
-block(1, NEAR.x0 + TW / 2, FLOOR - COURSE - 0.065, TW, 0.13, [false, false], NEAR.at, 0.36, -1.35, 2.5 * Math.PI, 0.06)
-const CAP = block(2, NEAR.x0 + TW / 2, FLOOR - 0.26 - 0.06, TW, 0.12, [true, true], NEAR.at, 0.2, -1.22, 2 * Math.PI - 0.2, 0.095, true)
-// The wall's top, on toward where the far tower stood.
-block(3, WALL.x0 + WALL.w / 2, FLOOR - WALL_COURSE - 0.05, WALL.w, 0.1, [false, false], WALL.at, 0.27, -1.15, 1.5 * Math.PI, 0.05)
-// The far tower: its middle course up and back over the ruin, its cap split in two, a merlon each, one back and one on.
-block(4, FAR.x0 + TW / 2, FLOOR - COURSE - 0.065, TW, 0.13, [false, false], FAR.at, -0.42, -1.5, -2.5 * Math.PI, 0.06)
-block(5, FAR.x0 + TW / 4, FLOOR - 0.26 - 0.06, TW / 2, 0.12, [true, false], FAR.at, -0.62, -1.05, -1.5 * Math.PI, 0.05)
-block(6, FAR.x0 + (TW * 3) / 4, FLOOR - 0.26 - 0.06, TW / 2, 0.12, [false, true], FAR.at, 0.12, -1.3, 1.5 * Math.PI, 0.05)
-
-// Loose lumps knocked out of each part, and the sand each blow throws up: the near tower's both ways, the rest up and on.
-lump(11, NEAR.x0 + 0.05, -0.02, NEAR.at + 0.01, -0.5, -0.95, 0.04)
-lump(12, NEAR.x0 + 0.12, 0.02, NEAR.at + 0.02, 0.62, -1.1, 0.032)
-lump(13, WALL.x0 + 0.08, 0.0, WALL.at + 0.01, 0.4, -1.4, 0.042)
-lump(14, FAR.x0 + 0.1, 0.0, FAR.at + 0.01, 0.16, -1.0, 0.03)
-lump(15, FAR.x0 + 0.06, -0.04, FAR.at + 0.02, -0.2, -1.6, 0.034)
-spray(21, 12, NEAR.x0 + 0.07, -0.02, 0.14, 0.22, NEAR.at, -2.75, -0.6, 0.8, 1.7)
-spray(22, 8, WALL.x0 + 0.08, 0.02, 0.12, 0.14, WALL.at, -2.0, -0.7, 0.8, 1.5)
-spray(23, 12, FAR.x0 + 0.09, -0.02, 0.14, 0.22, FAR.at, -2.4, -0.95, 0.9, 1.8)
+/** How much of a tower stands on the course the ball goes through. */
+const HEAD = TOWER_H - COURSE
+/** How high the near tower's top sits in the ruin, at its middle. */
+const CAP_REST = 0.155
+// The near tower's top, back over the ball the once round, to land on its end where the ball came in.
+const CAP = block(NEAR.x0 + TW / 2, FLOOR - COURSE - HEAD / 2, TW, HEAD, NEAR.at, -0.32, -1.1, -2 * Math.PI - 0.2, CAP_REST)
+// The far tower's top, on ahead.
+breaks(block(FAR.x0 + TW / 2, FLOOR - COURSE - HEAD / 2, TW, HEAD, FAR.at, 0.05, -0.95, 0.75 * Math.PI, 0.09), 0.055)
 
 /** The bow wave: how high the sand stands ahead of the ball while there is castle left to push. */
 const BOW = 0.12
 const bowHeight = (since: number, bx: number) => BOW * over(since, 0, 0.07) * (1 - over(bx, 0.1, 0.3))
-// Sand flicked off the bow wave's crest as it goes.
-for (let i = 0; i < 8; i++) {
-  const at = 0.03 + 0.026 * i
-  const bx = ballX(at)
-  spray(40 + i, 1, bx + R + 0.035, FLOOR - bowHeight(at, bx), 0.02, 0.01, at, -1.35, -0.9, 0.9, 1.4)
-}
-
 /** The flag: its pole stands in the far tower's crenel; flung, it turns about its middle under a lighter pull than sand. */
 const FX = T1 + TW / 2
 const STAFF = POLE + MERLON
@@ -238,30 +175,15 @@ const FLAG_DUR = -FLAG_VY / G_FLAG + Math.sqrt((2 * (FLAG_TO[1] - FLAG_FROM[1] +
 const FLAG_TURNS = 2
 /** When it sticks: the jolt that the cap on the ruin does not survive. */
 const THUNK = FAR.at + FLAG_DUR
-spray(50, 5, STUCK[0], FLOOR - 0.07, 0.05, 0.02, THUNK, -2.5, -0.6, 0.4, 0.8)
 
-/** The cap that landed whole: its battlements crumble at the jolt, then it slumps into the ruin. */
+/** The near tower's top, landed whole: its battlements crumble at the jolt, then it slumps into the ruin. */
 const CAP_X = CAP.x + CAP.vx * CAP.dur
 const CAP_LANDS = CAP.at + CAP.dur
-const CAP_TILT = CAP.turn - 2 * Math.PI
+const CAP_TILT = CAP.turn + 2 * Math.PI
 RUIN.push([CAP_X, 0.11, 0.035, THUNK + 0.2])
-spray(51, 4, CAP_X, FLOOR - 0.06, 0.12, 0.02, CAP_LANDS, -2.6, -0.5, 0.4, 0.8)
-spray(52, 5, CAP_X, FLOOR - 0.15, 0.14, 0.02, THUNK + 0.05, -2.3, -0.8, 0.25, 0.5)
 
 /** The heap settles: lower and wider, over this long. */
 const SETTLE: [number, number] = [0.5, 2.2]
-/** Sand running down the ruin's sides as it settles: from where, which way, when, and how far. */
-const RUNS: [number, number, number, number][] = [
-  [0.22, 1, THUNK + 0.06, 0.2],
-  [CAP_X - 0.04, -1, THUNK + 0.3, 0.16],
-  [CAP_X + 0.06, 1, THUNK + 0.42, 0.12],
-  [-0.1, -1, 1.35, 0.17],
-  [0.33, 1, 1.5, 0.13],
-  [0.02, -1, 1.75, 0.2],
-  [0.26, 1, 1.95, 0.15],
-]
-const RUN = 0.55
-
 /** The castle is patted back up: when each part starts to rise out of the heap, and how long it takes. */
 const REBUILD = 2.5
 const RISES = [REBUILD, REBUILD + 0.3, REBUILD + 0.6]
@@ -455,7 +377,7 @@ export const sandcastle = definePiece<{ color: string }>({
       p.push()
       aboveGround(p, k)
       part(NEAR.x0, NEAR.w, NEAR.h, cN, RISES[0], true, COURSE)
-      part(WALL.x0, WALL.w, WALL.h, cW, RISES[1], false, WALL_COURSE)
+      part(WALL.x0, WALL.w, WALL.h, cW, RISES[1], false, WALL_H)
       part(FAR.x0, FAR.w, FAR.h, cF, RISES[2], true, COURSE)
       const to = Math.min(EDGE + 0.01, bx - 0.02)
       if (since > 0 && to > -0.3 && since < REBUILD + 1.05) {
@@ -475,7 +397,7 @@ export const sandcastle = definePiece<{ color: string }>({
         const thud = 0.16 * Math.exp(-9 * (since - CAP_LANDS)) * Math.cos((since - CAP_LANDS) * 30)
         const sunk = easeInOutSine(over(since, REBUILD - 0.1, REBUILD + 0.4))
         p.push()
-        p.translate(CAP_X * k, (FLOOR - 0.095 + 0.03 * c + 0.12 * sunk + CAP.h / 2) * k)
+        p.translate(CAP_X * k, (FLOOR - CAP_REST + 0.03 * c + 0.12 * sunk + CAP.h / 2) * k)
         p.rotate(CAP_TILT * (1 - c))
         p.scale(1 + thud * 0.6, 1 - thud)
         p.translate(0, (-CAP.h / 2) * k)
@@ -515,7 +437,7 @@ export const sandcastle = definePiece<{ color: string }>({
 
     if (since <= 0 || since > REBUILD + 1) return
 
-    // The blocks in the air: each leaves from where it stood, so the tower cracks along its courses at the blow.
+    // The towers' tops in the air: each leaves from where it stood, so the tower cracks across at the blow.
     solid(p, ink, weight, s.color)
     for (let i = 0; i < BLOCKS.length; i++) {
       const b = BLOCKS[i]
@@ -524,56 +446,28 @@ export const sandcastle = definePiece<{ color: string }>({
       p.push()
       p.translate((b.x + b.vx * tau) * k, (b.y + b.vy * tau + (G * tau * tau) / 2) * k)
       p.rotate(b.turn * (tau / b.dur))
-      blockShape(p, k, b.w, b.h, b.merlons[0] ? MERLON : 0, b.merlons[1] ? MERLON : 0, 0)
+      blockShape(p, k, b.w, b.h, MERLON, MERLON, 0)
       p.pop()
     }
 
-    // The lumps: through the air, a hop where they land, and then lying there, sagging, until they are gathered up.
+    // The lumps: a hop where the block broke, and then lying there, sagging, until they are gathered up.
     const settle = easeOutCubic(over(since, SETTLE[0], SETTLE[1]))
     p.push()
     aboveGround(p, k)
-    p.strokeWeight(weight * 0.75)
-    for (let i = 0; i < LUMPS.length; i++) {
-      const l = LUMPS[i]
+    for (const l of LUMPS) {
       const tau = since - l.at
-      if (tau <= 0 || (l.breaks && tau >= l.dur)) continue
-      const left = 1 - over(since, REBUILD - 0.1 + 0.02 * i, REBUILD + 0.25 + 0.02 * i)
+      if (tau <= 0) continue
+      const left = 1 - over(since, REBUILD - 0.1, REBUILD + 0.3)
       if (left <= 0) continue
-      let x = l.x + l.vx * tau
-      let y = l.y + l.vy * tau + (G * tau * tau) / 2
-      if (tau >= l.dur) {
-        const f = clamp((tau - l.dur) / l.hop[0])
-        x = l.x + l.vx * l.dur + l.hop[2] * f
-        y = FLOOR - l.r * 0.7 - l.hop[1] * 4 * f * (1 - f)
-      }
-      const lying = over(tau, l.dur + l.hop[0], l.dur + l.hop[0] + 1.2) * settle
+      const f = clamp(tau / l.hop[0])
+      const lying = over(tau, l.hop[0], l.hop[0] + 1.2) * settle
       p.push()
-      p.translate(x * k, (y + l.r * 0.85 * (1 - left) + l.r * 0.2 * lying) * k)
-      p.rotate(l.turn * easeOutQuad(clamp(tau / (l.dur + l.hop[0]))))
+      p.translate((l.x + l.hop[2] * f) * k, (FLOOR - l.r * 0.7 - l.hop[1] * 4 * f * (1 - f) + l.r * 0.85 * (1 - left) + l.r * 0.2 * lying) * k)
+      p.rotate(l.turn * easeOutQuad(f))
       p.rect(0, 0, l.r * 2 * (1 + 0.25 * lying) * left * k, l.r * 1.7 * (1 - 0.3 * lying) * left * k, l.r * 0.55 * k)
       p.pop()
     }
     p.pop()
-
-    // The spray, grain by grain; each is gone where it comes down.
-    p.strokeWeight(weight * 0.4)
-    for (let i = 0; i < GRAINS.length; i++) {
-      const g = GRAINS[i]
-      const tau = since - g.at
-      if (tau <= 0 || tau >= g.dur) continue
-      p.circle((g.x + g.vx * tau) * k, (g.y + g.vy * tau + (G * tau * tau) / 2) * k, g.r * 2 * (1 - 0.6 * over(tau, g.dur * 0.7, g.dur)) * k)
-    }
-
-    // Sand running down the ruin's sides: a few grains in a file, faster as they go.
-    for (let i = 0; i < RUNS.length; i++) {
-      const run = RUNS[i]
-      for (let j = 0; j < 3; j++) {
-        const f = (since - run[2] - 0.07 * j) / RUN
-        if (f <= 0 || f >= 1) continue
-        const x = run[0] + run[1] * run[3] * easeInQuad(f)
-        p.circle(x * k, (FLOOR - ruinAt(x, since, bx) - 0.004) * k, 0.026 * (1 - 0.5 * f) * k)
-      }
-    }
   },
   over: (p, s, { k, since, ink, weight }) => {
     // The furrow's near lip, in front of the ball's path: thrown up behind the ball as it goes, never over it,

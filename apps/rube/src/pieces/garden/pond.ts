@@ -1,6 +1,6 @@
 import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
-import { FLOOR, R, ROLL, definePiece, fly, laneAt, rail, ramp, roll, trace, type Lane, type Pt, type Seg } from '../../parts'
+import { FLOOR, R, ROLL, definePiece, fly, over, rail, ramp, roll, trace, type Lane, type Pt, type Seg } from '../../parts'
 import { gardenWater, soil, tuft, waterHue } from './green'
 
 /**
@@ -33,6 +33,8 @@ const TILT = 0.16
 /** The ball rides a pad from this far in from one edge to this far in from the other; its pace; how high it hops the gaps. */
 const IN = 0.07
 const V = 2.4
+/** A pad gives over this long as the ball comes down onto its near edge: the time from the ball's rim crossing the leaf's to its centre being over it. */
+const GIVE = R / V
 const HOP = 0.05
 
 interface Ride {
@@ -76,13 +78,12 @@ const LANE: Lane = (() => {
 function padAt(i: number, t: number): { tilt: number; sink: number } {
   const r = RIDES[i]
   if (t < r.on) {
-    // Coming down onto it, the ball meets the leaf before the moment it is on it: from there the leaf gives under
-    // it, ducking and tipping just as far as keeps its top under the ball, into how it lies when the ball is on it.
-    const b = laneAt(LANE, t)
-    const dx = b.x - XS[i]
-    if (Math.abs(dx) > HW) return { tilt: 0, sink: 0 }
-    const g = Math.min(1, Math.max(0, (b.y + R - FLOOR) / (duck(0) + (TILT * dx * dx) / HW)))
-    return { tilt: (g * TILT * dx) / HW, sink: g * duck(0) }
+    // Coming down onto it, the ball meets the leaf before the moment it is on it, on the round of its near side: from
+    // there the leaf gives under it, ducking and tipping into how it lies when the ball is on it. It starts from
+    // nothing as the ball's edge comes over the leaf's, so it never drops from under a ball that is not there yet.
+    const reach = over(t, r.on - GIVE, r.on)
+    const g = reach * reach * (3 - 2 * reach)
+    return { tilt: g * TILT * (r.x0 - XS[i]) / HW, sink: g * duck(0) }
   }
   if (t <= r.off) {
     const x = r.x0 + V * (t - r.on)

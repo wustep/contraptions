@@ -10,14 +10,16 @@ import { score, tube } from './neon'
  * through the case's side onto a chute that climbs to a tip over the
  * kettle's lip; the ball slows up the chute, rolls off the tip and drops
  * into the kettle, out of sight. The element lights, the kettle shakes,
- * and kernels burst up out of it, white, slowly and then faster and
- * faster, and the case fills with them from the floor up, a hollow kept
- * open over the kettle; then the ball comes up through the heap, out of
- * the kettle and out of the open top in a spray of popcorn, high over the
+ * and kernels burst up out of it one after another, and the case fills
+ * with them from the floor up, a hollow kept open over the kettle; then the ball comes up through the heap, out of
+ * the kettle and out of the open top with the last few, high over the
  * case and down onto the shelf a floor up, where it lands and rolls on.
  * The heap stands half way up the case, and a few pieces have gone over
  * the sides onto the floor by the cart. Later it is served out again from
  * the top down, and the floor is swept.
+ *
+ * Eight pieces fly, and each can be followed. Two dozen of them was a
+ * froth that hid the kettle, the score and the ball coming out of it.
  *
  * The popcorn is behind the ball, always: a kernel in front of it sat on
  * it like a wart.
@@ -190,91 +192,13 @@ function surface(x: number, t: number): number {
   return (n > 0 ? HEAP[n - 1].level : CASE.bottom) + hollow(x) - CORN * 0.5
 }
 
-/** One hop of a piece through the air: from where, how fast along and up, for how long. */
-interface Hop {
-  x: number
-  y: number
-  vx: number
-  vy: number
-  dur: number
-}
-/** A piece thrown up out of the kettle: when, its hops one after another, whether it lies where the last one ends or is lost in the heap, which way it burst, and how it tumbles. */
-interface Flier {
-  at: number
-  hops: Hop[]
-  air: number
-  lies: boolean
-  r: number
-  kind: number
-  turn: number
-  spin: number
-}
 /** How long a piece is in the air from `y0` to `y1`, leaving upward at `vy`. */
 const airtime = (y0: number, y1: number, vy: number): number => (-vy + Math.sqrt(vy * vy + 2 * KG * (y1 - y0))) / KG
-/** A hop from `from` to `to`, leaving upward at `vy`. */
-function hop(from: Pt, to: Pt, vy: number): Hop {
-  const dur = airtime(from[1], to[1], vy)
-  return { x: from[0], y: from[1], vx: (to[0] - from[0]) / dur, vy, dur }
-}
-/** A hop that leaves at `at` and comes down over `toX` on the heap, wherever its top has got to by then. */
-function ontoHeap(at: number, from: Pt, toX: number, vy: number): Hop {
-  let dur = -vy / KG
-  while (from[1] + vy * dur + (KG / 2) * dur * dur < surface(toX, at + dur)) dur += 1 / 240
-  return { x: from[0], y: from[1], vx: (toX - from[0]) / dur, vy, dur }
-}
-const flier = (i: number, at: number, hops: Hop[], lies: boolean): Flier => ({
-  at,
-  hops,
-  air: hops.reduce((sum, h) => sum + h.dur, 0),
-  lies,
-  r: CORN * (0.95 + 0.25 * hash(i, 6)),
-  kind: Math.floor(hash(i, 10) * 3),
-  turn: hash(i, 7) * 6.28,
-  spin: (hash(i, 8) - 0.5) * 16,
-})
 
-/**
- * What pops while the kettle heats: slowly at first, then faster and
- * faster and higher and higher, each one up out of the kettle's mouth and
- * down onto the heap.
- */
-const POPPING = 9
-const POPS: Flier[] = Array.from({ length: POPPING }, (_, i) => {
-  const u = i / (POPPING - 1)
-  const at = T_SEAT + 0.1 + (HEAT - 0.13) * Math.pow(u, 0.62)
-  const from: Pt = [KX + (hash(i, 1) - 0.5) * 0.2, MOUTH]
-  return flier(i, at, [ontoHeap(at, from, (hash(i, 3) - 0.5) * 0.48, -(2.3 + 1.7 * u + 0.9 * hash(i, 2)))], false)
-})
-
-/** Where a piece comes to lie outside the case: on the floor off either end of the cart, and on the cart's ledge against either upright. */
+/** Where a piece comes to lie outside the case, on the floor off either end of the cart; an upright's top, which it skips off on the way; and how fast. */
 const FLOOR_Y = 0.5 - CORN * 0.8
-const LEDGE_Y = CART.y0 - CORN * 0.8
 const TOP_Y = CASE.top - CORN * 0.8
-/** How fast a piece skips up off an upright's top. */
 const SKIP = -1.8
-/**
- * The spray that goes up with the ball: most of it up out of the open top
- * and back down onto the heap; the rest over the sides, onto an upright's
- * top or the cart's ledge and off it again, down to the floor. On the far
- * side none goes as high as the shelf.
- */
-const SPRAY: Flier[] = (() => {
-  const out: Flier[] = []
-  const from = (i: number): Pt => [KX + (hash(i, 9) - 0.5) * 0.18, MOUTH]
-  const back: [number, number][] = [
-    [-0.2, -4.9],
-    [0.02, -4.5],
-    [0.22, -3.6],
-    [-0.04, -5.05],
-    [0.17, -4.1],
-  ]
-  back.forEach(([toX, vy], i) => out.push(flier(40 + i, T_POP, [ontoHeap(T_POP, from(i), toX, vy)], false)))
-  // Off the ledge on the near side and onto the floor, with a last skip.
-  out.push(flier(51, T_POP, [hop(from(11), [-0.372, LEDGE_Y], -5.25), hop([-0.372, LEDGE_Y], [-0.425, FLOOR_Y], -1.7), hop([-0.425, FLOOR_Y], [-0.44, FLOOR_Y], -0.9)], true))
-  // Onto the far upright's top, and off it to the floor.
-  out.push(flier(53, T_POP, [hop(from(13), [0.315, TOP_Y], -4.2), hop([0.315, TOP_Y], [0.42, FLOOR_Y], -2), hop([0.42, FLOOR_Y], [0.438, FLOOR_Y], -0.9)], true))
-  return out
-})()
 
 /** How a piece is painted: its fill, and the line round it and in its creases. */
 interface Paint {
@@ -310,29 +234,8 @@ function corn(p: p5, k: number, x: number, y: number, r: number, turn: number, k
   p.arc(bx, by, lobes[1][2] * r * k, lobes[1][2] * r * k, toward - 0.7, toward + 0.7)
 }
 
-/** A flier at `t`: bursting fat as it leaves, tumbling through its hops, then lying where it lit until it is swept up, or gone into the heap. */
-function fling(p: p5, k: number, f: Flier, t: number, swept: number, paint: Paint): void {
-  let age = t - f.at
-  if (age <= 0) return
-  const grown = over(age, 0, 0.1)
-  const size = f.r * (0.3 + 0.7 * grown + 0.3 * Math.sin(Math.PI * grown))
-  const turn = f.turn + f.spin * Math.min(age, f.air)
-  for (const h of f.hops) {
-    if (age < h.dur) {
-      corn(p, k, h.x + h.vx * age, h.y + h.vy * age + (KG / 2) * age * age, size, turn, f.kind, paint)
-      return
-    }
-    age -= h.dur
-  }
-  if (!f.lies) return
-  const left = 1 - over(t, swept, swept + 0.2)
-  if (left <= 0) return
-  const last = f.hops[f.hops.length - 1]
-  corn(p, k, last.x + last.vx * last.dur, last.y + last.vy * last.dur + (KG / 2) * last.dur * last.dur + f.r * (1 - left), f.r * left, turn, f.kind, paint)
-}
-
 /**
- * One of the cart's own kernels at `t`, as fat as the rest. The ones that
+ * A kernel at `t`: bursting fat as it leaves, tumbling as it goes. The ones that
  * stay in the case go up and come down into the heap, and are lost in it.
  * The ones that go over the side come down on that side's upright, skip off
  * its top and fall to the floor by the cart's end, no nearer the cell's
@@ -448,8 +351,6 @@ export const popcorn = definePiece<PopcornState>({
     tube(p, k, ink, weight, s.color, KX - 0.15, ELEMENT_Y, KX + 0.15, ELEMENT_Y, heat)
     // What is in the air, and what has come down outside the case: in front of the heap and the uprights, behind the ball and the wheels.
     const flying: Paint = { fill: ink, line: crease, weight: weight * 0.32 }
-    for (const f of POPS) fling(p, k, f, t, 0, flying)
-    SPRAY.forEach((f, i) => fling(p, k, f, t, T_SERVE + 0.15 * (i % 4), flying))
     s.kernels.forEach((q, i) => kernel(p, k, q, t, T_SERVE + 0.3 + 0.12 * (i % 6), i % KINDS.length, flying))
     // The cart: a body on two spoked wheels, with the case standing on it.
     solid(p, ink, weight, s.color)

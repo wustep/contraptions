@@ -384,7 +384,7 @@ export const tidepool = definePiece<{ color: string; sea: string }>({
     rail(p, k, ink, weight, -0.5, EDGE)
 
     // Where the rim goes into the sea, behind it.
-    splash(p, k, s.sea, weight, LIP[0] + 0.2, SEA, over(t, T_RIM_SEA, T_RIM_SEA + 0.6), 1.3)
+    splash(p, k, s.sea, LIP[0] + 0.2, SEA, over(t, T_RIM_SEA, T_RIM_SEA + 0.6), 1.3)
 
     // The crack: in from the lip most of the way, and the rest of the way when the wave slaps the rim.
     if (!broken) {
@@ -420,9 +420,9 @@ export const tidepool = definePiece<{ color: string; sea: string }>({
 
     // The water in the air, and what it does where it comes down. The wave's slap is thrown off the rim, not into water, so it leaves no ring.
     pour(p, k, s.sea, t)
-    splash(p, k, s.sea, weight, WET[0] + 0.04, BRIM, over(t, T_WET, T_WET + 0.4), 0.6)
-    splash(p, k, s.sea, weight, RIM_IN - 0.02, BRIM - 0.04, over(t, T_SLAP, T_SLAP + 0.4), 0.6, false)
-    splash(p, k, s.sea, weight, LAND[0], 1 + FLOOR, over(t, T_LAND, T_LAND + 0.4), 0.7)
+    splash(p, k, s.sea, WET[0] + 0.04, BRIM, over(t, T_WET, T_WET + 0.4), 0.6)
+    splash(p, k, s.sea, RIM_IN - 0.02, BRIM - 0.04, over(t, T_SLAP, T_SLAP + 0.4), 0.6)
+    splash(p, k, s.sea, LAND[0], 1 + FLOOR, over(t, T_LAND, T_LAND + 0.4), 0.7)
   },
   over: (p, s, { k, t }) => {
     // The ball is in the water, not on it: the pool over its lower half, seen through.

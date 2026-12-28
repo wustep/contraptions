@@ -168,20 +168,7 @@ export const jellyfish = definePiece<{ color: string; light: string }>({
     // The sea in front: what is under the line is under water.
     water(p, k, ink, bg, weight, -0.5, 1.5)
     // The water the bell shoves aside as it is pressed down, and again as it rings.
-    splash(p, k, seaWater(theme), weight, JX - HALF - 0.08, 0.37, over(t, T_TOUCH + 0.03, T_TOUCH + 0.55), 0.7)
-    splash(p, k, seaWater(theme), weight, JX + HALF + 0.08, 0.37, over(t, T_TOUCH + 0.03, T_TOUCH + 0.55), 0.7)
-    // The bounce: a puff of lines off the crown, short and close, not a ring of rays spreading after the ball.
-    if (since > UP && since < UP + 0.16) {
-      const f = over(since, UP, UP + 0.16)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight * (1 - f * 0.5))
-      for (const a of [-2.5, -2.05, -1.1, -0.65]) {
-        const r0 = 0.13 + 0.08 * f
-        const r1 = r0 + 0.09 * (1 - f * 0.6)
-        p.line((JX + Math.cos(a) * r0) * k, (CROWN_Y + Math.sin(a) * r0) * k, (JX + Math.cos(a) * r1) * k, (CROWN_Y + Math.sin(a) * r1) * k)
-      }
-      p.pop()
-    }
+    splash(p, k, seaWater(theme), JX - HALF - 0.08, 0.37, over(t, T_TOUCH + 0.03, T_TOUCH + 0.55), 0.7)
+    splash(p, k, seaWater(theme), JX + HALF + 0.08, 0.37, over(t, T_TOUCH + 0.03, T_TOUCH + 0.55), 0.7)
   },
 })

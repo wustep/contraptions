@@ -1,5 +1,5 @@
 import type p5 from 'p5'
-import { solid } from '../../../../../src/core/draw'
+import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad, easeOutCubic } from '../../../../../src/core/ease'
 import { FLOOR, ROLL, arrive, arriveAt, definePiece, mixHex, over, rail, ramp, wait, type BallChange, type Lane } from '../../parts'
 import { bodyColor, luminance, piling, water } from './sea'
@@ -64,6 +64,8 @@ function dome(p: p5, k: number, h: number, inset = 0): void {
   p.vertex(w * k, BRIM * k)
   p.endShape(p.CLOSE)
 }
+/** How shut the lid is by the time its lip is down at the brim; past that it only slams flat. */
+const LIPPED = 0.5
 /** How high the dome stands over the brim at `x`, for a strap that has to stop at its edge. */
 function domeAt(x: number, h: number): number {
   const w = HW + 0.012
@@ -148,9 +150,19 @@ export const chest = definePiece<{ color: string; gold: string }>({
     // The keyhole lit from inside through the beat: gold coming up in it and going down again.
     const glint = Math.sin(Math.PI * over(since, 0.2, 0.55))
 
-    // The lid slammed down over the ball, in front of it: the dome, its two straps, and the hasp over the lock.
-    if (shut >= 0.5) {
+    // The lid coming over the ball, in front of it: its outside comes into sight at the crown and grows down to the
+    // brim as the lip swings over and down, straps with it, the hasp on the lip. It was the inside one frame and the
+    // whole outside the next.
+    if (shut > 0) {
       const h = LID * (Math.cos((Math.PI / 2) * shut) + Math.sin((Math.PI / 2) * shut))
+      const crown = domeAt(0, h)
+      const lap = Math.min(1, shut / LIPPED)
+      const lip = crown * (1 - lap)
+      const ctx = p.drawingContext as CanvasRenderingContext2D
+      p.push()
+      ctx.beginPath()
+      ctx.rect(-0.6 * k, (BRIM - 1) * k, 1.2 * k, (1 - lip) * k + (lap < 1 ? 0 : weight))
+      ctx.clip()
       solid(p, ink, weight, s.color)
       dome(p, k, h)
       solid(p, ink, weight * 0.8, bg)
@@ -158,25 +170,26 @@ export const chest = definePiece<{ color: string; gold: string }>({
         const top = domeAt(x, h) - 0.012
         p.rect(x * k, (BRIM - top / 2) * k, 0.05 * k, top * k)
       }
-      if (shut > 0.98) p.rect(0, (BRIM - 0.01) * k, 0.06 * k, 0.08 * k, 0.012 * k)
+      p.pop()
+      if (lap < 1) {
+        // The lip, as wide as the dome is where it has got to.
+        let w = HW + 0.012
+        let lo = 0
+        for (let i = 0; i < 14; i++) {
+          const x = (lo + w) / 2
+          if (domeAt(x, h) > lip) lo = x
+          else w = x
+        }
+        outline(p, ink, weight)
+        p.line(-lo * k, (BRIM - lip) * k, lo * k, (BRIM - lip) * k)
+      }
+      solid(p, ink, weight * 0.8, bg)
+      p.rect(0, (BRIM - 0.01 - lip) * k, 0.06 * k, 0.08 * lap * k, 0.012 * lap * k)
     }
     // The keyhole, dark, or lit from inside. Rays of gold out of the seam at either end were a sparkle.
     p.noStroke()
     p.fill(mixHex(ink, s.gold, glint))
     p.circle(0, (BRIM + 0.065) * k, 0.04 * k)
     p.triangle(-0.012 * k, (BRIM + 0.07) * k, 0.012 * k, (BRIM + 0.07) * k, 0, (BRIM + 0.115) * k)
-    // The slam: a knock of lines off the lid's foot.
-    if (since > 0 && since < 0.16) {
-      const f = since / 0.16
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight * (1 - f))
-      for (const side of [-1, 1]) {
-        const x = side * (HW + 0.04)
-        p.line(x * k, (BRIM - 0.06) * k, (x + side * (0.05 + 0.05 * f)) * k, (BRIM - 0.1 - 0.04 * f) * k)
-        p.line(x * k, (BRIM - 0.16) * k, (x + side * (0.04 + 0.05 * f)) * k, (BRIM - 0.22 - 0.04 * f) * k)
-      }
-      p.pop()
-    }
   },
 })

@@ -6,7 +6,7 @@ import { FAST, FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, over, rail, r
  * A drop hammer, two cells tall. The ball rolls onto the anvil and waits;
  * the pawl lets go; the head falls a whole cell. The head is a wedge, and
  * it comes down just behind the ball, so its slanted face squeezes the ball
- * out along the rail — twice as fast as it came, with a skip and sparks —
+ * out along the rail — twice as fast as it came, with a skip —
  * rather than flattening it. Then the winch hauls the head back up, slowly,
  * for a ball that will never come.
  */
@@ -116,22 +116,5 @@ export const hammer = definePiece<{ color: string }>({
     p.noStroke()
     const bit = 0.3
     p.triangle((AX - HALF * bit) * k, (y - WEDGE_H * bit) * k, (AX + HALF * bit) * k, (y - WEDGE_H * bit) * k, AX * k, y * k)
-
-    if (since > 0 && since < 0.22) {
-      const f = over(since, 0, 0.22)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const side of [-1, 1]) {
-        for (const a of [0.15, 0.65, 1.15]) {
-          const dx = side * Math.cos(a)
-          const dy = -Math.sin(a)
-          const r0 = 0.05 + 0.24 * f
-          const r1 = r0 + 0.1 * (1 - f)
-          p.line((side * 0.22 + dx * r0) * k, (FLOOR + dy * r0) * k, (side * 0.22 + dx * r1) * k, (FLOOR + dy * r1) * k)
-        }
-      }
-      p.pop()
-    }
   },
 })

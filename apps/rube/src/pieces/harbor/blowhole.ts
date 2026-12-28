@@ -120,7 +120,7 @@ export const blowhole = definePiece<{
       p.bezierVertex(0.04 * k, (head - 0.03) * k, c * 0.8 * k, (head - 0.02) * k, c * k, (head + 0.05) * k)
       p.bezierVertex(0.06 * k, (head + 0.16) * k, 0.05 * k, (TOP - h * 0.45) * k, 0.045 * k, TOP * k)
       p.endShape(p.CLOSE)
-      splash(p, k, sea, weight, 0, head + 0.02, 1 - spout, 1.2, false)
+      splash(p, k, sea, 0, head + 0.02, 1 - spout, 1.2)
     }
     // Drips after, back into the blowhole: left behind by the head of the
     // column as it drops away under them, and falling, each once, into the

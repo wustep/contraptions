@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad, lerp } from '../../../../../src/core/ease'
-import { FAST, FLOOR, ROLL, arrive, arriveAt, burst, definePiece, fly, over, puff, ramp, wait, type Lane, type Pt } from '../../parts'
+import { FAST, FLOOR, ROLL, arrive, arriveAt, definePiece, fly, over, puff, ramp, wait, type Lane, type Pt } from '../../parts'
 
 /**
  * A rocket sled. The ball drops into the cup on the sled and its weight
@@ -121,14 +121,5 @@ export const rocket = definePiece<{ color: string }>({
       p.triangle((rx - 0.2) * k, (ry - 0.035) * k, (rx - 0.2) * k, (ry + 0.035) * k, (rx - 0.2 - len * 0.5) * k, ry * k)
     }
     p.pop()
-    // The sled leaves a cloud of dust where its wheel met the chock.
-    if (since > BURN && since < BURN + 0.22) {
-      const f = over(since, BURN, BURN + 0.22)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      burst(p, (CHOCK - 0.04) * k, (FLOOR - 0.03) * k, (0.04 + 0.1 * f) * k, (0.08 + 0.16 * f) * k, 6, 0.4)
-      p.pop()
-    }
   },
 })

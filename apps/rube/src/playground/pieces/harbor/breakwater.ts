@@ -147,6 +147,6 @@ export const breakwater = definePiece<BreakwaterState>({
     water(p, k, ink, bg, weight, -0.5, x1, 2 + WATER)
 
     // The splash off the awash one.
-    splash(p, k, sea, weight, HIT3[0], 2 + WATER, over(t, T_HIT3, T_HIT3 + 0.5), 1)
+    splash(p, k, sea, HIT3[0], 2 + WATER, over(t, T_HIT3, T_HIT3 + 0.5), 1)
   },
 })

@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, burst, definePiece, fly, over, rail, ramp, roll, wait, type Lane, type Pt } from '../../parts'
+import { FLOOR, R, ROLL, definePiece, fly, over, rail, ramp, roll, wait, type Lane, type Pt } from '../../parts'
 
 /**
  * A pinball flipper. The bat droops from its hinge like a real one; the
@@ -141,14 +141,5 @@ export const flipper = definePiece<{ color: string }>({
     p.pop()
     solid(p, ink, weight, bg)
     p.circle(HINGE[0] * k, HINGE[1] * k, 0.06 * k)
-    // The snap.
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.2)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      burst(p, LAUNCH_AT[0] * k, (LAUNCH_AT[1] - 0.04) * k, (0.12 + 0.16 * f) * k, (0.18 + 0.2 * f) * k, 5, 3.6)
-      p.pop()
-    }
   },
 })

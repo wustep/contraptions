@@ -1,7 +1,7 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeInQuad, easeOutQuad } from '../../../../../src/core/ease'
 import { FAST, FLOOR, R, ROLL, arrive, arriveAt, definePiece, over, rail, ramp, roll, wait, type Lane, type Pt } from '../../parts'
-import { display, flash, score } from './neon'
+import { display, score } from './neon'
 
 /**
  * An air-hockey table. The rail runs onto the table's surface; the ball
@@ -26,7 +26,7 @@ const HEAD_W = 0.18
  * there while the ball comes in under it, and goes back there after: hanging straight, the head was in
  * the ball's way, and the ball rolled through it.
  */
-const BACK = 1.05
+const BACK = 1.3
 /** Where the head's face meets the ball's back, hanging almost straight. */
 const CONTACT = Math.asin((PIVOT[0] + HEAD_W / 2 - (SEAT - R)) / ROD)
 /** How far past contact it follows through while the ball gets away. */
@@ -99,17 +99,17 @@ export const hockey = definePiece<{ color: string }>({
     p.rotate(swing)
     outline(p, ink, weight * 1.4)
     p.line(0, 0, 0, ROD * k)
+    // The head: an air-hockey mallet on its side, held by its knob, the flat of it to the ball. A dish hung on the
+    // rod's end was a desk lamp.
     solid(p, ink, weight, s.color)
-    p.ellipse(0, (ROD + 0.03) * k, HEAD_W * k, 0.09 * k)
-    p.rect(0, (ROD - 0.03) * k, 0.06 * k, 0.06 * k)
+    p.rect(0.005 * k, (ROD + 0.03) * k, 0.12 * k, 0.07 * k)
+    p.circle(-0.05 * k, (ROD + 0.03) * k, 0.11 * k)
+    p.rect((HEAD_W / 2 - 0.025) * k, (ROD + 0.03) * k, 0.05 * k, 0.18 * k, 0.02 * k)
     p.pop()
     // The scoreboard on a post over the goal, under the cell's roof: a dark
     // window with a dim 0 in it, that lights to 1 in the colour on the goal.
     outline(p, ink, weight)
     p.line((GOAL + 0.1) * k, -0.1 * k, (GOAL + 0.1) * k, BOARD_Y * k)
     display(p, k, ink, weight, bg, GOAL + 0.1, BOARD_Y, 0.26, 0.15, goal > 0 ? '1' : '0', s.color, goal > 0)
-    // The slap, and the goal.
-    flash(p, k, s.color, weight, SEAT + 0.1, 0, since)
-    flash(p, k, s.color, weight, SLOT, 0, goal)
   },
 })

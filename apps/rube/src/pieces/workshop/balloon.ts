@@ -91,10 +91,10 @@ export const balloon = definePiece<BalloonState>({
     p.quad((-BASKET_W / 2) * k, (by - R * 0.4) * k, (BASKET_W / 2) * k, (by - R * 0.4) * k, (BASKET_W / 2 - 0.04) * k, (by + FLOOR + 0.05) * k, (-BASKET_W / 2 + 0.04) * k, (by + FLOOR + 0.05) * k)
     // The pin the sandbag hung from, pulled by the basket's sinking.
     p.push()
-    p.translate((BASKET_W / 2 + 0.02) * k, (by + FLOOR - 0.02) * k)
+    p.translate((BASKET_W / 2 - 0.02) * k, (by + FLOOR - 0.02) * k)
     p.rotate(dropped ? 0.7 : 0)
     outline(p, ink, weight)
-    p.line(0, 0, 0.1 * k, 0)
+    p.line(0, 0, 0.14 * k, 0)
     p.pop()
 
     // The ropes and the envelope above; it tugs at its ropes the whole time, and sways after the rise.

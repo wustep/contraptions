@@ -44,6 +44,8 @@ const H = 1.12
 const WELL = 0.055
 /** Corked, the cup shudders and spits this long; then the rise, the hang at the top, and the lean that slides the ball off. */
 const GURGLE = 0.2
+/** How long the spitting takes to fall away once the ball has lifted. */
+const SPENT = 0.08
 const RISE = 0.36
 const HANG = 0.08007
 const LEAN = 0.13
@@ -226,13 +228,6 @@ export const fountain = definePiece<{ color: string; water: string }>({
           }
         }
       }
-      // Corked: it spits from under the ball at both sides of the rim, harder as the pressure comes on.
-      if (corked) {
-        const press = over(t, ARRIVE, FIRE)
-        const reach = (0.07 + 0.13 * press) * (0.8 + 0.2 * Math.sin(t * 70))
-        spit(p, k, s.water, shudder, -1, reach)
-        spit(p, k, s.water, shudder, 1, reach)
-      }
     } else {
       // The column, from the cup to the crown, leaning where the crown leans: its sides are never still, a swell
       // running up it faster than the eye follows.
@@ -251,6 +246,15 @@ export const fountain = definePiece<{ color: string; water: string }>({
       // The crown: a cushion of water under the ball, heaving a little.
       const half = 0.085 + 0.025 * jet.force
       p.ellipse(jet.x * k, (top + 0.012) * k, half * 2 * (1 + 0.05 * Math.sin(t * 31)) * k, 0.07 * k)
+    }
+    // Corked: it spits from under the ball at both sides of the rim, harder as the pressure comes on, and falls away as the ball lifts and lets it up.
+    if (t > ARRIVE && since < SPENT) {
+      const press = over(t, ARRIVE, FIRE)
+      const reach = (0.07 + 0.13 * press) * (0.8 + 0.2 * Math.sin(t * 70)) * (1 - over(since, 0, SPENT))
+      spit(p, k, s.water, shudder, -1, reach)
+      spit(p, k, s.water, shudder, 1, reach)
+      p.noStroke()
+      p.fill(s.water)
     }
     rain(p, k, t)
   },

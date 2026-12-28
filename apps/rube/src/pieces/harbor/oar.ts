@@ -155,6 +155,6 @@ export const oar = definePiece<{ color: string }>({
 
     // The sea in front, and the bucket's splash as it goes in.
     water(p, k, ink, bg, weight, -0.5, 0.5)
-    splash(p, k, seaWater(theme), weight, grip[0], WATER, over(t, T_SPLASH, T_SPLASH + 0.5), 1)
+    splash(p, k, seaWater(theme), grip[0], WATER, over(t, T_SPLASH, T_SPLASH + 0.5), 1)
   },
 })

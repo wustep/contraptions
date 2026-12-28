@@ -129,19 +129,5 @@ export const plunger = definePiece<{ color: string }>({
     p.circle(0, -0.09 * k, 0.05 * k)
     p.pop()
     p.pop()
-
-    // The strike: three ticks off the ball's back along the shot.
-    if (since > 0 && since < 0.15) {
-      const f = over(since, 0, 0.15)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const da of [-0.8, 0, 0.8]) {
-        const a = Math.PI + AIM + da
-        const r0 = 0.15 + 0.12 * f
-        p.line((SEAT + Math.cos(a) * r0) * k, (0.02 - Math.sin(a) * r0) * k, (SEAT + Math.cos(a) * (r0 + 0.07)) * k, (0.02 - Math.sin(a) * (r0 + 0.07)) * k)
-      }
-      p.pop()
-    }
   },
 })

@@ -9,11 +9,11 @@ import { leaf, tuft } from './green'
  * silk the rail runs through. The ball rolls in at one mouth and stops
  * inside, a lump in the silk; whatever was asleep in there wakes — the
  * cocoon rocks on its threads and flushes with colour from the middle out,
- * the seam along its top splits, and three small butterflies come out of
- * it one after another and go to find somewhere to sit. The ball rolls
- * out of the far mouth the butterflies' colour, for good. The silk stays
- * stained and the seam stays split, and the butterflies stay where they
- * settled, fanning their wings.
+ * the seam along its top splits, and a butterfly comes out of it and goes
+ * to sit on a twig. The ball rolls out of the far mouth the butterfly's
+ * colour, for good. The silk stays stained and the seam stays split, and
+ * the butterfly stays where it settled, fanning its wings. (Three small
+ * ones, one on another's heels, were a knot of wings over the seam.)
  *
  * The cocoon stands in front of the ball, so the ball goes *into* the
  * mouth and comes *out* of the other; the change happens out of sight.
@@ -42,12 +42,9 @@ const TWIGS: { foot: Pt; fork: Pt; side: 1 | -1 }[] = [
   { foot: [-0.39, 0.5], fork: [-0.36, -0.22], side: -1 },
   { foot: [0.4, 0.5], fork: [0.37, -0.26], side: 1 },
 ]
-/** Where each butterfly settles, how long after the split it sets off, and how long the trip takes. */
-const FLIGHTS: { to: Pt; at: number; dur: number; swing: number }[] = [
-  { to: [-0.43, -0.39], at: 0.0, dur: 1.1, swing: 0.1 },
-  { to: [0.31, -0.4], at: 0.14, dur: 1.2, swing: -0.12 },
-  { to: [0.12, -0.215], at: 0.3, dur: 1.5, swing: 0.16 },
-]
+/** Where the butterfly settles, on the far twig's near tip, and how long the trip takes it. */
+const PERCH: Pt = [0.31, -0.385]
+const TRIP = 1.2
 const SEAM: Pt = [0, -HALF_H]
 
 /** How hard the cocoon is rocking: up as the thing inside wakes, dying away after the split. */
@@ -156,31 +153,29 @@ export const cocoon = definePiece<{ color: string; paint: string }>({
     }
     p.pop()
 
-    // The butterflies: out of the seam one after another, a wandering flight to a twig's tip, and there they stay, fanning.
-    FLIGHTS.forEach(({ to, at, dur, swing }, i) => {
-      const f = over(since, at, at + dur)
-      if (f <= 0) return
-      const e = easeInOutSine(f)
-      const x = lerp(SEAM[0], to[0], e) + swing * Math.sin(f * Math.PI * 2) * (1 - f)
-      const y = lerp(SEAM[1], to[1], e) - 0.06 * Math.sin(f * Math.PI) + 0.015 * Math.sin(t * 19 + i) * (1 - f)
-      // It comes in to land: the beat slows to the fanning and it turns to the way it sits, rather than snapping to both.
-      const land = easeInOutSine(over(f, 0.8, 1))
-      const beat = lerp(Math.abs(Math.cos(t * 23 + i * 2)), 0.72 + 0.28 * Math.sin(t * 2.2 + i * 1.9), land)
-      const sits = i === 0 ? -0.35 : i === 1 ? 0.3 : 0
-      butterfly(p, k, ink, weight, s.paint, x, y, beat, lerp(0.5 * Math.sin(f * 9 + i), sits, land))
-    })
+    // The butterfly: out of the seam, a wandering flight to the twig's tip, and there it stays, fanning.
+    const f = over(since, 0, TRIP)
+    if (f <= 0) return
+    const e = easeInOutSine(f)
+    const x = lerp(SEAM[0], PERCH[0], e) - 0.12 * Math.sin(f * Math.PI * 2) * (1 - f)
+    const y = lerp(SEAM[1], PERCH[1], e) - 0.06 * Math.sin(f * Math.PI) + 0.015 * Math.sin(t * 19) * (1 - f)
+    // It comes in to land: the beat slows to the fanning and it turns to the way it sits, rather than snapping to both.
+    const land = easeInOutSine(over(f, 0.8, 1))
+    const beat = lerp(Math.abs(Math.cos(t * 23)), 0.72 + 0.28 * Math.sin(t * 2.2), land)
+    butterfly(p, k, ink, weight, s.paint, x, y, beat, lerp(0.4 * Math.sin(f * 9), 0.3, land), easeOutCubic(over(since, 0, 0.18)))
   },
 })
 
 /** A point on the cocoon, rocked about its middle. */
 const turned = (x: number, y: number, a: number): Pt => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]
 
-/** A butterfly seen from behind: a body, two pairs of wings that close to a line; `beat` from 0 (shut) to 1 (spread). */
-function butterfly(p: p5, k: number, ink: string, weight: number, color: string, x: number, y: number, beat: number, tilt: number): void {
+/** A butterfly seen from behind, `size` of its full size: a body, two wings that close to a line; `beat` from 0 (shut) to 1 (spread). */
+function butterfly(p: p5, k: number, ink: string, weight: number, color: string, x: number, y: number, beat: number, tilt: number, size: number): void {
   p.push()
   p.translate(x * k, y * k)
   p.rotate(tilt)
-  solid(p, ink, weight * 0.7, color)
+  p.scale(1.7 * size)
+  solid(p, ink, (weight * 0.8) / 1.7, color)
   const w = 0.012 + 0.05 * beat
   for (const side of [-1, 1]) {
     p.beginShape()
@@ -191,7 +186,7 @@ function butterfly(p: p5, k: number, ink: string, weight: number, color: string,
     p.vertex(0, 0.015 * k)
     p.endShape(p.CLOSE)
   }
-  outline(p, ink, weight * 0.9)
+  outline(p, ink, weight / 1.7)
   p.line(0, -0.03 * k, 0, 0.03 * k)
   p.pop()
 }

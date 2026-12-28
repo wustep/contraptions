@@ -1,7 +1,7 @@
 import type p5 from 'p5'
 import { solid } from '../../../../../src/core/draw'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, fly, post, rail, ramp, wait, type Lane, type Pt } from '../../parts'
-import { flash, score } from './neon'
+import { score } from './neon'
 import { BEZEL, doorway, screen } from './screen'
 
 /**
@@ -121,10 +121,6 @@ export const blocks = definePiece<BlocksState>({
     // The lane in and the lane out, through the doorways.
     rail(p, k, ink, weight, -0.5, X0)
     rail(p, k, ink, weight, turn * X1, turn * 0.5, 1 + FLOOR)
-
-    // The clear: a ring off the row's middle.
-    flash(p, k, s.color, weight, 0, rowY(0) + B / 2, since, 0.25, 0.1, 0.36)
-    flash(p, k, s.color, weight, SEAT, 1 + R, since - T_FALL, 0.18, 0.05, 0.18)
   },
   scores: (p, s, { k, since, bg }) => score(p, k, s.piece, bg, -0.04, 0.12, '+100', since, 1),
 })

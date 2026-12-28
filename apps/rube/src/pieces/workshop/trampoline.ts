@@ -86,19 +86,5 @@ export const trampoline = definePiece<{ color: string }>({
     p.vertex(END1 * k, (edge0 + th) * k)
     p.bezierVertex(0.8 * k, (FABRIC + th + sag * 1.6) * k, 0.6 * k, (FABRIC + th + sag * 1.6) * k, END0 * k, (edge0 + th) * k)
     p.endShape(p.CLOSE)
-    // The bounce: a puff of lines off the fabric, gone as they shrink. Eased
-    // out over 0.3 s, they spent most of it as four lingering dots.
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.22)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const a of [-2.6, -2.2, -0.9, -0.5]) {
-        const r0 = 0.12 + 0.2 * f
-        const r1 = r0 + 0.1 * (1 - f)
-        p.line((CENTRE + Math.cos(a) * r0) * k, (FABRIC + Math.sin(a) * r0) * k, (CENTRE + Math.cos(a) * r1) * k, (FABRIC + Math.sin(a) * r1) * k)
-      }
-      p.pop()
-    }
   },
 })

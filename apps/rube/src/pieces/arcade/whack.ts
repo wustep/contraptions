@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { clamp, easeInOutSine, easeInQuad, easeOutCubic, lerp } from '../../../../../src/core/ease'
 import { FLOOR, ROLL, definePiece, fly, laneAt, over, post, rail, ramp, roll, type Lane, type Pt } from '../../parts'
-import { display, flash, marquee, score } from './neon'
+import { display, marquee, score } from './neon'
 
 /**
  * Whack-a-mole. The lane runs onto the deck of a cabinet with three holes
@@ -189,24 +189,6 @@ export const whack = definePiece<{ color: string; mole: string }>({
     p.fill(ink)
     p.noStroke()
     p.rect(tx * k, (head + HEAD.h / 2 - 0.02) * k, (HEAD.w - 0.03) * k, 0.025 * k)
-
-    // The blows: a ring off each. (Strokes off the deck as well were a second mark for the one blow.)
-    BLOWS.forEach((at, i) => flash(p, k, s.color, weight, HOLES[i], FLOOR - 0.04, t - at, 0.2, 0.1, 0.22))
-    // The pops: crumbs off the hole's edges as a mole comes up; and the toss, which is the last mole's pop and marked by its ring alone.
-    POPS.forEach((at, i) => {
-      if (i === POPS.length - 1) return
-      const f = over(t, at, at + 0.14)
-      if (f <= 0 || f >= 1) return
-      p.push()
-      p.stroke(s.mole)
-      p.strokeWeight(weight)
-      for (const side of [-1, 1]) {
-        const x0 = HOLES[i] + side * (HOLE_W / 2 + 0.01 + 0.03 * f)
-        p.line(x0 * k, (FLOOR - 0.03 - 0.05 * f) * k, (x0 + side * 0.03) * k, (FLOOR - 0.07 - 0.07 * f) * k)
-      }
-      p.pop()
-    })
-    flash(p, k, s.mole, weight, HOLES[2], 0, t - PASS[2], 0.18, 0.12, 0.24)
   },
   scores: (p, s, { k, t, bg }) => {
     // Over the gantry, clear of the mallet that comes back up through where the blow was.

@@ -1,5 +1,4 @@
 import { outline, solid } from '../../../../src/core/draw'
-import { easeOutCubic } from '../../../../src/core/ease'
 import { FLOOR, ROLL, TRANSIT, definePiece, over, post, rail, roll, type Lane, type Placement, type Pt } from '../parts'
 
 /**
@@ -56,6 +55,9 @@ export function portalPlacement(kind: 'in' | 'out', color: string): Placement<Po
   return { cells: [[0, 0]], exit: { at: [1, 0], dir: 1 }, lane, state }
 }
 
+/** How far something has turned by `t` whose speed runs from 0 to 1 between `a` and `b`, and stays there. */
+const wound = (t: number, a: number, b: number): number => (t <= a ? 0 : t < b ? (t - a) ** 2 / (2 * (b - a)) : (b - a) / 2 + t - b)
+
 /** A point on an ellipse of half-axes (a, b) at angle `th`. */
 const onEllipse = (cx: number, cy: number, a: number, b: number, th: number): Pt => [
   cx + Math.cos(th) * a,
@@ -78,7 +80,11 @@ export const portal = definePiece<PortalState>({
     // How awake the portal is: an exit charges as the ball approaches and
     // flares as it takes it; an entry flares as it delivers, then sleeps.
     const charge = out ? over(since, -0.8, 0) * (1 - over(since, TRANSIT, TRANSIT + 0.6)) : 1 - over(since, -0.5, 0.7)
-    const spin = t * (0.8 + 4 * charge) * (out ? 1 : -1)
+    // The spiral turns slowly asleep and fast awake. How far it has turned is
+    // the charge added up, not the time multiplied by it: that ran the spiral
+    // backwards while the charge was rising, as the ball came up to it.
+    const turned = out ? wound(since, -0.8, 0) - wound(since, TRANSIT, TRANSIT + 0.6) : since - wound(since, -0.5, 0.7)
+    const spin = (t * 0.8 + 4 * turned) * (out ? 1 : -1)
 
     // The rail, up to the ring or away from it, and the post it stands on.
     if (out) rail(p, k, ink, weight, -0.5, x)
@@ -126,7 +132,8 @@ export const portal = definePiece<PortalState>({
       }
     }
 
-    // The cut: the eye flashes paper, and one ring goes out from it as the ball is taken, or delivered.
+    // The cut: the eye flashes paper as the ball is taken, or delivered. That and the ticks are all of it: a hoop
+    // that ran out from the ring as well was bigger than the portal, and stood round it like a second one.
     const cut = out ? since - TRANSIT : since
     if (cut > -0.04 && cut < 0.1) {
       p.push()
@@ -134,15 +141,6 @@ export const portal = definePiece<PortalState>({
       p.fill(bg)
       const f = 1 - Math.abs(cut - 0.03) / 0.07
       p.ellipse(x * k, CY * k, ia * 2 * f * k, ib * 2 * f * k)
-      p.pop()
-    }
-    if (cut > 0 && cut < 0.45) {
-      const f = easeOutCubic(over(cut, 0, 0.45))
-      p.push()
-      p.noFill()
-      p.stroke(ink)
-      p.strokeWeight(weight * 1.5 * (1 - f))
-      p.ellipse(x * k, CY * k, (w + 0.7 * f) * k, (h + 0.7 * f) * k)
       p.pop()
     }
   },

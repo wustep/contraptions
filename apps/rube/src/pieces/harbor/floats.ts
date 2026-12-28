@@ -100,6 +100,6 @@ export const floats = definePiece<{ color: string }>({
     })
     // The water goes in front of them, so they sit in it and not on it.
     water(p, k, ink, bg, weight, -0.5, 1.5)
-    XS.forEach((x, i) => splash(p, k, seaWater(theme), weight, x, FY + 0.04, over(t, LANDS[i] + 0.02, LANDS[i] + 0.55), 0.75))
+    XS.forEach((x, i) => splash(p, k, seaWater(theme), x, FY + 0.04, over(t, LANDS[i] + 0.02, LANDS[i] + 0.55), 0.75))
   },
 })

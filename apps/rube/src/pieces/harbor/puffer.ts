@@ -178,7 +178,7 @@ export const puffer = definePiece<{ color: string }>({
     }
     // The pop is the fish blowing up under the ball and the water it shoves aside. A start of lines off its back in
     // the fish's colour lay across the deck's ends like bits of rail.
-    splash(p, k, seaWater(theme), weight, CX - 0.2, 0.37, over(since, 0.02, 0.5), 0.55)
-    splash(p, k, seaWater(theme), weight, CX + 0.22, 0.37, over(since, 0.02, 0.5), 0.55)
+    splash(p, k, seaWater(theme), CX - 0.2, 0.37, over(since, 0.02, 0.5), 0.55)
+    splash(p, k, seaWater(theme), CX + 0.22, 0.37, over(since, 0.02, 0.5), 0.55)
   },
 })

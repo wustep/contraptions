@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { FAST, R, ROLL, definePiece, laneAt, over, rail, ramp, roll, type Lane, type Pt } from '../../parts'
-import { drop, tuft } from './green'
+import { drop, gardenWater, tuft } from './green'
 
 /**
  * A garden hose hung over the fence rail in a loop, its mouth at the path's
@@ -168,7 +168,7 @@ export const hose = definePiece<{ color: string }>({
     if (!fits(cells, [2, 0])) return null
     return { cells, exit: { at: [2, 0], dir: 1 }, lane: LANE, state: { color } }
   },
-  draw: (p, s, { k, since, ink, weight }) => {
+  draw: (p, _s, { k, since, ink, weight, theme, color }) => {
     rail(p, k, ink, weight, -0.5, MOUTH - COLLAR)
     rail(p, k, ink, weight, NOZZLE, 1.5)
     // The fence behind: the ground, the top rail the loop hangs over, three
@@ -183,7 +183,7 @@ export const hose = definePiece<{ color: string }>({
     // The nozzle drips after the ball is out.
     if (since > 0.2 && since < 1.6) {
       const g = ((since - 0.2) * 1.4) % 1
-      drop(p, k, s.color, NOZZLE - 0.02, 0.16 + 0.3 * g, 0.02)
+      drop(p, k, gardenWater(theme, color), NOZZLE - 0.02, 0.16 + 0.3 * g, 0.02)
     }
   },
   over: (p, s, { k, t, ink, bg, weight }) => {

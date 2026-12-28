@@ -129,6 +129,6 @@ export const buoy = definePiece<{ color: string }>({
     // The clang is the bell knocking its cage; the water shows it, a splash
     // where the far side dipped. Two rings round the bell in the float's
     // colour stood round it like a halo and cut its cage posts in pieces.
-    splash(p, k, seaWater(theme), weight, 0.2, CY + 0.06, over(since, CLANG_AT, CLANG_AT + 0.45), 0.6)
+    splash(p, k, seaWater(theme), 0.2, CY + 0.06, over(since, CLANG_AT, CLANG_AT + 0.45), 0.6)
   },
 })

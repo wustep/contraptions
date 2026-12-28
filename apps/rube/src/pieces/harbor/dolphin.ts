@@ -245,8 +245,8 @@ export const dolphin = definePiece<{ color: string }>({
 
     // The sea, over where the dolphin goes through it, and the water it throws coming out and going in.
     water(p, k, ink, bg, weight, -0.5, 2.5)
-    splash(p, k, seaWater(theme), weight, NOSE0[0], WATER, over(since, -0.02, 0.55), 1.3)
-    splash(p, k, seaWater(theme), weight, noseAt(T_DIVE)[0], WATER, over(since, T_DIVE, T_DIVE + 0.6), 1.5)
+    splash(p, k, seaWater(theme), NOSE0[0], WATER, over(since, -0.02, 0.55), 1.3)
+    splash(p, k, seaWater(theme), noseAt(T_DIVE)[0], WATER, over(since, T_DIVE, T_DIVE + 0.6), 1.5)
     // Nothing round the fin as it comes up, and no lines at the flick: a ring in the dolphin's colour stood round the
     // fin like a halo, and the flick's strokes were left behind at the top, across the dolphin's own beak.
   },

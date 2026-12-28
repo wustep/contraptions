@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInQuad, easeOutCubic, easeOutQuad } from '../../../../../src/core/ease'
 import { FAST, FLOOR, R, ROLL, definePiece, laneReach, over, post, rail, ramp, roll, type Lane, type Pt } from '../../parts'
-import { flash, lamp, score } from './neon'
+import { lamp, score } from './neon'
 
 /**
  * A foosball table two cells long. The rail runs in through one goal
@@ -125,7 +125,7 @@ export const foosball = definePiece<FoosballState>({
     const pool = apart.length ? apart : others
     return { cells, exit: { at: [2, 0], dir: 1 }, lane: LANE, state: { color, men: pool.length ? rng.pick(pool) : color } }
   },
-  draw: (p, s, { k, t, since, ink, bg, weight }) => {
+  draw: (p, s, { k, t, ink, bg, weight }) => {
     const goal = t - T_GOAL
     const scored = goal < 0 ? 0 : 1 - over(goal, 1.5, 2.5)
 
@@ -144,9 +144,6 @@ export const foosball = definePiece<FoosballState>({
     outline(p, ink, weight)
     p.line(LAMP_X * k, MOUTH_TOP * k, LAMP_X * k, -0.36 * k)
     lamp(p, k, ink, weight, s.color, bg, LAMP_X, -0.4, 0.04, scored)
-    // The kick, and the goal.
-    flash(p, k, s.men, weight, KICK + 0.05, 0, since, 0.18, 0.12, 0.24)
-    flash(p, k, s.color, weight, GOAL, 0, goal, 0.2, 0.1, 0.22)
   },
   over: (p, s, { k, ink, weight }) => {
     // The table's near side stands in front of the ball from its rim down, and each rod's end shows on its man's chest.

@@ -2,7 +2,7 @@ import type p5 from 'p5'
 import { solid } from '../../../../../src/core/draw'
 import { easeInOutSine, easeOutCubic } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, over, post, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
-import { flash, lamp, litColor, score } from './neon'
+import { lamp, litColor, score } from './neon'
 
 /**
  * A drop tower, two to four floors tall: the tallest there is room for. A
@@ -227,9 +227,6 @@ export const freefall = definePiece<{ color: string; floors?: number }>({
     p.rect(x * k, (floorY + SLAB / 2) * k, CAR_W * k, SLAB * k, 0.01 * k)
     door(p, k, ink, weight, s.color, x - CAR_HALF, floorY, -1, nearDoor(T, t))
     door(p, k, ink, weight, s.color, x + CAR_HALF, floorY, 1, farDoor(T, t))
-    // The clank of the hoist, and the catch: as much bigger as the car came in faster.
-    flash(p, k, s.color, weight, 0, CAP_Y + 0.12, t - T_HOLD, 0.2, 0.06, 0.2)
-    flash(p, k, s.color, weight, 0, stopY + T.dip + R, since - T.brake, 0.25, 0.14, 0.34 * Math.sqrt(T.hard))
   },
   over: (p, s, { k, t, ink, weight }) => {
     // The car's front stands in front of the ball: it sits in the car.

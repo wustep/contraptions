@@ -18,6 +18,12 @@ The reasons are the useful part. Most of them are one of five:
   of paint.
 - **Hidden.** The ball is out of sight for most of the beat.
 
+And one for what is drawn round a piece that stays: **a hit is shown by what
+was hit.** It gives, lights, tips or scores. Rings, dashes, sparks, chips and
+loose drops in the air at the contact were taken off every piece in the four
+worlds; at the show's size they were specks over the ball. Sound is the
+exception: a bell, a horn or a chime keeps its arcs.
+
 ## Cut from Machine, restored in the Playground
 
 Newest cut first. "Took its cells" means the replacement kept the footprint,

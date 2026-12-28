@@ -135,17 +135,5 @@ export const maple = definePiece<MapleState>({
       outline(p, ink, weight)
       p.line(bx * k, by * k, (bx - 0.035 * Math.cos(tilt)) * k, (by - 0.035 * Math.sin(tilt)) * k)
     }
-
-    // The snap: a crack of lines at the stalk.
-    if (since > 0 && since < 0.2) {
-      const f = over(since, 0, 0.2)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const a of [-2.3, -1.6, -0.9]) {
-        p.line((BASE[0] + Math.cos(a) * (0.06 + 0.05 * f)) * k, (BASE[1] + Math.sin(a) * (0.06 + 0.05 * f)) * k, (BASE[0] + Math.cos(a) * (0.11 + 0.08 * f)) * k, (BASE[1] + Math.sin(a) * (0.11 + 0.08 * f)) * k)
-      }
-      p.pop()
-    }
   },
 })

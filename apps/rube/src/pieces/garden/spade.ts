@@ -274,29 +274,5 @@ export const spade = definePiece<SpadeState>({
     pot(p, k, ink, weight, s.color, 0, 0, POT_W, POT_H)
     p.pop()
 
-    // Soil off the blade as it flips, and the crack of the pot on the handle.
-    if (since > 0 && since < 0.5) {
-      const f = over(since, 0, 0.5)
-      const tip = onSpade(REST, TIP + 0.1, 0.03)
-      p.push()
-      p.noStroke()
-      p.fill(ink)
-      for (let i = 0; i < 5; i++) {
-        const vx = -0.35 - 0.12 * i + 0.25 * (i % 2)
-        const vy = -2.0 + 0.22 * i
-        p.circle((tip[0] + vx * since) * k, (tip[1] + vy * since + 3.6 * since * since) * k, (0.042 - 0.02 * f) * (0.7 + 0.3 * (i % 2)) * k)
-      }
-      p.pop()
-    }
-    if (since > 0 && since < 0.18) {
-      const f = over(since, 0, 0.18)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const dx of [-0.11, 0.11]) {
-        p.line((POT_ON[0] + dx * (1 + 0.4 * f)) * k, (POT_ON[1] - 0.03) * k, (POT_ON[0] + dx * (1.4 + 0.6 * f)) * k, (POT_ON[1] - 0.07 - 0.03 * f) * k)
-      }
-      p.pop()
-    }
   },
 })

@@ -1,6 +1,6 @@
 import { easeInOutSine } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, definePiece, mixHex, over, post, rail, ramp, rankBy, roll, type Lane, type Pt, type Seg } from '../../parts'
-import { digits, flash, score } from './neon'
+import { digits, score } from './neon'
 import { BEZEL, doorway, screen } from './screen'
 
 /**
@@ -142,7 +142,5 @@ export const pong = definePiece<PongState>({
     p.noStroke()
     p.fill(ink)
     for (const side of [-1, 1] as const) p.rect(side * PADDLE_X * k, paddleAt(side, t, rally, floors, turn) * k, PADDLE_W * k, PADDLE_H * k)
-    // A blip off every hit.
-    for (const h of rally.hits) flash(p, k, s.color, weight, h.side * (HIT_X + R), h.y, t - h.at, 0.16, 0.03, 0.12)
   },
 })

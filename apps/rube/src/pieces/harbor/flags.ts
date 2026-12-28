@@ -160,7 +160,7 @@ export const flags = definePiece<{ color: string }>({
     p.noStroke()
     p.rect(FALL_X * k, (leadY - LEAD_H / 2 + 0.02) * k, LEAD_W * k, 0.03 * k)
     // It breaks the surface part way down.
-    splash(p, k, seaWater(theme), weight, FALL_X - 0.04, WATER, over(since, WET, WET + 0.5), 0.7)
+    splash(p, k, seaWater(theme), FALL_X - 0.04, WATER, over(since, WET, WET + 0.5), 0.7)
   },
 })
 

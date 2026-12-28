@@ -1,7 +1,7 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeOutCubic } from '../../../../../src/core/ease'
-import { FLOOR, R, ROLL, burst, definePiece, fly, laneAt, over, rail, ramp, roll, wait, type BallChange, type Lane, type Pt } from '../../parts'
-import { leaf, stem } from './green'
+import { R, ROLL, definePiece, fly, laneAt, over, rail, ramp, roll, wait, type BallChange, type Lane, type Pt } from '../../parts'
+import { leaf, soil, stem } from './green'
 
 /**
  * A seed pod lying along the path, its mouth open at the near end, on a
@@ -72,11 +72,9 @@ export const pod = definePiece<{ color: string }>({
     rail(p, k, ink, weight, -0.5, MOUTH - 0.02)
     rail(p, k, ink, weight, FAR + 0.02, 1.5)
     // The stalk from the ground to the pod's belly, with a leaf.
-    stem(p, k, ink, weight * 1.2, -0.1, 0.5, 0.02, FLOOR + 0.08, -0.08)
+    stem(p, k, ink, weight * 1.2, -0.1, 0.5, 0.02, HALF_H * 0.9, -0.08)
     leaf(p, k, ink, weight, s.color, -0.12, 0.4, 0.18, Math.PI + 0.7)
-    outline(p, ink, weight)
-    p.line(0.3 * k, 0.5 * k, 0.6 * k, 0.5 * k)
-    p.line(-0.5 * k, 0.5 * k, 0.1 * k, 0.5 * k)
+    soil(p, k, ink, weight, -0.5, 1.5)
   },
   over: (p, s, { k, t, since, ink, weight }) => {
     // The swell: the pod fattens while the ball is inside, bursts, and slumps.
@@ -113,26 +111,18 @@ export const pod = definePiece<{ color: string }>({
     p.fill(ink)
     p.noStroke()
     p.ellipse((MOUTH + 0.035) * k, 0, 0.05 * k, 0.2 * k)
-    // The tip: two flaps hinged at the cut that meet in a point, and swing open at the burst.
+    // The tip: two flaps hinged at the cut that meet in a point, and are thrown open at the burst, up and down out of
+    // the seed's way.
     for (const side of [-1, 1]) {
       p.push()
       p.translate(CUT * k, side * h * 0.9 * k)
-      p.rotate(-side * 1.3 * open)
+      p.rotate(side * 1.5 * open)
       solid(p, ink, weight, s.color)
       p.beginShape()
       p.vertex(-0.01 * k, 0)
       p.vertex((FAR - CUT) * k, -side * h * 0.86 * k)
       p.vertex(0, -side * h * 0.9 * k)
       p.endShape(p.CLOSE)
-      p.pop()
-    }
-    // The burst: a few strokes off the tip, clear of the seed coming through it.
-    if (since > 0 && since < 0.18) {
-      const f = over(since, 0, 0.18)
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      burst(p, FAR * k, 0, (0.17 + 0.1 * f) * k, (0.22 + 0.16 * f) * k, 4, Math.PI / 4)
       p.pop()
     }
   },

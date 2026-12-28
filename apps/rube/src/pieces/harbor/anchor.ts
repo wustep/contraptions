@@ -73,9 +73,9 @@ export const anchor = definePiece<AnchorState>({
     rail(p, k, ink, weight, HATCH, 0.5)
     piling(p, k, ink, weight, -HATCH - 0.06)
     piling(p, k, ink, weight, HATCH + 0.06)
-    // A waterline under every floor it goes down past, and under the deck it lands at: the splash is on that water, and
-    // without it the pier below stood over nothing while the cells beside it had the sea.
-    for (let i = 1; i <= floors; i++) water(p, k, ink, bg, weight, -0.5, 0.5, i + 0.37)
+    // The sea under the deck it lands at, which the splash is on. A floor it only goes down past has none: with a
+    // waterline there too the anchor fell through one sea into another.
+    water(p, k, ink, bg, weight, -0.5, 0.5, floors + 0.37)
     rail(p, k, ink, weight, turn * HATCH, turn * 0.5, floors + FLOOR)
     piling(p, k, ink, weight, turn * (HATCH + 0.06), floors + FLOOR, floors + 0.5)
     seabed(p, k, ink, weight, -0.5, 0.5, floors + 0.5)
@@ -125,15 +125,8 @@ export const anchor = definePiece<AnchorState>({
     for (const side of [-1, 1]) {
       p.triangle(side * 0.2 * k, (ay + FLOOR + 0.28) * k, side * 0.14 * k, (ay + FLOOR + 0.24) * k, side * 0.24 * k, (ay + FLOOR + 0.17) * k)
     }
-    // The bite: a splash off the seabed, and a thud of lines.
-    splash(p, k, seaWater(theme), weight, 0, floors + 0.37, over(landed, 0, 0.5), 1.1)
-    if (landed > 0 && landed < 0.2) {
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      for (const x of [-0.28, 0.28]) p.line(x * k, (floors + 0.44) * k, x * 1.25 * k, (floors + 0.38) * k)
-      p.pop()
-    }
+    // The bite: a splash off the seabed.
+    splash(p, k, seaWater(theme), 0, floors + 0.37, over(landed, 0, 0.5), 1.1)
     // The hatch sides, so the shaft reads as one the anchor was hauled up through.
     solid(p, ink, weight, bg)
     for (const x of [-HATCH, HATCH]) p.rect(x * k, (FLOOR + 0.05) * k, 0.03 * k, 0.1 * k)

@@ -53,7 +53,7 @@ import { whirlpool } from './whirlpool'
  *   lighthouse  in through the door behind the jamb, a lit window climbs the tower, out of the lantern room's door onto the gallery one or two up
  *   crab        rolls into the claw; lifted, aimed, pitched across a cell of water over the other claw, braced low
  *   kelp        into a tank at the bottom, bending upward; rises between two stalks of kelp on its own bubbles; out at the rim
- *   octopus     eyes follow the ball; the funnel on its head puckers and squirts ink up at it; a splat, and it leaves a new colour
+ *   octopus     eyes follow the ball; the funnel on its head puckers and squirts ink up into it, and it leaves a new colour
  *   anchor      onto the stock; the pawl trips; down one to three floors on the chain; the seabed
  *   pelican     off the deck's end into the open beak of a pelican bent down from its post; it hops round, flies to the far post, tips its head and the ball rolls out
  *   blowhole    onto a whale's back, into the dip over its blowhole; a rumble; it blows, and the spout throws it a floor up, past a shelf and down onto it
@@ -64,7 +64,7 @@ import { whirlpool } from './whirlpool'
  *   flags       across a treadle plank; the pawl under it lets a lead weight go into the water, and three signal flags run up the mast, a pennant, a square and a swallowtail, each breaking out as it clears the ball
  *   slipway     into the cockpit of a hull on a cradle at the head of the ways; the thump jumps the chock out; down the ways, off the cradle at its stop, a belly-flop a floor below that throws the ball onto the pier
  *   jellyfish   off the deck's end onto the crown of a jellyfish's bell, which dimples deep and springs back; a high arc onto the deck a floor up; the bell rings on
- *   floats      the deck stops; three net floats on a line; each dunks under the ball and bobs it on to the next, a ring on the water each time
+ *   floats      the deck stops; three net floats on a line; each dunks under the ball and bobs it on to the next, a splash each time
  *   puffer      onto the back of a pufferfish asleep in a gap in the deck; it blows up with a start to a ball of spines and pops the ball over onto the far deck; then sighs itself small again
  *   hawser      into a breeches buoy under a block on a mooring line; the jerk pulls the lanyard's toggle; down the line, which the load hangs in two straight parts, to a rat guard; the ring swings on and tips the ball out a floor down
  *   dolphin     off the deck's end, and a dolphin comes up under it, takes it on its beak and leaps a whole arc; at the top it flicks the ball on to the deck above and dives in under that deck's end; its fin cruises after
@@ -75,7 +75,7 @@ import { whirlpool } from './whirlpool'
  *   barrel      into the mouth of a cask balanced on the deck's corner; its weight tips the cask off the end, head first, turning as it falls; it lands on the pier a floor down the other way round, slaps level and rocks; the ball trundles out of the same mouth, which now faces on
  *   springboard out along a diving board that bends under it; at the tip it dips and springs and the ball dives in a high arc into the sea; a string of bubbles runs to the far pier's slip; up the slip out of the water with a second splash, slowing, and over onto the deck
  *   rod         off the deck's end into the sea by the float of a rod in a holder; the float ducks, the rod bends double and whips up, and the line hauls the ball out in an arc onto the deck a cell on or a floor up; the line swings from the tip after
- *   sandcastle  onto an island of sand standing out of the sea, into a sandcastle: the towers slump, lumps hop off, the flag keels over, and the ball ploughs through the heap slowed by the sand
+ *   sandcastle  onto an island of sand standing out of the sea, into a sandcastle: the ball ploughs through slowed by the sand, the two towers' tops go up whole off their feet, one over it and one ahead, and the flag comes down last and sticks in the heap
  *   chest       onto the gold in a treasure chest let into the deck, brim-full, its lid thrown back; it beds down between two heaps; the lid slams over it; gold shows in the keyhole; the lid flies back, coins jump, and the ball rolls off gilded, the palette's yellowest colour
  *   paddlewheel off the deck's end onto a paddle of a steamer's side wheel turning in the water; up the near side and over the top onto the deck a floor up; the funnel puffs behind
  *   buoychain   off the deck's end onto a squat can buoy, the first of three on one ground chain, can, pillar and spar, each half a swell behind the one before; the swell lifts it a third of a floor and heels it over, and it hops to the next, just then in its trough; three rides and the spar tips it onto the deck a floor up

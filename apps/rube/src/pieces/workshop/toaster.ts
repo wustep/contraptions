@@ -1,6 +1,6 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { easeInOutCubic, easeOutBack, easeOutCubic } from '../../../../../src/core/ease'
-import { FLOOR, ROLL, burst, definePiece, fly, mixHex, over, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
+import { FLOOR, ROLL, definePiece, fly, mixHex, over, rail, ramp, trace, wait, type Lane, type Pt } from '../../parts'
 
 /**
  * A toaster. The ball rolls across its lid onto the slot and is let down
@@ -124,18 +124,6 @@ export const toaster = definePiece<{ color: string }>({
       p.endShape()
     }
     p.pop()
-
-    // The pop: crumbs off the slot, and that is all. The two ding arcs off
-    // the corner that went with them were a second mark for the one event,
-    // and hung on for half a second after the ball had gone.
-    if (since > 0 && since < 0.22) {
-      const f = over(since, 0, 0.22)
-      p.push()
-      p.stroke(ink)
-      p.strokeWeight(weight)
-      burst(p, SLOT * k, (LID - 0.04) * k, (0.05 + f * 0.2) * k, (0.09 + f * 0.24) * k, 5, 0.3)
-      p.pop()
-    }
   },
   // The body stands in front of the ball: it drops *into* the slot and pops
   // *out* of it, and is seen through the window in between.

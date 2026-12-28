@@ -1,7 +1,7 @@
 import { outline, solid } from '../../../../../src/core/draw'
 import { clamp, easeInOutSine, lerp } from '../../../../../src/core/ease'
 import { FLOOR, R, ROLL, arrive, arriveAt, definePiece, over, post, rail, ramp, rankBy, wait, type Lane, type Pt } from '../../parts'
-import { flash, lamp, marquee, score, tube } from './neon'
+import { lamp, marquee, score, tube } from './neon'
 
 /**
  * A flying saucer, hovering one or two floors up, bobbing, its rim lamps
@@ -169,9 +169,5 @@ export const ufo = definePiece<UfoState>({
     // The hatch: a dark mouth in the belly, open while it works.
     solid(p, ink, weight, ink)
     p.ellipse(x * k, (y + DISC_H / 2 + 0.005) * k, (0.05 + (HATCH * 2 - 0.05) * hatch) * k, (0.02 + 0.02 * hatch) * k)
-
-    // The beam takes hold of the ball, and lets it go.
-    flash(p, k, s.color, weight, 0, 0, since - BEAM * 0.8, 0.25, 0.13, 0.28)
-    flash(p, k, s.color, weight, turn * SLIDE, -floors + R, since - release - DROP, 0.18, 0.04, 0.16)
   },
 })

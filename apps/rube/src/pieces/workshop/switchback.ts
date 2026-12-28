@@ -1,5 +1,5 @@
 import { outline, solid } from '../../../../../src/core/draw'
-import { FLOOR, R, ROLL, definePiece, flick, over, rail, ramp, roll, wait, type Lane, type Pt, type Seg } from '../../parts'
+import { FLOOR, R, ROLL, definePiece, flick, rail, ramp, roll, wait, type Lane, type Pt, type Seg } from '../../parts'
 
 /**
  * A switchback. The rail runs out onto a ramp; the ramp runs down to a
@@ -117,22 +117,5 @@ export const switchback = definePiece<SwitchbackState>({
     // The rail out, from the last plank's foot.
     outline(p, ink, weight)
     p.line(x * k, (floors + FLOOR) * k, turn * 0.5 * k, (floors + FLOOR) * k)
-    // A tap of lines where the ball has just met a bumper.
-    for (let i = 0; i < ramps - 1; i++) {
-      const f = 1 - over(t, s.hits[i], s.hits[i] + 0.2)
-      if (t < s.hits[i] || f <= 0) continue
-      const side = i % 2 === 0 ? 1 : -1
-      const bx = side * TURN
-      const by = (i + 1) * drop
-      p.push()
-      p.stroke(s.color)
-      p.strokeWeight(weight)
-      for (const a of [-0.5, 0, 0.5]) {
-        const dir = side > 0 ? Math.PI + a : a
-        const r0 = 0.16 + 0.1 * (1 - f)
-        p.line((bx + Math.cos(dir) * r0) * k, (by + Math.sin(dir) * r0) * k, (bx + Math.cos(dir) * (r0 + 0.06)) * k, (by + Math.sin(dir) * (r0 + 0.06)) * k)
-      }
-      p.pop()
-    }
   },
 })

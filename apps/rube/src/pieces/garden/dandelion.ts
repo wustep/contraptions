@@ -192,7 +192,7 @@ function poseAt(t: number, { floors, turn }: DandelionState): Pose {
   const at: Pt = [x, y + bob]
   // The swing the cup makes under the fork when the stalk snags: toward the way out, and it stays a little askew.
   const after = u - rise
-  const tip = !docked ? 0 : turn * (0.22 + 0.3 * Math.exp(-after * 3) * Math.sin(Math.min(after, 0.35) * (Math.PI / 0.35) * 0.5))
+  const tip = !docked ? 0 : turn * Math.min(1, after / 0.12) * (0.22 + 0.3 * Math.exp(-after * 3) * Math.sin(Math.min(after, 0.35) * (Math.PI / 0.35) * 0.5))
   const lean = docked ? 0.05 * Math.sin(t * 1.7) * Math.min(1, after) : leanAt(u, floors)
   const a = lean + tip
   return { at, lean, tip, point: [at[0] - Math.sin(a) * POINT, at[1] + Math.cos(a) * POINT] }
