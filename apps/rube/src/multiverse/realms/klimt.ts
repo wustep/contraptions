@@ -289,13 +289,6 @@ const kithara = contraption<{ at: number[] }>({
         const t = k - PLUCK
         const wide = 0.17 * Math.exp(-t * 3.2)
         const bow = (q: number): Pt[] => [0, 0.17, 0.33, 0.5, 0.67, 0.83, 1].map((f): Pt => [x + Math.sin(f * Math.PI) * q, YOKE + (BRIDGE - YOKE) * f])
-        if (wide > 0.012) {
-          g.save()
-          g.globalAlpha *= 0.3
-          curve(g, [...bow(wide), ...bow(-wide).reverse()], true)
-          paint(g, pal.lit)
-          g.restore()
-        }
         curve(g, bow(wide * Math.cos(t * 46)))
         paint(g, null, pal.lit, w)
       }
@@ -347,12 +340,12 @@ export const klimt: Realm = {
     rect(g, 0, 0, W, H, pal.ground)
     // Leaf, laid square by square.
     for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
-      g.globalAlpha = rng.range(0, 0.26)
+      g.globalAlpha = rng.range(0, 0.15)
       rect(g, x / 2, y / 2, 0.505, 0.505, rng.bool() ? pal.lit : pal.umber)
     }
     g.globalAlpha = 1
-    clouds(g, rng, W, H, pal.umber, pal.lit, 0.3, [[4, 1], [18, 0.6], [60, 0.5]])
-    specks(g, rng, W, H, 1000, [0.005, 0.016], [pal.lit, '#fff6cf', pal.umber], 0.6)
+    clouds(g, rng, W, H, pal.umber, pal.lit, 0.2, [[4, 1]])
+    specks(g, rng, W, H, 220, [0.007, 0.018], [pal.lit, '#fff6cf', pal.umber], 0.6)
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (free(x, y) && rng.bool(0.3)) {
       const [a, b] = [x + rng.range(0.2, 0.8), y + rng.range(0.2, 0.8)]
       poly(g, [[a, b - 0.09], [a + 0.08, b + 0.06], [a - 0.08, b + 0.06]])
@@ -773,7 +766,7 @@ export const klimt: Realm = {
           at.push(p.t)
           y.push(-0.16 + i * 0.5)
         }
-        p.in(0, n - 0.5, 0.18)
+        p.ramp(0, n - 0.5, 1.6, 2.4)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {

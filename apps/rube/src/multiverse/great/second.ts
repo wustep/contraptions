@@ -222,37 +222,26 @@ export const barrels: Contraption<any> = {
 
 /* ------------------------------------------------------------------ the grid */
 
-const slope = cableway((p) => ({ ink: p.line, lw: 0.06, a: p.red, b: p.yellow, c: p.red, pale: p.white }), {
+/** One of them would not have a slope in a picture; the other put one in, and they did not speak again. */
+export const quarrel = cableway((p) => ({ ink: p.line, lw: 0.06, a: p.red, b: p.yellow, c: p.red, pale: p.white }), {
   name: 'the diagonal they fell out over',
   cup(g, h) {
     rect(g, -0.32, 0.02, 0.64, 0.26, h.b, h.ink, 0.07)
   },
-})
-/** One of them would not have a slope in a picture; the other put one in, and they did not speak again. */
-export const quarrel: Contraption<any> = {
-  ...slope,
-  draw(l) {
-    const { g, pal } = l
-    const A: Pt = [0.4, -0.72]
-    const B: Pt = [3.7, 1.28]
+  line({ g, pal, clock }, A, B) {
     const a = Math.atan2(B[1] - A[1], B[0] - A[0])
     const L = Math.hypot(B[0] - A[0], B[1] - A[1])
     frame(g, ...A, a, () => {
-      rect(g, 0.7, 0.28, 1.5, 0.5, pal.red, pal.line, 0.07)
-      rect(g, 2.2, 0.28, 0.9, 0.24, pal.grey, pal.line, 0.07)
-      rect(g, 1.5, -0.62, 1.2, 0.34, pal.yellow, pal.line, 0.07)
       for (const y of [-0.24, 0.24]) line(g, pal.line, 0.09, [-0.24, y], [L + 0.24, y])
-      const f = ((l.clock * L) / 4 / 0.3) % 1
-      for (let i = 0; i < 13; i++) for (const s of [-1, 1]) rect(g, ((i + (s < 0 ? f : 1 - f)) % 13) * 0.3 - 0.05, s * 0.24 - 0.045, 0.09, 0.09, i % 3 ? pal.white : pal.yellow)
+      const f = ((clock * L) / 4 / 0.3) % 1
+      for (let i = 0; i < 13; i++) for (const s of [-1, 1]) rect(g, ((i + (s < 0 ? 1 - f : f)) % 13) * 0.3 - 0.05, s * 0.24 - 0.045, 0.09, 0.09, i % 3 ? pal.white : pal.yellow)
     })
     for (const [x, y, c] of [[...A, pal.yellow], [...B, pal.red]] as const) {
       rect(g, x - 0.05, y, 0.1, 1.7, pal.line)
       frame(g, x, y, a, () => rect(g, -0.26, -0.26, 0.52, 0.52, c as string, pal.line, 0.08))
     }
-    line(g, pal.line, 0.09, [-0.5, 0.26], [A[0] - 0.2, 0.26])
-    line(g, pal.line, 0.09, [B[0] + 0.3, 2.26], [4.5, 2.26])
   },
-}
+})
 
 /* ------------------------------------------------------------------ the board */
 

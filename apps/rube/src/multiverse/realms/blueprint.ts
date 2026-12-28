@@ -495,7 +495,7 @@ const tape = contraption<{ on: number; off: number }>({
     const start = path.t
     path.along((f) => [0, rest + TAPE.out * f ** 1.4], 0.64, 30)
     const off = path.t
-    path.wait(0.09).in(0, exitOf(on)[1], 0.25, 'in')
+    path.wait(0.09).in(0, exitOf(on)[1], 0.36, 'in')
     return { path, s: { on: start, off } }
   },
   draw(l, { on, off }) {
@@ -594,13 +594,12 @@ export const blueprint: Realm = {
         rail(l, rule, [3.87, 0], [4.5, 0])
         frame(g, 0.13, -2.12, 0, () => measure(g, p, 3.74, l.flip))
         const a = sweep(trip(l, start, drawTime))
-        for (let i = 1; i < 36; i++) frame(g, 2, 0, Math.PI + i * Math.PI / 36, () => {
+        for (let i = 1; i < 18; i++) frame(g, 2, 0, Math.PI + i * Math.PI / 18, () => {
           line(g, p.ink, 0.017, [1.91, 0], [i % 3 ? 1.98 : 2.055, 0])
         })
         g.beginPath()
         g.arc(2, 0, 1.87, Math.PI, a)
         stripe(g, p.a, 0.054)
-        for (const d of [-1, 1]) gear(g, p, 2 + d * 0.89, 0, 0.48, Math.PI / 12 - a)
         frame(g, 2, 0, a, () => {
           rect(g, 0, -0.104, 1.87, 0.208, p.a, p.ink, 0.024)
           for (let i = 0; i < 12; i++) line(g, p.pale, 0.021, [0.35 + i * 0.102, -0.1], [0.35 + i * 0.102, i % 5 ? -0.04 : 0.04])
@@ -632,9 +631,9 @@ export const blueprint: Realm = {
       make(_rng, on) {
         const width = on.length - 1
         const mid = (width - 1) / 2
-        const path = new Path().to(mid, 0, 2, 'out')
+        const path = new Path().stop(mid, 0)
         const stop = path.t
-        path.wait(0.54).to(width - 0.5, 0, 2, 'in')
+        path.wait(0.54).start(width - 0.5, 0)
         return { path, s: { mid, stop } }
       },
       draw(l, { mid, stop }) {

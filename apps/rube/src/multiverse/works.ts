@@ -358,16 +358,12 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
       oval(g, CX, depth(1.4), 1.4, 0.44)
       solid(g, h, h.pale, h.lw * 1.3)
       const spin = l.clock * 0.9
-      for (const r of [1.05, 0.78, 0.52, 0.3]) {
-        oval(g, CX, depth(r), r, r * 0.3)
-        paint(g, null, h.b, h.lw * 0.9)
-      }
-      for (let i = 0; i < 7; i++) {
-        const a = spin + (i / 7) * TAU
+      for (let i = 0; i < 6; i++) {
+        const a = spin + (i / 6) * TAU
         const pts: Pt[] = []
         for (let n = 0; n <= 8; n++) pts.push(at(1.34 - (n / 8) * 1.16, a + n * 0.26))
         curve(g, pts)
-        paint(g, null, h.b, h.lw * 0.7)
+        paint(g, null, h.b, h.lw)
       }
       oval(g, CX, depth(0.16) + 0.02, 0.2, 0.08)
       solid(g, h, h.ink)
@@ -394,13 +390,46 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
 
 /* ------------------------------------------------------------------ the cableway */
 
-/** A rope that goes round for ever with a cup on it for every ball. */
-export const cableway = (hand: HandOf, as: As & { up?: boolean }): Contraption => {
+/** A rope that goes round for ever with a cup on it for every ball: up (or down) full, and back empty behind. */
+export const cableway = (hand: HandOf, as: As & { up?: boolean; line?(l: Live, A: Pt, B: Pt): void }): Contraption => {
   const A: Pt = [0.4, -0.72]
   const rise = as.up ? -2 : 2
   const B: Pt = [3.7, -0.72 + rise]
   const L = Math.hypot(B[0] - A[0], B[1] - A[1])
   const RIDE = 4
+  // A cup is let off the rope to go round a wheel, and takes a second over it: so there are five to the loop.
+  const TURN = 1
+  const LOOP = 2 * (RIDE + TURN)
+  const strand = (0.2 * L) / (B[0] - A[0])
+  /** Where a cup hangs from, `s` seconds after it left the foot with a ball in it. */
+  const hook = (s: number): Pt => {
+    const mix = (f: number, y: number): Pt => [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f + y]
+    const bend = (at: Pt, a: number, x: number): Pt => [at[0] + x * 0.2 * Math.cos(a), at[1] + strand * Math.sin(a)]
+    if (s < RIDE) return mix(s / RIDE, strand)
+    if (s < RIDE + TURN) return bend(B, Math.PI * (0.5 - (s - RIDE) / TURN), 1)
+    if (s < 2 * RIDE + TURN) return mix(1 - (s - RIDE - TURN) / RIDE, -strand)
+    return bend(A, Math.PI * ((s - 2 * RIDE - TURN) / TURN - 0.5), -1)
+  }
+  const cups = (l: Live, at: number, front: boolean) => {
+    const { g } = l
+    const h = hand(l.pal)
+    for (let i = 0; i < LOOP / 2; i++) {
+      const s = (i * 2 + l.since(at)) % LOOP
+      if (front !== (s < RIDE + 0.4 || s > LOOP - 0.5)) continue
+      // It tips to let a ball out at the one end, and to take one in at the other.
+      const tip = 0.6 * kick(s - RIDE, 0.2, 0.8) * (s > RIDE ? 1 : 0) - 0.5 * smooth(ramp01(s, LOOP - 0.6, LOOP - 0.2)) * (1 - smooth(ramp01(s, LOOP - 0.12, LOOP))) 
+      frame(g, ...hook(s), tip, () => {
+        const y = 0.72 - strand
+        line(g, h.ink, h.lw * 1.2, [0, 0], [0, y - 0.32])
+        line(g, h.ink, h.lw * 1.2, [-0.29, y], [0, y - 0.36], [0.29, y])
+        g.beginPath()
+        g.arc(0, y - 0.02, 0.28, 0, Math.PI)
+        g.closePath()
+        if (as.cup) frame(g, 0, y, 0, () => as.cup!(g, h, l))
+        else solid(g, h, h.b)
+      })
+    }
+  }
   return contraption<{ in: number }>({
     kind: 'cable',
     name: as.name,
@@ -413,24 +442,26 @@ export const cableway = (hand: HandOf, as: As & { up?: boolean }): Contraption =
     make() {
       const path = new Path().to(A[0], 0)
       const at = path.t
-      path.in(B[0], rise, RIDE).to(4.5, rise, 2)
+      path.in(B[0], rise, RIDE).to(4.5, rise)
       return { path, s: { in: at } }
     },
-    draw(l) {
+    draw(l, s) {
       const { g } = l
       const h = hand(l.pal)
       const a = Math.atan2(B[1] - A[1], B[0] - A[0])
+      line(g, h.ink, h.lw * 1.4, [-0.5, 0.22], [A[0] - 0.28, 0.22])
+      line(g, h.ink, h.lw * 1.4, [B[0] + 0.28, rise + 0.22], [4.5, rise + 0.22])
+      cups(l, s.in, false)
+      if (as.line) return as.line(l, A, B)
       for (const [x, y] of [A, B]) {
         line(g, h.ink, h.lw * 2, [x, y], [x, y + 1.7])
         line(g, h.ink, h.lw * 1.4, [x - 0.3, y + 1.7], [x + 0.3, y + 1.7])
       }
-      line(g, h.ink, h.lw * 1.4, [-0.5, 0.22], [A[0] - 0.28, 0.22])
-      line(g, h.ink, h.lw * 1.4, [B[0] + 0.28, rise + 0.22], [4.5, rise + 0.22])
       frame(g, A[0], A[1], a, () => {
         for (const y of [-0.2, 0.2]) line(g, h.ink, h.lw, [0, y], [L, y])
       })
       for (const [x, y] of [A, B]) {
-        frame(g, x, y, (l.clock * L) / RIDE / 0.2, () => {
+        frame(g, x, y, ((l.clock * L) / RIDE / 0.2) * (as.up ? -1 : 1), () => {
           disc(g, 0, 0, 0.22)
           solid(g, h, h.a)
           line(g, h.ink, h.lw, [-0.2, 0], [0.2, 0])
@@ -439,25 +470,7 @@ export const cableway = (hand: HandOf, as: As & { up?: boolean }): Contraption =
       }
     },
     over(l, s) {
-      const { g } = l
-      const h = hand(l.pal)
-      const f = l.since(s.in) / 2
-      for (let i = -1; i < 3; i++) {
-        const q = (i + f) / 2
-        // Folded away as it goes over the wheel, and let down again when it has come round.
-        const size = smooth(ramp01(q, -0.15, -0.02)) * (1 - smooth(ramp01(q, 1.02, 1.15)))
-        if (size < 0.02) continue
-        const c = Math.max(0, Math.min(1, q))
-        frame(g, A[0] + (B[0] - A[0]) * c, A[1] + (B[1] - A[1]) * c, (q < 0 ? q : q > 1 ? q - 1 : 0) * -4, () => {
-          line(g, h.ink, h.lw * 1.2, [0, 0], [0, 0.4])
-          line(g, h.ink, h.lw * 1.2, [-0.29, 0.72], [0, 0.36], [0.29, 0.72])
-          g.beginPath()
-          g.arc(0, 0.7, 0.28, 0, Math.PI)
-          g.closePath()
-          if (as.cup) frame(g, 0, 0.72, 0, () => as.cup!(g, h, l))
-          else solid(g, h, h.b)
-        }, size)
-      }
+      cups(l, s.in, true)
     },
   })
 }

@@ -232,8 +232,6 @@ export const bauhaus: Realm = {
     frame(g, W / 2, H / 2, a, () => rect(g, -8, rng.range(0.6, 1.6), 16, rng.range(0.7, 1.3), pal.sand))
     poly(g, [[W - cx, 1.8], [W - cx, H - 0.8], [W / 2 + (W / 2 - cx) * 0.25, H - 0.8]])
     paint(g, pal.paper)
-    g.globalAlpha = 0.55
-    frame(g, W / 2, H / 2, a, () => { for (let i = 0; i < 4; i++) line(g, pal.ink, 0.02, [-8, 2.7 + i * 0.12], [8, 2.7 + i * 0.12]) })
     g.restore()
   },
   track(g, pal, run) {
@@ -264,7 +262,7 @@ export const bauhaus: Realm = {
         const a = p.t
         p.along((f) => [Math.sin(f * turn) * GEAR, GEAR - Math.cos(f * turn) * GEAR], turn * 0.56)
         const b = p.t
-        if (on === 'RRDD') p.in(1, 1.5, 0.3, 'in')
+        if (on === 'RRDD') p.ramp(1, 1.5, 1.8, 2.6)
         else p.to(1, 0.5, 2)
         return { path: p, s: { a, b, turn } }
       },
@@ -287,10 +285,10 @@ export const bauhaus: Realm = {
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
-        p.to(0.52, 0, 1.7, 'out')
-        p.wait(0.3)
+        p.stop(0.52, 0)
+        p.wait(0.2)
         const hit = p.t
-        p.to(n - 0.5, 0, 3.0, 'out')
+        p.ramp(n - 0.5, 0, 4.2, 1.8)
         return { path: p, s: { hit, swing: 1.02 } }
       },
       draw(l, s) {
@@ -435,7 +433,7 @@ export const bauhaus: Realm = {
           at.push(p.t)
           y.push(to)
         }
-        p.in(0, n - 0.5, 0.18, 'in')
+        p.ramp(0, n - 0.5, 1.2, 2.4)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {

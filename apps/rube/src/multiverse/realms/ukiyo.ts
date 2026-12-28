@@ -136,16 +136,6 @@ const carp = contraption<{ in: number }>({
     const lumps: number[] = []
     l.each((_b, age) => { const f = (age - s.in) / THROUGH; if (f > 0.04 && f < 0.93) lumps.push(f) })
     streamer(l.g, l.pal, MOUTH, 0, TAIL - MOUTH + 0.24, 1, l.since(s.in), l.pal.sea, l.pal.pale, lumps.map((f) => (f * (TAIL - MOUTH)) / (TAIL - MOUTH + 0.24)))
-    // It shows, a little, through the cloth.
-    l.each((b, age) => {
-      const f = (age - s.in) / THROUGH
-      if (f < 0.12 || f > 0.9) return
-      l.g.save()
-      l.g.globalAlpha *= 0.34
-      disc(l.g, b.x, b.y, 0.17)
-      paint(l.g, BLUE)
-      l.g.restore()
-    })
   },
 })
 

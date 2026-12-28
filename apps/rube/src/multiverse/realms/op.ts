@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, clouds, contraption, corners, ctxOf, disc, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
+import { BALL, contraption, corners, ctxOf, disc, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
 import { theWell } from '../great/second'
 import { mixHex } from '../../parts'
 
@@ -236,7 +236,6 @@ export const op: Realm = {
           const m = q.up > 0 ? (Math.asin(d) * 2) / Math.PI / (d || 1) : d ** 0.55 / (d || 1)
           x = q.x + dx * (d ? m : 1)
           y = q.y + dy * (d ? m : 1)
-          shade += q.up > 0 ? -(d ** 4) * 0.36 - (dx + dy) * 0.04 : -((1 - d) ** 1.5) * 0.5
           break
         }
         sum += even(x, y)
@@ -249,7 +248,6 @@ export const op: Realm = {
     }
     s.putImageData(img, 0, 0)
     g.drawImage(c as CanvasImageSource, 0, 0, W, H)
-    clouds(g, rng, W, H, '#000000', '#ffffff', 0.05, [[3, 1]])
   },
   track() {},
   kit: [
@@ -304,13 +302,8 @@ export const op: Realm = {
         }
         g.fillStyle = pal.white
         g.fill()
-        const deep = g.createRadialGradient(0, 0, 0.12, 0, 0, 1.46)
-        deep.addColorStop(0, pal.black)
-        deep.addColorStop(0.12, pal.black + 'dd')
-        deep.addColorStop(0.5, pal.black + '30')
-        deep.addColorStop(0.72, pal.black + '00')
-        disc(g, 0, 0, 1.46)
-        paint(g, deep)
+        disc(g, 0, 0, 0.13)
+        paint(g, pal.black)
         g.restore()
       },
     }),
@@ -483,13 +476,6 @@ export const op: Realm = {
           for (let i = 12; i >= 0; i--) { const a = -Math.PI / 2 + (i / 12) * Math.PI; g.lineTo(Math.sin(a) * w, y - s - a * 0.17 + gap / 2) }
           g.fill()
         }
-        const q = g.createLinearGradient(-w, 0, w, 0)
-        q.addColorStop(0, 'rgba(0,0,0,0.5)')
-        q.addColorStop(0.32, 'rgba(255,255,255,0.16)')
-        q.addColorStop(0.6, 'rgba(0,0,0,0)')
-        q.addColorStop(1, 'rgba(0,0,0,0.55)')
-        g.fillStyle = q
-        g.fillRect(-w, 0.5 - n, w * 2, n)
         g.restore()
       },
     }),

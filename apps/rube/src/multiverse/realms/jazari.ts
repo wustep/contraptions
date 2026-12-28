@@ -540,7 +540,7 @@ const boat: Contraption = contraption<{ drum: number; pipe: number; harp: number
     const harp = p.t
     p.hop(3.72, -0.06, 0.5, 0.56)
     const tap = p.t
-    p.hop(4.5, 0, 0.36, 0.2)
+    p.hop(4.2, 0, 0.32, 0.16).to(4.5, 0)
     return { path: p, s: { drum, pipe, harp, tap } }
   },
   draw(l, s) {
@@ -813,10 +813,6 @@ export const jazari: Realm = {
       if (k === 0) { khatam(g, a, b, 0.2, 0.39); paint(g, null, pal.line, 0.02); disc(g, a, b, 0.05); paint(g, pal.line) }
       else if (k === 1) for (let i = 0; i < 8; i++) { const q = (i / 8) * TAU; oval(g, a + Math.cos(q) * 0.15, b + Math.sin(q) * 0.15, 0.085, 0.034, q); paint(g, i % 2 ? pal.line : null, pal.line, 0.012) }
       else for (let i = 0; i < 4; i++) { const q = (i / 4) * TAU + 0.785; curve(g, [[a, b], [a + Math.cos(q - 0.5) * 0.16, b + Math.sin(q - 0.5) * 0.16], [a + Math.cos(q) * 0.28, b + Math.sin(q) * 0.28], [a + Math.cos(q + 0.5) * 0.16, b + Math.sin(q + 0.5) * 0.16]], true); paint(g, null, pal.line, 0.016) }
-      // The light on it.
-      g.globalAlpha = 0.1
-      curve(g, [[a - 0.3, b - 0.1], [a - 0.24, b - 0.26], [a - 0.08, b - 0.32]])
-      paint(g, null, '#ffffff', 0.05)
     }
     for (let y = 0; y <= H; y++) for (let x = 0; x <= W; x++) { g.globalAlpha = 0.3; khatam(g, x, y, 0.1, 0.39); paint(g, null, pal.line, 0.016) }
     g.globalAlpha = 1
@@ -860,17 +856,23 @@ export const jazari: Realm = {
         paint(g, pal.gold, pal.ink, LW)
         // A cupboard at either end. One of them comes out with every ball, and goes in to be sent round again.
         for (const x of [-0.3, n - 0.7]) { arch(g, x, 0.4, 0.4, 0.84); paint(g, pal.plum, pal.ink, LW) }
-        l.near(0.1, 0.3, ([bx], age) => {
-          const f = ramp01(age, s.on - 0.34, s.on)
-          const out = ramp01(age, s.off, s.off + 0.34)
+        g.save()
+        g.beginPath()
+        g.rect(-0.5, -1, n, 2)
+        g.clip()
+        l.near(0.3, 0.3, ([bx], age) => {
+          const f = ramp01(age, s.on - 0.5, s.on)
+          const out = ramp01(age, s.off + 0.04, s.off + 0.54)
           if (f <= 0 || out >= 1) return
-          const x = (age < s.on ? -0.02 : age > s.off ? n - 0.98 : bx) - 0.3 * (1 - smooth(f)) + 0.32 * smooth(out)
+          // All the way in, past the post, before he is gone.
+          const x = (age < s.on ? -0.02 : age > s.off ? n - 0.98 : bx) - 0.9 * (1 - smooth(f)) + 0.9 * smooth(out)
           const bow = kick(age - s.off, 0.14, 0.4) * 0.05
           for (const q of [-0.17, 0.0]) { disc(g, x - 0.12 + q, 0.38, 0.055); paint(g, pal.gold, pal.ink, LW * 0.7); line(g, pal.ink, 0.014, [x - 0.12 + q, 0.38], [x - 0.12 + q + Math.cos(bx * 12) * 0.05, 0.38 + Math.sin(bx * 12) * 0.05]) }
           figure(g, pal, x - 0.21, 0.33, 0.78, { robe: pal.red, cap: pal.saffron }, [[x - 0.06, 0.12 + bow], [x + 0.02, 0.17 + bow]], bow)
           oval(g, x + 0.02, 0.225 + bow, 0.2, 0.045)
           paint(g, pal.gold, pal.ink, LW * 0.8)
         })
+        g.restore()
       },
       over(l) {
         const { g, pal, n } = l
@@ -1038,13 +1040,14 @@ export const jazari: Realm = {
         for (let i = 0; i < m; i++) {
           const side = i % 2 ? 1 : -1
           const by = -0.2 + (i * (n - 0.42)) / m
-          p.in(side * 0.03, by, i ? 0.17 : 0.18, 'in')
+          if (i) p.in(side * 0.03, by, 0.17, 'in')
+          else p.fall(side * 0.03, by)
           at.push(p.t)
           y.push(by)
           p.wait(0.07)
           p.in(side * 0.02, by + 0.13, 0.13)
         }
-        p.in(0, n - 0.5, 0.18, 'in')
+        p.ramp(0, n - 0.5, 1, 2.6)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {

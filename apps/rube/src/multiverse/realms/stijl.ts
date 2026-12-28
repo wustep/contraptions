@@ -68,7 +68,7 @@ const chair = contraption<{ on: number; off: number }>({
     p.coast(between(SLIDE[0], SLIDE[1]), 1.6, 1.2, 24, 3)
     p.coast(between(SLIDE[1], SLIDE[2]), 3, 1.7, 14, 8)
     const off = p.t
-    p.hop(2.5, 2, 0.36, 0.12)
+    p.hop(2.34, 2, 0.36, 0.1).to(2.5, 2)
     return { path: p, s: { on, off } }
   },
   draw(l, s) {
@@ -116,10 +116,6 @@ export const stijl: Realm = {
     by.forEach((p, i) => {
       const fill = i < 9 && (i === 0 || rng.bool(0.52)) ? bag[i % bag.length] : rng.pick([pal.white, pal.white, pal.ground, pal.grey])
       rect(g, p.x, p.y, p.w, p.h, fill)
-      // The brush, if you get near enough.
-      g.globalAlpha = 0.05
-      for (let k = 0; k < p.h * 9; k++) { const y = p.y + rng.next() * p.h; line(g, k % 2 ? '#000' : '#fff', rng.range(0.03, 0.09), [p.x + 0.05, y], [p.x + p.w - 0.05, y + rng.range(-0.03, 0.03)]) }
-      g.globalAlpha = 1
       if (p.w * p.h >= 4 && rng.bool(0.6)) {
         const up = rng.bool()
         const at = rng.range(0.3, 0.7)
@@ -249,12 +245,13 @@ export const stijl: Realm = {
         const x: number[] = []
         for (let i = 0; i < n * 2 - 1; i++) {
           const gx = i * 0.5
-          p.to(gx - 0.28, 0, 1.9, 'out')
+          if (i) p.in(gx - 0.28, 0, 0.3, 'inout')
+          else p.stop(gx - 0.28, 0, 1.7, 0.2)
           p.wait(0.05)
           at.push(p.t)
           x.push(gx)
         }
-        p.to(n - 0.5, 0)
+        p.start(n - 0.5, 0)
         return { path: p, s: { at, x } }
       },
       draw(l, s) {
@@ -359,12 +356,13 @@ export const stijl: Realm = {
         const at: number[] = []
         const y: number[] = []
         for (let i = 0; i < n; i++) {
-          p.in(0, i + 0.02, i ? 0.28 : 0.18, 'in')
+          if (i) p.in(0, i + 0.02, 0.28, 'in')
+          else p.fall(0, 0.02)
           y.push(i + 0.22)
           p.wait(0.2)
           at.push(p.t)
         }
-        p.in(0, n - 0.5, 0.16, 'in')
+        p.ramp(0, n - 0.5, 0, 2.6)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {

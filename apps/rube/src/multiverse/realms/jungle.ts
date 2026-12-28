@@ -1,7 +1,8 @@
 import { H, W } from '../atlas'
 import { taper } from '../figures'
 import { BALL, Path, TAU, contraption, corners, curve, elbow, even, exitOf, frame, glass, kick, line, oval, paint, ramp01, rect, round, row, runOf, sliver, smooth, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
-import { ALONG, DOWN, FALL, LIFT, UP, around, dot, nooks, rail, shape, stage, stepAt, stripe, track, wash, type Pen } from '../rides'
+import { ALONG, DOWN, FALL, LIFT, UP, around, dot, nooks, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
+import { mixHex } from '../../parts'
 
 // Everything that lives here has something else growing on it.
 const canopy = [
@@ -127,11 +128,11 @@ const chameleon = contraption<{ go: number; off: number }>({
   name: 'the chameleon', on: ['RRURRR'], big: true,
   clear: (on) => stage(on, -2, 0),
   make(_rng, on) {
-    const path = new Path().to(0, 0, 1.7, 'out').wait(0.18)
+    const path = new Path().stop(0, 0).wait(0.18)
     const go = path.t
     path.along((f) => { const q = smooth(f) * (0.35 + 0.65 * f); return [1.62 * q, -q - 0.16 * Math.sin(Math.PI * q)] }, 0.5, 26)
     const off = path.t
-    path.wait(0.05).to(...exitOf(on))
+    path.wait(0.05).start(...exitOf(on))
     return { path, s: { go, off } }
   },
   draw(l, { go, off }) {
@@ -174,7 +175,7 @@ const gibbon = contraption<number>({
   name: 'the gibbon', on: ['RRRRRR'], big: true, firm: true,
   clear: (on) => stage(on, -2, 0),
   make(_rng, on) {
-    const path = new Path().to(...grasp(0), 1.7, 'out')
+    const path = new Path().stop(...grasp(0))
     const start = path.t
     path.along((f) => grasp((1 - Math.cos(Math.PI * f)) / 2), SWUNG, 40).to(...exitOf(on))
     return { path, s: start }
@@ -256,7 +257,7 @@ const ants = contraption<null>({
       frame(g, x, y, 0, () => ant(g, p, x * 9, job === 0 ? -1 : job === m - 1 ? 1 : 0))
     }
     g.restore()
-    for (const x of [x0, x1]) for (const a of [0, -0.17, 0.17]) leaf(g, p, x + a * 0.3, 1.32, a, 1.2, p.b)
+    for (const x of [x0, x1]) leaf(g, p, x, 1.36, 0, 1.24, p.b)
   },
 })
 const MARCH = 1.2
@@ -280,11 +281,11 @@ const flytrap = contraption<{ on: number; off: number }>({
   clear: (on) => row(runOf(on), -1),
   make(_rng, on) {
     const far = runOf(on) - 1
-    const path = new Path().to(0, 0, 1.7, 'out').wait(0.26)
+    const path = new Path().stop(0, 0).wait(0.26)
     const start = path.t
     path.along((f) => nod(smooth(f), far), 0.42 + 0.1 * far, 30)
     const off = path.t
-    path.wait(0.07).to(...exitOf(on))
+    path.wait(0.07).start(...exitOf(on))
     return { path, s: { on: start, off } }
   },
   draw(l, { on, off }) {
@@ -429,7 +430,7 @@ const elephant = contraption<{ x: number; on: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.1)
+    const path = new Path().stop(x, 0).wait(0.1)
     const start = path.t
     path.along((f) => { const q = smooth(f); return [x - 0.12 * Math.sin(Math.PI * q), -q] }, 0.68, 24).to(...exitOf(on))
     return { path, s: { x, on: start } }
@@ -474,7 +475,7 @@ const balsam = contraption<{ x: number; on: number; off: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out')
+    const path = new Path().stop(x, 0)
     const start = path.t
     path.wait(0.52)
     const off = path.t
@@ -516,7 +517,7 @@ const hippo = contraption<{ x: number; on: number; off: number }>({
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.12)
+    const path = new Path().stop(x, 0).wait(0.12)
     const start = path.t
     path.in(x, 1.06, 0.62, 'inout').in(x + 0.04, 0.98, 0.12, 'inout').in(x + 0.12, 1, 0.1)
     const off = path.t
@@ -571,7 +572,7 @@ const seed = contraption<{ x: number; on: number; off: number }>({
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.06)
+    const path = new Path().stop(x, 0).wait(0.06)
     const start = path.t
     path.along((f) => [x + 0.05 * Math.sin(TAU * f), f - 0.05 * Math.sin(TAU * f)], 0.7, 24)
     const off = path.t
@@ -659,7 +660,7 @@ const tendril = contraption<{ on: number; off: number }>({
   name: 'the tendril', on: ['UUU'], weight: 1.4,
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, 0.5).to(0, 0.08, 1.7, 'out').wait(0.06)
+    const path = new Path(0, 0.5).stop(0, 0.08).wait(0.06)
     const start = path.t
     path.along((f) => [0.02 * Math.sin(TAU * 2 * f), 0.08 + (1.02 - n) * (1 - (1 - f) ** 2) * (0.4 + 0.6 * f)], 0.66, 30)
     const off = path.t
@@ -725,13 +726,15 @@ export const jungle: Realm = {
   ball: (g, b, p) => glass(g, b, p.pale, 0.028, sliver('#a6e9fc')),
   track: track(vine),
   ground(g, p, rng) {
-    g.fillStyle = wash(g, 0, 7, p.b, p.ground, p.ink)
-    g.fillRect(0, 0, W, H)
-    g.save()
-    g.globalAlpha = 0.46
-    for (let i = 0; i < 26; i++) leaf(g, p, rng.range(0, W), rng.range(1, H + 1), rng.range(-1.1, 1.1), rng.range(1.1, 3.42), rng.pick([p.ground, p.ink, p.b + '66']))
-    g.restore()
-    for (let i = 0; i < 18; i++) {
+    // Cut out of three greens, one behind another, and none of it with veins in but the nearest.
+    rect(g, 0, 0, W, H, mixHex(p.ground, p.b, 0.34))
+    for (const [n, size, tint] of [[9, 3, 0.16], [8, 2.2, -0.24]] as const) for (let i = 0; i < n; i++) {
+      frame(g, ((i + rng.range(0.2, 0.8)) * W) / n, H + rng.range(0.1, 0.5), rng.range(-0.45, 0.45), () => {
+        curve(g, [[0, 0], [-0.19, -0.21], [-0.22, -0.59], [0, -1], [0.22, -0.49], [0.13, -0.15]], true)
+        paint(g, mixHex(p.ground, tint > 0 ? p.b : p.ink, Math.abs(tint)))
+      }, size * rng.range(0.85, 1.6))
+    }
+    for (let i = 0; i < 12; i++) {
       const x = rng.range(0, W)
       const d = rng.sign()
       leaf(g, p, x, d > 0 ? 7.18 : -0.2, (d < 0 ? Math.PI : 0) + rng.range(-0.88, 0.88), rng.range(0.7, 1.96), p.b)
@@ -779,7 +782,7 @@ export const jungle: Realm = {
           for (let i = 0; i < 4; i++) line(g, p.a, 0.039, [0.27 + 0.17 * i, -0.26], [0.42 + 0.17 * i, -0.84])
         })
         eye(g, p, 1.29, -2.26, Math.atan2(y + 2.26, x - 1.29))
-        for (let i = 0; i < 5; i++) leaf(g, p, 0.47 + i * 0.18, -1.27, -2.64 - i * 0.17 + 0.24 * kick(t, 0.28, 0.94), 1.32, p.b)
+        for (let i = 0; i < 3; i++) leaf(g, p, 0.5 + i * 0.3, -1.27, -2.66 - i * 0.3 + 0.24 * kick(t, 0.28, 0.94), 1.36, p.b)
         rail(l, vine, [-0.5, 0], [0.11, 0])
         rail(l, vine, [4.18, 0], [4.5, 0])
         leaf(g, p, -0.42, 0.29, 1.54 - 0.91 * kick(t, 0.14, 0.59), 0.92, p.pale)

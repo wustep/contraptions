@@ -861,7 +861,7 @@ export const shadow: Realm = {
       name: 'the trapdoor', on: ['RDR', 'RDRR', 'RRDR', 'RRDRR'],
       make(_rng, on) {
         const x = on.indexOf('D') - 1
-        const path = new Path().to(x, 0, 1.72, 'out')
+        const path = new Path().stop(x, 0)
         const open = path.t
         path.wait(0.09).in(x, 1, 0.43, 'in').hop(x + 0.31, 1, 0.21, 0.11).to(...exitOf(on))
         return { path, s: { x, open, end: exitOf(on)[0] } }

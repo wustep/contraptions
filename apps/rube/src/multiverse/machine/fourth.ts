@@ -13,8 +13,8 @@ const shelf = (g: G, p: Pal, x0: number, x1: number, y = 0) => line(g, p.ink, LW
 
 /* ------------------------------------------------------------------ the workshop: a crankshaft */
 
-const THROWS = 14
-const PITCH = 0.3
+const THROWS = 10
+const PITCH = 3.9 / (THROWS - 1)
 const [FROM, AMP, SHAFT, GUIDE] = [0.05, 0.35, 1.0, 0.5]
 /** How far round the crank at `x` is, `t` seconds after a ball came to the first of them: a turn to every two cells. */
 const crank = (x: number, t: number): number => (x - FROM - t) * Math.PI

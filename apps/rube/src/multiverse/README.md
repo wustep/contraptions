@@ -75,4 +75,6 @@ A contraption says which turns of track it stands on (`RRR` is two cells along, 
 
 A ball should always have something to roll on. The path is what the ball does and the drawing is what it does it on, and nothing but looking will tell you that they agree.
 
+It should come in and go out at about the speed of the track (`V`), and nothing should take it from that to a standstill at once, or from a standstill to that. `Path` has a word for each way of changing: `stop` and `start` for what is going to hold it, `ramp` and `run` for what hurries it or slows it down, `fall` for a drop. `hop` is for what throws it, and should leave it room to land and roll before the way out.
+
 `npm run check:multiverse` holds the rest of it to the above: 19,200 universes for their seams, 972 built and walked, every contraption's ends and that each is really to be found on the plane, what is near what, and twelve long rides.

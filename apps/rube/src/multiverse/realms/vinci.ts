@@ -109,34 +109,30 @@ const vitruvian = contraption<{ take: number; catch: number }>({
     for (let i = 0; i <= 12; i++) line(g, pal.ink, 0.012, [0.65 + i * 0.225, 1.49], [0.65 + i * 0.225, i % 3 ? 1.45 : 1.41])
     beam(g, pal, [-0.46, 0.25], [0.86, 0.25], 0.08)
     beam(g, pal, [3.14, 0.25], [4.46, 0.25], 0.08)
-    const joint = (w0: number, w1: number, ghost: boolean, ...pts: Pt[]) => {
+    const joint = (w0: number, w1: number, ...pts: Pt[]) => {
       for (const pass of [0, 1]) for (let i = 0; i < pts.length - 1; i++) {
         const w = (i ? w1 : w0) + (pass ? 0 : 0.045)
-        line(g, pass ? (ghost ? pal.ground : pal.wood) : pal.ink, w, pts[i], pts[i + 1])
+        line(g, pass ? pal.wood : pal.ink, w, pts[i], pts[i + 1])
       }
     }
     const lift = (t: number) => (t < 0.92 ? 0.5 - Math.cos((t / 0.92) * Math.PI) / 2 : 1 - smooth(ramp01(t, 1.02, 1.96)))
     const left = lift(l.since(s.take))
     const right = lift(l.since(s.catch + 0.92 + 0.12))
-    const arm = (a: number, d: 1 | -1, ghost: boolean) => {
+    const arm = (a: number, d: 1 | -1) => {
       const h = palm(a, d)
       const e: Pt = [2 + d * (0.22 + Math.cos(a) * ARM * 0.5), SHOULDER - Math.sin(a) * ARM * 0.5 + 0.02]
-      joint(0.17, 0.12, ghost, [2 + d * 0.2, SHOULDER], e, h)
+      joint(0.17, 0.12, [2 + d * 0.2, SHOULDER], e, h)
       for (const q of [-0.5, -0.2, 0.1, 0.4]) line(g, pal.ink, 0.03, h, [h[0] + d * Math.cos(a + q) * 0.12, h[1] - Math.sin(a + q) * 0.12])
     }
     const foot = (f: number, d: 1 | -1): Pt => [2 + d * (0.1 + f * 0.86), 1.42 - f * 0.23]
-    const leg = (f: number, d: 1 | -1, ghost: boolean) => {
+    const leg = (f: number, d: 1 | -1) => {
       const at = foot(f, d)
       const knee: Pt = [2 + d * (0.14 + f * 0.45), 0.86 - f * 0.05]
-      joint(0.25, 0.16, ghost, [2 + d * 0.13, 0.22], knee, at)
-      joint(0.1, 0.1, ghost, at, [at[0] + d * 0.16, at[1] + 0.03])
+      joint(0.25, 0.16, [2 + d * 0.13, 0.22], knee, at)
+      joint(0.1, 0.1, at, [at[0] + d * 0.16, at[1] + 0.03])
     }
-    // The other way he stood, still there under this one.
-    g.globalAlpha *= 0.3
     const apart = smooth((left + right) / 2)
-    for (const d of [-1, 1] as const) { arm(0, d, true); leg(1 - apart, d, true) }
-    g.globalAlpha /= 0.3
-    for (const d of [-1, 1] as const) { leg(apart, d, false); arm(LOW + (RAISED - LOW) * (d < 0 ? left : right), d, false) }
+    for (const d of [-1, 1] as const) { leg(apart, d); arm(LOW + (RAISED - LOW) * (d < 0 ? left : right), d) }
     // Trunk: chest, waist, hips, and what he has been doing for it.
     curve(g, [[1.8, -0.86], [2.2, -0.86], [2.32, -0.72], [2.26, -0.36], [2.2, -0.04], [2.27, 0.26], [2.0, 0.36], [1.73, 0.26], [1.8, -0.04], [1.74, -0.36], [1.68, -0.72]], true)
     paint(g, pal.wood, pal.ink, 0.024)
@@ -441,28 +437,21 @@ export const vinci: Realm = {
   },
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
-    clouds(g, rng, W, H, '#8a5a26', '#fff3d2', 0.42, [[4, 1], [10, 0.6], [34, 0.35]])
-    // Rings from a cup, blots, and the arcs and lines the page was laid out with.
-    for (let i = 0; i < 2; i++) {
-      g.globalAlpha = 0.16
-      disc(g, rng.range(0.5, W - 0.5), rng.range(0.5, H - 0.5), rng.range(0.4, 0.8))
-      paint(g, null, '#6b3d16', rng.range(0.03, 0.08))
-    }
+    clouds(g, rng, W, H, '#8a5a26', '#fff3d2', 0.18, [[4, 1], [10, 0.6]])
+    // A few blots, and the lines and the arc that the page was laid out with.
     g.globalAlpha = 0.24
-    for (let i = 0; i < 3; i++) line(g, pal.ink, 0.01, [0, rng.range(0, H)], [W, rng.range(0, H)])
-    for (let i = 0; i < 3; i++) {
-      disc(g, rng.range(0, W), rng.range(0, H), rng.range(0.9, 2.4))
-      paint(g, null, pal.ink, 0.01)
-    }
+    for (let i = 0; i < 2; i++) line(g, pal.ink, 0.01, [0, rng.range(0, H)], [W, rng.range(0, H)])
+    disc(g, rng.range(0, W), rng.range(0, H), rng.range(1.4, 2.4))
+    paint(g, null, pal.ink, 0.01)
     g.globalAlpha = 0.5
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 8; i++) {
       disc(g, rng.range(0, W), rng.range(0, H), rng.range(0.008, 0.028))
       paint(g, pal.ink)
     }
     g.globalAlpha = 1
     const s = g.createRadialGradient(W / 2, H / 2, 2.6, W / 2, H / 2, 6.2)
     s.addColorStop(0, 'rgba(90,50,10,0)')
-    s.addColorStop(1, 'rgba(90,50,10,0.3)')
+    s.addColorStop(1, 'rgba(90,50,10,0.16)')
     g.fillStyle = s
     g.fillRect(0, 0, W, H)
   },
@@ -631,7 +620,7 @@ export const vinci: Realm = {
         p.in(x - 0.44, 0, 0.42, 'inout')
         p.wait(0.1)
         const go = p.t
-        p.to(n - 0.5, 0, 4.2)
+        p.ramp(n - 0.5, 0, 6.2, 2.2)
         return { path: p, s: { hold, go, x } }
       },
       draw(l, s) {

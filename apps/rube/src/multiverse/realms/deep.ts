@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, clouds, contraption, curve, disc, ends, even, exitOf, fit, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, contraption, curve, disc, ends, even, exitOf, fit, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { cubic, taper } from '../figures'
 
 /**
@@ -219,7 +219,7 @@ const chamber = WALLS.slice(0, -1).map((a, i): Pt[] => {
 })
 const shellLine = Array.from({ length: 90 }, (_, i) => across(MOUTH + (i / 89) * (TAU * 2.1), 1))
 
-const nautilus: Contraption = contraption<{ in: number; seed: number; out: number; at: number[] }>({
+const nautilus: Contraption = contraption<{ seed: number; out: number }>({
   name: 'the nautilus',
   big: true,
   firm: true,
@@ -229,7 +229,6 @@ const nautilus: Contraption = contraption<{ in: number; seed: number; out: numbe
   make() {
     const p = new Path()
     p.to(0.34, 0)
-    const into = p.t
     p.add({ from: [0.34, 0], to: [0.7, -0.12], dur: 0.2, portal: 'out' })
     p.hide(...across(FIRST, 0.5), 0.34)
     const seed = p.t
@@ -238,8 +237,7 @@ const nautilus: Contraption = contraption<{ in: number; seed: number; out: numbe
     for (let i = 1; i <= 64; i++) p.hide(...across(turnAt(i / 64), 0.5), d / 64)
     const out = p.t
     p.to(4.5, 0, 2)
-    const time = (a: number) => { let [lo, hi] = [0, 1]; for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (turnAt(m) > a) lo = m; else hi = m } return seed + lo * d }
-    return { path: p, s: { in: into, seed, out, at: WALLS.map(time) } }
+    return { path: p, s: { seed, out } }
   },
   draw(l, s) {
     const { g, pal } = l
@@ -249,13 +247,8 @@ const nautilus: Contraption = contraption<{ in: number; seed: number; out: numbe
     poly(g, [...shellLine.slice(0, 45), across(MOUTH, 0.4)])
     paint(g, pal.wall)
     chamber.forEach((c, i) => {
-      const t0 = s.at[i + 1]
-      const k = l.since(t0)
-      const d = Math.max(0.05, s.at[i] - t0)
-      const on = k < d ? 1 : Math.max(0, 1 - (k - d) / 0.8)
       curve(g, c, true)
-      wash(g, pal.sand, 0.12 + (i % 2) * 0.05)
-      if (on > 0.02) wash(g, pal.glow, on * 0.72)
+      if (i % 2) wash(g, pal.sand, 0.2)
       paint(g, null, pal.ink, 0.018)
     })
     // Its stripes, on the outside, which is all of it that anybody sees.
@@ -269,7 +262,18 @@ const nautilus: Contraption = contraption<{ in: number; seed: number; out: numbe
     }
     curve(g, shellLine)
     paint(g, null, pal.ink, 0.04)
-    // The tenant.
+    // In at the back of it; and then the ball, for as long as it is not yet the size it was.
+    disc(g, 0.62, -0.1, 0.075)
+    paint(g, pal.dark, pal.ink, 0.02)
+    l.each((b, age) => {
+      if (age < s.seed || age > s.out) return
+      const a = turnAt((age - s.seed) / (s.out - s.seed))
+      lit(g, pal, b.x, b.y, Math.min(BALL, (wall(a) - wall(a + TAU)) * 0.3), -a * 3)
+    })
+  },
+  over(l, s) {
+    // The tenant, who has it out between its arms: it goes behind the face, and shows again past the hood.
+    const { g, pal } = l
     const [ox, oy] = across(MOUTH, 0.5)
     const sway = Math.sin(l.clock * 1.3)
     const shy = kick(l.since(s.out - 0.12), 0.12, 0.7)
@@ -291,14 +295,6 @@ const nautilus: Contraption = contraption<{ in: number; seed: number; out: numbe
     paint(g, pal.sand, pal.ink, LW)
     disc(g, ox + 0.42, oy - 0.06, 0.05)
     paint(g, pal.dark)
-    // In at the back of it; and then the ball, for as long as it is not yet the size it was.
-    disc(g, 0.62, -0.1, 0.075)
-    paint(g, pal.dark, pal.ink, 0.02)
-    l.each((b, age) => {
-      if (age < s.seed || age > s.out) return
-      const a = turnAt((age - s.seed) / (s.out - s.seed))
-      lit(g, pal, b.x, b.y, Math.min(BALL, (wall(a) - wall(a + TAU)) * 0.3), -a * 3)
-    })
   },
 })
 
@@ -427,18 +423,15 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
     const [bx, by] = [BELL[0], BELL[1] - c * 0.07]
     const rx = 1.2 - c * 0.2
     // Tentacles, thin ones, off the edge of it.
-    for (let i = 0; i < 18; i++) {
-      const f = i / 17
+    for (let i = 0; i < 9; i++) {
+      const f = i / 8
       const x0 = bx + (f - 0.5) * 2 * rx * 0.96
       const drag = pulse(l, s.in, 0.1 + (i % 3) * 0.05)
       const len = 1.7 + ((i * 7) % 5) * 0.24
       const at = cubic([x0, by + 0.16], [x0 + (f - 0.5) * 0.5 * (1 - drag), by + 0.6], [x0 - (f - 0.5) * 0.4 + Math.sin(l.clock * 1.4 + i) * 0.1, by + len * 0.6], [x0 + (f - 0.5) * 0.5 + Math.sin(l.clock * 1.1 + i * 1.3) * 0.12, by + len])
       g.beginPath()
       for (let q = 0; q <= 12; q++) { const [x, y] = at(q / 12); if (q) g.lineTo(x, y); else g.moveTo(x, y) }
-      g.save()
-      g.globalAlpha *= 0.75
       paint(g, null, i % 2 ? pal.rose : pal.ink, 0.018)
-      g.restore()
     }
     // The inside of the bell, that the ball gets to at the end.
     g.beginPath()
@@ -448,8 +441,7 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
     paint(g, pal.wall, pal.ink, LW)
     g.save()
     g.clip()
-    for (let i = 0; i < 16; i++) { const a = Math.PI + (i / 15) * Math.PI; faint(g, pal.ink, 0.35, 0.014, [bx, by - 0.98], [bx + Math.cos(a) * rx * 1.1, by + 0.1 + Math.sin(a) * 0.02]) }
-    for (const q of [0.35, 0.62, 0.84]) { oval(g, bx, by - 0.28, rx * q, 0.7 * q); g.save(); g.globalAlpha *= 0.4; paint(g, null, pal.peach, 0.022); g.restore() }
+    for (let i = 1; i < 8; i++) { const a = Math.PI + (i / 8) * Math.PI; faint(g, pal.ink, 0.35, 0.014, [bx, by - 0.98], [bx + Math.cos(a) * rx * 1.1, by + 0.1 + Math.sin(a) * 0.02]) }
     for (let i = 0; i < 4; i++) { oval(g, bx + (i - 1.5) * 0.36, by - 0.3, 0.13, 0.17); wash(g, pal.rose, 0.7); oval(g, bx + (i - 1.5) * 0.36, by - 0.3, 0.13, 0.17); paint(g, null, pal.ink, 0.014) }
     g.restore()
     // Its arms, all frill.
@@ -476,7 +468,6 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
     g.ellipse(bx, by, rx, 0.98 + c * 0.06, 0, Math.PI, TAU)
     g.closePath()
     wash(g, pal.coral, 0.26)
-    for (const [a, w] of [[-2.5, 0.05], [-2.24, 0.028]] as const) { g.beginPath(); g.ellipse(bx, by, rx * 0.84, 0.8, 0, a, a + 0.5); g.save(); g.globalAlpha *= 0.5; paint(g, null, pal.ink, w); g.restore() }
     const n = 12
     for (let i = 0; i < n; i++) {
       const x = bx - rx + ((i + 0.5) / n) * rx * 2
@@ -488,7 +479,7 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
       paint(g, pal.dark)
     }
     const pop = l.since(s.out)
-    if (pop < 0.5) { g.save(); g.globalAlpha *= 1 - pop / 0.5; oval(g, bx + rx * 0.92, -3, 0.07 + pop * 0.12, 0.26 + pop * 0.3); paint(g, null, pal.ink, 0.024); g.restore() }
+    if (pop < 0.5) { oval(g, bx + rx * 0.92, -3, 0.07 + pop * 0.12, 0.26 + pop * 0.3); paint(g, null, pal.ink, 0.03 * (1 - pop / 0.5)) }
   },
 })
 /** A frilled arm: a stem, and a hem to it three times as long as it is. */
@@ -690,11 +681,10 @@ export const deep: Realm = {
     rect(g, 0, 0, W, H, pal.ground)
     g.fillStyle = sea
     g.fillRect(0, 0, W, H)
-    clouds(g, rng, W, H, pal.dark, pal.wall, 0.35, [[3, 1], [8, 0.6]])
-    // A plate has something in the middle of it. This one is a long way down.
-    for (const [x, y, r, k, a] of [[rng.range(2.5, 6.5), rng.range(2.4, 4.6), rng.range(1.5, 2.1), rng.int(0, 3), 0.085], [rng.range(0.6, 2), rng.range(0.6, 6.4), 0.7, rng.int(0, 3), 0.07], [rng.range(7, 8.4), rng.range(0.6, 6.4), 0.8, rng.int(0, 3), 0.07]] as const) frame(g, x, y, rng.next(), () => { g.globalAlpha = a; radiolarian(g, pal.ink, r, k, null) })
+    // Something else, a long way down on either side.
+    for (const [x, y, r, k, a] of [[rng.range(0.6, 2), rng.range(0.6, 6.4), 0.7, rng.int(0, 3), 0.07], [rng.range(7, 8.4), rng.range(0.6, 6.4), 0.8, rng.int(0, 3), 0.07]] as const) frame(g, x, y, rng.next(), () => { g.globalAlpha = a; radiolarian(g, pal.ink, r, k, null) })
     g.globalAlpha = 1
-    for (let i = 0; i < 260; i++) { g.globalAlpha = rng.range(0.1, 0.5); disc(g, rng.next() * W, rng.next() * H, rng.range(0.004, 0.013)); paint(g, pal.ink) }
+    for (let i = 0; i < 70; i++) { g.globalAlpha = 0.4; disc(g, rng.next() * W, rng.next() * H, rng.range(0.006, 0.013)); paint(g, pal.ink) }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (free(x, y) && rng.bool(0.16)) frame(g, x + rng.range(0.25, 0.75), y + rng.range(0.25, 0.75), rng.next() * 3, () => { g.globalAlpha = 0.4; radiolarian(g, pal.ink, rng.range(0.06, 0.1), rng.int(0, 3), null) })
     g.globalAlpha = 1
   },
@@ -827,7 +817,7 @@ export const deep: Realm = {
       on: ['RRR', 'RRRR'],
       make(_rng, on) {
         const n = runOf(on)
-        const p = new Path().in(CRAB, -0.02, 0.24, 'out').wait(0.1)
+        const p = new Path().stop(CRAB, -0.02).wait(0.1)
         const at = p.t
         p.along((f) => [CRAB + (n - 1.02) * f, -0.02 - Math.abs(Math.sin(f * Math.PI * (n - 1) * 3)) * 0.035], 0.3 + (n - 1) * 0.44, 12 * n)
         const off = p.t
@@ -944,7 +934,7 @@ export const deep: Realm = {
               const h = 0.17 - k * 0.055
               curve(g, [[0, -0.05], [e * w * 0.5, -h], [e * w * 0.96, -h * 0.72], [e * w * 1.04, 0], [e * w * 0.92, h * 0.62], [e * w * 0.42, h * 0.86], [0, 0.06]], true)
               g.save()
-              g.globalAlpha *= 0.42 + k * 0.4
+              g.globalAlpha *= 0.55
               paint(g, i % 2 ? pal.rose : pal.peach)
               g.restore()
               paint(g, null, pal.ink, LW)
@@ -976,12 +966,13 @@ export const deep: Realm = {
         const step = (n - 0.3) / m
         for (let i = 0; i < m; i++) {
           const by = 0.0 + i * step
-          p.in(0, by, i ? 0.2 : 0.24, 'in')
+          if (i) p.in(0, by, 0.2, 'in')
+          else p.fall(0, by)
           at.push(p.t)
           y.push(by)
           p.in(0, by + step * 0.55, 0.34, 'inout')
         }
-        p.in(0, n - 0.5, 0.18, 'in')
+        p.ramp(0, n - 0.5, 0.4, 2.4)
         return { path: p, s: { at, y } }
       },
       draw(l, s) { s.at.forEach((t, i) => seahorse(l, t, s.y[i], ((l.n - 0.3) / l.n) * 0.55, i % 2 ? 1 : -1, i)) },
@@ -1015,14 +1006,12 @@ export const deep: Realm = {
         const spread = k < d + 0.1 ? Math.max(0, full) * 0.5 : Math.sin(ramp01(k, d + 0.1, l.T - 0.2) * Math.PI)
         const puff = (k - 0.16) / 1.15
         frame(g, s.cx - 0.02, 0, 0, () => {
-          if (puff > 0 && puff < 1) for (let i = 0; i < 11; i++) {
+          // One cloud of it, all of a colour, that thins from the edges in.
+          if (puff > 0 && puff < 1) for (let i = 0; i < 9; i++) {
             const a = i * 2.4
             const r = 0.06 + smooth(Math.min(1, puff * 1.6)) * (0.12 + (i % 4) * 0.055)
-            disc(g, Math.cos(a) * r * 1.1, 1.2 + Math.sin(a) * r * 0.7 - puff * 0.12, 0.13 * Math.min(1, puff * 5) * (1 - puff * 0.35))
-            g.save()
-            g.globalAlpha *= 0.55 * (1 - puff) ** 0.7
-            paint(g, pal.plum, pal.ink, 0.012)
-            g.restore()
+            disc(g, Math.cos(a) * r * 1.1, 1.2 + Math.sin(a) * r * 0.7 - puff * 0.12, 0.15 * Math.min(1, puff * 5) * (1 - puff ** 2))
+            paint(g, pal.plum)
           }
           const y = 0.22 - up
           const w = 0.165 + full * 0.045

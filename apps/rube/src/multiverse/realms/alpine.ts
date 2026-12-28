@@ -44,14 +44,14 @@ function coach(g: G, p: Pal, x: number, y: number, w: number): void {
 const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
   name: 'the ski jump', on: ['RRDDRRR'], big: true,
   clear: (on) => stage(on, -1, 2),
-  make(_rng, on) {
+  make() {
     const run = even([[-0.1, 0], [0.32, 0.2], [0.78, 0.62], [1.14, 0.84], [1.46, 0.84]])
     const out = even([[2.5, 1.48], [2.86, 1.8], [3.2, 1.98], [3.5, 2]])
     const path = new Path().to(-0.1, 0).coast(run, 1.5, 1.4, 28, 6)
     const way = wayOf(path)
     path.hop(2.5, 1.48, 0.44, 0.24)
     const land = path.t
-    path.coast(out, 3.4, 1.7, 16, 0).to(...exitOf(on))
+    path.run(out, 3.4, 1.7)
     return { path, s: { way, land, hill: bed([[1.74, 0.96], [2.12, 1.16], ...Array.from({ length: 9 }, (_, i) => out(i / 8))]) } }
   },
   draw(l, { way, land, hill }) {
@@ -75,9 +75,9 @@ const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
     poly(g, [...hill, [3.5, 2.5], [1.5, 2.5], [1.5, 0.98]])
     paint(g, p.pale)
     line(g, p.ink, 0.045, [1.5, 0.98], ...hill)
-    for (const i of [2, 5, 8]) {
+    for (const i of [3, 6]) {
       const [x, y] = hill[i]
-      line(g, p.a, 0.05, [x + 0.05, y + 0.14], [x - 0.05, y + 0.42])
+      line(g, p.a, 0.05, [x + 0.03, y + 0.1], [x - 0.04, y + 0.32])
     }
     line(g, p.ink, 0.13, ...deck.slice(2))
     line(g, p.pale, 0.07, ...deck.slice(2))
@@ -108,10 +108,10 @@ const turntable = contraption<{ on: number; x: number }>({
   name: 'the turntable', on: ALONG,
   make(_rng, on) {
     const x = (runOf(on) - 1) / 2
-    const path = new Path().to(x - 0.26, 0, 1.7, 'out').wait(0.08)
+    const path = new Path().stop(x - 0.26, 0).wait(0.04)
     const start = path.t
     path.along((f) => { const a = Math.PI * (1 + smooth(f)); return [x + 0.26 * Math.cos(a), 0.26 * Math.sin(a)] }, 0.72, 24)
-    path.wait(0.05).to(...exitOf(on))
+    path.wait(0.05).start(...exitOf(on))
     return { path, s: { on: start, x } }
   },
   draw(l, { on, x }) {
@@ -140,7 +140,7 @@ const handcar = contraption<{ on: number; off: number }>({
     const start = path.t
     path.along((f) => [far * smooth(f), 0], 0.4 + 0.28 * far, 30)
     const off = path.t
-    path.wait(0.04).to(...exitOf(on))
+    path.wait(0.04).start(...exitOf(on))
     return { path, s: { on: start, off } }
   },
   draw(l, { on, off }) {
@@ -181,11 +181,11 @@ const accordion = contraption<{ on: number; off: number; at: number; far: number
   name: 'the accordion', on: ALONG, weight: 1.4,
   make(_rng, on) {
     const [at, far] = [0.14, runOf(on) - 0.86]
-    const path = new Path().to(at, 0, 1.7, 'out').wait(0.05)
+    const path = new Path().stop(at, 0).wait(0.03)
     const start = path.t
     path.along((f) => [at + (far - at) * smooth(f), 0], 0.36 + 0.26 * far, 30)
     const off = path.t
-    path.wait(0.03).to(...exitOf(on))
+    path.wait(0.03).start(...exitOf(on))
     return { path, s: { on: start, off, at, far } }
   },
   draw(l, { on, off, at, far }) {
@@ -217,7 +217,7 @@ const alphorn = contraption<{ x: number; puff: number }>({
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x, 0, 1.7, 'out').wait(0.3)
+    const path = new Path().stop(x, 0).wait(0.22)
     const puff = path.t
     path.hop(x + 0.52, -1, 0.5, 0.42).to(...exitOf(on))
     return { path, s: { x, puff } }
@@ -298,14 +298,14 @@ const cow = contraption<{ x: number; on: number; down: number }>({
   legs: true,
   make(_rng, on) {
     const x = stepAt(on)
-    const path = new Path().to(x - 0.02, 0, 1.7, 'out').wait(0.12)
+    const path = new Path().stop(x - 0.02, 0).wait(0.08)
     const start = path.t
     // Her head goes down in an arc about her shoulder.
     const [cx, cy, r] = [x - 0.6, 0.78, 0.98]
     const [a, b] = [Math.atan2(-0.78, 0.58), 0.226]
     path.along((f) => { const q = a + (b - a) * smooth(f); return [cx + r * Math.cos(q), cy + r * Math.sin(q)] }, 0.62, 20)
     const down = path.t
-    path.to(...exitOf(on), 1.7, on.endsWith('RR') ? 'in' : undefined)
+    path.start(...exitOf(on))
     return { path, s: { x, on: start, down } }
   },
   draw(l, { x, on, down }) {
@@ -415,7 +415,7 @@ const climber = contraption<{ on: number; off: number }>({
   name: 'the climber', on: ['UUU'],
   make(_rng, on) {
     const n = runOf(on)
-    const path = new Path(0, 0.5).to(0, 0.12, 1.7, 'out')
+    const path = new Path(0, 0.5).stop(0, 0.12)
     const start = path.t
     // It is a pull and a rest, and a pull and a rest.
     const pulls = 3 * (n - 1)
@@ -677,7 +677,7 @@ export const alpine: Realm = {
     ferry(rack, { name: 'the funicular', on: 'RRURURR', top: -2, bottom: 1, from: 0.15, to: 2.85,
       draw({ g, pal: p }, { x, y }) {
         const slope = 2 / 2.7
-        for (let i = 0; i < 9; i++) rect(g, 0.16 + i * 0.32, 0.5 - i * 0.32 * slope, 0.12, 0.86 + i * 0.32 * slope, p.b)
+        for (let i = 0; i < 4; i++) rect(g, 0.44 + i * 0.68, 0.7 - (0.5 + i * 0.68) * slope, 0.12, 0.66 + (0.5 + i * 0.68) * slope, p.b)
         line(g, p.ink, 0.12, [-0.38, 0.71 + 0.38 * slope], [3.38, 0.71 - 3.38 * slope])
         shape(g, p.ink, [x - 0.42, y], [x + 0.42, y + 0.12], [x - 0.42, y + 0.78])
         coach(g, p, x, y, 0.55)

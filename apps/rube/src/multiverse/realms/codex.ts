@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, BLUE, clouds, contraption, curve, disc, ends, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { BALL, clouds, contraption, curve, disc, ends, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
 
 import { shuttle, star } from '../figures'
 import { dragon } from '../great/middle'
@@ -163,7 +163,6 @@ const organ = contraption<{ at: number }>({
       const sound = 1 - ramp01(k, 0, 0.5)
       const top = y - kick(k, 0.05, 0.3) * 0.05
       const fat = 0.18 - Math.abs(i - 3) * 0.006
-      for (const q of [-1, 0, 1]) if (sound > 0) line(g, pal.ink, 0.024 * sound, [x + q * 0.08, top - 0.05], [x + q * 0.13, top - 0.1 - 0.12 * sound])
       poly(g, [[x - fat, top], [x + fat, top], [x + fat, 0.62], [x + 0.05, 0.9], [x - 0.05, 0.9], [x - fat, 0.62]])
       paint(g, i % 2 ? pal.gold : pal.white, pal.ink, 0.032)
       line(g, pal.ink, 0.02, [x - fat, top + 0.08], [x + fat, top + 0.08])
@@ -224,7 +223,7 @@ export const codex: Realm = {
   ball: (g, b, pal) => glass(g, b, pal.gold, 0.03),
   ground(g, pal, rng, { free }) {
     rect(g, 0, 0, W, H, pal.ground)
-    clouds(g, rng, W, H, '#b58a45', '#fffdf0', 0.42)
+    clouds(g, rng, W, H, '#b58a45', '#fffdf0', 0.18)
     // The rules he ruled, and kept to for a while.
     g.globalAlpha = 0.3
     for (let y = 0.5; y < H; y += 0.5) line(g, '#b0584a', 0.01, [0, y], [W, y])
@@ -388,7 +387,7 @@ export const codex: Realm = {
           y.push(to)
           p.wait(0.04)
         }
-        p.in(0, 0.5 - n, 0.24)
+        p.in(0, 0.5 - n, 0.36)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {
@@ -473,11 +472,12 @@ export const codex: Realm = {
         const y: number[] = []
         for (let i = 0; i < m; i++) {
           const to = -0.22 + (i * (n - 0.45)) / (m - 1 || 1)
-          p.in((i % 2 ? 1 : -1) * 0.13, to, i ? 0.32 : 0.2, 'in')
+          if (i) p.in((i % 2 ? 1 : -1) * 0.13, to, 0.32, 'in')
+          else p.fall(-0.13, to)
           at.push(p.t)
           y.push(to)
         }
-        p.in(0, n - 0.5, 0.2)
+        p.to(0, n - 0.5)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {
@@ -598,7 +598,7 @@ export const codex: Realm = {
           curve(g, [[-0.36, 0.42], [-0.16, 0.36], [0.0, 0.42 - spit * 0.03], [0.1, 0.62], [-0.02, 0.86], [-0.3, 1.0]], true)
           paint(g, pal.white, pal.ink, 0.03)
           for (let i = 0; i < 3; i++) { curve(g, [[-0.26 + i * 0.09, 0.78 - i * 0.04], [-0.2 + i * 0.09, 0.86 - i * 0.05], [-0.14 + i * 0.09, 0.78 - i * 0.04]]); paint(g, null, pal.ink, 0.016) }
-          if (gulp) { const x = -0.2 + f * 0.36; const y = 0.46 + f * 0.14; curve(g, [[x - 0.24, y + 0.04], [x, y - 0.2], [x + 0.24, y + 0.04], [x, y + 0.22]], true); paint(g, pal.white, pal.ink, 0.028); disc(g, x, y, 0.17); g.save(); g.globalAlpha *= 0.2; paint(g, BLUE); g.restore() }
+          if (gulp) { const x = -0.2 + f * 0.36; const y = 0.46 + f * 0.14; curve(g, [[x - 0.24, y + 0.04], [x, y - 0.2], [x + 0.24, y + 0.04], [x, y + 0.22]], true); paint(g, pal.white, pal.ink, 0.028) }
           // All teeth.
           frame(g, 0.1, 0.52, 0.12, () => {
             const o = 0.09 + spit * 0.14
@@ -664,17 +664,6 @@ export const codex: Realm = {
             oval(g, 0, 0.096, 0.018 + sing * 0.016, 0.008 + sing * 0.034)
             paint(g, sing > 0.1 ? pal.red : pal.ink, pal.ink, 0.012)
           }, 1.3)
-          // What it sang.
-          if (k < 0.95) {
-            const f = k / 0.95
-            g.save()
-            g.globalAlpha *= 1 - f * f
-            const [nx, ny] = [x + 0.17 + Math.sin(f * 5) * 0.03, 0.2 - f * 0.55 - (i % 2) * 0.05]
-            rect(g, nx - 0.045, ny - 0.045, 0.09, 0.09, pal.ink)
-            if (i % 3 === 0) rect(g, nx + 0.045, ny - 0.1, 0.09, 0.09, pal.ink)
-            if (i % 3 === 1) line(g, pal.ink, 0.02, [nx + 0.04, ny], [nx + 0.04, ny + 0.16])
-            g.restore()
-          }
         })
       },
       over(l, s) {

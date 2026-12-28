@@ -353,9 +353,8 @@ export const arcade: Realm = {
         for (let j = 0; j < all / 4; j++) {
           const q = (((t - j * 4) % all) + all) % all
           const x = -0.25 + q * 0.2
-          const hue = [pal.leaf, pal.pink, pal.yellow, pal.lit][(j + 4 * l.count(s.on)) % 4]
-          if (q <= s.steps) sprite(g, MARCH[t % 2], { X: hue }, x - 0.275, 0.2)
-          else if (q <= s.steps + 2) sprite(g, BURST, { X: q > s.steps + 1 ? hue : pal.white }, end - 0.275, 0.18)
+          if (q <= s.steps) sprite(g, MARCH[t % 2], { X: pal.leaf }, x - 0.275, 0.2)
+          else if (q === s.steps + 1) sprite(g, BURST, { X: pal.leaf }, end - 0.275, 0.18)
         }
         // Whoever is down there gets one at the end of every row, a little late.
         const gun = snap(end - 0.05)
@@ -417,11 +416,9 @@ export const arcade: Realm = {
         const lit = l.since(s.at) < 0.62 * n + 0.1
         const top = 0.95 - n
         const wave = Math.floor(l.clock * 12)
-        for (let i = 0, y = top; y < 0.45; y += 0.1, i++) {
+        if (lit) for (let i = 0, y = top; y < 0.45; y += 0.1, i++) {
           const w = snap(0.4 + ((y - top) / (0.45 - top)) * 0.4)
-          g.globalAlpha = lit ? 0.85 : 0.25
           px(g, -w / 2, y, w, Q, (i + wave) % 4 ? pal.green : pal.leaf)
-          g.globalAlpha = 1
         }
       },
       over(l) {
@@ -561,11 +558,12 @@ export const arcade: Realm = {
         const p = new Path(0, -0.5)
         const at: number[] = []
         for (let i = 0; i < n; i++) {
-          p.in(0, i, i ? 0.32 : 0.2, 'in')
+          if (i) p.in(0, i, 0.32, 'in')
+          else p.fall(0, 0)
           p.wait(0.14)
           at.push(p.t)
         }
-        p.in(0, n - 0.5, 0.16, 'in')
+        p.ramp(0, n - 0.5, 0, 2.6)
         return { path: p, s: { at } }
       },
       draw(l, s) {

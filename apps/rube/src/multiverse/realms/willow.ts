@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { facing, person, stride, taper } from '../figures'
-import { BALL, Path, TAU, clouds, contraption, corners, curve, even, exitOf, frame, glass, kick, line, oval, paint, poly, ramp01, rect, row, runOf, sliver, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, Path, TAU, contraption, corners, curve, even, exitOf, frame, glass, kick, line, oval, paint, poly, ramp01, rect, row, runOf, sliver, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
 import { ALONG, DOWN, FALL, LIFT, around, dot, hand, nooks, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
 import { bucketWheel } from '../works'
 
@@ -345,7 +345,7 @@ const ducks = contraption<{ on: number; off: number }>({
     const d = off - on
     const t = l.since(on)
     const f = smooth(ramp01(t, 0, d))
-    const turn = facing(Math.cos(Math.PI * ramp01(t, d, d + 0.24)))
+    const turn = facing(Math.cos(Math.PI * smooth(ramp01(t, d, d + 0.4))))
     const drake = ((l.count(on) % 2) + 2) % 2 === 1
     rail(l, brush, [-0.5, 0], [-0.4, 0])
     rail(l, brush, [n - 0.6, 0], [n - 0.5, 0])
@@ -715,13 +715,13 @@ export const willow: Realm = {
   track: track(brush),
   ground(g, p, rng) {
     rect(g, 0, 0, W, H, p.ground)
-    clouds(g, rng, W, H, p.c, p.pale, 0.14)
-    for (let i = 0; i < 22; i++) {
-      const x = rng.next() * W
-      const y = rng.next() * H
-      for (let j = 0; j < 4; j++) {
+    // Hills a long way off: a brush went over each of them twice.
+    for (let i = 0; i < 9; i++) {
+      const x = ((i % 3) + rng.range(0.15, 0.85)) * (W / 3)
+      const y = (Math.floor(i / 3) + rng.range(0.25, 0.9)) * (H / 3)
+      for (const j of [3, 1]) {
         curve(g, [[x - 0.64, y], [x - 0.27, y - j * 0.072], [x, y - 0.08 - j * 0.084], [x + 0.61, y]])
-        paint(g, null, p.b + '94', 0.016)
+        paint(g, null, p.b + 'a0', 0.024)
       }
     }
     for (const y of [0.13, H - 0.13]) {
@@ -750,29 +750,8 @@ export const willow: Realm = {
       draw(l, { tip, pour, catchAt }) {
         const { g, pal: p } = l
         const t = l.since(tip)
-        frame(g, 1.18, -0.4, tilt(t), () => {
-          oval(g, -1.02, -0.03, 0.52, 0.63)
-          stripe(g, p.a, 0.2)
-          stripe(g, p.pale, 0.105)
-          curve(g, [[0.74, 0.14], [1.41, -0.95], [1.72, -1.08]])
-          g.lineCap = 'butt'
-          stripe(g, p.ink, 0.51)
-          stripe(g, p.pale, 0.44)
-          oval(g, 1.72, -1.08, 0.07, 0.27, -0.37)
-          paint(g, p.b, p.ink)
-          oval(g, 0, 0, 1.12, 1.04)
-          paint(g, p.pale, p.ink, 0.05)
-          around(g, 0, 0, 12, 0, () => { oval(g, 0.84, 0, 0.146, 0.058); paint(g, p.a) })
-          blossom(g, p, 0, -0.15, 0.49, 0)
-          const lid = -1.04 - 0.11 * kick(t, 0.74, 1.25)
-          oval(g, 0, lid, 0.76, 0.18)
-          paint(g, p.b, p.ink)
-          dot(g, 0, lid - 0.21, 0.117, p.a)
-        })
         rail(l, brush, [-0.5, 0], [0.28, 0])
-        // A brush stroke leads into the pot. Beyond the lip there is only falling water.
-        curve(g, [[0.23, 0.16], [0.82, 0.25], [1.37, 0.18]])
-        stripe(g, p.b, 0.042)
+        frame(g, 1.18, -0.4, tilt(t), () => { oval(g, 1.72, -1.08, 0.07, 0.27, -0.37); paint(g, p.b, p.ink) })
         const s = l.since(pour)
         const [from, to] = [Math.max(0, s - 0.3), Math.min(0.61, s)]
         if (to > from) {
@@ -782,11 +761,32 @@ export const willow: Realm = {
         rail(l, brush, [4.25, 1], [4.5, 1])
         frame(g, 3.96, 1, wobble(l.since(catchAt), 0.72, 1.7) * 0.32, () => bowl(g, p, 0, 0, 0.55))
       },
+      // In under the handle, and it is not seen again until it is poured.
+      over(l, { tip }) {
+        const { g, pal: p } = l
+        const t = l.since(tip)
+        frame(g, 1.18, -0.4, tilt(t), () => {
+          oval(g, -1.02, -0.03, 0.52, 0.63)
+          stripe(g, p.a, 0.2)
+          stripe(g, p.pale, 0.105)
+          curve(g, [[0.74, 0.14], [1.41, -0.95], [1.72, -1.08]])
+          g.lineCap = 'butt'
+          stripe(g, p.ink, 0.51)
+          stripe(g, p.pale, 0.44)
+          oval(g, 0, 0, 1.12, 1.04)
+          paint(g, p.pale, p.ink, 0.05)
+          blossom(g, p, 0, 0, 0.56, 0)
+          const lid = -1.04 - 0.11 * kick(t, 0.74, 1.25)
+          oval(g, 0, lid, 0.76, 0.18)
+          paint(g, p.b, p.ink)
+          dot(g, 0, lid - 0.21, 0.117, p.a)
+        })
+      },
     }),
     bucketWheel(hand(0.037), { name: 'the porcelain wheel', hub(g, _h, _r, _t, l) {
       dot(g, 0, 0, 1.14, l.pal.pale, l.pal.a, 0.074)
-      pagoda(g, l.pal, 2)
       around(g, 0, 0, 14, 0, () => blossom(g, l.pal, 0.95, 0, 0.142, 0))
+      blossom(g, l.pal, 0, 0, 0.62, 0)
     }, cup(g, _h, l) { bowl(g, l.pal, 0, 0, 0.31) } }),
     elopers,
     plates,

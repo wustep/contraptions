@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { clouds, contraption, crack, curve, curveOn, disc, ends, even, exitOf, flat, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type G, type Live, type Pt, type Realm } from '../kit'
+import { contraption, crack, curve, curveOn, disc, ends, even, exitOf, flat, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type G, type Live, type Pt, type Realm } from '../kit'
 import { about, facing, person, shuttle, star, stride } from '../figures'
 import { horse } from '../great/old'
 import { ixion } from '../great/second'
@@ -258,7 +258,6 @@ export const attic: Realm = {
   ball: (g, b) => flat(g, b, '#17110e', 0.032, sliver('#86a6f6', 0.13)),
   ground(g, pal, rng, { free }) {
     rect(g, 0, 0, W, H, pal.ground)
-    clouds(g, rng, W, H, '#6b2410', '#f0a35e', 0.24)
     rect(g, 0, 0, W, 0.32, pal.ink)
     rect(g, 0, H - 0.32, W, 0.32, pal.ink)
     meander(g, 0.02, W, pal.ground)
@@ -397,7 +396,7 @@ export const attic: Realm = {
         const n = runOf(on)
         const p = new Path(0, -0.5)
         const top = n / 2 - 1.05
-        p.to(0, top, 2.4, 'in')
+        p.ramp(0, top, 1.7, 3.4)
         const into = p.t
         p.hide(0, top + 1.2, 0.55)
         const out = p.t

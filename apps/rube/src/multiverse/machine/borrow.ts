@@ -1,6 +1,6 @@
 import type { Rng } from '../../../../../src/core/rng'
 import type { Theme } from '../../../../../src/core/themes'
-import type { Piece, Placement, Pt, Seg } from '../../parts'
+import { laneAt, type Piece, type Placement, type Pt, type Seg } from '../../parts'
 import { BLUE, Path, V, contraption, curve, paint, type Contraption, type G, type Live, type Pal } from '../kit'
 import { Pen } from './pen'
 
@@ -58,8 +58,20 @@ function placed(piece: Piece<any>, rng: Rng, theme: Theme, loan: Loan): Placemen
   throw new Error(`multiverse: ${piece.name} does not go to ${loan.exit}`)
 }
 
+/**
+ * Machine's ball is a good deal faster than the ones here, and comes in off the track at over twice their speed. So a
+ * piece is started slowly: its clock comes up to its own rate over the first `EASE` seconds, and the ball with it.
+ * `k` is how fast it goes to begin with; this gives its own time, `q` seconds after the ball got to it.
+ */
+const EASE = 0.3
+const eased = (k: number, q: number) => (q <= 0 ? q : q < EASE ? k * q + ((1 - k) * q * q) / (2 * EASE) : q - (EASE * (1 - k)) / 2)
+/** And back: when it was that much. */
+const uneased = (k: number, t: number) => (t <= 0 ? t : t < eased(k, EASE) ? (EASE * (Math.sqrt(k * k + (2 * (1 - k) * t) / EASE) - k)) / (1 - k) : t + (EASE * (1 - k)) / 2)
+
 interface Borrowed {
   p: Placement<any>
+  /** What part of its own speed it starts at. */
+  k: number
   /** Where its own origin is, in cells here. */
   ox: number
   /** The rail run on after it, from here to here. */
@@ -96,12 +108,13 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
     })
     if (hit) beside.push([x, y])
   }
-  const draw = (l: Live, { p, ox: x, tail }: Borrowed, pass: 'draw' | 'over') => {
+  const draw = (l: Live, { p, k, ox: x, tail }: Borrowed, pass: 'draw' | 'over') => {
     const { g, pal } = l
     const pen = penFor(g)
     const own = l.tau * rate
     const T = l.T * rate
-    const t = from + ((((own - from) % T) + T) % T)
+    const start = uneased(k, from)
+    const t = eased(k, start + ((((own - start) % T) + T) % T))
     const lw = K * 0.037 * Number(pal.lw ?? 1)
     if (pass === 'draw') {
       const w = (lw / K) * S
@@ -133,7 +146,29 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
       const p = placed(piece, rng, theme, loan)
       const path = new Path()
       if (lead) path.to(ox - S / 2, 0, V * 1.5)
+      const [one] = p.lane.segs
+      const k = Math.min(0.999, (V / S / rate) * (one.dur / Math.max(1e-6, Math.hypot(one.to[0] - one.from[0], one.to[1] - one.from[1]))))
+      // The first of it, a frame at a time, and what is left of the leg that this comes out in the middle of.
+      const slow = eased(k, EASE)
+      const segs: Seg[] = []
+      let past = 0
       for (const s of p.lane.segs) {
+        const [t0, t1] = [past, (past += s.dur)]
+        if (t0 >= slow - 1e-9) { segs.push(s); continue }
+        for (let q = uneased(k, t0), end = Math.min(EASE, uneased(k, t1)); q < end - 1e-6; ) {
+          const next = Math.min(end, q + 0.02)
+          const [a, b] = [laneAt(p.lane, eased(k, q)), laneAt(p.lane, eased(k, next))]
+          segs.push({ from: [a.x, a.y], to: [b.x, b.y], dur: next - q, hidden: s.hidden })
+          q = next
+        }
+        for (let t = slow; t < t1 - 1e-6; ) {
+          const next = Math.min(t1, s.ease || s.arc || s.ramp ? t + 0.02 : t1)
+          const [a, b] = [laneAt(p.lane, t), laneAt(p.lane, next)]
+          segs.push({ from: [a.x, a.y], to: [b.x, b.y], dur: next - t, hidden: s.hidden })
+          t = next
+        }
+      }
+      for (const s of segs) {
         const seg: Seg = {
           ...s,
           from: [ox + s.from[0] * S, s.from[1] * S],
@@ -151,7 +186,20 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
         tail = [a, [ex, ey]]
         path.along((f) => [a[0] + (ex - a[0]) * f, a[1] + (ey - a[1]) * f * f * (3 - 2 * f)], Math.hypot(ex - a[0], ey - a[1]) / (V * 1.4), 10)
       }
-      return { path, s: { p, ox, tail } }
+      // With no rail of its own after it, it brakes on the last of what there is.
+      const last = path.segs[path.segs.length - 1]
+      const [dx, dy] = [last.to[0] - last.from[0], last.to[1] - last.from[1]]
+      const [far, fast] = [Math.hypot(dx, dy), Math.hypot(dx, dy) / last.dur]
+      if (!tail && Math.abs(dy) < 1e-6 && !last.ease && !last.arc && (last.ramp?.[1] ?? fast) > 2.6) {
+        const f = last.ramp ? 1 : Math.min(1, 0.6 / far)
+        const v = last.ramp?.[0] ?? fast
+        path.segs.pop()
+        path.t -= last.dur
+        const mid: Pt = [last.to[0] - dx * f, last.to[1]]
+        if (f < 1) path.add({ from: last.from, to: mid, dur: last.dur * (1 - f) })
+        path.add({ from: mid, to: last.to, dur: (2 * far * f) / (v + 2.1), ramp: [v, 2.1] })
+      }
+      return { path, s: { p, k, ox, tail } }
     },
     draw: (l, s) => draw(l, s, 'draw'),
     over: piece.over ? (l, s) => draw(l, s, 'over') : undefined,

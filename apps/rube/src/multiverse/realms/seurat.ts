@@ -633,7 +633,7 @@ export const seurat: Realm = {
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
-        p.to(0.36, 0.02, 1.5, 'out')
+        p.stop(0.36, 0.02)
         const a = p.t
         p.in(n - 0.72, 0.02, 0.38 * n)
         const b = p.t
@@ -733,7 +733,7 @@ export const seurat: Realm = {
         const n = runOf(on)
         const p = new Path()
         const call: number[] = []
-        p.in(0.3, 0.02, 0.5, 'out')
+        p.stop(0.3, 0.02)
         // Each time he does, it is taken with it as far as it carries.
         for (let i = 0; i < n - 1; i++) { call.push(p.t); p.in(i < n - 2 ? 1.2 : n - 0.72, 0.02, i < n - 2 ? 0.56 : 0.52, 'out') }
         p.in(n - 0.5, 0, 0.17)

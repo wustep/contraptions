@@ -42,8 +42,10 @@ export const drawn = contraption<null>({
     const back: Pt[] = [[-0.52, 0.22], [-0.26, 0.19], [0, 0.22 + sag], [0.45, 0.27 + sag], [0.95, 0.24 + sag], [1.3, 0.22], [1.52, 0.22]]
     if (old < 1) {
       g.save()
-      g.globalAlpha *= 1 - old
-      g.translate(0, old * 0.05)
+      // Rubbed out from the tail of it on, the way that the next one is going to be drawn.
+      g.beginPath()
+      g.rect(-0.7 + old * 2.4, -0.5, 3, 2.5)
+      g.clip()
       // It has its head down, and is nothing to do with any of this.
       const body: Pt[] = [
         [-0.26, 0.2], [0, 0.22], [0.45, 0.27], [0.95, 0.25], [1.26, 0.24], [1.38, 0.42], [1.34, 0.66], [1.1, 0.82], [0.8, 0.92], [0.4, 0.97], [0.05, 0.9], [-0.1, 0.84], [-0.2, 0.94],
@@ -68,8 +70,6 @@ export const drawn = contraption<null>({
       paint(g, null, some(pal.ink, 1), 0.085)
       g.restore()
     }
-    // What comes off it when it goes.
-    if (old > 0 && old < 1) for (let i = 0; i < 11; i++) { g.globalAlpha *= 1; disc(g, -0.36 + i * 0.17 + Math.sin(i * 5) * 0.05, 0.34 + ((i * 37) % 11) * 0.05 + old * old * 0.42, 0.026 * (1 - old * 0.6)); paint(g, i % 3 ? pal.ink : pal.ochre) }
     // There are two of them at it, turn about: one draws, and one is on the way back for more charcoal.
     const man = (x: number, f: number, face: 1 | -1, hand: Pt, hue: string) => {
       const y = 1.42
