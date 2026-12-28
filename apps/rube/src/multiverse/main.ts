@@ -702,9 +702,11 @@ function chrome(): void {
   if (bare) return
   // Not while there is a hand on it, or a panel open; and for whoever would rather things kept still, never.
   if (!calm && !opening && panel.hidden && clock - stirred > LEFT && clock > greeting && !document.querySelector('.bar:hover')) document.body.classList.add('idle')
+  // The ball is drawn even while the bar is away: a bar that is still up because something in it has the focus would
+  // otherwise show an empty circle, and a canvas that was never painted stays empty until the bar comes back.
+  ballOn(icon, atlas.realm(...here()), t * 2.4)
   if (document.body.classList.contains('idle')) return
   title.draw(calm ? null : clock - 40)
-  ballOn(icon, atlas.realm(...here()), t * 2.4)
   if (!panel.hidden) portraits()
 }
 /** The ball as the world you are in has it. */
@@ -716,6 +718,9 @@ function ballOn(c: HTMLCanvasElement, id: RealmId, spin: number): void {
   const g = ctxOf(c)
   const { ball, pals } = REALMS[id]
   g.setTransform(1, 0, 0, 1, 0, 0)
+  // Some worlds' balls leave the context less than fully opaque (the cave's thins it a little on every draw), and this
+  // canvas is drawn again every frame, so without this the ball fades out, and stays faded in every world after.
+  g.globalAlpha = 1
   g.clearRect(0, 0, w, w)
   // A ball is a fifth of a cell in radius: at that size its lines are the right weight.
   const s = w / 0.58
