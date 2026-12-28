@@ -214,6 +214,7 @@ export default defineConfig({
         playground: `${here}playground/index.html`,
         theater: `${here}theater/index.html`,
         multiverse: `${here}multiverse/index.html`,
+        astra: `${here}multiverse/title-explore/astra/index.html`,
         sandbox: `${here}sandbox/index.html`,
         rube: `${here}rube/index.html`,
       },

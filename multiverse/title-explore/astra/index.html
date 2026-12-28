@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blue Ball Multiverse · Opening studies</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f7f4eb; color: #15172a; font: 15px system-ui, sans-serif }
+    main { width: min(1100px, 94vw, 153vh); margin: 4vh auto }
+    header, nav, footer { display: flex; align-items: center; gap: 12px }
+    header { justify-content: space-between; border-bottom: 1px solid; padding-bottom: 12px }
+    h1 { margin: 0; font: bold clamp(18px, 3vw, 28px) Georgia, serif }
+    small, output { font: 12px monospace; white-space: nowrap }
+    nav { flex-wrap: wrap; margin: 14px 0; gap: 4px }
+    button { border: 0; border-radius: 4px; font: inherit; background: none; color: inherit; padding: 10px 12px; cursor: pointer }
+    button:hover { background: #e7e4db }
+    [aria-pressed=true], [aria-pressed=true]:hover { background: #15172a; color: white }
+    canvas { width: 100%; display: block; outline: 1px solid #15172a44 }
+    footer { margin-top: 12px }
+    input { flex: 1; min-width: 40px; accent-color: #1f4fe0; cursor: pointer }
+    #play { background: #1f4fe0; color: white; min-width: 80px }
+    @media (max-width: 600px) {
+      body { font-size: 13px }
+      button { padding: 11px 7px }
+      footer { gap: 4px }
+      small { font-size: 10px }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><h1>Blue Ball Multiverse</h1><small>OPENING STUDIES / 05</small></header>
+    <nav aria-label="Opening sequences"></nav>
+    <canvas width="1200" height="650" aria-label="Blue Ball Multiverse opening"></canvas>
+    <footer>
+      <button id="play">Play</button>
+      <button id="replay">↺ Replay</button>
+      <input type="range" min="0" max="6" step="0.01" value="0" aria-label="Time in seconds">
+      <output></output>
+    </footer>
+  </main>
+  <script type="module" src="/apps/rube/src/multiverse/astra/player.ts"></script>
+</body>
+</html>
