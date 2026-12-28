@@ -3,8 +3,8 @@ import { makeRng, type Rng } from '../../../../src/core/rng'
 import { BEAT, DX, DY, H, W, type Atlas, type Dir } from './atlas'
 import { SIZES, bake, hung } from './bake'
 import BakeWorker from './bake.worker?worker&inline'
-import { BALL, BLUE, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
-import { HOLE, ballsOn, beatOf, makeUniverse, palOf, rollAt, trackAt, type Placed, type Rider, type Track, type Universe } from './plan'
+import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
+import { HOLE, ballsOn, beatOf, makeUniverse, palOf, rollAt, trackAt, type Placed, type Rider, type Universe } from './plan'
 
 /**
  * The stage: whatever part of the plane the camera is over, drawn from the clock.
@@ -89,7 +89,7 @@ interface Plate {
 /** What of a universe is in view, in its own cells. */
 interface Box { x0: number; y0: number; x1: number; y1: number }
 interface Going { p: Placed; l: Live }
-interface Shown { look: BallLook; mine: boolean; door: boolean; alpha: number; track: Track; age: number; past: number; scale: number }
+interface Shown { look: BallLook; mine: boolean; door: boolean; alpha: number }
 
 const key = (i: number, j: number) => `${i},${j}`
 const mod = (v: number, m: number) => ((v % m) + m) % m
@@ -122,7 +122,6 @@ export class Stage {
   private planLeft = 0
   /** Universes there was no time to make on this frame. */
   private short = 0
-  private textures = new Map<string, CanvasPattern>()
   private plates = new Map<string, Plate>()
   /** The plates to be painted again on this frame, and how many of them there is time for. */
   private due = new Set<string>()
@@ -342,7 +341,6 @@ export class Stage {
     g.lineCap = g.lineJoin = 'round'
     const going = this.machines(g, u, k, 0, 0, ALL, t, clock, 0, null)
     this.doors(g, u, k, t)
-    if (u.realm.glaze && k > 32) this.glaze(g, u.realm)
     g.restore()
     let over: Sheet | null = null
     if (going.some((x) => x.p.c.over)) {
@@ -514,9 +512,6 @@ export class Stage {
       this.doors(g, u, k, t)
       g.translate(0.5, 0.5)
       for (const b of shown) if (b.door) this.ball(g, u, b, k, fade)
-      g.translate(-0.5, -0.5)
-      g.globalAlpha = fade
-      if (u.realm.glaze && k > 32) this.glaze(g, u.realm)
       g.restore()
     }
     g.restore()
@@ -602,7 +597,7 @@ export class Stage {
         const mine = !!rider && !depth && rider.i === u.i && rider.j === u.j && rider.track === n && rider.n === b.n && !past
         if (mine) this.on = { x: L + (look.x + 0.5) * k, y: Tp + (look.y + 0.5) * k, r: look.r * k }
         const door = !!((track.from && b.age < 0.4) || (track.to && track.dur - b.age < 0.4))
-        out.push({ look, mine, door, alpha: mouth ? 1 - clamp(dive.f * 2.6) : 1, track, age: b.age, past, scale })
+        out.push({ look, mine, door, alpha: mouth ? 1 - clamp(dive.f * 2.6) : 1 })
       }
     })
     return out
@@ -618,7 +613,6 @@ export class Stage {
       g.drawImage(s as CanvasImageSource, n * s.height, 0, s.height, s.height, b.look.x - e, b.look.y - e, e * 2, e * 2)
       return
     }
-    if (!b.past) this.streak(g, b.track, b.age, b.look.x, b.look.y, b.scale)
     u.realm.ball(g, b.look, u.pal)
   }
 
@@ -658,31 +652,6 @@ export class Stage {
     g.restore()
   }
 
-  /** Where a ball that is going fast has just been. */
-  private streak(g: G, track: Track, age: number, x: number, y: number, scale: number): void {
-    const back = trackAt(track, age - 0.03)
-    const v = Math.hypot(x - back.x, y - back.y) / 0.03
-    if (v < 4.2) return
-    const n = 5
-    let [ax, ay] = [x, y]
-    g.save()
-    g.strokeStyle = BLUE
-    g.lineCap = 'round'
-    g.globalAlpha *= Math.min(0.2, (v - 4.2) * 0.07)
-    for (let i = 1; i <= n; i++) {
-      const q = trackAt(track, age - i * 0.02)
-      if (q.hidden || age - i * 0.02 < 0) break
-      g.lineWidth = BALL * 2 * scale * (1 - i / (n + 1)) * 0.8
-      g.beginPath()
-      g.moveTo(ax, ay)
-      g.lineTo(q.x, q.y)
-      g.stroke()
-      ax = q.x
-      ay = q.y
-    }
-    g.restore()
-  }
-
   /* ---------------------------------------------------------------- doors and windows */
 
   /**
@@ -711,8 +680,7 @@ export class Stage {
     g.fill()
     g.strokeStyle = glow
     g.lineWidth = 0.03
-    const alpha = g.globalAlpha
-    g.globalAlpha = alpha * 0.75
+    g.globalAlpha *= 0.75
     const turn = (door.dir === 0 || door.dir === 1 ? 1 : -1) * t * 1.3
     g.beginPath()
     for (let a = 0; a < 3; a++) for (let n = 0; n <= 12; n++) {
@@ -724,21 +692,6 @@ export class Stage {
       n ? g.lineTo(px, py) : g.moveTo(px, py)
     }
     g.stroke()
-    g.globalAlpha = alpha * pulse * 0.5
-    oval(g, 0, 0, 0.2 * pulse, 0.45 * pulse)
-    g.fillStyle = '#dfe9ff'
-    g.fill()
-    // And one ring goes out from it as a ball goes through, the colour of where it leads.
-    const f = s / 0.6
-    if (f < 1) {
-      const e = 1 - (1 - f) ** 2
-      oval(g, 0, 0, 0.33 + e * 0.2, 0.58 + e * 0.22)
-      g.globalAlpha = alpha * 0.7 * (1 - f)
-      g.strokeStyle = glow
-      g.lineWidth = 0.045 * (1 - f * 0.7)
-      g.stroke()
-    }
-    g.globalAlpha = alpha
     g.restore()
   }
 
@@ -833,23 +786,6 @@ export class Stage {
     this.view(g, there.i * W + there.hole!.x + 0.5, there.j * H + there.hole!.y + 0.5, k * REST, cx, cy, Math.min(r, edge), Math.min(r, edge), t, clock, 2, null, null)
     g.restore()
   }
-
-  private glaze(g: G, realm: Realm): void {
-    const kind = realm.glaze!
-    let p = this.textures.get(kind)
-    if (!p) {
-      p = g.createPattern(texture(kind) as CanvasImageSource, 'repeat')!
-      // 256 pixels over four cells.
-      p.setTransform(new DOMMatrix().scale(1 / 64))
-      this.textures.set(kind, p)
-    }
-    g.save()
-    g.globalCompositeOperation = 'multiply'
-    g.globalAlpha *= realm.glazeAlpha ?? 1
-    g.fillStyle = p
-    g.fillRect(0, 0, W, H)
-    g.restore()
-  }
 }
 
 /** Pictures of a ball going round once, and half the side of one, in cells: room for its line and its shadow. */
@@ -889,37 +825,3 @@ function hoop(g: G, ring: Realm['ring'], ax: number, ay: number, bx: number, by:
 
 /** The same dice for a universe's weather on every frame. */
 const seeded = (u: Universe): Rng => makeRng(`${u.seed}#weather`)
-
-/** The four textures there are, 256 pixels square and seamless enough. */
-function texture(kind: NonNullable<Realm['glaze']>): OffscreenCanvas | HTMLCanvasElement {
-  const n = 256
-  const c = makeCanvas(n, n)
-  const g = ctxOf(c)
-  const rng = makeRng(`texture:${kind}`)
-  const img = g.createImageData(n, n)
-  const rough = Float32Array.from({ length: n * n }, () => rng.next())
-  /** Noise `z` pixels to the lump, and it meets itself at the edges. */
-  const at = (x: number, y: number, z: number) => {
-    const m = n / z
-    const fx = x / z
-    const fy = y / z
-    const x0 = Math.floor(fx)
-    const y0 = Math.floor(fy)
-    const v = (a: number, b: number) => rough[mod(b, m) * n + mod(a, m)]
-    const sx = fx - x0
-    const sy = fy - y0
-    return (v(x0, y0) * (1 - sx) + v(x0 + 1, y0) * sx) * (1 - sy) + (v(x0, y0 + 1) * (1 - sx) + v(x0 + 1, y0 + 1) * sx) * sy
-  }
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    let v = 1
-    if (kind === 'canvas') v = 0.87 + 0.09 * (((x >> 1) & 1) ^ ((y >> 1) & 1)) + 0.05 * at(x, y, 1)
-    else if (kind === 'paper') v = 0.93 + 0.07 * (at(x, y, 1) * 0.5 + at(x, y, 4) * 0.5)
-    else if (kind === 'plaster') v = 0.87 + 0.13 * Math.min(1, at(x, y, 8) * 0.55 + at(x, y, 2) * 0.6)
-    else v = 0.74 + 0.26 * (at(x, y, 8) * 0.4 + at(x, y, 4) * 0.35 + at(x, y, 1) * 0.25)
-    const p = (y * n + x) * 4
-    img.data[p] = img.data[p + 1] = img.data[p + 2] = Math.round(255 * Math.min(1, v))
-    img.data[p + 3] = 255
-  }
-  g.putImageData(img, 0, 0)
-  return c
-}

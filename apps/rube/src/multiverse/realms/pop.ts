@@ -674,13 +674,14 @@ export const pop: Realm = {
             paint(g, pal.white)
             g.clip()
             const gap = 0.105
-            const go = (l.clock * 3.1) % (gap * 1.74)
+            const far = (l.clock * 3.1) / (gap * 1.74)
+            const go = (far % 1) * gap * 1.74
             // Set out in rows, like everything else that colour here, and going like anything.
-            for (let r = 0; r < 14; r++) for (let x = ax - gap * 2 + go + (r % 2) * gap * 0.87; x < b + gap; x += gap * 1.74) {
+            for (let r = 0; r < 14; r++) for (let x = ax - gap * 2 + go + (r % 2) * gap * 0.87, c = -Math.floor(far); x < b + gap; x += gap * 1.74, c++) {
               const f = (x - ax) / (reach - ax)
               if (f < 0) continue
               disc(g, x, mid(x) + (r - 6.5) * gap * 0.5 * (0.3 + f * 0.9), gap * (0.13 + f * 0.36))
-              paint(g, (r + Math.floor(x * 2)) % 5 ? pal.red : pal.yellow)
+              paint(g, (r + c * 2) % 5 ? pal.red : pal.yellow)
             }
             g.restore()
             for (const e of [-1, 1]) line(g, pal.ink, 0.034, [Math.max(a, 0.02), mid(Math.max(a, 0.02)) + half(Math.max(a, 0.02)) * e], [b, mid(b) + half(b) * e])

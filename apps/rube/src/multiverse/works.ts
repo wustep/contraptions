@@ -311,6 +311,7 @@ export const vortex = (hand: HandOf, as: As): Contraption => {
     name: as.name,
     weight: as.weight,
     big: true,
+    firm: true,
     on: ['RRDDRR'],
     clear: () => [[2, 0], [0, 1], [2, 1], [0, 2], ...row(3, -1)],
     make() {

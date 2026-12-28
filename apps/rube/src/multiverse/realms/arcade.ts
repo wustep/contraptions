@@ -427,7 +427,7 @@ export const arcade: Realm = {
       over(l) {
         const { g, pal, n } = l
         const y = snap(0.42 - n + Math.sin(l.clock * Math.PI) * 0.03)
-        sprite(g, SAUCER, { X: pal.pink, W: pal.say, L: pal.lit, K: pal.dark, Y: Math.floor(l.clock * 5) % 2 ? pal.yellow : pal.orange }, -0.45, y, false, Q)
+        sprite(g, SAUCER, { X: pal.pink, W: pal.say, L: pal.lit, K: pal.dark, Y: pal.yellow }, -0.45, y, false, Q)
       },
     }),
     contraption<{ at: number[]; x: number[] }>({

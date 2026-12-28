@@ -715,7 +715,7 @@ export const haring: Realm = {
         paint(g, pal.c, pal.ink, LW)
         oval(g, x, y + 0.04, 0.52, 0.15)
         paint(g, pal.b, pal.ink, LW)
-        for (let i = 0; i < 4; i++) { disc(g, x - 0.3 + i * 0.2, y + 0.05, 0.035); paint(g, (Math.floor(l.clock * 6) + i) % 4 ? pal.c : pal.ink) }
+        for (let i = 0; i < 4; i++) { disc(g, x - 0.3 + i * 0.2, y + 0.05, 0.035); paint(g, pal.c) }
       },
     }),
     contraption<{ at: number; top: number; cx: number }>({

@@ -4,7 +4,7 @@ At `/multiverse/`. An endless plane of small universes with blue balls going thr
 
 There are thirty-six worlds. The first eighteen are the picture. In the next row four (workshop, garden, harbor, midway) run on Machine's own pieces. The other two were made for this: **The deep** (`deep`), after the plates of Haeckel's *Kunstformen der Natur*, and **Tilework** (`jazari`), after the machines in al-Jazari's *Book of Knowledge of Ingenious Mechanical Devices* (1206).
 
-Two more rows hang beneath those. Their first showpieces, in order across the wall, are below. The thirty-six worlds have 526 contraptions between them, including 144 showpieces, four to a world.
+Two more rows hang beneath those. Their first showpieces, in order across the wall, are below. The thirty-six worlds have 543 contraptions between them, including 144 showpieces, four to a world.
 
 | World | `?realm=` | At home |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Two more rows hang beneath those. Their first showpieces, in order across the wa
 | Blueprint | `blueprint` | A compass draws an arc with it. |
 | Candy | `candy` | Five gumdrops bounce it from one to the next. |
 | Film | `film` | It runs through the reels of a projector. |
-| Rainforest | `jungle` | A toucan watches it pass beneath its bill. |
+| Rainforest | `jungle` | A leaf tosses it up to a toucan, who rolls it down its bill. |
 | Air mail | `post` | A biplane takes it across the map. |
 | Deco | `deco` | A ballroom staircase rises under it, one step at a time. |
 
@@ -71,7 +71,7 @@ A contraption says which turns of track it stands on (`RRR` is two cells along, 
       over(l, s) {},                      // in front of it
     })
 
-`l` is the machine at one moment. `l.since(at)` and `l.until(at)` are the seconds from and to when a ball is at that point of its path; `l.near` is the balls close by, on it or not, for whatever shies from one; `l.count` is which ball this is, for whatever does not do the same thing twice. Showpieces and small machines that would crowd a realm's own file are in `great/` and `small/`; machines that several worlds have, each in its own hand, are in `works.ts` and `rides.ts`. In the latter, `course` draws the rail from the samples of the ball’s path and `ferry` uses the same path for the trip back empty. People and animals are drawn with `figures.ts`.
+`l` is the machine at one moment. `l.since(at)` and `l.until(at)` are the seconds from and to when a ball is at that point of its path; `l.near` is the balls close by, on it or not, for whatever shies from one; `l.count` is which ball this is, for whatever does not do the same thing twice. Showpieces and small machines that would crowd a realm's own file are in `great/` and `small/`; machines that several worlds have, each in its own hand, are in `works.ts` and `rides.ts`. `rides.ts` also has what the last twelve worlds share: the turns of track a small machine is made for (`ALONG`, `UP`, `DOWN`, `LIFT`, `FALL`), the pen their track is drawn with, and `ferry`, which carries a ball over and comes back empty by the same way. People and animals are drawn with `figures.ts`.
 
 A ball should always have something to roll on. The path is what the ball does and the drawing is what it does it on, and nothing but looking will tell you that they agree.
 
