@@ -23,6 +23,16 @@ Two more rows hang beneath those. Their first showpieces, in order across the wa
 
 `npm run dev`, then <http://localhost:8791/multiverse/>. It is not on the mode switch, and it asks not to be indexed.
 
+## The opening
+
+It opens on its name, a word at a time, and each word comes with the thing it names (`opening.ts`, and the letters are in `letters.ts`). The screen is all blue, with BLUE printed on it. The camera pulls back and it is a ball, which rolls round once and stops, the right way up, over BALL. The camera pulls back again and it is one ball of hundreds, and ten of the worlds they go through are the letters of MULTIVERSE. Then it goes in after the same ball, and you are riding it.
+
+It is one shot of a real ball on the real wall. It is looked for on whatever plane this is: one with a long level line to itself in the Bauhaus, not too near a door, and nowhere near a wormhole. The camera and the clock are both worked out from how many seconds in it is, so nothing is carried from frame to frame, and at the end the camera is just where it would be if it had been riding all along.
+
+The blue is not only for show. Behind it the wall is dealt out and painted, and it is held until that is nearly done.
+
+It plays on every visit, and again from the start whenever the page is refreshed. A link to a place (`?at=`) goes straight there. A click, a key or a scroll cuts it short: it goes in after the ball from wherever it has got to. For whoever would rather things kept still, it is three stills.
+
 ## What you can do
 
 - Drag, scroll, or use the arrow keys or WASD to go any way. Ctrl or cmd and scroll, a pinch, or `+` and `-` to zoom.
@@ -30,9 +40,9 @@ Two more rows hang beneath those. Their first showpieces, in order across the wa
 - The bar at the foot says where you are. The button on it (`O`) opens the only panel there is: the worlds, live and in colour once you have been there, any of which can be flown to; home, zoom, pause, sound; and another multiverse.
 - Left alone, all of that goes away. Any movement of the hand brings it back.
 - By key: `R` rides the nearest ball, `H` home, `Z` in or out, space to pause, `M` sound (off until asked for), `N` another multiverse.
-- The address holds the seed and the place, so anywhere is a link.
+- The address holds the seed and the place, so anywhere is a link. (Refreshed, it opens on its name again.)
 
-For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides the chrome, and `window.multiverse` holds the clock and the camera.
+For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides the chrome, and `window.multiverse` holds the clock and the camera. While the opening is on, `multiverse.hold(true)` stops it and `multiverse.opening.seek(4.2, { w: innerWidth, h: innerHeight })` goes to any second of it.
 
 ## How it holds together
 
@@ -58,7 +68,7 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 ## A realm
 
-One file in `realms/`: three palettes or more, names (two halves, which together have to fit on the bar), a ground, a track, a ball, props, and its own contraptions. Props are the pictures on its walls, and the best of them move. Its edge is in `fringe.ts`, its voice in `sound.ts`. The last ten realms of the original picture also have a letter apiece in `title.ts`. The ball is always the same blue and the same size, and only its surface is the world's own.
+One file in `realms/`: three palettes or more, names (two halves, which together have to fit on the bar), a ground, a track, a ball, props, and its own contraptions. Props are the pictures on its walls, and the best of them move. Its edge is in `fringe.ts`, its voice in `sound.ts`. The ball is always the same blue and the same size, and only its surface is the world's own.
 
 A contraption says which turns of track it stands on (`RRR` is two cells along, `UUU` two up, `RDR` a step down; left-facing is a mirror), what clear cells it needs (`clear`), which it leans over (`leans`: track may go there, but no other machine, and no picture) and which only its tip reaches (`tips`), whether it is `big` (a showpiece) or `firm` (keeps the beat itself), the ball's path through it, and how to draw it at any moment. The planner sees to it that every turn of track a world is likely to be dealt has something to go on it.
 
@@ -77,4 +87,4 @@ A ball should always have something to roll on. The path is what the ball does a
 
 It should come in and go out at about the speed of the track (`V`), and nothing should take it from that to a standstill at once, or from a standstill to that. `Path` has a word for each way of changing: `stop` and `start` for what is going to hold it, `ramp` and `run` for what hurries it or slows it down, `fall` for a drop. `hop` is for what throws it, and should leave it room to land and roll before the way out.
 
-`npm run check:multiverse` holds the rest of it to the above: 19,200 universes for their seams, 972 built and walked, every contraption's ends and that each is really to be found on the plane, what is near what, and twelve long rides.
+`npm run check:multiverse` holds the rest of it to the above: 19,200 universes for their seams, 972 built and walked, every contraption's ends and that each is really to be found on the plane, what is near what, twelve long rides, and the opening on twelve planes from end to end.

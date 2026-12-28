@@ -84,6 +84,8 @@ export interface Universe {
   /** The sides that the neighbours have got over, by heading. */
   crossed: [boolean, boolean, boolean, boolean]
   seed: string
+  /** Which of the ways it was tried in is this one. */
+  lay: number
 }
 
 export const HOLE = 0.72
@@ -784,7 +786,8 @@ function dealt(id: RealmId, without: number): Small[] {
 /** A universe's colours, which are known before anything else about it is. */
 export const palOf = (atlas: Atlas, i: number, j: number): Pal => castOf(atlas, i, j).pal
 
-export function makeUniverse(atlas: Atlas, i: number, j: number): Universe {
+/** The universe at a place. `lay` is which of the ways it could be laid out is the one, if that is known: to find out is most of the work. */
+export function makeUniverse(atlas: Atlas, i: number, j: number, lay?: number): Universe {
   const realm = REALMS[atlas.realm(i, j)]
   const seed = `${atlas.seed}#${i},${j}`
   const rng = makeRng(seed)
@@ -795,15 +798,20 @@ export function makeUniverse(atlas: Atlas, i: number, j: number): Universe {
   // The small things, less what the last universe of the kind was full of and what the neighbours are known by.
   const kit = dealt(realm.id, cast.without).map((s): Small => (cast.shy.has(kindOf(s.c)) ? { ...s, w: s.w * 0.1 } : s))
   let best: Draft | null = null
+  let which = lay ?? 0
   // A good many with its great work in them; and if there is no room for that anywhere, then whatever will do.
   let good = 0
-  for (let n = 0; n < TRIES * 40; n++) {
+  for (let n = which; n < TRIES * 40; n++) {
     const must = n < TRIES * 8
     if (good >= TRIES || (good && !must && n > TRIES * 9)) break
     const d = draft(rng.fork(`lay:${n}`), atlas, i, j, cast, kit, must)
     if (!d) continue
     if (d.sound) good++
-    if (!best || (d.sound === best.sound ? d.score > best.score : d.sound)) best = d
+    if (!best || (d.sound === best.sound ? d.score > best.score : d.sound)) {
+      best = d
+      which = n
+    }
+    if (lay !== undefined) break
   }
   if (!best) throw new Error(`multiverse: no way across ${i},${j}`)
 
@@ -862,7 +870,7 @@ export function makeUniverse(atlas: Atlas, i: number, j: number): Universe {
   })
   const free = Array.from(best.taken, (v) => !v)
   const crossed: Universe['crossed'] = [!over(atlas, i, j, true), !over(atlas, i, j, false), over(atlas, i - 1, j, true), over(atlas, i, j - 1, false)]
-  return { i, j, realm, pal, name, tracks, stands, runs, free, hole: best.hole, crossed, seed }
+  return { i, j, realm, pal, name, tracks, stands, runs, free, hole: best.hole, crossed, seed, lay: which }
 }
 
 /* ------------------------------------------------------------------ where the balls are */

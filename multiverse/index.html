@@ -8,10 +8,17 @@
     <!-- A prototype. Not on the mode switch, and not for the index yet. -->
     <meta name="robots" content="noindex" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='32' height='64' fill='%23f3b61f'/><rect x='32' width='32' height='64' fill='%23c8452c'/><circle cx='32' cy='32' r='15' fill='%231f4fe0'/></svg>" />
+    <script>
+      // Whether it opens on its name, settled before anything is painted. It does, and again whenever it is refreshed; but
+      // a link to a place goes to the place, and a realm on its own is for looking at.
+      const asked = new URLSearchParams(location.search)
+      const again = performance.getEntriesByType('navigation')[0]?.type === 'reload'
+      if (!asked.has('realm') && (again || !asked.has('at'))) document.documentElement.classList.add('opening')
+    </script>
   </head>
-  <body class="opening">
+  <body>
     <canvas id="plane" aria-label="An endless wall of small painted universes, with blue balls travelling through them"></canvas>
-    <h1 class="title" aria-label="multiverse"><canvas id="title" aria-hidden="true"></canvas></h1>
+    <h1 class="title">multiverse</h1>
     <section id="panel" aria-label="Worlds and controls" hidden>
       <div id="shelf"></div>
       <p class="say"><span id="called"></span><span id="count"></span></p>

@@ -1,7 +1,7 @@
 import { makeRng } from '../../../../src/core/rng'
 import { H, W, type Atlas } from './atlas'
 import { FRINGE } from './fringe'
-import { ctxOf, makeCanvas, type G, type Hung, type Prop, type Pt } from './kit'
+import { ctxOf, makeCanvas, type G, type Hung, type Prop, type Pt, type Run } from './kit'
 import { palOf, type Universe } from './plan'
 
 /**
@@ -12,14 +12,23 @@ import { palOf, type Universe } from './plan'
 /** What a ground is painted at, in pixels a cell. */
 export const SIZES = [24, 46, 80, 130, 200]
 
-export function bake(atlas: Atlas, u: Universe, scale: number): OffscreenCanvas | HTMLCanvasElement {
+export function bake(atlas: Atlas, u: Universe, scale: number, print?: Print): OffscreenCanvas | HTMLCanvasElement {
   const canvas = makeCanvas(W * scale, H * scale)
   const g = ctxOf(canvas)
-  const { realm, pal } = u
-  const rng = makeRng(`${u.seed}#ground`)
   g.scale(canvas.width / W, canvas.height / H)
   g.lineCap = 'round'
   g.lineJoin = 'round'
+  lay(g, atlas, u, scale, print)
+  return canvas
+}
+
+/** Something printed along a stretch of track: it is given the stretch, and what would draw it as it is. */
+export type Print = (g: G, run: Run, draw: () => void) => void
+
+/** The same on a sheet of someone else's, in cells. */
+export function lay(g: G, atlas: Atlas, u: Universe, scale: number, print?: Print): void {
+  const { realm, pal } = u
+  const rng = makeRng(`${u.seed}#ground`)
   g.save()
   const bare = [...u.free]
   for (const { p, x, y } of hung(u)) for (let b = 0; b < Math.ceil(p.h); b++) for (let a = 0; a < Math.ceil(p.w); a++) bare[(Math.floor(y) + b) * W + Math.floor(x) + a] = false
@@ -37,13 +46,16 @@ export function bake(atlas: Atlas, u: Universe, scale: number): OffscreenCanvas 
   g.save()
   g.translate(0.5, 0.5)
   u.runs.forEach((run, i) => {
-    g.save()
-    realm.track(g, pal, run, rng.fork(`run:${i}`))
-    g.restore()
+    const draw = () => {
+      g.save()
+      realm.track(g, pal, run, rng.fork(`run:${i}`))
+      g.restore()
+    }
+    if (print) print(g, run, draw)
+    else draw()
   })
   g.restore()
   fold(g)
-  return canvas
 }
 
 /** Where the realm's pictures go on the clear ground: big ones first, and not on every inch of it. */

@@ -2,7 +2,10 @@ import { Atlas, type RealmId } from './atlas'
 import { bake } from './bake'
 import { makeUniverse, type Universe } from './plan'
 
-/** Paints grounds off the main thread. It is told a place, not a universe: it makes the same one from the seed. */
+/**
+ * Paints grounds off the main thread. It is told a place, not a universe: it makes the same one from the seed. It says
+ * which way it found to lay it out, so that nobody else has to look for it.
+ */
 export interface Order {
   id: number
   seed: string
@@ -10,6 +13,12 @@ export interface Order {
   i: number
   j: number
   scale: number
+}
+
+export interface Done {
+  id: number
+  picture: ImageBitmap
+  lay: number
 }
 
 let atlas: Atlas | null = null
@@ -28,5 +37,5 @@ self.onmessage = (e: MessageEvent<Order>) => {
     made.set(key, (u = makeUniverse(atlas, o.i, o.j)))
   }
   const picture = (bake(atlas, u, o.scale) as OffscreenCanvas).transferToImageBitmap()
-  ;(self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage({ id: o.id, picture }, [picture])
+  ;(self as unknown as { postMessage(m: unknown, t: Transferable[]): void }).postMessage({ id: o.id, picture, lay: u.lay } satisfies Done, [picture])
 }

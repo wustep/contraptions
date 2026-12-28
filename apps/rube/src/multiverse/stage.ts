@@ -1,10 +1,11 @@
 import { clamp } from '../../../../src/core/ease'
 import { makeRng, type Rng } from '../../../../src/core/rng'
 import { BEAT, DX, DY, H, W, type Atlas, type Dir } from './atlas'
-import { SIZES, bake, hung } from './bake'
+import { SIZES, bake, hung, lay, type Print } from './bake'
+import type { Done } from './bake.worker'
 import BakeWorker from './bake.worker?worker&inline'
 import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
-import { HOLE, ballsOn, beatOf, makeUniverse, palOf, rollAt, trackAt, type Placed, type Rider, type Universe } from './plan'
+import { HOLE, ballsOn, beatOf, castOf, makeUniverse, palOf, rollAt, trackAt, type Placed, type Rider, type Universe } from './plan'
 
 /**
  * The stage: whatever part of the plane the camera is over, drawn from the clock.
@@ -39,6 +40,14 @@ export interface Dive {
   f: number
   /** How many times larger the window is by the end of it than at the start. */
   grow: number
+}
+
+/** What an opening has of the stage while it is on. */
+export interface Act {
+  /** How much there is of the ring round the ball being ridden. */
+  ring: number
+  /** What is put on that ball over its own look. `k` is pixels to a cell. */
+  dress(g: G, look: BallLook, k: number): void
 }
 
 /** The view through a wormhole at rest, against the view round it. */
@@ -105,6 +114,12 @@ export class Stage {
   private labour = 0
   /** Set by whoever is taking stills: everything is painted on every frame, however long it takes. */
   exact = false
+  /** The opening, while it is on: the camera is then never still, so nothing is put on a whole pixel. */
+  act: Act | null = null
+  /** Universes that are something else for now, by place, each drawn in cells. */
+  cards: Map<string, (g: G) => void> | null = null
+  /** Something printed on the ground of one universe. This and the cards stay up until they are well out of view. */
+  print: { i: number; j: number; on: Print } | null = null
   /** Seconds since the page opened, for what fades in; and milliseconds, when this frame began. */
   private now = 0
   private began = 0
@@ -112,6 +127,9 @@ export class Stage {
   /** Where the ball you are on was drawn, in pixels. */
   private on: { x: number; y: number; r: number } | null = null
   private made = new Map<string, Universe>()
+  /** Which way each universe is laid out, as whoever painted its ground found it, and those whose colours are known. */
+  private lays = new Map<string, number>()
+  private cast = new Set<string>()
   /** Grounds by place, then by size. */
   private grounds = new Map<string, Map<number, Ground>>()
   private wanted = new Map<string, { i: number; j: number; size: number; near: number }>()
@@ -134,6 +152,8 @@ export class Stage {
   private going = true
   private was = 0
   private balls = new WeakMap<Pal, Map<number, Canvas>>()
+  /** When a card or a print was last in view. */
+  private posted = 0
 
   constructor(canvas: HTMLCanvasElement, atlas: Atlas) {
     this.canvas = canvas
@@ -148,7 +168,7 @@ export class Stage {
     for (let w = 0; w < n; w++) {
       try {
         const worker = new BakeWorker()
-        worker.onmessage = (e: MessageEvent<{ id: number; picture: ImageBitmap }>) => this.took(e.data.id, e.data.picture)
+        worker.onmessage = (e: MessageEvent<Done>) => this.took(e.data)
         // A page that may not run a worker paints its grounds itself, one a frame.
         worker.onerror = () => this.fire()
         this.workers.push(worker)
@@ -169,6 +189,9 @@ export class Stage {
   open(atlas: Atlas): void {
     this.atlas = atlas
     this.made.clear()
+    this.lays.clear()
+    this.cast.clear()
+    this.cards = this.print = null
     for (const sizes of this.grounds.values()) for (const g of sizes.values()) g.picture.close?.()
     this.grounds.clear()
     this.plates.clear()
@@ -182,9 +205,14 @@ export class Stage {
     let u = this.made.get(k)
     if (!u) {
       if (this.made.size > 3000) this.made.clear()
-      this.made.set(k, (u = makeUniverse(this.atlas, i, j)))
+      this.made.set(k, (u = makeUniverse(this.atlas, i, j, this.lays.get(k))))
     }
     return u
+  }
+  /** Whether it is known how a universe is laid out: until then it is a great deal of work to make. */
+  private found(i: number, j: number): boolean {
+    const k = key(i, j)
+    return !this.workers.length || this.lays.has(k) || this.made.has(k)
   }
   /** The same, if there is time for it on this frame. */
   private maybe(i: number, j: number): Universe | null {
@@ -229,6 +257,10 @@ export class Stage {
   private want(i: number, j: number, size: number, near: number): void {
     const k = key(i, j)
     if (this.grounds.get(k)?.has(size)) return
+    if (this.print?.i === i && this.print.j === j) {
+      this.keep(k, size, bake(this.atlas, this.make(i, j), size, this.print.on))
+      return
+    }
     for (const o of this.out.values()) if (o.k === k && o.size === size) return
     this.wanted.set(`${k}@${size}`, { i, j, size, near })
   }
@@ -252,7 +284,7 @@ export class Stage {
     this.wanted.clear()
   }
 
-  private took(id: number, picture: ImageBitmap): void {
+  private took({ id, picture, lay }: Done): void {
     const o = this.out.get(id)
     if (!o) {
       picture.close()
@@ -261,6 +293,7 @@ export class Stage {
     }
     this.busy[o.worker]--
     this.out.delete(id)
+    this.lays.set(o.k, lay)
     this.keep(o.k, o.size, picture)
   }
 
@@ -298,8 +331,9 @@ export class Stage {
       if (e[1].used === this.frame) seen.push(e)
       else if (e[1].used < this.frame - 240) this.plates.delete(e[0])
     }
-    const most = Math.max(1, Math.min(seen.length || 4, seen.length * this.gap * OFTEN))
-    const room = this.gap < EASY || (this.gap < SLOW && this.quota < (seen.length * this.gap) / STALE)
+    // For an opening it is the frames that matter, and it is soon over.
+    const most = Math.max(1, Math.min(seen.length || 4, seen.length * this.gap * (this.act ? OFTEN / 4 : OFTEN)))
+    const room = this.gap < EASY || (!this.act && this.gap < SLOW && this.quota < (seen.length * this.gap) / STALE)
     this.quota = clamp(room ? this.quota * 1.02 + 0.12 : this.quota * 0.92, 1, most)
     seen.sort((a, b) => a[1].at - b[1].at)
     for (const [k] of seen.slice(0, Math.ceil(this.quota))) this.due.add(k)
@@ -318,7 +352,9 @@ export class Stage {
   private plate(u: Universe, ground: Ground, k: number, t: number, clock: number): Plate | null {
     const id = key(u.i, u.j)
     const old = this.plates.get(id)
-    if (old && !this.exact && (this.late || (old.ground === ground.scale && !this.due.has(id)))) {
+    // One from so much further off that it is a blur is painted again at once, if there is time.
+    const soft = !!old && !!this.act && old.under.c.width < W * k * 0.6 && this.fresh < FRESH && !!++this.fresh
+    if (old && !this.exact && (this.late || (old.ground === ground.scale && !soft && !this.due.has(id)))) {
       old.used = this.frame
       return old
     }
@@ -415,8 +451,82 @@ export class Stage {
     g.lineJoin = 'round'
     this.view(g, cam.x, cam.y, cam.k * this.dpr, canvas.width / 2, canvas.height / 2, canvas.width / 2, canvas.height / 2, t, clock, 0, dive, rider)
     if (this.on) this.sight(this.on)
+    if (!this.act && this.now - this.posted > 2) this.strike()
     this.queue()
     this.pump()
+  }
+
+  /** Print something on the ground of a universe, at every size there is of it. */
+  imprint(i: number, j: number, on: Print): void {
+    this.print = { i, j, on }
+    this.grounds.delete(key(i, j))
+    for (const size of SIZES) this.want(i, j, size, 0)
+  }
+
+  /** Take down the cards and the print: what was under them is as it ever was. */
+  strike(): void {
+    if (this.print) {
+      const k = key(this.print.i, this.print.j)
+      this.grounds.delete(k)
+      this.plates.delete(k)
+      this.made.delete(k)
+    }
+    this.cards = this.print = null
+  }
+
+  /** Nothing of the wall, but only what `fn` draws, in CSS pixels. */
+  alone(fn: (g: G) => void): void {
+    this.resize()
+    this.frame++
+    this.g.setTransform(this.canvas.width / this.canvas.clientWidth, 0, 0, this.canvas.height / this.canvas.clientHeight, 0, 0)
+    this.g.globalAlpha = 1
+    fn(this.g)
+    this.pump()
+  }
+
+  /**
+   * Get a view ready before it is seen: the grounds asked for, and then for up to `ms` the universes made and their
+   * plates painted. The long jobs, which are to deal out the worlds there and round about, are left alone unless there
+   * is all the `time` in the world. How much of it is ready, from 0 to 1, and whether all of those are done.
+   */
+  ready(cam: Camera, t: number, ms: number, time = false): { part: number; dealt: boolean } {
+    const began = (this.began = performance.now())
+    const spent = () => performance.now() - began > ms
+    const k = cam.k * this.dpr
+    const size = SIZES.find((s) => s >= k * 0.88) ?? SIZES[SIZES.length - 1]
+    const [w, h] = [this.canvas.width / 2 / k, this.canvas.height / 2 / k]
+    const [i0, i1, j0, j1] = [Math.floor((cam.x - w) / W), Math.floor((cam.x + w) / W), Math.floor((cam.y - h) / H), Math.floor((cam.y + h) / H)]
+    this.fresh = -Infinity
+    this.planLeft = ms
+    let [all, done, dealt] = [0, 0, true]
+    // The doors at the edge are the colours of what is through them; and a window near by shows what is.
+    const deal = (i: number, j: number) => {
+      if (this.cast.has(key(i, j))) return
+      if (!time || spent()) return void (dealt = false)
+      castOf(this.atlas, i, j)
+      this.cast.add(key(i, j))
+    }
+    for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) {
+      deal(i, j)
+      const to = k < CLOSE ? null : this.atlas.wormhole(i, j)
+      if (to) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) deal(to[0] + a, to[1] + b)
+    }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const id = key(i, j)
+      if (this.cards?.has(id)) continue
+      all++
+      this.want(i, j, size, 500 + Math.hypot((i + 0.5) * W - cam.x, (j + 0.5) * H - cam.y))
+      const ground = this.grounds.get(id)?.get(size)
+      if (!ground) continue
+      ground.used = this.frame
+      const plate = this.plates.get(id)
+      if (plate) plate.used = this.frame - 1
+      const u = this.made.get(id) ?? (spent() ? null : this.maybe(i, j))
+      if (u && k < CLOSE && !plate && !spent()) this.plate(u, ground, k, t, t)
+      if (u && (k >= CLOSE || this.plates.has(id))) done++
+    }
+    this.short = 0
+    return { part: all ? done / all : 1, dealt }
   }
 
   /**
@@ -439,7 +549,7 @@ export class Stage {
     for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) {
       if (j >= j0 && j <= j1 && i >= i0 && i <= i1) continue
       this.want(i, j, size, 100 + Math.hypot((i + 0.5) * W - x, (j + 0.5) * H - y))
-      if (!late && this.planLeft > 4) this.maybe(i, j)
+      if (!late && this.planLeft > 4 && this.found(i, j)) this.maybe(i, j)
     }
     this.short = late
     if (k < CLOSE) return
@@ -453,10 +563,27 @@ export class Stage {
   }
 
   private universe(g: G, i: number, j: number, k: number, ox: number, oy: number, box: Box, t: number, clock: number, depth: number, far: number, dive: Dive | null, rider: Rider | null): void {
-    const L = Math.round(ox)
-    const Tp = Math.round(oy)
-    const R = Math.round(ox + W * k)
-    const B = Math.round(oy + H * k)
+    // On whole pixels, or the edges would show. But while the camera is gliding that would be a shiver: then each runs
+    // on under the next, which covers it.
+    const glide = this.act && !depth
+    const L = glide ? ox : Math.round(ox)
+    const Tp = glide ? oy : Math.round(oy)
+    const R = glide ? ox + W * k : Math.round(ox + W * k)
+    const B = glide ? oy + H * k : Math.round(oy + H * k)
+    const more = glide ? 1 : 0
+    const card = depth ? undefined : this.cards?.get(key(i, j))
+    if (card) {
+      this.posted = this.now
+      g.save()
+      g.beginPath()
+      g.rect(L, Tp, R - L + more, B - Tp + more)
+      g.clip()
+      g.translate(L, Tp)
+      g.scale(k, k)
+      card(g)
+      g.restore()
+      return
+    }
     // The ground wanted, and the best there is of it meanwhile.
     const size = SIZES.find((s) => s >= k * 0.88) ?? SIZES[SIZES.length - 1]
     this.want(i, j, size, far)
@@ -464,15 +591,17 @@ export class Stage {
     let ground = sizes?.get(size) ?? null
     if (!ground && sizes) for (const s of sizes.values()) if (!ground || Math.abs(s.scale - k) < Math.abs(ground.scale - k)) ground = s
 
-    const u = this.maybe(i, j)
+    const u = ground || this.found(i, j) ? this.maybe(i, j) : null
+    const printed = this.print?.i === i && this.print.j === j ? this.print : null
+    if (printed) this.posted = this.now
     g.save()
     g.beginPath()
-    g.rect(L, Tp, R - L, B - Tp)
+    g.rect(L, Tp, R - L + more, B - Tp + more)
     g.clip()
     // Until it is painted, a sheet of its own colour.
     if (!ground || this.now - ground.born < 0.4) {
       g.fillStyle = palOf(this.atlas, i, j).ground
-      g.fillRect(L, Tp, R - L, B - Tp)
+      g.fillRect(L, Tp, R - L + more, B - Tp + more)
     }
     if (!ground) {
       g.restore()
@@ -485,7 +614,14 @@ export class Stage {
     g.imageSmoothingQuality = 'medium'
     const small = k < CLOSE && !depth && !(dive && dive.i === i && dive.j === j)
     const plate = u && small ? this.plate(u, ground, k, t, clock) : null
-    g.drawImage(plate ? (plate.under.c as CanvasImageSource) : ground.picture, L, Tp, R - L, B - Tp)
+    if (u && printed && k > SIZES[SIZES.length - 1]) {
+      // Nearer than any ground is painted for, so it is painted there and then.
+      g.save()
+      g.translate(L, Tp)
+      g.scale(k, k)
+      lay(g, this.atlas, u, k, printed.on)
+      g.restore()
+    } else g.drawImage(plate ? (plate.under.c as CanvasImageSource) : ground.picture, L, Tp, R - L + more, B - Tp + more)
     // Not made yet, or no time to draw it: the ground will do, for a frame or two.
     if (!u || (small && !plate && this.late)) {
       g.restore()
@@ -500,7 +636,7 @@ export class Stage {
       for (const b of shown) this.ball(g, u, b, k, fade)
       g.restore()
       g.globalAlpha = fade
-      if (plate.over) g.drawImage(plate.over.c as CanvasImageSource, L, Tp, R - L, B - Tp)
+      if (plate.over) g.drawImage(plate.over.c as CanvasImageSource, L, Tp, R - L + more, B - Tp + more)
     } else {
       const going = this.machines(g, u, k, L, Tp, box, t, clock, depth, dive)
       g.translate(0.5, 0.5)
@@ -611,9 +747,8 @@ export class Stage {
       const n = mod(Math.round((b.look.spin / TAU) * TURNS), TURNS)
       const e = (ROOM * b.look.r) / BALL
       g.drawImage(s as CanvasImageSource, n * s.height, 0, s.height, s.height, b.look.x - e, b.look.y - e, e * 2, e * 2)
-      return
-    }
-    u.realm.ball(g, b.look, u.pal)
+    } else u.realm.ball(g, b.look, u.pal)
+    if (b.mine) this.act?.dress(g, b.look, k)
   }
 
   /** A realm's ball at every turn, side by side, at least `k` pixels to a cell. */
@@ -644,9 +779,13 @@ export class Stage {
   /** The ball you are on: one thin ring round it, over everything, in pixels. */
   private sight({ x, y, r }: { x: number; y: number; r: number }): void {
     const { g } = this
+    const f = this.act ? this.act.ring : 1
+    if (f <= 0) return
     const lw = Math.max(1.5 * this.dpr, r * 0.075)
     g.save()
-    disc(g, x, y, r * 1.52 + lw)
+    // It comes out from behind the ball.
+    g.globalAlpha = Math.min(1, f * 3)
+    disc(g, x, y, r * (1 + 0.52 * f) + lw * f)
     paint(g, null, 'rgba(14,18,40,0.3)', lw * 2.4)
     paint(g, null, 'rgba(255,255,255,0.92)', lw)
     g.restore()
@@ -710,8 +849,8 @@ export class Stage {
     // the far side, where that window shows where it came from: so as the dive goes on, what is through it comes
     // in, and by the end the two pictures are the same.
     const coming = depth === 1 && dive ? ramp01(dive.f, COMES, 1) : 0
-    const there = depth || r < 13 ? this.maybe(...to) : null
-    if ((depth || r < 13) && !(coming > 0 && there?.hole)) {
+    const there = coming > 0 ? this.maybe(...to) : null
+    if ((depth || r < 13 || (this.act && !this.made.has(key(...to)))) && !(coming > 0 && there?.hole)) {
       // A window in a window: the eye, and no further down.
       g.fillStyle = '#0b1030'
       g.fill()
