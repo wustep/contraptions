@@ -14,6 +14,8 @@ export interface Build {
   cloth?: string
   trunk?: number
   head?: number
+  /** False for somebody whose legs are drawn some other way. */
+  legs?: boolean
 }
 
 export interface Pose {
@@ -51,7 +53,7 @@ export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: 
   }
   // The far side first.
   reach(p.hands[1])
-  for (const f of [p.feet[1], p.feet[0]]) {
+  if (b.legs !== false) for (const f of [p.feet[1], p.feet[0]]) {
     draw(b.skin, b.limb * 1.25, p.hip, elbow(p.hip, f, leg, leg, (-face) as 1 | -1), f)
     draw(b.skin, b.limb * 0.8, f, [f[0] + face * b.h * 0.07, f[1]])
   }
@@ -72,7 +74,7 @@ export function stride(x: number, y: number, f: number, step: number, lift = 0.3
 }
 
 /** How wide to draw a creature that is turning round, from 1 through to -1: seen from in front on the way, and nobody is as thin as a line. For a `person`, there is `turn`. */
-export const facing = (a: number): number => (a < 0 ? -1 : 1) * Math.max(0.5, Math.abs(a))
+export const facing = (a: number): number => (a < 0 ? -1 : 1) * Math.max(0.3, Math.abs(a))
 
 /** What goes up with a ball from `a` to `b` and is back for the next: 0 at the foot, 1 at the head. */
 export function shuttle(l: Live, a: number, b: number): number {

@@ -156,6 +156,8 @@ const bicycle = contraption<{ on: number; off: number }>({
     const [x, face] = lap(l.since(on), off - on, far, l.T)
     const roll = x * 5 + face * 1.6
     const [u, v] = [0.085 * Math.cos(roll), 0.075 * Math.sin(roll)]
+    // The road, as far as he goes along it.
+    line(g, p.ink, 0.05, [-0.02, 0.485], [l.n - 0.98, 0.485])
     frame(g, x, 0, 0, () => {
       frame(g, 0, 0, 0, () => {
         for (const w of [-0.36, 0.34]) {

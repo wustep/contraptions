@@ -192,27 +192,37 @@ export function shelf(l: Live, a: number, b: number, y = 0): void {
   if (from) tuck(l, 'in')
   if (to) tuck(l, 'out')
 }
-/** A boatman from the hips up, bent to an oar and `f` of the way through a stroke: it goes in ahead of him, comes out behind, and is brought back over the water. */
-export function oarsman(g: G, pal: Pal, x: number, y: number, f: number, brace = 0): void {
+/**
+ * A boatman from the hips up, bent to an oar and `f` of the way through a stroke: it goes in ahead of him, comes out
+ * behind, and is brought back over the water. The side of the boat goes between the `man` and his `oar`.
+ */
+export function oarsman(g: G, pal: Pal, x: number, y: number, f: number, brace = 0, only?: 'man' | 'oar'): void {
   const [c, s] = [Math.cos(f * TAU), Math.sin(f * TAU)]
   const lean = 0.2 + 0.24 * c - brace * 0.3
   const up = (q: number): Pt => [x + Math.sin(lean) * q, y - Math.cos(lean) * q]
   const hand: Pt = [x + 0.165 + 0.075 * c, y - 0.075 + 0.04 * s]
   const oar = (q: number): Pt => [hand[0] + Math.sin(0.55 * c) * q, hand[1] + Math.cos(0.55 * c) * q]
   const arm = (to: Pt) => { const pts: Pt[] = [up(0.17), elbow(up(0.17), to, 0.1, 0.1, 1), to]; line(g, pal.ink, 0.068, ...pts); line(g, pal.red, 0.036, ...pts); disc(g, ...to, 0.026); paint(g, pal.foam, pal.ink, 0.015) }
-  arm(oar(-0.13))
-  line(g, pal.ink, 0.046, oar(-0.16), oar(0.24))
-  line(g, pal.ink, 0.09, oar(0.24), oar(0.36))
-  line(g, '#d9b27a', 0.02, oar(-0.16), oar(0.24))
-  line(g, '#d9b27a', 0.054, oar(0.24), oar(0.36))
-  frame(g, x, y, lean, () => {
-    curve(g, [[-0.09, 0.08], [-0.08, -0.1], [-0.035, -0.2], [0.035, -0.2], [0.075, -0.1], [0.09, 0.08]], true)
-    paint(g, pal.red, pal.ink, 0.022)
-  })
-  const [hx, hy] = [up(0.25)[0] + 0.012, up(0.25)[1]]
-  disc(g, hx, hy, 0.055)
-  paint(g, pal.foam, pal.ink, 0.02)
-  frame(g, hx, hy, lean * 0.5, () => { curve(g, [[-0.135, -0.005], [-0.06, -0.06], [0, -0.115], [0.06, -0.06], [0.135, -0.005], [0, 0.01]], true); paint(g, '#d9b27a', pal.ink, 0.02) })
+  const pole = () => {
+    line(g, pal.ink, 0.046, oar(-0.16), oar(0.24))
+    line(g, pal.ink, 0.09, oar(0.24), oar(0.36))
+    line(g, '#d9b27a', 0.02, oar(-0.16), oar(0.24))
+    line(g, '#d9b27a', 0.054, oar(0.24), oar(0.36))
+  }
+  if (only !== 'oar') {
+    arm(oar(-0.13))
+    if (!only) pole()
+    frame(g, x, y, lean, () => {
+      curve(g, [[-0.09, 0.08], [-0.08, -0.1], [-0.035, -0.2], [0.035, -0.2], [0.075, -0.1], [0.09, 0.08]], true)
+      paint(g, pal.red, pal.ink, 0.022)
+    })
+    const [hx, hy] = [up(0.25)[0] + 0.012, up(0.25)[1]]
+    disc(g, hx, hy, 0.055)
+    paint(g, pal.foam, pal.ink, 0.02)
+    frame(g, hx, hy, lean * 0.5, () => { curve(g, [[-0.135, -0.005], [-0.06, -0.06], [0, -0.115], [0.06, -0.06], [0.135, -0.005], [0, 0.01]], true); paint(g, '#d9b27a', pal.ink, 0.02) })
+  }
+  if (only === 'man') return
+  if (only) pole()
   arm(hand)
 }
 
@@ -367,17 +377,22 @@ const MAN = [
 function sprite(g: G, rows: string[], inks: Record<string, string>, x: number, y: number, q: number, flip = false): void {
   x = snap(x)
   y = snap(y)
-  rows.forEach((r, j) => {
-    for (let i = 0; i < r.length; ) {
-      let n = 1
-      while (r[i + n] === r[i]) n++
-      if (inks[r[i]]) {
-        g.fillStyle = inks[r[i]]
-        g.fillRect(x + (flip ? r.length - i - n : i) * q, y + j * q, n * q + 0.008, q + 0.008)
+  // All there is of a colour at once, or there would be a hairline between one row of it and the next.
+  for (const c of new Set(rows.join(''))) {
+    if (!inks[c]) continue
+    g.fillStyle = inks[c]
+    g.beginPath()
+    rows.forEach((r, j) => {
+      for (let i = 0; i < r.length; i++) {
+        if (r[i] !== c) continue
+        const from = i
+        while (r[i + 1] === c) i++
+        const n = i - from + 1
+        g.rect(x + (flip ? r.length - from - n : from) * q, y + j * q, n * q + 0.008, q + 0.008)
       }
-      i += n
-    }
-  })
+    })
+    g.fill()
+  }
 }
 /** The four floors, and how each one leans. */
 const FLOOR: [Pt, Pt][] = [[[-0.5, 0], [3.0, 0.2]], [[3.2, 0.8], [0, 1.0]], [[-0.2, 1.8], [3.5, 2]]]
@@ -415,12 +430,16 @@ export const ape: Contraption = contraption<{ throw: number; jump: number; drops
     px(g, 1.75, deck(0, 1), 0.2, Q, pal.skin)
     FLOOR.forEach(([a, b], i) => {
       const n = Math.round(Math.abs(b[0] - a[0]) / 0.25)
+      const at = (k: number): [number, number] => { const x = Math.min(a[0], b[0]) + k * 0.25; return [x, snap(deck(i, x))] }
       for (let k = 0; k < n; k++) {
-        const x = Math.min(a[0], b[0]) + k * 0.25
-        const y = deck(i, x)
-        px(g, x, y, 0.25, 0.2, pal.pink)
-        px(g, x, y, 0.25, Q, pal.lit)
-        px(g, x, y + 0.15, 0.25, Q, pal.lit)
+        const [x, y] = at(k)
+        // As much of it as is on one level is in one piece.
+        if (!k || at(k - 1)[1] !== y) {
+          let w = 1
+          while (k + w < n && at(k + w)[1] === y) w++
+          px(g, x, y, w * 0.25, 0.2, pal.lit)
+          px(g, x, y + Q, w * 0.25, 0.1, pal.pink)
+        }
         px(g, x + (k % 2 ? 0.05 : 0.15), y + 0.05, 0.05, 0.1, pal.dark)
         px(g, x + 0.1, y + 0.1 - (k % 2 ? 0.05 : 0), 0.05, 0.05, pal.dark)
       }

@@ -491,9 +491,9 @@ const climber = contraption<{ on: number; off: number }>({
   },
   over(l, { on, off }) {
     const { g, pal: p } = l
-    const { y, t, d } = climbing(l, on, off)
-    // The bag hangs from his shoulder. He has it out of the way as a ball comes, and swings it in under it.
-    const aside = smooth(ramp01(t, d + 0.12, d + 0.36)) - smooth(ramp01(t, l.T - 0.12, l.T))
+    const { y, t } = climbing(l, on, off)
+    // The bag hangs at his back. As a ball comes he has it round out of the way, and swings it in under it.
+    const aside = smooth(ramp01(t, l.T - 0.62, l.T - 0.38)) - smooth(ramp01(t, l.T - 0.12, l.T))
     frame(g, 0.17, y - 0.04, -1.45 * aside, () => {
       line(g, p.ink, 0.035, [0, 0], [-0.1, 0.08])
       round(g, -0.42, 0.06, 0.36, 0.36, 0.1)

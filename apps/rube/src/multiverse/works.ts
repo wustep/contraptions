@@ -270,8 +270,9 @@ export const cannon = (hand: HandOf, as: As & { word?: string }): Contraption =>
         const age = smoke - i * 0.05
         const f = age / (1.1 + i * 0.12)
         if (f <= 0 || f >= 1) continue
-        disc(g, MOUTH[0] + 0.06 + i * 0.09 + f * (0.3 + i * 0.12), MOUTH[1] - 0.02 - (i % 2) * 0.15 - f * (0.5 + (i % 2) * 0.3), (0.1 + 0.2 * Math.sin(Math.min(1, f * 1.4) * Math.PI)) * (1 - i * 0.09))
-        solid(g, h, h.pale, h.lw * 0.8)
+        const thin = 1 - ramp01(f, 0.8, 1) ** 2
+        disc(g, MOUTH[0] + 0.06 + i * 0.09 + f * (0.3 + i * 0.12), MOUTH[1] - 0.02 - (i % 2) * 0.15 - f * (0.5 + (i % 2) * 0.3), (0.1 + 0.2 * Math.sin(Math.min(1, f * 1.4) * Math.PI)) * (1 - i * 0.09) * thin)
+        solid(g, h, h.pale, h.lw * 0.8 * thin)
       }
     },
     over(l, s) {

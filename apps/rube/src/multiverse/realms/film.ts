@@ -206,8 +206,8 @@ const tramp = contraption<{ on: number; off: number }>({
     const x = t < d ? gone : far - gone
     const y = jog(gone)
     frame(g, x, y, 0, () => {
-      const [a, b] = stride(0.02, 1.4 - y, gone / 0.62, 0.31, 0.5)
-      const swing = 0.16 * Math.sin((gone / 0.62) * TAU)
+      const [a, b] = stride(0.02, 1.4 - y, gone / PACE, PACE / 2, 0.5)
+      const swing = 0.16 * Math.sin((gone / PACE) * TAU)
       const hand: Pt = [0.2, 0.74]
       const turn = about(l, on, off, 0.2)
       const cane = (...pts: Pt[]) => { curve(g, pts.map(([u, v]): Pt => [-0.02 + (u + 0.02) * turn, v])); paint(g, null, p.ink, 0.034) }
@@ -225,8 +225,10 @@ const tramp = contraption<{ on: number; off: number }>({
     })
   },
 })
+/** Two steps, as far along as they take him: which comes out even at either end, so that he turns round on both feet. */
+const PACE = 2 / 3
 /** Up and down as he goes, two steps to so much of the way. */
-const jog = (x: number): number => -0.035 * Math.abs(Math.sin((x / 0.62) * TAU))
+const jog = (x: number): number => -0.035 * Math.abs(Math.sin((x / PACE) * TAU))
 
 /** It is after him, and it has got hold of the wrong thing. */
 const hat = contraption<{ on: number; off: number }>({

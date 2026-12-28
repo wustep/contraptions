@@ -45,9 +45,11 @@ export function rail(l: Live, pen: Pen, ...points: Pt[]): void {
     const a = Math.atan2(points[i][1] - points[j][1], points[i][0] - points[j][0])
     const mouth = l.at(age)
     const met = Math.hypot(mouth.x - points[i][0], mouth.y - points[i][1]) < 1e-6
-    if (met) laps.push([i, Math.cos(a), Math.sin(a)])
+    // Another machine hard up against this one has no track there to be run on over.
+    const bare = i ? l.last : l.first
+    if (met && !bare) laps.push([i, Math.cos(a), Math.sin(a)])
     if (met && i) l.led = true
-    if (!met || (i ? l.last : l.first)) stops.push([...points[i], a, met && i > 0])
+    if (!met || bare) stops.push([...points[i], a, met && i > 0])
   }
   const lapped = (by: number) => {
     const on = [...points]
@@ -101,8 +103,10 @@ export function stripe(g: G, ink: string, width: number, ...dash: number[]): voi
  */
 export function edge(g: G, ink: string, width: number, lw: number): void {
   for (const [x, y, a, past] of way?.stops ?? []) {
-    const at = past ? lw / 2 : -lw / 2
-    frame(g, x, y, a, () => line(g, ink, lw, [at, -width / 2], [at, width / 2]))
+    // A hair over, or what it closes shows through the last pixel of it.
+    const over = past ? 0 : 0.012
+    const at = past ? lw / 2 : (over - lw) / 2
+    frame(g, x, y, a, () => line(g, ink, lw + over, [at, -width / 2], [at, width / 2]))
   }
 }
 export const hand = (lw: number): HandOf => ({ ink, a, b, c, pale }) => ({ ink, a, b, c, pale, lw })

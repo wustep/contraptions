@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
-import { TAU, contraption, curve, disc, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, sliver, smooth, wobble, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
-import { cubic, star, taper } from '../figures'
+import { TAU, contraption, curve, disc, elbow, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, sliver, smooth, wobble, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { cubic, star, stride, taper } from '../figures'
 import { jets } from '../small/middle'
 
 /**
@@ -908,11 +908,19 @@ export const jazari: Realm = {
           // All the way in, past the post, before he is gone.
           const x = (age < s.on ? -0.02 : age > s.off ? n - 0.98 : bx) - 0.9 * (1 - smooth(f)) + 0.9 * smooth(out)
           const bow = kick(age - s.off, 0.14, 0.4) * 0.05
-          for (const q of [-0.17, 0.0]) { disc(g, x - 0.12 + q, 0.38, 0.055); paint(g, pal.gold, pal.ink, LW * 0.7); line(g, pal.ink, 0.014, [x - 0.12 + q, 0.38], [x - 0.12 + q + Math.cos(bx * 12) * 0.05, 0.38 + Math.sin(bx * 12) * 0.05]) }
-          figure(g, pal, x - 0.21, 0.33, 0.78, { robe: pal.red, cap: pal.saffron }, [[x - 0.11, 0.235 + bow], [x + 0.1, 0.24 + bow]], bow)
+          // He walks: a step is as long as the floor that goes by under it.
+          const feet = stride(x - 0.23, 0.375, x / 0.36, 0.18, 0.3)
+          for (const [k, [fx, fy]] of [[1, feet[1]], [0, feet[0]]] as const) {
+            const hip: Pt = [x - 0.19 - k * 0.04, 0.16]
+            const shin = [hip, elbow(hip, [fx, fy], 0.115, 0.115, -1), [fx, fy]] as Pt[]
+            line(g, pal.ink, 0.075 + LW, ...shin)
+            line(g, k ? pal.sand : pal.white, 0.075, ...shin)
+            curve(g, [[fx - 0.05, fy - 0.035], [fx + 0.03, fy - 0.03], [fx + 0.13, fy - 0.035], [fx + 0.08, fy + 0.02], [fx - 0.045, fy + 0.02]], true)
+            paint(g, pal.saffron, pal.ink, LW * 0.7)
+          }
+          figure(g, pal, x - 0.21, 0.24, 0.66, { robe: pal.red, cap: pal.saffron }, [[x - 0.06, 0.265 + bow], [x + 0.08, 0.265 + bow]], bow)
           oval(g, x + 0.02, 0.225 + bow, 0.2, 0.045)
           paint(g, pal.gold, pal.ink, LW * 0.8)
-          for (const q of [-0.11, 0.1]) { disc(g, x + q, 0.255 + bow, 0.032); paint(g, pal.skin, pal.ink, LW * 0.6) }
         })
         g.restore()
       },

@@ -42,9 +42,11 @@ function dancer(g: G, pal: Pal, fill: string, hip: Pt, h: number, hands: [Pt, Pt
 }
 /** Short lines off a thing, for noise, or light, or joy. */
 function rays(g: G, ink: string, x: number, y: number, r: number, len: number, a0: number, a1: number, n: number, lw = 0.045): void {
+  // One that is dying away gets thin as well as short, or it would end as a dot.
+  const w = lw * Math.min(1, len / 0.07)
   for (let i = 0; i < n; i++) {
     const a = a0 + ((a1 - a0) * i) / Math.max(1, n - 1)
-    line(g, ink, lw, [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + len), y + Math.sin(a) * (r + len)])
+    line(g, ink, w, [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + len), y + Math.sin(a) * (r + len)])
   }
 }
 /** `run` is how far its legs are out, front and back, and `wide` how much of its length is to be seen when it turns round. */
@@ -398,22 +400,24 @@ const GULLET = 0.08
 
 /** The stairs: the middle of where a baby stops on each of them. */
 const TREAD: Pt[] = [[-0.24, 0.52], [-0.02, 0.87], [0.17, 1.22]]
+/** The same from the foot of them, for somebody going up: who is drawn the other way round, so that is still from the left. */
+const HOME = TREAD.map(([x, y]): Pt => [-x, y]).reverse()
 /** How a baby gets a ball down three stairs: where the ball is, `f` of the way. */
-const crawl = (f: number): Pt => {
+const crawl = (f: number, tread = TREAD): Pt => {
   const q = f * 3
   const i = Math.min(2, Math.floor(q))
-  if (!i) return [TREAD[0][0], 0.03 * Math.sin(q * Math.PI)]
+  if (!i) return [tread[0][0], tread[0][1] - 0.52 + 0.03 * Math.sin(q * Math.PI)]
   const h = Math.min(1, (q - i) / 0.8)
-  const [a, b] = [TREAD[i - 1], TREAD[i]]
-  return [a[0] + (b[0] - a[0]) * smooth(h), a[1] - 0.52 + (b[1] - a[1]) * h * h - 0.05 * Math.sin(h * Math.PI)]
+  const [a, b] = [tread[i - 1], tread[i]]
+  return [a[0] + (b[0] - a[0]) * smooth(h), a[1] - 0.52 + (b[1] - a[1]) * (b[1] > a[1] ? h * h : 1 - (1 - h) ** 2) - 0.05 * Math.sin(h * Math.PI)]
 }
 /** And its hands and knees, from where its middle is: a hand and the other knee, and then the other two, each put down on the next stair and left there. */
-function onStairs(f: number, x: number, y: number, s: number): Fours {
+function onStairs(f: number, x: number, y: number, s: number, tread = TREAD): Fours {
   const q = f * 3
   const i = Math.min(2, Math.floor(q))
   const set = (off: number, from: number, at: Pt): Pt => {
     const m = i ? smooth(ramp01(q - i, from, from + 0.6)) : 0
-    const [a, b] = [TREAD[Math.max(0, i - 1)], TREAD[i]]
+    const [a, b] = [tread[Math.max(0, i - 1)], tread[i]]
     const p: Pt = [(a[0] + (b[0] - a[0]) * m + off - x) / s, (a[1] + (b[1] - a[1]) * m - 0.08 - Math.sin(m * Math.PI) * 0.06 - y) / s]
     // As far as it can reach, and no farther.
     const d = Math.hypot(p[0] - at[0], p[1] - at[1])
@@ -660,7 +664,9 @@ export const haring: Realm = {
         const { g, pal } = l
         const k = l.since(s.off)
         const u = l.until(s.off)
-        const jaw = u < 0.12 ? smooth(1 - u / 0.12) : k < 0.35 ? 1 - smooth(k / 0.35) : 0.1 + 0.1 * Math.sin(l.clock * TAU)
+        // Panting; and, out of whatever that has got to and back into it, a bark.
+        const bark = u < 0.12 ? smooth(1 - u / 0.12) : k < 0.35 ? 1 - smooth(k / 0.35) : 0
+        const jaw = bark + (1 - bark) * (0.1 + 0.1 * Math.sin(l.clock * TAU))
         const hop = u < 0.2 ? Math.sin((1 - u / 0.2) * Math.PI) * 0.1 : 0
         floor(g, pal, -0.5, 1.44, 1.46)
         hound(g, pal, pal.d, 0.3, 1.42, 1.72 * 0.95, jaw, hop)
@@ -737,7 +743,7 @@ export const haring: Realm = {
         }
         parts.push([[0, hip], [0, neck]])
         const rush = up ? 0.08 * Math.sin(Math.min(1, (k / d) * 1.1) * Math.PI) : 0
-        if (rush > 0.005) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const q = neck + 0.12 + i * 0.16 * (1 + s1); if (q < 0.22) line(g, pal.ink, 0.045, [e * 0.42, q], [e * 0.42, q + rush]) }
+        if (rush > 0.001) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const q = neck + 0.12 + i * 0.16 * (1 + s1); if (q < 0.22) line(g, pal.ink, 0.045 * Math.min(1, rush / 0.05), [e * 0.42, q], [e * 0.42, q + rush]) }
         tubes(g, pal, pal.a, w, parts)
         disc(g, 0, neck - 0.12, 0.1 + LW / 2)
         paint(g, pal.a, pal.ink, LW)
@@ -900,14 +906,16 @@ export const haring: Realm = {
           for (const [x, y, a] of [[-0.36, 0.72, 0.2], [-0.22, 0.98, 1.1], [-0.4, 1.12, 0.6], [-0.1, 1.24, -0.4], [-0.02, 1.02, 0.9], [-0.3, 1.32, -0.2], [0.2, 1.34, 0.3]] as const) frame(g, x, y, a, () => line(g, pal.ink, 0.045, [-0.045, 0], [0.045, 0]))
           const k = l.since(s.on)
           const d = s.off - s.on
-          // Down with it, and back up again behind first, which is how it is done.
-          const back = ramp01(k, Math.max(d + 0.16, l.T - 0.72), l.T - 0.05)
-          const f = k < d ? k / d : 1 - (back * 2) / 3
-          const [x, y] = crawl(f)
+          // Down with it; and then about, and up again on hands and knees, and about.
+          const w = Math.cos(Math.PI * (ramp01(k, d + 0.06, d + 0.22) - ramp01(k, l.T - 0.16, l.T)))
+          const back = ramp01(k, Math.max(d + 0.18, l.T - 0.94), l.T - 0.13)
+          const f = w < 0 ? (1 + back * 2) / 3 : k < d ? k / d : back < 1 ? 1 : 0
+          const tread = w < 0 ? HOME : TREAD
+          const [x, y] = crawl(f, tread)
           const beam = 0.17 * (smooth(ramp01(back, 0, 0.2)) - smooth(ramp01(back, 0.8, 1)))
-          const mid: Pt = [x, y + 0.31]
+          const mid: Pt = [Math.sign(w || 1) * x, y + 0.31]
           if (beam > 0.01) frame(g, ...mid, 0, () => rays(g, pal.ink, 0.06, -0.04, 0.56, beam, -2.1, -0.85, 4, 0.05), 0.54)
-          baby(g, pal, ...mid, 0.54, pal.c, onStairs(f, ...mid, 0.54))
+          frame(g, ...mid, 0, () => baby(g, pal, 0, 0, 0.54, pal.c, onStairs(f, x, mid[1], 0.54, tread)), facing(w), 1)
         })
       },
     }),
@@ -1054,7 +1062,13 @@ export const haring: Realm = {
     {
       w: 2, h: 1, max: 1,
       draw(g, pal) {
-        // A dolphin. It got in because it was already smiling.
+        // A dolphin, at the top of the sea. It got in because it was already smiling.
+        const sea = (y: number, o: number, a: number, b: number): Pt[] => Array.from({ length: 17 }, (_, i): Pt => { const x = a + (i / 16) * (b - a); return [x, y + Math.sin(x * 9 + o) * 0.03] })
+        g.save()
+        poly(g, [[0, -0.2], ...sea(0.86, 0, 0, 2), [2, -0.2]])
+        g.clip()
+        g.translate(0.07, -0.02)
+        g.scale(0.94, 0.94)
         curve(g, [[0.12, 0.66], [0.3, 0.66], [0.52, 0.42], [0.86, 0.24], [1.0, 0.04], [1.14, 0.22], [1.46, 0.36], [1.62, 0.52], [1.88, 0.58], [1.86, 0.68], [1.56, 0.7], [1.2, 0.7], [1.02, 0.92], [0.94, 0.68], [0.6, 0.7], [0.36, 0.84], [0.14, 0.94], [0.2, 0.78]], true)
         paint(g, pal.b, pal.ink, LW)
         disc(g, 1.5, 0.5, 0.035)
@@ -1062,6 +1076,9 @@ export const haring: Realm = {
         curve(g, [[1.86, 0.62], [1.66, 0.62], [1.52, 0.6]])
         paint(g, null, pal.ink, 0.035)
         rays(g, pal.ink, 1.36, 0.44, 0.3, 0.13, -1.0, -0.2, 3)
+        g.restore()
+        line(g, pal.ink, LW, ...sea(0.86, 0, 0.06, 1.94))
+        for (const x of [0.3, 0.94, 1.5]) line(g, pal.ink, 0.045, ...sea(0.97, 1.4, x, x + 0.3))
       },
     },
   ],

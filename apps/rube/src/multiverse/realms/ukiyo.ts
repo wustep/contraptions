@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, BLUE, clouds, contraption, curve, disc, ends, even, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, round, row, runOf, runPath, say, sliver, smooth, TAU, turned, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, BLUE, clouds, contraption, curve, disc, ends, even, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, round, row, runOf, runPath, say, sliver, smooth, TAU, turned, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { about, person, taper } from '../figures'
 import { curls, oarsman, shelf, tuck, wave } from '../great/middle'
 import { onden } from '../great/second'
@@ -45,6 +45,107 @@ function koi(g: G, pal: Pal, t: number): void {
   oval(g, w(0.42) + 0.02, 0.41, 0.06, 0.07)
   paint(g, pal.red)
   for (const d of [-1, 1]) { disc(g, d * 0.055 + w(0.06), 0.07, 0.014); paint(g, pal.ink) }
+}
+
+/* ------------------------------------------------------------------ the ferry */
+
+/** When the ball is in the boat, and how long it takes it to get out again and off along the landing. */
+const [ABOARD, ASHORE] = [0.58, 0.42]
+/** How far it is from the end of the track to the middle of a boat that is in, and from there to the ball. */
+const [BERTH, SEAT] = [0.66, 0.18]
+type Boat = { x: number; y: number; round: number; stroke: number; pull: number; duck: number }
+/** The boat that took a ball `age` ago, `n` cells over, `off` when it got there. It is in again by `home`: a `lone` one backs water, and one of several rows back behind the next. */
+function boat(n: number, off: number, home: number, age: number, lone = false): Boat {
+  const [a, z] = [BERTH - 0.5, n - 0.5 - BERTH]
+  const row = (u: number, strokes: number): [at: number, stroke: number, pull: number] => {
+    const stroke = 0.75 + strokes * u
+    return [smooth(u) - 0.03 * Math.sin(stroke * TAU) * Math.sin(Math.PI * u), stroke, u > 0 && u < 1 ? Math.max(0, Math.sin(stroke * TAU)) : 0]
+  }
+  if (age < off + 0.06) {
+    const [at, stroke, pull] = row(ramp01(age, ABOARD, off - 0.04), n - 1)
+    return { x: a + (z - a) * at, y: 0.045 * kick(age - ABOARD, 0.05, 0.45), round: 0, stroke, pull, duck: ramp01(age, 0.25, 0.36) * (1 - ramp01(age, 0.42, 0.6)) }
+  }
+  const u = ramp01(age, off + 0.06, home)
+  const [at, stroke, pull] = row(u, lone ? 1 : Math.max(1, Math.round((home - off) / 0.8)))
+  const x = z + (a - z) * at
+  if (lone) return { x, y: 0, round: 0, stroke: 1.5 - stroke, pull, duck: 0 }
+  // It turns round as it backs away, and once more as it comes in.
+  const turn = Math.min(0.45 / (home - off - 0.06), 0.4)
+  return { x, y: -0.1 * smooth(ramp01(u, 0, turn)) * (1 - smooth(ramp01(u, 1 - turn, 1))), round: smooth(ramp01(u, 0, turn)) + smooth(ramp01(u, 1 - turn, 1)), stroke, pull, duck: 0 }
+}
+/** Over with a ball and back for another: one boat of them is always on its way to somebody. */
+const ferry = contraption<{ off: number }>({
+  name: 'the ferry',
+  weight: 1.3,
+  on: ['RRR', 'RRRR'],
+  make(_rng, on) {
+    const n = runOf(on)
+    const off = n / 1.2 - ASHORE
+    const at = (t: number): Pt => { const b = boat(n, off, 1e9, t); return [b.x + SEAT, b.y + 0.03] }
+    const p = new Path().in(-0.4, 0, 0.1)
+    p.hop(...at(ABOARD), ABOARD - 0.1, 0.45)
+    p.along((f) => at(ABOARD + (off - ABOARD) * f), off - ABOARD, n * 12)
+    p.hop(n - 0.67, 0, 0.31, 0.13).in(n - 0.5, 0, 0.11)
+    return { path: p, s: { off } }
+  },
+  draw(l, s) {
+    const { g, pal, n } = l
+    swell(g, pal, -0.5, n - 0.5, 0.245, l.clock * 1.4, 0.26, pal.pale)
+    // A landing at either side.
+    for (const [a, b] of [[-0.5, -0.27], [n - 0.73, n - 0.5]]) {
+      for (const x of [a + 0.08, b - 0.05]) rect(g, x - 0.03, 0.22, 0.06, 0.26, WOOD, pal.ink, 0.022)
+      rect(g, a, 0.2, b - a, 0.055, WOOD, pal.ink, 0.024)
+    }
+    for (const b of fleet(l, s.off)) if (b.round) { crew(g, pal, b); hull(g, pal, b) }
+    for (const b of fleet(l, s.off)) if (!b.round) crew(g, pal, b)
+    tuck(l, 'in')
+    tuck(l, 'out')
+  },
+  over(l, s) {
+    const { g, pal, n } = l
+    for (const b of fleet(l, s.off)) if (!b.round) hull(g, pal, b)
+    swell(g, pal, -0.5, n - 0.5, 0.42, l.clock * -1.9 + 1, 0.1, pal.sea)
+    // Foam at either end, that breaks on to the water.
+    for (const [x, d] of [[-0.5, 1], [n - 0.5, -1]]) frame(g, x, 0, 0, () => claws(g, pal, [[0.02, 0.43], [0.13, 0.38], [0.24, 0.43]], 0.85), d, 1)
+  },
+})
+const WOOD = '#d9b27a'
+/** As many boats as it takes for there to be one in whenever a ball comes, whoever is furthest out first. */
+function fleet(l: Live, off: number): Boat[] {
+  const many = l.n < 3 ? 1 : Math.ceil((off + 1.1) / l.T)
+  return Array.from({ length: many }, (_, i) => boat(l.n, off, many * l.T + 0.2, l.since(0.25) + 0.25 + i * l.T, many === 1)).sort((a, b) => a.y - b.y)
+}
+/** Him, in the stern, and always with his face to the bow. */
+const facing = (b: Boat): number => { const c = Math.cos(b.round * Math.PI); return (c < 0 ? -1 : 1) * Math.max(0.4, Math.abs(c)) }
+const sits = (g: G, b: Boat, draw: () => void): void => frame(g, b.x - 0.25 * Math.cos(b.round * Math.PI), b.y + 0.255, 0, draw, facing(b), 1)
+const crew = (g: G, pal: Pal, b: Boat): void => sits(g, b, () => oarsman(g, pal, 0, 0, b.stroke, -b.duck, 'man'))
+const AWASH = 0.145
+/** The near side of the boat, as far as the water comes up it, and the oar over it. */
+function hull(g: G, pal: Pal, b: Boat): void {
+  const wide = Math.max(0.34, Math.abs(Math.cos(b.round * Math.PI)))
+  frame(g, b.x, b.y + 0.2, 0, () => {
+    g.save()
+    g.beginPath()
+    g.rect(-1, -0.4, 2, 0.4 + AWASH)
+    g.clip()
+    const side: Pt[] = [[-0.44, -0.1], [-0.31, 0.035], [0, 0.05], [0.31, 0.035], [0.44, -0.1], [0.37, 0.14], [0, 0.22], [-0.37, 0.14]]
+    curve(g, side.map(([x, y]): Pt => [x * wide, y]), true)
+    paint(g, pal.ground, pal.ink, 0.028)
+    line(g, pal.red, 0.024, [-0.32 * wide, 0.09], [0, 0.1], [0.32 * wide, 0.09])
+    g.restore()
+    line(g, pal.foam, 0.028, [-0.38 * wide - 0.05, AWASH], [0.38 * wide + 0.05, AWASH])
+  })
+  sits(g, b, () => {
+    // The blade goes into the water and out of sight, and leaves a ring there for as long as he pulls.
+    const y = AWASH - 0.055 + 0.03
+    g.save()
+    g.beginPath()
+    g.rect(-1, -1, 2, 1 + y)
+    g.clip()
+    oarsman(g, pal, 0, 0, b.stroke, -b.duck, 'oar')
+    g.restore()
+    if (b.pull > 0.05) { oval(g, 0.165 + 0.19 * Math.cos(b.stroke * TAU), y, 0.04 + 0.08 * b.pull, 0.022); paint(g, pal.foam, pal.ink, 0.014) }
+  })
 }
 
 /* ------------------------------------------------------------------ the carp, the tub, and the crane */
@@ -639,45 +740,7 @@ export const ukiyo: Realm = {
     carp,
     barrel,
     crane,
-    contraption({
-      name: 'the ferry',
-      weight: 1.3,
-      on: ['RRR', 'RRRR'],
-      make(_rng, on) {
-        const n = runOf(on)
-        const p = new Path()
-        p.along((f) => [-0.5 + n * f, Math.sin(f * n * TAU * 0.75) * 0.03 * Math.min(1, f * 6, (1 - f) * 6)], n / 1.2, n * 14)
-        return { path: p, s: null }
-      },
-      draw(l) {
-        const { g, pal, n } = l
-        swell(g, pal, -0.5, n - 0.5, 0.3, l.clock * 1.4, 0.2, pal.pale)
-        g.save()
-        g.beginPath()
-        g.rect(-0.5, -1, n, 1.42)
-        g.clip()
-        l.near(0.7, 0.7, ([x, y0], age) => {
-          const y = y0 + 0.2
-          frame(g, x, y, Math.sin(age * 5) * 0.05, () => {
-            curve(g, [[-0.66, -0.12], [-0.46, 0.05], [0.42, 0.05], [0.66, -0.14], [0.5, 0.16], [0, 0.2], [-0.5, 0.16]], true)
-            paint(g, pal.ground, pal.ink, 0.028)
-            line(g, pal.red, 0.026, [-0.46, 0.1], [0.5, 0.1])
-            // Two of them, and very nearly together.
-            for (const [d, o] of [[-0.42, 0], [0.31, 0.06]]) oarsman(g, pal, d, 0.06, age * 1.15 - o)
-          })
-        })
-        g.restore()
-        // In from under the one foam and out under the other.
-        tuck(l, 'in')
-        tuck(l, 'out')
-      },
-      over(l) {
-        const { g, pal, n } = l
-        swell(g, pal, -0.5, n - 0.5, 0.42, l.clock * -1.9 + 1, 0.1, pal.sea)
-        // Foam at either end, that breaks on to the water.
-        for (const [x, d] of [[-0.5, 1], [n - 0.5, -1]]) frame(g, x, 0, 0, () => claws(g, pal, [[0.02, 0.43], [0.13, 0.38], [0.24, 0.43]], 0.85), d, 1)
-      },
-    }),
+    ferry,
     litter,
     contraption<{ out: number }>({
       name: 'the thread falls',

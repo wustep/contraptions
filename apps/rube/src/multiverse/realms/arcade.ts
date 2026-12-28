@@ -13,18 +13,22 @@ const px = (g: G, x: number, y: number, w: number, h: number, fill: string) => r
 function sprite(g: G, rows: string[], inks: Record<string, string>, x: number, y: number, flip = false, q = Q): void {
   x = snap(x)
   y = snap(y)
-  rows.forEach((r, j) => {
-    for (let i = 0; i < r.length; ) {
-      const c = r[i]
-      let n = 1
-      while (r[i + n] === c) n++
-      if (c !== '.' && inks[c]) {
-        g.fillStyle = inks[c]
-        g.fillRect(x + (flip ? r.length - i - n : i) * q, y + j * q, n * q + 0.008, q + 0.008)
+  // All there is of a colour at once, or there would be a hairline between one row of it and the next.
+  for (const c of new Set(rows.join(''))) {
+    if (!inks[c]) continue
+    g.fillStyle = inks[c]
+    g.beginPath()
+    rows.forEach((r, j) => {
+      for (let i = 0; i < r.length; i++) {
+        if (r[i] !== c) continue
+        const from = i
+        while (r[i + 1] === c) i++
+        const n = i - from + 1
+        g.rect(x + (flip ? r.length - from - n : from) * q, y + j * q, n * q + 0.008, q + 0.008)
       }
-      i += n
-    }
-  })
+    })
+    g.fill()
+  }
 }
 
 const FONT: Record<string, string> = {
@@ -37,10 +41,12 @@ function letters(g: G, text: string, x: number, y: number, q: number, ink: strin
   g.scale(flip, 1)
   g.translate((-text.length * 4 * q) / 2, 0)
   g.fillStyle = ink
+  g.beginPath()
   ;[...text].forEach((c, i) => {
     const f = FONT[c] ?? FONT['?']
-    for (let r = 0; r < 6; r++) for (let b = 0; b < 3; b++) if (+f[r] & (4 >> b)) g.fillRect((i * 4 + b) * q, r * q, q + 0.008, q + 0.008)
+    for (let r = 0; r < 6; r++) for (let b = 0; b < 3; b++) if (+f[r] & (4 >> b)) g.rect((i * 4 + b) * q, r * q, q + 0.008, q + 0.008)
   })
+  g.fill()
   g.restore()
 }
 

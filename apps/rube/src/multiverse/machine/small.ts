@@ -123,7 +123,7 @@ const toothGap = (n: number): number => (n - 0.62) / (n * 2)
 
 /* ------------------------------------------------------------------ the garden */
 
-/** Two of them, on a cane. One goes up with it while the other comes down for the next. */
+/** Two of them, on a cane. One goes up with it while the other lets itself down on a thread for the next. */
 export const inchworms: Contraption = contraption<{ on: number; off: number }>({
   name: 'the inchworms',
   weight: 1.8,
@@ -172,24 +172,36 @@ export const inchworms: Contraption = contraption<{ on: number; off: number }>({
         paint(g, pal.ink)
       })
     }
-    const worm = (y0: number, y1: number, gather: number, x: number, ink: string) => crawl([x, y0], [x, y1], gather, y1 > y0 ? 1 : 0, ink)
     const pace = (f: number) => { const q = f * n * 3; const h = q % 1; return { head: (Math.floor(q) + smooth(Math.min(1, h * 2))) / (n * 3), tail: (Math.floor(q) + smooth(Math.max(0, h * 2 - 1))) / (n * 3) } }
     const far = n - 0.42
     // They change places every time, and keep their own colours while they do it.
     const own = (i: number) => (((l.count(s.on) + i) % 2) + 2) % 2 ? pal.d : pal.b
-    const climb = (f: number, ink: string) => { const at = pace(f); worm(0.52 - far * at.tail, 0.36 - far * at.head, Math.abs(1 - (at.head - at.tail) * n * 3), 0.02, ink) }
-    const descend = (f: number, ink: string) => { const v = pace(f); worm(0.34 - far + far * v.tail, 0.5 - far + far * v.head, Math.abs(1 - (v.head - v.tail) * n * 3), 0.27, ink) }
+    const climb = (f: number, ink: string) => { const at = pace(f); crawl([0.02, 0.52 - far * at.tail], [0.02, 0.36 - far * at.head], Math.abs(1 - (at.head - at.tail) * n * 3), 0, ink) }
     // Over to the other side of the cane, and the other way up: `q` of the way, at the top or at the foot. Its head goes over first, and its tail after it.
     const over = (q: number, y0: number, y1: number): Pt => { const e = smooth(q); return [lerp(0.02, 0.27, e), lerp(y0, y1, e) - Math.sin(e * Math.PI) * 0.06] }
     const round = (q: number, rise: number, ink: string) => { const [h, t] = [ramp01(q, 0, 0.55), ramp01(q, 0.45, 1)]; crawl(over(t, 0.52 - rise, 0.34 - rise), over(h, 0.36 - rise, 0.5 - rise), 1, smooth(h), ink) }
-    const TURN = 0.24
-    const down = Math.min(l.T - TURN, 2 * l.T - d - 2 * TURN)
+    // Down on a thread, with its tail to it: it stretches out as it lets go, and draws itself in again to land.
+    const silk = (y: number) => { for (const [ink, lw] of [[pal.ink, 0.03], [pal.foam ?? '#ffffff', 0.012]] as const) line(g, ink, lw, [0.2, 0.2 - far], [0.2 + 0.07 * Math.min(1, (y - 0.2 + far) / 0.14), y]) }
+    const drop = (f: number, ink: string) => {
+      const y = 0.34 - far + far * smooth(f)
+      const out = Math.min(smooth(ramp01(f, 0, 0.25)), 1 - smooth(ramp01(f, 0.75, 1)))
+      silk(y)
+      crawl([0.27, y], [0.27 + 0.05 * out * Math.sin(f * 11), y + 0.16 + 0.17 * out], 1 - 0.8 * out, 1, ink)
+    }
+    const free = 2 * l.T - d
+    const TURN = Math.max(0.24, Math.min(0.42, free * 0.18))
+    const down = Math.min(free - 2 * TURN, far / 1.3)
     for (const i of [1, 0]) {
       const k = l.since(s.on) + i * l.T
+      const foot = (k - d - TURN - down) / TURN
       if (k < d) climb(k / d, own(i))
       else if (k < d + TURN) round((k - d) / TURN, far, own(i))
-      else if (k < d + TURN + down) descend((k - d - TURN) / down, own(i))
-      else round(1 - Math.min(1, (k - d - TURN - down) / TURN), 0, own(i))
+      else if (foot < 0) drop((k - d - TURN) / down, own(i))
+      else {
+        // It is let go of, and is drawn up out of the way.
+        if (foot < 0.8) silk(0.34 - far * smooth(foot / 0.8))
+        round(1 - Math.min(1, foot), 0, own(i))
+      }
     }
   },
 })

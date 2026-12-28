@@ -525,7 +525,8 @@ const driver = contraption<{ hit: number[] }>({
 })
 function ringAt(l: Live, at: number, i: number): number {
   const t = l.since(at)
-  const down = 0.07 * smooth(1 - ramp01(l.until(at), 0, 0.16))
+  // Down to meet it; and up from there with it.
+  const down = 0.07 * (smooth(1 - ramp01(l.until(at), 0, 0.16)) + 1 - smooth(ramp01(t, 0, 0.13)))
   return 0.3 - i * 0.5 + down - 0.26 * kick(t, 0.13, 0.5)
 }
 /** The far half of a ring, or the near, which goes on over the ends of it. */

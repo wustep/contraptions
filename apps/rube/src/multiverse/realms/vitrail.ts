@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { person, posed, stride, taper, type Pose } from '../figures'
-import { BALL, Path, TAU, contraption, corners, curve, disc, elbow, exitOf, flat, frame, kick, line, oval, paint, poly, ramp01, rect, row, runOf, sliver, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, Path, TAU, contraption, corners, curve, disc, elbow, even, exitOf, flat, frame, kick, line, oval, paint, poly, ramp01, rect, row, runOf, sliver, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
 import { ALONG, around, dot, DOWN, edge, FALL, LIFT, nooks, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
 import { WR, WX, WY } from '../works'
 
@@ -58,10 +58,10 @@ function came(g: G, p: Pal, fill: string, lw: number, ...pts: Pt[]): void {
   line(g, fill, lw, ...pts)
 }
 /** Somebody in a window: flat pieces, with the lead round every one of them. */
-function saint(g: G, p: Pal, h: number, cloth: string, pose: Pose, dress: (neck: Pt, head: Pt, r: number, turn: number) => void = () => {}): void {
+function saint(g: G, p: Pal, h: number, cloth: string, pose: Pose, dress: (neck: Pt, head: Pt, r: number, turn: number) => void = () => {}, legs = true): void {
   const limb = h * 0.085
-  person(g, { h, skin: p.ink, limb: limb + 0.07, trunk: h * 0.24 + 0.07 }, pose)
-  person(g, { h, skin: p.pale, limb, cloth, trunk: h * 0.24 }, pose, (neck, head, r, turn) => {
+  person(g, { h, skin: p.ink, limb: limb + 0.07, trunk: h * 0.24 + 0.07, legs }, pose)
+  person(g, { h, skin: p.pale, limb, cloth, trunk: h * 0.24, legs }, pose, (neck, head, r, turn) => {
     dot(g, head[0], head[1], r, p.pale, p.ink, 0.045)
     dress(neck, head, r, turn)
     // The near arm is in front of all that, and has its own lead there.
@@ -630,11 +630,26 @@ const imp = contraption<{ x: number; on: number }>({
     curve(g, tail)
     paint(g, null, p.a, 0.04)
     frame(g, tail[3][0], tail[3][1], 0, () => { poly(g, [[-0.085, 0.04], [0, -0.13], [0.085, 0.04]]); paint(g, p.a, p.ink, 0.035) })
-    saint(g, { ...p, pale: p.a }, 0.82, p.a, { hip: [bx, hip], lean, hands: [[x + hx - 0.02, hy + 0.03], [x + hx - 0.16, hy - 0.08]], feet: [[bx + 0.08, foot], [bx - 0.1, foot]] }, (_n, [cx, cy], r) => {
+    // On the ground he squats, with his knees out in front of him. In the air the one leg trails and the other is drawn up.
+    const air = smooth(ramp01(1.4 - foot, 0, 0.2))
+    const leg = (from: Pt, to: Pt, ink: string, more: number) => {
+      const knee = elbow(from, to, 0.215, 0.215, -1)
+      const a = Math.PI * 0.32 * air
+      taper(g, even([from, knee, to]), (f) => 0.125 - 0.055 * smooth(f) + more, 24, true)
+      paint(g, ink)
+      line(g, ink, 0.055 + more, to, [to[0] + 0.1 * Math.cos(a), to[1] + 0.1 * Math.sin(a)])
+    }
+    const far: [Pt, Pt] = [[bx + 0.04, hip + 0.02], [bx + 0.13 - 0.05 * air, foot - 0.02 - 0.15 * air]]
+    const near: [Pt, Pt] = [[bx - 0.01, hip + 0.03], [bx - 0.03 - 0.07 * air, foot - 0.01]]
+    leg(...far, p.ink, 0.07)
+    leg(...far, p.a, 0)
+    leg(...near, p.ink, 0.07)
+    saint(g, { ...p, pale: p.a }, 0.82, p.a, { hip: [bx, hip], lean, hands: [[x + hx - 0.02, hy + 0.03], [x + hx - 0.16, hy - 0.08]], feet: [near[1], far[1]] }, (_n, [cx, cy], r) => {
       for (const d of [-1, 1]) { poly(g, [[cx + d * 0.1, cy - 0.02], [cx + d * 0.13, cy - r * 2.3], [cx + d * 0.01, cy - r * 0.8]]); paint(g, p.c, p.ink, 0.035) }
       dot(g, cx, cy, r * 1.15, p.a, p.ink, 0.04)
       for (const d of [-0.01, 0.06]) dot(g, cx + d, cy - 0.02, 0.022, p.pale)
-    })
+    }, false)
+    leg(...near, p.a, 0)
   },
 })
 

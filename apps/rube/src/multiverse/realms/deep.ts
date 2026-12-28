@@ -579,13 +579,14 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
   const f = k < go ? k / go : 1 - home
   const x = CRAB + (n - 1.02) * f
   const away = k >= go + 0.14 && home < 1
-  const walk = k < go || away
   const y = k < go ? -Math.abs(Math.sin(f * Math.PI * (n - 1) * 3)) * 0.035 : 0
   const stepping = f * (n - 1) * 3 * Math.PI
-  const housed = k < go + 0.04 || l.until(s.on) < 0.09
   // His tail, which he tucks up under it.
   const out = k < go ? 0 : smooth(ramp01(k, go, go + 0.14)) * smooth(ramp01(l.until(s.on), 0.02, 0.14))
   const dir = away ? -1 : 1
+  // Into his stride and out of it; and which way he looks, which is round to where he is going before he goes.
+  const pace = smooth(k < go ? Math.min(ramp01(k, 0, 0.1), ramp01(go - k, 0, 0.1)) : Math.min(ramp01(home, 0, 0.1), ramp01(1 - home, 0, 0.1)))
+  const look = 1 - 2 * (smooth(ramp01(k, go + 0.02, go + 0.14)) - smooth(ramp01(k, l.T - 0.3, l.T - 0.16)))
   if (!front) {
     // The floor of it, which somebody has raked.
     line(g, pal.ink, 0.026, [-0.5, 0.47], [n - 0.5, 0.47])
@@ -594,8 +595,8 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
   frame(g, x, y, 0, () => {
     const leg = (i: number, fill: string) => {
       const a = stepping * dir + i * 2.1
-      const lift = walk ? Math.max(0, Math.sin(a)) * 0.07 : 0
-      const foot: Pt = [0.05 + i * 0.13 + (walk ? Math.cos(a) * 0.06 : 0), 0.44 - lift - y]
+      const lift = Math.max(0, Math.sin(a)) * 0.07 * pace
+      const foot: Pt = [0.05 + i * 0.13 + Math.cos(a) * 0.06 * pace, 0.44 - lift - y]
       const hip: Pt = [0.08 + i * 0.05, 0.25]
       const knee: Pt = [(hip[0] + foot[0]) / 2 + 0.1, 0.23 - lift * 0.6]
       for (const [ink, w] of [[pal.ink, 0.075], [fill, 0.042]] as const) line(g, ink, w, hip, knee, foot)
@@ -617,14 +618,15 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
     paint(g, pal.coral, pal.ink, LW)
     for (const [a, b] of [[0.08, 0.18], [0.14, 0.17], [0.2, 0.19]]) faint(g, pal.ink, 0.6, 0.013, [a, b], [a + 0.015, b + 0.12])
     // Two eyes on stalks, that look at what he has got; and feelers.
-    const peer = housed && k < go ? Math.sin(l.clock * 5) * 0.03 : 0.03 * dir
+    const busy = Math.max(1 - smooth(ramp01(k, go - 0.1, go)), 1 - smooth(ramp01(l.until(s.on), 0, 0.1)))
+    const peer = 0.03 * (look + (Math.sin(l.clock * 5) - look) * busy)
     for (const e of [0, 1]) {
       const [ex, ey] = [0.27 + e * 0.07 + peer, 0.03 - e * 0.015]
       line(g, pal.ink, 0.05, [0.2 + e * 0.05, 0.17], [ex, ey])
       line(g, pal.peach, 0.026, [0.2 + e * 0.05, 0.17], [ex, ey])
       disc(g, ex, ey - 0.012, 0.04)
       paint(g, pal.ochre, pal.ink, 0.018)
-      disc(g, ex + 0.012 * dir, ey - 0.012, 0.017)
+      disc(g, ex + 0.012 * look, ey - 0.012, 0.017)
       paint(g, pal.dark)
       curve(g, [[0.27, 0.19], [0.42, 0.06 - e * 0.05 + Math.sin(l.clock * 3 + e) * 0.02], [0.6, 0.1 - e * 0.13 + Math.sin(l.clock * 3 + e + 0.7) * 0.04]])
       paint(g, null, pal.rose, 0.016)
@@ -728,6 +730,8 @@ function seahorse(l: Live, at: number, y: number, far: number, side: 1 | -1, n: 
 const STAR: Pt = [-0.02, 0.555]
 const NOTCH = -1.885
 const FIFTHS = (TAU * 2) / 5
+/** How long it is about letting go. */
+const LET_GO = 0.25
 
 export const deep: Realm = {
   id: 'deep',
@@ -1193,13 +1197,14 @@ export const deep: Realm = {
         if (ex > s.cx + 0.6) shelf(g, pal, s.cx + 0.42, ex, 1.2)
         const k = l.since(s.on)
         const d = s.off - s.on
-        // Two fifths of the way round, and it is as it was.
-        const turn = k < d ? FIFTHS * smooth(ramp01(k, 0.04, d)) : wobble(k - d, 0.7, 2) * 0.12
-        const grip = l.until(s.on) < 0.2 ? smooth(1 - l.until(s.on) / 0.2) : k < d ? 1 : Math.max(0, 1 - (k - d) / 0.25)
+        // Two fifths of the way round, and it is as it was: but for which arms are which, once they have let go.
+        const turns = l.count(s.off + LET_GO)
+        const turn = k < d ? FIFTHS * smooth(ramp01(k, 0.04, d)) : (k < d + LET_GO ? FIFTHS : 0) + wobble(k - d, 0.7, 2) * 0.12
+        const grip = l.until(s.on) < 0.2 ? smooth(1 - l.until(s.on) / 0.2) : k < d ? 1 : Math.max(0, 1 - (k - d) / LET_GO)
         frame(g, s.cx + STAR[0], STAR[1], NOTCH + TAU / 10 + turn, () => {
           const pts: Pt[] = []
           // The two arms with the ball between them lean in to it.
-          const leans = [0, 1, 2, 3, 4].map((i) => (i === 0 ? -1 : i === 4 ? 1 : 0) * 0.13 * grip + Math.sin(l.clock * 1.4 + i * 2) * 0.04 * (1 - grip))
+          const leans = [0, 1, 2, 3, 4].map((i) => (i === 0 ? -1 : i === 4 ? 1 : 0) * 0.13 * grip + Math.sin(l.clock * 1.4 + ((((i - 2 * turns) % 5) + 5) % 5) * 2) * 0.04 * (1 - grip))
           for (let i = 0; i < 5; i++) {
             const a = (i / 5) * TAU
             const lean = leans[i]

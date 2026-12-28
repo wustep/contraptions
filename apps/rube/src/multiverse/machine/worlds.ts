@@ -422,7 +422,7 @@ const garden: Realm = {
       [bamboo, { exit: [-1, 1], dir: -1, lead: 0.4, rate: 1.25, from: 0.2, leans: [[1, -1]] }],
       [pumpkin, { exit: [1, 1], wide: 3, weight: 6 }],
       [slide, { exit: [1, 1], wide: 3, weight: 5 }],
-      [wateringcan, { exit: [1, 0], from: 0.2, rate: 1.2, room: [[0, -1]], hue: waterHue, mend: mends.wateringcan }],
+      [wateringcan, { exit: [1, 0], from: 0.1, back: [1.2, 2.71], rate: 1.2, room: [[0, -1]], hue: waterHue, mend: mends.wateringcan }],
     ]),
   ],
   ground: allotment,
@@ -846,9 +846,9 @@ const harbor: Realm = {
       },
     },
     {
-      // A shoal, of one mind.
+      // A shoal, of one mind, with the top of the water over it.
       w: 2, h: 1, max: 1,
-      draw() {},
+      draw(g, p) { curve(g, Array.from({ length: 13 }, (_, i): Pt => [0.1 + i * 0.15, 0.1 + (i % 2 ? 0.05 : -0.02)])); paint(g, null, p.a, LW(p)) },
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6

@@ -682,6 +682,7 @@ export const nile: Realm = {
         if (s.cx) rect(g, -0.465, 0.21, s.cx - 0.085, 0.08, pal.gold, pal.ink, 0.024)
         if (ex > s.cx + 1) rect(g, s.cx + 0.34, -0.79, ex - s.cx - 0.375, 0.08, pal.gold, pal.ink, 0.024)
         frame(g, s.cx, 0, 0, () => {
+          line(g, pal.ink, 0.03, [-0.1, 0.475], [1.42, 0.475])
           // Tail first, all of it green and none of it in a hurry.
           for (const [x, y] of [[0.72, 0.28], [1.08, 0.26]] as const) {
             curve(g, [[x - 0.08, y], [x + 0.1, y], [x + 0.07, 0.38], [x + 0.05, 0.46], [x - 0.17, 0.46], [x - 0.16, 0.42], [x - 0.06, 0.39]], true)

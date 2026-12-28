@@ -1,7 +1,7 @@
 import { H, W } from '../atlas'
 import { makeRng } from '../../../../../src/core/rng'
-import { bell, BLUE, contraption, ctxOf, curve, disc, elbow, exitOf, frame, inBall, kick, makeCanvas, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
-import { about, posed, shuttle, stride } from '../figures'
+import { bell, BLUE, contraption, ctxOf, curve, disc, elbow, even, exitOf, frame, inBall, kick, makeCanvas, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { about, posed, shuttle, stride, taper } from '../figures'
 import { swing } from '../works'
 
 /** Sunday, by the river, in dots. No line in it: a shape is where the dots change. */
@@ -191,10 +191,21 @@ function dancer(g: G, x: number, t: number, sway: number, dress: (g: G) => Canva
   // Bodice, arms and head.
   curve(g, [[x - 0.1, 0.34], [x + 0.13, 0.34], [x + 0.15, 0.06], [x + 0.09, -0.04], [x - 0.1, -0.03], [x - 0.14, 0.12]], true)
   fill(g, dress(g))
-  thick(g, wear.skin(g), 0.065, [x + 0.08, 0.02], [x + 0.32, 0.18], [x + 0.17, 0.34])
-  thick(g, wear.skin(g), 0.065, [x - 0.06, 0.02], elbow([x - 0.06, 0.02], hand, 0.25, 0.25, 1), hand)
-  disc(g, ...hand, 0.04)
-  fill(g, wear.skin(g))
+  // One hand on her hip, and the other with the hem in it.
+  const arm = (from: Pt, bend: Pt, to: Pt, a: number) => {
+    taper(g, even([from, bend, to]), (f) => 0.08 - 0.032 * f, 20, true)
+    fill(g, wear.skin(g))
+    disc(g, ...from, 0.04)
+    fill(g, wear.skin(g))
+    frame(g, ...to, a, () => {
+      oval(g, 0.03, 0, 0.055, 0.036)
+      fill(g, wear.skin(g))
+      thick(g, wear.skin(g), 0.024, [0.005, -0.015], [0.035, -0.055])
+    })
+  }
+  arm([x + 0.08, 0.02], [x + 0.31, 0.17], [x + 0.17, 0.31], 1.95)
+  const bend = elbow([x - 0.06, 0.02], hand, 0.25, 0.25, 1)
+  arm([x - 0.06, 0.02], bend, hand, Math.atan2(hand[1] - bend[1], hand[0] - bend[0]))
   thick(g, wear.skin(g), 0.07, [x, 0], [x - 0.01, -0.1])
   disc(g, x - 0.03, -0.17, 0.095)
   fill(g, wear.skin(g))
@@ -294,15 +305,23 @@ const rider = contraption<{ rump: number; hand: number; over: number; brow: numb
       fill(g, wear.straw(g))
       curve(g, [[1.92, -0.74], [2.11, -0.74], [2.14, -1.0], [2.08, -1.12], [1.94, -1.12], [1.88, -0.98]], true)
       fill(g, wear.straw(g))
-      const left: Pt = [1.61, -1.3 + give(hl)]
-      const right: Pt = [2.41, -1.3 + give(hr)]
-      for (const [d, hand] of [[-1, left], [1, right]] as const) {
-        const [wx, wy] = [hand[0] - d * 0.05, hand[1] + 0.02]
-        curve(g, [[2.01 + d * 0.06, -1.06], [2.01 + d * 0.2, -1.05 + (hand[1] + 1.3) * 0.4], [2.01 + d * 0.32, -1.13 + (hand[1] + 1.3) * 0.7], [wx, wy]])
-        g.strokeStyle = wear.skin(g)
-        g.lineWidth = 0.07
-        g.stroke()
-        thick(g, wear.skin(g), 0.06, [wx, wy], [hand[0] + d * 0.05, hand[1] - 0.005])
+      thick(g, wear.skin(g), 0.075, [2.01, -1.07], [2.02, -1.2])
+      for (const [d, q] of [[-1, hl], [1, hr]] as const) {
+        // Out to the elbow, up to the wrist, and the palm flat under where the ball comes down.
+        const [px, py]: Pt = [2.01 + d * 0.4, -1.285 + give(q)]
+        const down = py + 1.285
+        taper(g, even([[2.01 + d * 0.05, -1.06], [2.01 + d * 0.17, -1.0 + down * 0.3], [2.01 + d * 0.29, -1.0 + down * 0.7], [2.01 + d * 0.36, -1.12 + down], [px, py + 0.02]]), (f) => 0.088 - 0.034 * smooth(f), 20)
+        fill(g, wear.skin(g))
+        const up = (a: number, r: number): Pt => [px + d * Math.sin(a) * r, py - 0.235 + Math.cos(a) * r + 0.005]
+        g.lineCap = 'round'
+        for (const [a, b, r] of [[0.1, 0.66, 0.225], [0.2, 0.56, 0.255], [-0.05, -0.5, 0.23]]) {
+          curve(g, [up(a * 0.4, 0.245), up((a + b) / 2, r + 0.006), up(b, r)])
+          g.strokeStyle = wear.skin(g)
+          g.lineWidth = 0.034
+          g.stroke()
+        }
+        oval(g, px, py + 0.012, 0.062, 0.036)
+        fill(g, wear.skin(g))
       }
       disc(g, 2.02, -1.26, 0.11)
       fill(g, wear.skin(g))
@@ -471,7 +490,7 @@ const angler = contraption<{ bite: number; top: number }>({
     g.strokeStyle = wear.bark(g)
     g.lineWidth = 0.035
     g.stroke()
-    lady(g, 0.98, y0 + 0.68, 0.98, [along(0.3), along(0.95)], wear.plum, -1, pull * 1.5)
+    lady(g, 0.98, y0 + 0.68, 0.98, [along(0.64), along(0.97)], wear.plum, -1, pull * 1.5)
     const down = s.top - s.bite
     const hook = k < down ? 0.3 + (0.86 - n) * smooth(k / down) : 0.3 + (0.86 - n) * (1 - smooth(Math.min(1, (k - down) / (l.T - down))))
     const x = k < down ? Math.sin((k / down) * TAU * 1.5) * 0.05 * (1 - k / down) : 0

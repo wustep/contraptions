@@ -360,15 +360,19 @@ const syphon = contraption<{ x: number; on: number; go: number }>({
     const reach = (at: number) => l.at(go + at).x - BALL - x
     const head = t < run ? reach(t) : reach(run) + 1.2 * (t - run)
     const tail = t < run ? 0 : (reach(run) + 0.24) * ramp01(t, run, 0.66)
-    if (head - tail < 0.14) return
+    if (head - tail < (t < run ? 0.14 : 0.01)) return
+    // The last of it draws in to a drop.
+    const end = ramp01(t, run, run + 0.06)
+    const left = Math.min(1, (head - tail) / 0.36)
     const drop = (f: number) => (t < run ? 0 : 5 * (t - run) ** 2 * (0.4 + f))
     const near: Pt[] = []
     const far: Pt[] = []
     for (let i = 0; i <= 10; i++) {
       const u = tail + ((head - tail) * i) / 10
       const w = 0.035 + 0.07 * Math.min(1, u / 0.7) + 0.014 * Math.sin(u * 22 - l.clock * 40)
-      near.push([x + u, drop(i / 10) - w])
-      far.push([x + u, drop(i / 10) + w])
+      const draws = 1 - end + end * left * Math.sin((i / 10) * Math.PI) ** 0.5
+      near.push([x + u, drop(i / 10) - w * draws])
+      far.push([x + u, drop(i / 10) + w * draws])
     }
     poly(g, [...near, ...far.reverse()])
     paint(g, p.ink)
