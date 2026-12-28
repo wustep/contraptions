@@ -1,13 +1,14 @@
 import { H, W } from '../atlas'
 import { posed } from '../figures'
-import { BALL, Path, TAU, contraption, corners, curve, exitOf, flat, frame, line, oval, paint, poly, ramp01, rect, round, row, runOf, smooth, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
-import { ALONG, DOWN, FALL, LIFT, UP, around, dot, ferry, rail, shape, stage, stepAt, stripe, track, type Pen } from '../rides'
+import { BALL, Path, TAU, contraption, corners, curve, disc, elbow, exitOf, flat, frame, line, oval, paint, poly, ramp01, rect, round, row, runOf, smooth, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { ALONG, around, dot, DOWN, edge, FALL, ferry, LIFT, rail, shape, stage, stepAt, stripe, track, UP, type Pen } from '../rides'
 
 const seam: Pen = (g, p) => {
   stripe(g, p.ink, 0.39)
   stripe(g, p.pale, 0.335)
   stripe(g, p.a, 0.15)
   stripe(g, p.pale, 0.055, 0.1, 0.1)
+  edge(g, p.ink, 0.39, 0.03)
 }
 function button(g: G, p: Pal, x: number, y: number, r: number, a: number, fill = p.a): void {
   frame(g, x, y, a, () => {
@@ -56,19 +57,31 @@ const shuttle = ferry(seam, { name: 'the flying shuttle', on: 'RRRRR', top: -1, 
     const pass = l.count(0.36)
     const thread = pass % 2 ? p.a : p.b
     const feed = back ? smooth(1 - f) : 0
+    // The weft runs out behind the shuttle, and its end is drawn in after the turn.
+    const t = l.since(0.36)
+    const home = ramp01(t, 1.24, 1.46)
+    const laid = back ? 2.6 + 0.69 * smooth(home) : x - 0.51 + 0.33 * f
+    for (const u of [-0.46, 3.34]) for (const [y0, y1] of [[-1.2, -0.195], [0.195, 1.2]]) {
+      rect(g, u, y0, 0.12, y1 - y0, p.c)
+      for (const d of [0, 0.12]) line(g, p.ink, 0.04, [u + d, y0], [u + d, y1])
+    }
     // One new row on the way across. The cloth advances on the empty return.
     for (let i = 0; i < 21; i++) {
       const u = i * 0.17 - 0.2
       const pull = Math.max(0, 1 - Math.abs(x - u)) * (i % 2 ? 1 : -1)
       line(g, i % 2 ? p.a : p.b, 0.04, [u, -1.16], [u + pull * 0.059, 0], [u, 0.47], [u, 1.16])
       for (let j = 0; j < 6; j++) {
-        if (j === 0 && !back && u > x) continue
+        const wide = j ? 0.172 : Math.min(0.172, laid - u + 0.086)
+        if (wide <= 0) continue
         const colour = (pass - j) % 2 ? p.a : p.b
-        rect(g, u - 0.086, 0.46 + (j + feed) * 0.12, 0.172, 0.109, (i + j + pass) % 2 ? colour : p.pale)
+        rect(g, u - 0.086, 0.46 + (j + feed) * 0.12, wide, 0.109, (i + j + pass) % 2 ? colour : p.pale)
       }
     }
-    if (!back) line(g, thread, 0.043, [x - 0.45, 0.1], [x, 0.49])
-    for (const y of [-1.31, 1.14]) rect(g, -0.38, y, 3.76, 0.18, p.c, p.ink)
+    const [out, end] = [smooth(ramp01(t, 0, 0.08)), smooth(ramp01(t, 1.46, 1.62))]
+    const [ex, ey] = [laid - 0.02, 0.5 + feed * 0.12]
+    const [tx, ty] = [x + (ex - x) * end, 0.24 + (ey - 0.24) * end]
+    if (end < 1) line(g, thread, 0.043, [tx, ty], [tx + (ex - tx) * out, ty + (ey - ty) * out])
+    for (const y of [-1.31, 1.14]) rect(g, -0.46, y, 3.92, 0.18, p.c, p.ink)
     curve(g, [[x - 0.69, 0], [x, -0.32], [x + 0.69, 0], [x, 0.32]], true)
     paint(g, p.c, p.ink, 0.046)
     dot(g, x, 0, 0.23, p.ink)
@@ -123,14 +136,19 @@ const sewing = contraption<{ on: number; top: number }>({
     spool(g, p, 1.3, -1.78, p.a)
     line(g, p.ink, 0.07, [1.3, -2.22], [1.3, -2.32])
     rail(l, seam, [-0.5, 0], [SEW.x - 0.26, 0])
-    rail(l, seam, [1.38, 0], [3.5, 0])
+    rail(l, seam, [SEW.wx - 0.14, 0], [3.5, 0])
     round(g, -0.38, 0.22, 3.76, 0.2, 0.06)
     paint(g, p.b, p.ink, 0.05)
-    // The thread goes by way of the top of the head to the needle, and there is always enough of it.
-    line(g, p.a, 0.032, [1.02, -1.92], [0.46, -1.34], [SEW.x + 0.03, y + 0.14])
-    line(g, p.ink, 0.12, [SEW.x, -1.36], [SEW.x, y + 0.2])
-    line(g, p.pale, 0.06, [SEW.x, -1.36], [SEW.x, y + 0.2])
+    // Bar, needle and foot are one piece, and run up and down behind the plate on the head.
     if (y < -0.02) line(g, p.ink, 0.04, [SEW.x, y + 0.25], [SEW.x, Math.min(0.22, y + 0.56)])
+    line(g, p.ink, 0.12, [SEW.x, y - 0.92], [SEW.x, y + 0.2])
+    line(g, p.pale, 0.06, [SEW.x, y - 0.92], [SEW.x, y + 0.2])
+    round(g, SEW.x - 0.13, -1.12, 0.26, 0.42, 0.05)
+    paint(g, p.b, p.ink, 0.045)
+    // The thread goes through an eye on the top of the head to the needle, and there is always enough of it.
+    line(g, p.ink, 0.05, [0.46, -1.28], [0.46, -1.38])
+    dot(g, 0.46, -1.4, 0.055, p.c, p.ink, 0.034)
+    line(g, p.a, 0.032, [1.02, -1.92], [0.46, -1.4], [SEW.x + 0.03, y + 0.14])
     curve(g, [[SEW.x - 0.3, y + 0.12], [SEW.x - 0.22, y + 0.24], [SEW.x + 0.22, y + 0.24], [SEW.x + 0.3, y + 0.12]])
     paint(g, null, p.ink, 0.11)
     curve(g, [[SEW.x - 0.3, y + 0.12], [SEW.x - 0.22, y + 0.24], [SEW.x + 0.22, y + 0.24], [SEW.x + 0.3, y + 0.12]])
@@ -175,10 +193,10 @@ const zip = contraption<number>({
       const [s0, s1] = [-0.2, 2.12]
       const gap = (s: number) => 0.21 * smooth(ramp01(s, at + 0.1, at + 0.85))
       for (const d of [-1, 1]) {
-        const edge = (w: number) => Array.from({ length: 26 }, (_, i): Pt => { const s = s0 + (s1 - s0) * i / 25; return [s, d * (gap(s) + w)] })
+        const edge = (w: number, off = 0) => Array.from({ length: 26 }, (_, i): Pt => { const s = s0 + off + (s1 - s0 - 2 * off) * i / 25; return [s, d * (gap(s) + w)] })
         poly(g, [...edge(0.03), ...edge(0.28).reverse()])
         paint(g, p.b, p.ink, 0.04)
-        run(g, p.pale, 0.03, ...edge(0.21))
+        run(g, p.pale, 0.03, ...edge(0.2, 0.083))
         for (let i = 0; i < 18; i++) {
           const s = s0 + 0.09 + i * 0.13 + (d > 0 ? 0.065 : 0)
           if (s > s1 - 0.03) continue
@@ -228,7 +246,7 @@ const tape = contraption<{ on: number; off: number; far: number }>({
     const d = off - on
     const snap = off - on + 0.32
     const x = t < d ? l.at(on + t).x : 0.02 + far * (1 - ramp01(t, snap, snap + 0.24) ** 2)
-    rail(l, seam, [-0.5, 0], [-0.34, 0])
+    rail(l, seam, [-0.5, 0], [-0.3, 0])
     rail(l, seam, [n - 0.66, 0], [n - 0.5, 0])
     // The figures are on the tape, and go out with it.
     g.save()
@@ -242,8 +260,14 @@ const tape = contraption<{ on: number; off: number; far: number }>({
     frame(g, tip, 0.3, down * 1.6, () => { round(g, -0.045, -0.32, 0.09, 0.4, 0.04); paint(g, p.a, p.ink, 0.034) })
     const jolt = 0.05 * wobble(Math.max(0, t - snap - 0.24), 0.5, 2)
     frame(g, 0.02 - jolt, 0.72, 0, () => {
-      round(g, -0.42, -0.42, 0.84, 0.84, 0.24)
+      // The case has a flat top as far as the mouth, which the ball rolls over and the tape comes out of.
+      const mouth = () => { g.beginPath(); g.roundRect(-0.42, -0.5, 0.57, 0.5, [0.06, 0.03, 0.03, 0.06]) }
+      round(g, -0.42, -0.32, 0.84, 0.74, 0.2)
       paint(g, p.b, p.ink, 0.05)
+      mouth()
+      paint(g, p.b, p.ink, 0.05)
+      round(g, -0.4, -0.3, 0.8, 0.7, 0.18)
+      paint(g, p.b)
       dot(g, 0, 0, 0.3, p.pale, p.ink, 0.034)
       frame(g, 0, 0, x * 3.3, () => { for (const a of [0, 1, 2]) frame(g, 0, 0, a * TAU / 3, () => line(g, p.a, 0.06, [0, 0.08], [0, 0.2])) })
       dot(g, 0, 0, 0.07, p.a, p.ink, 0.026)
@@ -306,31 +330,36 @@ const kitten = contraption<{ x: number; hit: number[] }>({
       // A cushion, a tail over the end of it, and a good deal of stomach.
       round(g, -0.84, 1.2, 1.68, 0.24, 0.11)
       paint(g, p.b, p.ink, 0.045)
-      run(g, p.pale, 0.028, [-0.72, 1.32], [0.72, 1.32])
+      run(g, p.pale, 0.028, [-0.68, 1.32], [0.68, 1.32])
       const wag = 0.09 * Math.sin(l.clock * Math.PI * 1.5)
       felt(g, p, p.c, 0.12, [-0.5, 1.05], [-0.76, 1.06], [-0.86, 0.82 + wag], [-0.72, 0.62 + wag])
       const paws: [number, number, number][] = [[-0.4, push(hit[0]), -0.36], [0.34, push(hit[1]), 0.3]]
-      for (const [u, y, root] of paws) felt(g, p, p.c, 0.15, [root + 0.12, 0.92], [root + 0.18, (0.92 + y) / 2 + 0.02], [u + 0.14, y + 0.05])
+      for (const [u, y, root] of paws) {
+        felt(g, p, p.c, 0.15, [root + 0.12, 0.92], [root + 0.18, (0.92 + y) / 2 + 0.02], [u + 0.14, y + 0.05])
+        oval(g, u + 0.14, y + 0.045, 0.094, 0.08)
+        paint(g, p.pale, p.ink, 0.034)
+      }
       curve(g, [[-0.6, 1.0], [-0.44, 0.84], [0, 0.8], [0.4, 0.86], [0.56, 1.04], [0.34, 1.2], [-0.4, 1.21]], true)
       paint(g, p.c, p.ink, 0.045)
       curve(g, [[-0.4, 0.88], [0, 0.82], [0.34, 0.89], [0.02, 1.0]], true)
       paint(g, p.pale)
       for (const [u, y, root] of paws) {
         felt(g, p, p.c, 0.16, [root, 0.96], [root - 0.1 * Math.sign(root), (0.96 + y) / 2 + 0.06], [u, y + 0.05])
+        dot(g, root, 1.03, 0.12, p.c)
         oval(g, u, y + 0.05, 0.1, 0.085)
         paint(g, p.pale, p.ink, 0.034)
       }
       // It lies with its chin up, and watches.
       let look = 0
-      l.each(({ x: bx }) => { if (Math.abs(bx - x) < 0.9) look = (bx - x) / 0.9 })
+      l.near(0.4, 0.4, ([bx]) => { const d = (bx - x) / 0.9; look += Math.max(-1, Math.min(1, d)) * (1 - smooth(ramp01(Math.abs(d), 0.9, 1.45))) })
       frame(g, 0.62, 0.98, 0.2 + 0.16 * look, () => {
-        for (const [a, b] of [[-0.18, -0.4], [0.24, -0.3]]) { poly(g, [[a - 0.09, -0.12], [a, b], [a + 0.12, -0.12]]); paint(g, p.c, p.ink, 0.04) }
+        for (const s of [-1, 1]) { poly(g, [[0.02 + s * 0.23, -0.04], [0.02 + s * 0.225, -0.36], [0.02 + s * 0.05, -0.17]]); paint(g, p.c, p.ink, 0.04) }
         oval(g, 0.02, 0, 0.26, 0.225)
         paint(g, p.c, p.ink, 0.045)
         for (const u of [-0.06, 0.02, 0.1]) line(g, p.ink, 0.026, [u, -0.2], [u, -0.12])
         for (const u of [-0.09, 0.11]) { oval(g, u, -0.03, 0.045, 0.055); paint(g, p.pale, p.ink, 0.02); dot(g, u - 0.012 + 0.03 * look, -0.045, 0.024, p.ink) }
         shape(g, p.a, [-0.025, 0.04], [0.045, 0.04], [0.01, 0.075])
-        for (const s of [-1, 1]) line(g, p.ink, 0.016, [0.01 + s * 0.1, 0.08], [0.01 + s * 0.27, 0.06 + 0.03 * s])
+        for (const s of [-1, 1]) line(g, p.ink, 0.016, [0.01 + s * 0.13, 0.08], [0.01 + s * 0.37, 0.06 + 0.03 * s])
       })
     })
   },
@@ -358,15 +387,15 @@ const safetyPin = contraption<{ x: number; on: number }>({
     const t = l.since(on)
     const back = smooth(ramp01(t, 0.56, l.T - 0.42))
     const a = t < FLICK.dur ? FLICK.go * (t / FLICK.dur) ** 2 : (0.8 - 0.18 * Math.max(0, 1 - (t - FLICK.dur) / 0.05) + 0.16 * wobble(t - FLICK.dur, 0.5, 3)) * (1 - back)
-    const wire = (lw: number, ink: string) => {
-      frame(g, x + 0.98, 0.35, a, () => line(g, ink, lw, [0, -0.12], [-1.16, -0.12]))
-      line(g, ink, lw, [x + 0.98, 0.44], [x - 0.12, 0.44])
-      g.beginPath()
-      g.arc(x + 0.98, 0.335, 0.105, -Math.PI / 2 + a, Math.PI / 2)
+    // The spring is one whole turn of the wire, and the arm that comes off it has a point.
+    const wire = (lw: number, ink: string, tip: number) => {
+      disc(g, x + 0.98, 0.335, 0.108)
       paint(g, null, ink, lw)
+      line(g, ink, lw, [x + 0.98, 0.443], [x - 0.12, 0.443])
+      frame(g, x + 0.98, 0.35, a, () => shape(g, ink, [0, -0.12 - lw / 2], [-0.86, -0.12 - lw / 2], [tip, -0.12], [-0.86, -0.12 + lw / 2], [0, -0.12 + lw / 2]))
     }
-    wire(0.105, p.ink)
-    wire(0.045, p.pale)
+    wire(0.105, p.ink, -1.2)
+    wire(0.045, p.pale, -1.09)
     // The cap turns aside for as long as it is open.
     const open = smooth(ramp01(l.until(on), 0.1, 0)) + (t < l.T - 0.42 ? 1 : 1 - smooth(ramp01(t, l.T - 0.42, l.T - 0.32)))
     frame(g, x - 0.14, 0.44, -0.75 * open, () => {
@@ -393,15 +422,15 @@ const dummy = contraption<{ x: number; on: number }>({
   draw(l, { x, on }) {
     const { g, pal: p } = l
     const t = l.since(on)
-    const f = t < RISE ? (1 - Math.cos(Math.PI * t / RISE)) / 2 : 1 - smooth(ramp01(t, RISE + 0.36, l.T - 0.3))
+    const f = t < RISE ? (1 - Math.cos(Math.PI * t / RISE)) / 2 : 1 - smooth(ramp01(t, Math.min(RISE + 0.36, l.T - 0.6), l.T - 0.44))
     const bow = 0.34 * (ramp01(t, RISE, RISE + 0.2) ** 2 - smooth(ramp01(t, RISE + 0.24, RISE + 0.44)))
     const y = -1.05 * f
     rail(l, seam, [-0.5, 0], [x - 0.3, 0])
     rail(l, seam, [x + 0.36, -1], [l.at(1e9).x, -1])
-    line(g, p.ink, 0.11, [x, y + 0.9], [x, 1.3])
-    line(g, p.c, 0.05, [x, y + 0.9], [x, 1.3])
-    for (const d of [-1, 1]) felt(g, p, p.c, 0.05, [x, 1.2], [x + d * 0.16, 1.27], [x + d * 0.3, 1.44])
-    rect(g, x - 0.09, 1.02, 0.18, 0.16, p.c, p.ink, 0.035)
+    line(g, p.ink, 0.11, [x, y + 0.9], [x, 1.1])
+    line(g, p.c, 0.05, [x, y + 0.9], [x, 1.1])
+    for (const d of [-1, 1]) felt(g, p, p.c, 0.05, [x + d * 0.04, 1.14], [x + d * 0.15, 1.25], [x + d * 0.3, 1.44])
+    rect(g, x - 0.1, 1.02, 0.2, 0.17, p.c, p.ink, 0.035)
     frame(g, x, y + 0.62, bow, () => {
       curve(g, [[0, -0.42], [-0.1, -0.4], [-0.13, -0.32], [-0.26, -0.25], [-0.25, -0.04], [-0.15, 0.12], [-0.24, 0.36], [0, 0.39], [0.24, 0.36], [0.15, 0.12], [0.25, -0.04], [0.26, -0.25], [0.13, -0.32], [0.1, -0.4]], true)
       paint(g, p.a, p.ink, 0.048)
@@ -430,31 +459,50 @@ const thimble = contraption<{ x: number; on: number }>({
     const y = thimbleAt(l, on)
     rail(l, seam, [-0.5, 0], [x - 0.34, 0])
     rail(l, seam, [x + 0.38, -1], [l.at(1e9).x, -1])
-    // A button for a pulley, on a peg.
-    const [bx, by] = [x - 0.36, -1.36]
-    const low = -1.05 - y * 0.62
-    line(g, p.ink, 0.03, [x, y - 0.24], [x, by], [bx, by - 0.08], [x - 0.74, by], [x - 0.74, low - 0.2])
-    button(g, p, bx, by + 0.06, 0.13, y * 4, p.b)
-    curve(g, [[x - 0.25, y + 0.06], [x - 0.18, y - 0.17], [x, y - 0.25], [x + 0.18, y - 0.17], [x + 0.25, y + 0.06]])
+    // Two buttons for pulleys, and the rope goes over the top of both.
+    const by = -1.35
+    const paw = -1.23 - y * 0.56
+    for (const d of [0.1, 0.64]) button(g, p, x - d, by, 0.095, y * 9, p.b)
+    g.beginPath()
+    g.moveTo(x, y - 0.24)
+    g.arc(x - 0.1, by, 0.1, 0, -Math.PI / 2, true)
+    g.arc(x - 0.64, by, 0.1, -Math.PI / 2, -Math.PI, true)
+    g.lineTo(x - 0.74, paw + 0.06)
+    paint(g, null, p.ink, 0.03)
+    // The handle is hitched to the rim at both ends, whichever way the rim is tipped.
+    const tip = tipped(l, on)
+    const [u, v] = [0.25 * Math.cos(tip), 0.25 * Math.sin(tip)]
+    const bow = ([ax, ay]: Pt, [cx, cy]: Pt): Pt => [(ax + cx) / 2 + 0.22 * (cy - ay), (ay + cy) / 2 - 0.22 * (cx - ax)]
+    const [left, top, right]: Pt[] = [[x - u, y + 0.06 - v], [x, y - 0.25], [x + u, y + 0.06 + v]]
+    curve(g, [left, bow(left, top), top, bow(top, right), right])
     paint(g, null, p.ink, 0.034)
-    frame(g, x - 0.74, low, 0.2 * Math.sin(l.since(on) * 9) * (1 - ramp01(l.since(on), 0, 1)), () => {
-      felt(g, p, p.a, 0.02, [0.02, 0.22], [0.14, 0.34], [0.06, 0.46], [0.16, 0.52])
+    // It hangs on by its paws, feeling for the floor on the way down and with its feet up on the way back.
+    const t = l.since(on)
+    const up = Math.min(WEIGH + 0.45, l.T - 0.4)
+    const [reach, trail] = posed(t, [[0, 0.35, 0], [0.2, 0.7, 1], [0.44, 1, 1], [WEIGH + 0.04, 0.95, 0], [WEIGH + 0.2, 1, 0], [up, 0, -0.5], [l.T - 0.3, 0.1, 0.2], [l.T, 0.35, 0]])
+    frame(g, x - 0.74, paw, 0.2 * Math.sin(t * 9) * (1 - ramp01(t, 0, 1)), () => frame(g, 0, 0.25, 0, () => {
+      const lag = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * trail, a[1] + (b[1] - a[1]) * trail]
+      felt(g, p, p.a, 0.02, [0.02, 0.2], lag([0.13, 0.33], [0.17, 0.29]), lag([0.08, 0.44], [0.25, 0.21]), lag([0.17, 0.51], [0.24, 0.08]))
+      for (const d of [-1, 1]) {
+        const foot: Pt = [d * (0.13 - 0.05 * reach), 0.28 + 0.13 * reach]
+        const knee = elbow([d * 0.06, 0.22], foot, 0.1, 0.1, d > 0 ? -1 : 1)
+        line(g, p.ink, 0.09, [d * 0.06, 0.22], knee, foot, [foot[0] + d * 0.035, foot[1]])
+        line(g, p.pale, 0.032, [d * 0.06, 0.22], knee, foot, [foot[0] + d * 0.035, foot[1]])
+      }
       oval(g, 0, 0.1, 0.13, 0.19)
       paint(g, p.pale, p.ink, 0.036)
-      for (const d of [-1, 1]) { line(g, p.ink, 0.04, [d * 0.08, 0.02], [d * 0.02, -0.18]); line(g, p.ink, 0.045, [d * 0.07, 0.26], [d * 0.1, 0.33]) }
+      for (const [ink, lw] of [[p.ink, 0.09], [p.pale, 0.032]] as const) for (const d of [-1, 1]) line(g, ink, lw, [d * 0.09, 0.03], elbow([d * 0.09, 0.03], [d * 0.02, -0.25], 0.17, 0.17, d > 0 ? 1 : -1), [d * 0.02, -0.25])
       for (const d of [-1, 1]) dot(g, d * 0.1, -0.15, 0.065, p.a, p.ink, 0.026)
       oval(g, 0, -0.07, 0.1, 0.105)
       paint(g, p.pale, p.ink, 0.034)
       for (const d of [-1, 1]) dot(g, d * 0.04, -0.09, 0.017, p.ink)
       dot(g, 0, -0.03, 0.02, p.a)
-    })
+      for (const d of [-1, 1]) dot(g, d * 0.022, -0.25 + d * 0.02, 0.034, p.pale, p.ink, 0.024)
+    }))
   },
   over(l, { x, on }) {
     const { g, pal: p } = l
-    const t = l.since(on)
-    const y = thimbleAt(l, on)
-    const tip = 1.05 * (smooth(ramp01(t, WEIGH, WEIGH + 0.14)) - smooth(ramp01(t, WEIGH + 0.18, WEIGH + 0.36)))
-    frame(g, x, y + 0.06, tip, () => {
+    frame(g, x, thimbleAt(l, on) + 0.06, tipped(l, on), () => {
       curve(g, [[-0.26, 0], [-0.21, 0.22], [-0.1, 0.31], [0.1, 0.31], [0.21, 0.22], [0.26, 0]])
       g.closePath()
       paint(g, p.c, p.ink, 0.044)
@@ -464,6 +512,10 @@ const thimble = contraption<{ x: number; on: number }>({
   },
 })
 const WEIGH = 0.62
+const tipped = (l: Live, on: number): number => {
+  const t = l.since(on)
+  return 1.05 * (smooth(ramp01(t, WEIGH, WEIGH + 0.14)) - smooth(ramp01(t, WEIGH + 0.18, WEIGH + 0.36)))
+}
 /** Where what is in the thimble is: it waits a little under the line, and comes up under the ball. */
 function thimbleAt(l: Live, on: number): number {
   const t = l.since(on)
@@ -488,15 +540,19 @@ const pocket = contraption<{ x: number; in: number }>({
     const { g, pal: p } = l
     rail(l, seam, [-0.5, 0], [x - 0.14, 0])
     rail(l, seam, [x - 0.2, 1], [l.at(1e9).x, 1])
-    // The inside of it.
-    curve(g, [[x - 0.33, 0.3], [x, 0.2], [x + 0.33, 0.3], [x, 0.4]], true)
-    paint(g, p.ink)
+    // The inside of it, from corner to corner.
+    curve(g, [[x - 0.35, 0.28], [x, 0.18], [x + 0.35, 0.28]])
+    g.lineTo(x + 0.28, 0.5)
+    g.lineTo(x - 0.28, 0.5)
+    g.closePath()
+    paint(g, p.ink, p.ink, 0.045)
   },
   over(l, { x, in: at }) {
     const { g, pal: p } = l
     const t = l.since(at)
     const heavy = t < 0.36 ? 0.07 * smooth(ramp01(t, 0, 0.1)) * (1 - smooth(ramp01(t, 0.24, 0.36))) : -0.03 * wobble(t - 0.36, 0.5, 2)
-    const by = t < 0.41 ? l.at(at + t).y : 2
+    const u = l.until(at)
+    const lump = u < 0.2 ? l.at(at - u) : t < 0.41 ? l.at(at + t) : { x, y: 2 }
     const sag = 0.3 + 0.06 * smooth(ramp01(l.until(at), 0.12, 0)) * (t > 1 ? 1 : 0) + heavy * 0.6
     curve(g, [[x - 0.35, 0.28], [x, sag + 0.04], [x + 0.35, 0.28]])
     g.lineTo(x + 0.35, 0.7)
@@ -505,12 +561,12 @@ const pocket = contraption<{ x: number; in: number }>({
     g.lineTo(x - 0.35, 0.7)
     g.closePath()
     paint(g, p.b, p.ink, 0.045)
-    if (by < 0.8) {
-      // A lump, going down.
+    if (lump.y < 0.8) {
+      // A lump, going down from the mouth.
       g.save()
       g.clip()
       g.beginPath()
-      g.arc(x, by, 0.225, 0.12 * Math.PI, 0.88 * Math.PI)
+      g.arc(lump.x, lump.y, 0.225, 0.12 * Math.PI, 0.88 * Math.PI)
       paint(g, null, p.ink, 0.034)
       g.restore()
     }
@@ -541,10 +597,12 @@ const loose = contraption<{ x: number; on: number }>({
     const { g, pal: p } = l
     const t = l.since(on)
     const u = l.until(on)
-    const back = smooth(ramp01(t, 0.6, l.T - 0.42))
+    // Up and done up again before anybody is on it.
+    const back = smooth(ramp01(t, Math.min(0.6, l.T - 0.98), l.T - 0.74))
     const a = t < STRAP.dur ? STRAP.a * (t / STRAP.dur) ** 2 : (STRAP.a + 0.3 * wobble(t - STRAP.dur, 0.6, 2)) * (1 - back)
     rail(l, seam, [-0.5, 0], [x - 0.4, 0])
     rail(l, seam, [x + 0.24, 1], [l.at(1e9).x, 1])
+    cross(g, x + 0.34, 0.2, p.ink, 0.036)
     // The strap, sewn on at one end.
     const give = u < 0.16 ? 0.05 * smooth(1 - u / 0.16) : 0
     frame(g, x - 0.46, 0.27, a + give, () => {
@@ -558,10 +616,10 @@ const loose = contraption<{ x: number; on: number }>({
     })
     cross(g, x - 0.42, 0.27, p.pale, 0.045)
     // Off it comes, as far as its thread will let it.
-    const hang = t < 0.05 ? t / 0.05 : 1 - smooth(ramp01(t, l.T - 0.3, l.T - 0.16))
+    const hang = t < 0.05 ? t / 0.05 : 1 - smooth(ramp01(t, l.T - 0.72, l.T - 0.58))
     const swing = 0.9 * wobble(Math.max(0, t - 0.05), 1.1, 3)
-    const [bx, by] = [x + 0.33 + 0.06 * hang + 0.07 * swing * hang, 0.27 + (0.18 * hang) + give]
-    if (hang > 0.05) line(g, p.pale, 0.024, [x + 0.34, 0.24], [bx, by])
+    const [bx, by] = [x + 0.33 + 0.06 * hang + 0.07 * swing * hang, 0.27 + 0.2 * hang + give]
+    if (hang > 0.05) line(g, p.ink, 0.028, [x + 0.34, 0.2], [bx, by])
     button(g, p, bx, by, 0.15, swing + give * 6, p.c)
   },
 })
@@ -603,14 +661,6 @@ const knitting = contraption<{ on: number; off: number; rows: number }>({
     line(g, p.ink, 0.04, [-0.29, 0.5], [-0.29, -n])
     line(g, p.ink, 0.04, [0.29, 0.5], [0.29, -n])
     g.restore()
-    if (t > d + 0.08 && top < low - 0.01) {
-      // Undone again, and it comes out all crinkled.
-      const pts = Array.from({ length: 9 }, (_, i): Pt => [0.27 - i * 0.026 + (i % 2 ? 0.03 : -0.03), top - i * 0.045])
-      curve(g, pts)
-      paint(g, null, p.ink, 0.05)
-      curve(g, pts)
-      paint(g, null, p.a, 0.026)
-    }
     // Two needles, turn about.
     const q = t < d ? t / CLICK : 0
     for (const s of [-1, 1]) {
@@ -621,6 +671,20 @@ const knitting = contraption<{ on: number; off: number; rows: number }>({
         line(g, p.c, 0.034, [0, 0], [s * 0.46, 0])
         dot(g, s * 0.46, 0, 0.05, p.b, p.ink, 0.026)
       })
+    }
+    // Undone again, it comes out all crinkled, and slides off over the needle. The next rows take it up.
+    const drop = Math.min(1, (0.46 - top) / 0.4)
+    const loose = (0.26 + 0.34 * drop) * (t < d ? 1 - ramp01(t, 0, d * 0.6) : ramp01(t, d + 0.08, d + 0.4))
+    if (loose > 0.02) {
+      const pts = Array.from({ length: Math.ceil(loose / 0.04) + 1 }, (_, i): Pt => {
+        const s = Math.min(loose, i * 0.04)
+        const over = Math.min(1, s / 0.2)
+        return [0.27 + 0.13 * over + (s > 0.2 ? (i % 2 ? 0.03 : -0.03) : 0), top + 0.03 - 0.17 * Math.sin(over * 2.4) + Math.max(0, s - 0.2) * 1.05 * drop]
+      })
+      curve(g, pts)
+      paint(g, null, p.ink, 0.05)
+      curve(g, pts)
+      paint(g, null, p.a, 0.026)
     }
   },
 })
@@ -657,8 +721,8 @@ const elastic = contraption<{ on: number; off: number }>({
     if (u < 0.12) y = low - 0.08 * smooth(u / 0.12)
     const bite = y + BALL + 0.03
     // What draws it down is wound on this.
-    line(g, p.ink, 0.024, [0, bite], [0.33, 0.36])
-    frame(g, 0.36, 0.36, y * 5, () => { dot(g, 0, 0, 0.1, p.b, p.ink, 0.034); line(g, p.pale, 0.03, [-0.05, 0], [0.05, 0]) })
+    line(g, p.ink, 0.024, [0, bite], [0.41, 0.41])
+    frame(g, 0.41, 0.41, y * 5, () => { dot(g, 0, 0, 0.085, p.b, p.ink, 0.034); line(g, p.pale, 0.03, [-0.043, 0], [0.043, 0]) })
     const taut = ramp01(y, pegs, low)
     // Square about a ball, and round without one.
     const hang = Array.from({ length: 21 }, (_, i): Pt => { const u = i / 10 - 1; return [0.4 * u, pegs + (bite - pegs) * (1 - Math.abs(u) ** (2 + 5 * taut))] })
@@ -712,10 +776,10 @@ const spindle = contraption<{ on: number; off: number }>({
   draw(l, s) {
     const { g, pal: p } = l
     const { y, a } = spun(l, s)
-    // A finger of wood to hang it from, clear of the middle.
-    felt(g, p, p.c, 0.05, [0.46, -0.42], [0.2, -0.42], [0, -0.38])
-    line(g, p.a, 0.034, [0, -0.36], [0, y - 0.42])
-    for (let i = 0; i < 3; i++) line(g, p.ink, 0.026, [0, y - 0.42], [0.36 * Math.cos(a + i * TAU / 3), y + 0.11 * Math.sin(a + i * TAU / 3)])
+    // A stirrup of wood to hang it from, under the end of the track.
+    felt(g, p, p.c, 0.05, [-0.2, -0.48], [-0.16, -0.38], [0, -0.35], [0.16, -0.38], [0.2, -0.48])
+    line(g, p.a, 0.034, [0, -0.35], [0, y - 0.42])
+    for (let i = 0; i < 3; i++) line(g, p.ink, 0.026, [0, y - 0.42], [0.36 * Math.cos(a + i * TAU / 3), y + 0.04 + 0.11 * Math.sin(a + i * TAU / 3)])
     whorl(g, p, y, a, false)
     dot(g, 0, y - 0.42, 0.045, p.c, p.ink, 0.024)
   },
@@ -733,7 +797,7 @@ function spun(l: Live, { on, off }: { on: number; off: number }): { y: number; a
 }
 /** A ring round the ball with five blocks painted on it, the far half or the near. */
 function whorl(g: G, p: Pal, y: number, a: number, near: boolean): void {
-  const arc = (ink: string, lw: number, from: number, to: number) => { g.beginPath(); g.ellipse(0, y, 0.37, 0.12, 0, from, to); paint(g, null, ink, lw) }
+  const arc = (ink: string, lw: number, from: number, to: number) => { g.beginPath(); g.ellipse(0, y + 0.04, 0.37, 0.12, 0, from, to); paint(g, null, ink, lw) }
   const [from, to] = near ? [0, Math.PI] : [Math.PI, TAU]
   arc(p.ink, 0.15, from, to)
   arc(p.c, 0.095, from, to)
@@ -800,7 +864,7 @@ export const stitch: Realm = {
       })
     }, live(g, p, t) { button(g, p, 1, 1, 0.54, Math.sin(t * 2) * 0.15) } },
     { w: 2, h: 2, max: 1, draw(g, p) {
-      const bird = ['  a   a   ', ' abaaaab  ', '  aa aa   ', ' bbbaaba  ', '  bbbbaa  ', 'aaabbbbaaa', 'bbbbaabbbb', ' bbbaabbb ', '   b  b   ', '  aa  aa  ']
+      const bird = ['  a    a  ', ' aabaabaa ', '  aabbaa  ', ' bbbaabbb ', '  bbaabb  ', 'aaabbbbaaa', 'bbbbaabbbb', ' bbbaabbb ', '   b  b   ', '  aa  aa  ']
       bird.forEach((s, y) => [...s].forEach((c, x) => { if (c !== ' ') cross(g, 0.19 + x * 0.18, 0.19 + y * 0.18, p[c], 0.072) }))
     } },
     { w: 1, h: 1, draw(g, p, rng) { button(g, p, 0.5, 0.5, 0.36, rng.next(), rng.pick([p.b, p.c])) } },

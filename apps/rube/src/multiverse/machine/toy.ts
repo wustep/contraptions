@@ -1,12 +1,13 @@
 import type { Contraption as Toy } from '../../../../../src/core/types'
 import type { Prop } from '../kit'
 import { penFor, themeOf } from './borrow'
+import type { Patch } from './mend'
 
 /**
  * One of the Explorations' toys, as something to look at: they loop by themselves and take no ball, so they stand about
  * on the clear ground and go on.
  */
-export function toy(t: Toy<any>, loop: number, more: Partial<Prop> & { size?: number } = {}): Prop {
+export function toy(t: Toy<any>, loop: number, { patch, ...more }: Partial<Prop> & { size?: number; patch?: Patch } = {}): Prop {
   const [sw, sh] = t.span ?? [1, 1]
   const size = more.size ?? 1.5
   const K = 100
@@ -27,7 +28,16 @@ export function toy(t: Toy<any>, loop: number, more: Partial<Prop> & { size?: nu
       g.scale(k, k)
       const c = { size: K, theme, t: u * 100, u, weight: K * 0.028 * Number(pal.lw ?? 1), ink: pal.ink, w: sw * K, h: sh * K, fired: Math.max(0, 1 - fire * 6) }
       const pen = penFor(g)
+      const patched = (fn?: Patch['under']) => {
+        if (!fn) return
+        g.save()
+        g.scale(K, K)
+        fn(g, pal, c.weight / K)
+        g.restore()
+      }
+      patched(patch?.under)
       t.draw(pen as never, s, c)
+      patched(patch?.after)
       t.over?.(pen as never, s, c)
     },
   }

@@ -1,7 +1,7 @@
 import { BALL, Path, TAU, contraption, curve, disc, frame, kick, line, oval, paint, poly, ramp01, rect, round, row, smooth, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
 import { waterHue } from '../../pieces/garden/green'
 import { themeOf } from './borrow'
-import { LW } from './great'
+import { LW, turned } from './great'
 
 /**
  * A fourth great work for each of Machine's worlds, so that two of a kind in sight of each other have something
@@ -15,7 +15,7 @@ const shelf = (g: G, p: Pal, x0: number, x1: number, y = 0) => line(g, p.ink, LW
 
 const THROWS = 10
 const PITCH = 3.9 / (THROWS - 1)
-const [FROM, AMP, SHAFT, GUIDE] = [0.05, 0.35, 1.0, 0.5]
+const [FROM, AMP, SHAFT, GUIDE] = [0.05, 0.35, 0.98, 0.5]
 /** How far round the crank at `x` is, `t` seconds after a ball came to the first of them: a turn to every two cells. */
 const crank = (x: number, t: number): number => (x - FROM - t) * Math.PI
 const top = (x: number, t: number): number => BALL - AMP * (1 - Math.cos(crank(x, t)))
@@ -54,9 +54,9 @@ export const crankshaft: Contraption = contraption<{ on: number }>({
     shelf(g, p, -0.5, FROM - 0.17)
     shelf(g, p, 4.14, 4.5)
     // What it stands on, and the two bearings.
-    rect(g, -0.42, 1.36, 4.84, 0.1, p.b, p.ink, w)
+    rect(g, -0.42, 1.45, 4.84, 0.08, p.b, p.ink, w)
     for (const x of [-0.26, 4.26]) {
-      poly(g, [[x - 0.1, GUIDE], [x + 0.1, GUIDE], [x + 0.16, 1.36], [x - 0.16, 1.36]])
+      poly(g, [[x - 0.1, GUIDE], [x + 0.1, GUIDE], [x + 0.16, 1.45], [x - 0.16, 1.45]])
       paint(g, p.b, p.ink, w)
     }
     const xs = Array.from({ length: THROWS }, (_, i) => FROM + i * PITCH)
@@ -128,7 +128,7 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
     const bank = (x0: number, x1: number, dir: number) => {
       curve(g, [[x0, 0.62], [lerp(x0, x1, 0.5), 0.66], [x1, 0.9], [x1 + dir * 0.06, 1.2], [x1 + dir * 0.34, 1.47], [x0, 1.47]], true)
       paint(g, p.b, p.ink, w)
-      for (let i = 0; i < 4; i++) { const x = lerp(x0, x1, 0.1 + i * 0.2); line(g, p.a, w, [x - 0.05, 0.5], [x, 0.64], [x + 0.02, 0.46]); line(g, p.a, w, [x, 0.64], [x + 0.08, 0.52]) }
+      for (const [i, y] of [0.6, 0.62, 0.66, 0.74].entries()) { const x = lerp(x0, x1, 0.1 + i * 0.2); line(g, p.a, w, [x - 0.05, y - 0.14], [x, y], [x + 0.02, y - 0.18]); line(g, p.a, w, [x, y], [x + 0.08, y - 0.12]) }
     }
     g.beginPath()
     g.moveTo(0, 1.46)
@@ -154,19 +154,22 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
       // It goes down as the ball comes to it, and a little again as it is let go.
       const dip = kick(a - REEL, 0.1, 0.5) * 0.045 + kick(b, 0.06, 0.4) * 0.03
       const pad = WATER - 0.03 + dip
-      curve(g, [[x + 0.02, pad], [x - 0.05, 1.2], [x + 0.04, 1.44]])
+      g.save()
+      g.lineCap = 'butt'
+      curve(g, [[x + 0.02, pad], [x - 0.05, 1.2], [x + 0.03, 1.44]])
       paint(g, null, p.ink, w * 2.3)
-      curve(g, [[x + 0.02, pad], [x - 0.05, 1.2], [x + 0.04, 1.44]])
+      curve(g, [[x + 0.02, pad], [x - 0.05, 1.2], [x + 0.03, 1.44]])
       paint(g, null, p.a, w * 0.9)
+      g.restore()
       g.beginPath()
       g.ellipse(x, pad, 0.56, 0.1, 0, 0.42, TAU - 0.1)
       g.lineTo(x + 0.1, pad)
       g.closePath()
       paint(g, p.a, p.ink, w)
       if (i < 2) { const fx = x + 0.67; for (const q of [-0.6, 0.6, -0.25, 0.25, 0]) { oval(g, fx + q * 0.13, WATER - 0.09 + Math.abs(q) * 0.03, 0.05, 0.12, q * 1.5); paint(g, i ? p.c : p.e, p.ink, w * 0.7) } }
-      // Up for the ball a tenth of a second before it is there; shut round it; and open to let it out.
+      // Open for the ball a tenth of a second before it is there; shut round it; and open again to let it out.
       const reach = l.until(s.lick[i])
-      const open = Math.max(reach < DART + 0.06 ? 1 - ramp01(reach, DART, DART + 0.06) : 0, a < REEL ? 1 : 1 - ramp01(a, REEL, REEL + 0.07), b < 0.16 ? 1 - ramp01(b, 0.08, 0.16) : 0)
+      const open = Math.max(reach < DART + 0.06 ? 1 - ramp01(reach, DART, DART + 0.06) : 0, a < REEL ? 1 : 1 - ramp01(a, REEL, REEL + 0.07), b < 0.16 ? 1 - ramp01(b, 0.08, 0.16) : 0, 1 - ramp01(l.until(s.spit[i]), 0, 0.08))
       const full = a > REEL && a < REEL + SWALLOW ? Math.sin(((a - REEL) / SWALLOW) * Math.PI) ** 0.6 : 0
       const croak = full ? 0 : Math.max(0, Math.sin(l.clock * 2.1 + i * 2.2)) ** 6 * 0.7
       frog(l, x, y + dip, w, { open, full, croak, look: watch(l, x, y), coat: i === 1 ? p.c : p.a, blink: (l.clock + i * 1.3) % 4.1 < 0.12 })
@@ -188,11 +191,15 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
     // The pond comes up in front of the pads a little.
     g.save()
     g.globalAlpha *= 0.5
+    const top = (x: number): Pt => [x, WATER + 0.075 + 0.02 * Math.sin(x * 5 + l.clock * 2.2 + 1)]
     g.beginPath()
-    g.moveTo(0.46, 1.43)
-    g.quadraticCurveTo(0.2, 1.3, 0.16, WATER + 0.08)
-    for (let x = 0.2; x <= 3.81; x += 0.1) g.lineTo(x, WATER + 0.075 + 0.02 * Math.sin(x * 5 + l.clock * 2.2 + 1))
-    g.quadraticCurveTo(3.8, 1.3, 3.54, 1.43)
+    g.moveTo(0.52, 1.433)
+    g.bezierCurveTo(0.44, 1.41, 0.24, 1.29, 0.19, 1.2)
+    g.lineTo(...top(0.145))
+    for (let x = 0.2; x <= 3.81; x += 0.1) g.lineTo(...top(x))
+    g.lineTo(...top(3.855))
+    g.lineTo(3.81, 1.2)
+    g.bezierCurveTo(3.76, 1.29, 3.56, 1.41, 3.48, 1.433)
     g.closePath()
     paint(g, waterHue(themeOf(p)))
     g.restore()
@@ -257,16 +264,16 @@ function frog({ g, pal: p }: Live, x: number, y: number, w: number, m: Mood): vo
       curve(g, [[-0.27 * fat, -0.01], [-0.14, 0.055], [0, 0.07], [0.14, 0.055], [0.27 * fat, -0.01]])
       paint(g, null, p.ink, w * 0.9)
     }
-    for (const q of [-0.045, 0.045]) { disc(g, q, -0.12, 0.012); paint(g, p.ink) }
+    for (const q of [-0.045, 0.045]) { disc(g, q, -0.12 - open * 0.08, 0.012); paint(g, p.ink) }
   })
 }
 
 /* ------------------------------------------------------------------ the midway: the claw */
 
 const RAIL = -1.92
-/** Down for one and away with it, and back empty: one claw does the first half of the way, and one the second. */
-const CLAWS = [{ from: 0.72, to: 1.72 }, { from: 2.2, to: 3.36 }]
-const [GRIP, HAUL, CARRY, LET, HOME] = [0.14, 0.36, 0.44, 0.16, 0.46]
+/** Down for one and away with it, and back empty: one claw does the first half of the way, and one the second, which waits for the first to be out of its way. */
+const CLAWS = [{ from: 0.72, to: 1.72, wait: 0.16 }, { from: 2.2, to: 3.36, wait: 0.36 }]
+const [GRIP, HAUL, CARRY, HOME] = [0.14, 0.36, 0.44, 0.46]
 const HELD = -1.02
 const LAP: Pt[] = [[0.72, 0.3], [2.06, 0.3]]
 export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
@@ -374,15 +381,14 @@ type Rig = (typeof CLAWS)[number]
 /** Where a claw's cart is `t` seconds after it shut. */
 function cartAt(c: Rig, t: number): number {
   const go = GRIP + HAUL
-  const back = go + CARRY + LET
+  const back = go + CARRY + c.wait
   return t < back ? lerp(c.from, c.to, smooth(ramp01(t, go, go + CARRY))) : lerp(c.to, c.from, smooth(ramp01(t, back, back + HOME)))
 }
 /** The claw on the end of its cable: where a ball in it is, how far open it is, and how it swings. */
 function hangs(c: Rig, t: number): [number, number, number, number] {
   const go = GRIP + HAUL
   const off = go + CARRY
-  const back = off + LET
-  const down = back + HOME
+  const down = Math.min(1.64, off + c.wait + HOME)
   // It lags behind the cart as that starts, and goes on past as it stops.
   const lag = (cartAt(c, t - 0.07) - cartAt(c, t)) * 0.9
   const open = t < GRIP ? 1 - smooth(t / GRIP) : t < off ? 0 : smooth(ramp01(t, off, off + 0.09))
@@ -518,17 +524,17 @@ export const locks: Contraption = contraption<{ in: number[] }>({
     // The outline over it: steps, and the coping along every one.
     line(g, p.ink, w, [-0.46, DEEP], [0.94, floor(0)], [0.94, floor(1)], [1.94, floor(1)], [1.94, floor(2)], [2.94, floor(2)], [2.94, floor(3)], [3.46, floor(3)])
     line(g, p.ink, w, [-0.46, DEEP], [-0.46, 1.44], [3.46, 1.44], [3.46, floor(3)])
-    shelf(g, p, -0.5, -0.4)
+    shelf(g, p, -0.5, -0.47)
     // The gates, what they run in, and the wheels that lift them.
     for (let k = 0; k <= CHAMBERS; k++) {
       const [up, deep] = gate(l, s, k)
       const y = floor(k)
       const head = y - deep - (k === 1 ? 0 : 0.2)
-      line(g, p.ink, w * 2.6, [k, y], [k, head])
-      line(g, p.e, w * 0.9, [k, y], [k, head])
+      line(g, p.ink, w * 2.6, [k, y - w * 0.9], [k, head])
+      line(g, p.e, w * 0.9, [k, y - w * 0.9], [k, head])
       rect(g, k - 0.075, y - deep - up * UP, 0.15, deep, p.b, p.ink, w)
       for (let q = 0.14; q < deep - 0.06; q += 0.2) line(g, p.ink, w * 0.6, [k - 0.075, y - q - up * UP], [k + 0.075, y - q - up * UP])
-      if (k === 1) { gull(g, p, k, y - deep - up * UP, w, l.clock); continue }
+      if (k === 1) { gull(g, p, k, y - deep - up * UP, w, l.clock, kick(l.since(s.in[1] + 1.44), 0.14, 0.62)); continue }
       frame(g, k, head, up * 2.6, () => {
         for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; line(g, p.ink, w * 1.6, [Math.cos(a) * 0.14, Math.sin(a) * 0.14], [Math.cos(a) * 0.19, Math.sin(a) * 0.19]) }
         disc(g, 0, 0, 0.15)
@@ -565,18 +571,30 @@ function water(l: Live, s: { in: number[] }, back: 0 | 1): void {
   for (let k = 0; k < CHAMBERS; k++) pound(k + 0.03, k + 0.94, FLOAT - (k + fill(l.since(s.in[k]))) * RISE, DEEP - k * RISE)
   pound(3.03, 3.46, FLOAT - CHAMBERS * RISE, DEEP - CHAMBERS * RISE)
 }
-/** It has the best seat in the place, and has not noticed that it goes up and down. */
-function gull(g: G, p: Pal, x: number, y: number, w: number, clock: number): void {
-  const turn = Math.sin(clock * 0.7) > 0.3 ? -1 : 1
-  frame(g, x, y, 0, () => {
-    for (const q of [-0.03, 0.04]) line(g, p.c, w * 0.8, [q, -0.1], [q, 0])
-    curve(g, [[0.24, -0.16], [0.08, -0.08], [-0.1, -0.1], [-0.17, -0.2], [-0.15, -0.34], [-0.06, -0.38], [0.0, -0.27], [0.1, -0.24]], true)
-    paint(g, '#ffffff', p.ink, w * 0.8)
-    curve(g, [[0.3, -0.17], [0.12, -0.12], [0.0, -0.17], [0.08, -0.24]], true)
+/** It has the best seat in the place, and has to put its wings out whenever that goes up or down. It looks the other way first, and then turns. */
+function gull(g: G, p: Pal, x: number, y: number, w: number, clock: number, out: number): void {
+  const about = (t: number) => Math.max(-1, Math.min(1, (0.3 - Math.sin(t * 0.7)) / 0.14))
+  const [a, look] = [about(clock), about(clock + 0.22)]
+  const wing = (s: 1 | -1) => {
+    // Shut, along its back; out, up and away from it.
+    const shut = turned(a, [[0.3, -0.17], [0.12, -0.12], [0.0, -0.17], [0.08, -0.24]], [[0.12, -0.12], [0.07, -0.11], [0.05, -0.2], [0.09, -0.24]]).map(([u, v]): Pt => [s < 0 ? u * (1 - 2 * (1 - Math.abs(a))) : u, v])
+    const open: Pt[] = [[s * 0.34, -0.5], [s * 0.24, -0.26], [s * 0.05, -0.18], [s * 0.1, -0.34]]
+    curve(g, shut.map(([u, v], i): Pt => [lerp(u, open[i][0], out), lerp(v, open[i][1], out)]), true)
     paint(g, p.d, p.ink, w * 0.7)
-    disc(g, -0.105, -0.315, 0.017)
-    paint(g, '#15161c')
-    poly(g, [[-0.16, -0.33], [-0.27, -0.29], [-0.15, -0.28]])
+  }
+  const near = a < 0 ? -1 : 1
+  frame(g, x, y, 0, () => {
+    for (const q of [-0.035, 0.035]) line(g, p.c, w * 0.8, [q, -0.1], [q, 0])
+    wing(near < 0 ? 1 : -1)
+    const side: Pt[] = [[0.24, -0.16], [0.08, -0.08], [-0.1, -0.1], [-0.17, -0.2], [-0.15, -0.34], [-0.06, -0.38], [0.0, -0.27], [0.1, -0.24]]
+    const front: Pt[] = [[0.1, -0.2], [0.05, -0.08], [-0.05, -0.08], [-0.1, -0.2], [-0.075, -0.3], [-0.035, -0.385], [0.035, -0.385], [0.075, -0.3]]
+    curve(g, turned(a, side, front), true)
+    paint(g, '#ffffff', p.ink, w * 0.8)
+    // Its face goes round its head.
+    const face = (at: Pt[], ahead: Pt[]) => turned(look, at, ahead).map(([u, v]): Pt => [u - a * 0.1, v])
+    for (const [u, v] of [...face([[-0.005, -0.315]], [[-0.035, -0.325]]), ...(Math.abs(look) < 0.6 ? face([[0.05, -0.315]], [[0.035, -0.325]]) : [])]) { disc(g, u, v, 0.017); paint(g, '#15161c') }
+    poly(g, face([[-0.06, -0.33], [-0.17, -0.29], [-0.05, -0.28]], [[-0.03, -0.3], [0, -0.24], [0.03, -0.3]]))
     paint(g, p.c, p.ink, w * 0.5)
-  }, turn, 1)
+    wing(near)
+  })
 }

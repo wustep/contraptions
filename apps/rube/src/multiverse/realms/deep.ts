@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, contraption, curve, disc, ends, even, exitOf, fit, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, contraption, curve, disc, ends, even, exitOf, fit, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, V, wobble, type Contraption, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { cubic, taper } from '../figures'
 
 /**
@@ -59,7 +59,8 @@ function shelf(g: G, pal: Pal, a: number, b: number, y: number): void {
   line(g, pal.ink, 0.032, [a, y], [b, y])
   faint(g, pal.ink, 0.6, 0.014, [a, y + 0.075], [b, y + 0.075])
   const n = Math.max(1, Math.round((b - a) / 0.1))
-  for (let i = 0; i <= n; i++) { const x = a + ((b - a) * i) / n; faint(g, pal.ink, 0.45, 0.012, [x, y], [x + 0.04, y + 0.075]) }
+  for (let i = 0; i < n; i++) { const x = a + ((b - a) * i) / n; faint(g, pal.ink, 0.45, 0.012, [x, y], [x + 0.04, y + 0.075]) }
+  for (const x of [a, b]) faint(g, pal.ink, 0.6, 0.014, [x, y], [x, y + 0.075])
 }
 
 /** The balls' own look, for where a creature has one inside it and draws it itself. */
@@ -74,7 +75,7 @@ const ARMS: { base: Pt; out: Pt; side: 1 | -1 }[] = [
   { base: [1.66, -0.92], out: [-0.9, 0.1], side: 1 },
   { base: [1.86, -0.84], out: [-0.35, 0.9], side: 1 },
   { base: [2.14, -0.84], out: [0.35, 0.9], side: 1 },
-  { base: [2.34, -0.92], out: [0.9, -0.3], side: 1 },
+  { base: [2.23, -1.02], out: [0.9, -0.1], side: 1 },
 ]
 
 /** An arm from `base`, setting out along `out`, with its end wound round something at `c`: `r` is how tightly. */
@@ -182,11 +183,14 @@ const octopus: Contraption = contraption<{ at: number[]; off: number }>({
       paint(g, pal.ochre, pal.ink, 0.016)
       const a = Math.atan2(look[1] - y, look[0] - x)
       frame(g, x + Math.cos(a) * 0.045, y + Math.sin(a) * 0.045, 0, () => { round(g, -0.085, -0.032, 0.17, 0.064, 0.03); paint(g, pal.dark) })
-      const lid = l.clock % 5.3 < 0.16 ? 1 : 0.16
+      // A blink: the lid down to meet the other one, and up again.
+      const q = l.clock % 5.3
+      const lid = smooth(ramp01(q, 0, 0.1)) * (1 - smooth(ramp01(q, 0.15, 0.27)))
       g.save()
       disc(g, x, y, 0.137)
       g.clip()
-      rect(g, x - 0.16, y - 0.16, 0.32, 0.3 * lid, pal.rust, pal.ink, 0.016)
+      rect(g, x - 0.16, y - 0.2, 0.32, 0.088 + 0.157 * lid, pal.rust, pal.ink, 0.016)
+      if (lid) rect(g, x - 0.16, y + 0.16 - 0.115 * lid, 0.32, 0.2, pal.rust, pal.ink, 0.016)
       g.restore()
     }
     curve(g, [[1.86, -0.83], [2, -0.78], [2.14, -0.83]])
@@ -217,7 +221,40 @@ const chamber = WALLS.slice(0, -1).map((a, i): Pt[] => {
   for (let n = 3; n > 0; n--) inn.push(across(a + ((b - a) * n) / 4, 0))
   return [...set(a), ...out, ...set(b).reverse(), ...inn]
 })
-const shellLine = Array.from({ length: 90 }, (_, i) => across(MOUTH + (i / 89) * (TAU * 2.1), 1))
+/** The lip of it, up to the animal, and round and in to the middle. */
+const shellLine: Pt[] = [[2.36, 0.4], [2.27, 0.55], ...Array.from({ length: 127 }, (_, i) => across(MOUTH + (i / 126) * (TAU * 2.95), 1))]
+/** A hole in the back of the shell where the road meets it, and which way the wall goes there. */
+const HOLE: Pt = [0.77, 0]
+const HOLE_AT = 0.84
+/** The whole of the shell, then its chambers from the outside in, and whatever is growing up in there. */
+function shell(l: Live, s: { seed: number; out: number }): void {
+  const { g, pal } = l
+  poly(g, [...shellLine.slice(0, 47), across(MOUTH, 0.4)])
+  paint(g, pal.wall)
+  chamber.forEach((c, i) => {
+    curve(g, c, true)
+    if (i % 2) wash(g, pal.sand, 0.2)
+    paint(g, null, pal.ink, 0.018)
+  })
+  // Its stripes, on the outside, which is all of it that anybody sees.
+  for (let i = 0; i < 30; i++) {
+    const a = MOUTH + 0.16 + i * 0.155
+    g.save()
+    g.globalAlpha *= 0.85
+    taper(g, cubic(across(a, 0.995), across(a + 0.03, 0.93), across(a + 0.1, 0.86), across(a + 0.17, 0.8)), (f) => 0.055 * (1 - f) * wall(a) + 0.006, 6)
+    paint(g, pal.coral)
+    g.restore()
+  }
+  curve(g, shellLine)
+  paint(g, null, pal.ink, 0.04)
+  frame(g, ...HOLE, HOLE_AT, () => { oval(g, 0, 0, 0.27, 0.12); paint(g, pal.dark, pal.ink, 0.032) })
+  // The ball, for as long as it is not yet the size it was.
+  l.each((b, age) => {
+    if (age < s.seed || age > s.out) return
+    const a = turnAt((age - s.seed) / (s.out - s.seed))
+    lit(g, pal, b.x, b.y, Math.min(BALL, (wall(a) - wall(a + TAU)) * 0.3), -a * 3)
+  })
+}
 
 const nautilus: Contraption = contraption<{ seed: number; out: number }>({
   name: 'the nautilus',
@@ -228,9 +265,8 @@ const nautilus: Contraption = contraption<{ seed: number; out: number }>({
   leans: () => row(2, 1, 2),
   make() {
     const p = new Path()
-    p.to(0.34, 0)
-    p.add({ from: [0.34, 0], to: [0.7, -0.12], dur: 0.2, portal: 'out' })
-    p.hide(...across(FIRST, 0.5), 0.34)
+    p.to(1.2, 0)
+    p.hide(...across(FIRST, 0.5), 0.54 + 0.84 / V - p.t)
     const seed = p.t
     // It grows up in there: a chamber at a time, and each a bit bigger than the last.
     const d = 2.3
@@ -241,49 +277,32 @@ const nautilus: Contraption = contraption<{ seed: number; out: number }>({
   },
   draw(l, s) {
     const { g, pal } = l
-    shelf(g, pal, -0.5, 0.52, 0.2)
+    shelf(g, pal, -0.5, 0.92, 0.2)
     shelf(g, pal, 3.5, 4.5, 0.2)
-    // The whole of the shell, then its chambers from the outside in.
-    poly(g, [...shellLine.slice(0, 45), across(MOUTH, 0.4)])
-    paint(g, pal.wall)
-    chamber.forEach((c, i) => {
-      curve(g, c, true)
-      if (i % 2) wash(g, pal.sand, 0.2)
-      paint(g, null, pal.ink, 0.018)
-    })
-    // Its stripes, on the outside, which is all of it that anybody sees.
-    for (let i = 0; i < 30; i++) {
-      const a = MOUTH + 0.16 + i * 0.155
-      g.save()
-      g.globalAlpha *= 0.85
-      taper(g, cubic(across(a, 0.995), across(a + 0.03, 0.93), across(a + 0.1, 0.86), across(a + 0.17, 0.8)), (f) => 0.055 * (1 - f) * wall(a) + 0.006, 6)
-      paint(g, pal.coral)
-      g.restore()
-    }
-    curve(g, shellLine)
-    paint(g, null, pal.ink, 0.04)
-    // In at the back of it; and then the ball, for as long as it is not yet the size it was.
-    disc(g, 0.62, -0.1, 0.075)
-    paint(g, pal.dark, pal.ink, 0.02)
-    l.each((b, age) => {
-      if (age < s.seed || age > s.out) return
-      const a = turnAt((age - s.seed) / (s.out - s.seed))
-      lit(g, pal, b.x, b.y, Math.min(BALL, (wall(a) - wall(a + TAU)) * 0.3), -a * 3)
-    })
+    shell(l, s)
   },
   over(l, s) {
-    // The tenant, who has it out between its arms: it goes behind the face, and shows again past the hood.
     const { g, pal } = l
+    // One on its way in is behind the wall as far as the hole.
+    l.each((b, age) => {
+      if (b.x < 0.5 || age > s.seed) return
+      g.save()
+      frame(g, ...HOLE, HOLE_AT, () => { g.beginPath(); g.ellipse(0, 0, 0.27, 0.12, 0, Math.PI, TAU); g.lineTo(0.5, 0); g.lineTo(0.5, -0.8); g.lineTo(-0.5, -0.8); g.lineTo(-0.5, 0); g.closePath() })
+      g.clip()
+      shell(l, s)
+      g.restore()
+    })
+    // The tenant, who has it out between its arms: it goes behind the face, and shows again past the hood.
     const [ox, oy] = across(MOUTH, 0.5)
     const sway = Math.sin(l.clock * 1.3)
-    const shy = kick(l.since(s.out - 0.12), 0.12, 0.7)
+    const shy = kick(l.since(s.out + 0.18), 0.16, 0.8)
     for (let i = 0; i < 12; i++) {
       const f = i / 11
       const a = -0.55 + f * 1.15 + sway * 0.05 * (i % 2 ? 1 : -1) + (f - 0.45) * shy * 0.9
       const len = 0.62 + ((i * 5) % 7) * 0.05
       const from: Pt = [ox + 0.62, oy - 0.2 + f * 0.42]
       const tip: Pt = [from[0] + Math.cos(a) * len, from[1] + Math.sin(a) * len + Math.sin(l.clock * 1.8 + i) * 0.03]
-      taper(g, cubic(from, [from[0] + 0.2, from[1]], [tip[0] - 0.2, tip[1] - 0.06 + Math.sin(l.clock * 2 + i * 2) * 0.05], tip), (q) => 0.075 * (1 - q) + 0.018, 10)
+      taper(g, cubic(from, [from[0] + 0.2, from[1]], [tip[0] - 0.2, tip[1] - 0.06 + Math.sin(l.clock * 2 + i * 2) * 0.05], tip), (q) => 0.075 * (1 - q) + 0.022, 10, true)
       paint(g, i % 2 ? pal.peach : pal.coral, pal.ink, 0.014)
     }
     curve(g, [across(MOUTH + 0.2, 0.06), [ox + 0.3, oy - 0.62], [ox + 0.74, oy - 0.42], [ox + 0.84, oy - 0.12], [ox + 0.72, oy + 0.2], [ox + 0.46, oy + 0.38], across(MOUTH + 0.16, 0.92), across(MOUTH + 0.75, 0.5)], true)
@@ -316,7 +335,7 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
     const on = p.t
     p.along((f) => CAST(smooth(f)), 0.95, 34)
     const off = p.t
-    p.in(2.9, -1.5, 0.12, 'in')
+    p.in(...BACK(0), 0.12, 'in')
     const back = p.t
     p.along((f) => BACK(f * f * 0.4 + f * 0.6), 0.42, 14)
     const flick = p.t
@@ -334,6 +353,14 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
     const gape = l.until(s.on) < 0.5 ? 0.42 + 0.58 * smooth(1 - l.until(s.on) / 0.5) : k < 0.2 ? 1 : k < 0.3 ? 1 - smooth((k - 0.2) / 0.1) : 0.42 * smooth(ramp01(k, 0.62, 1.3))
     const jar = k > 0.3 ? wobble(k - 0.3, 0.4, 3) * 0.03 : 0
     const flap = Math.sin(l.clock * 3)
+    // The rod, out from behind its forehead.
+    const f = k < d ? smooth(k / d) : 1 - smooth(ramp01(k, d + 0.05, l.T - 0.16))
+    const lift = k > d ? Math.sin(f * Math.PI) * 0.34 : 0
+    const [bx, by] = CAST(f)
+    const [x, y] = [bx + Math.sin(l.clock * 2) * 0.02 * (k > d ? 1 : 0), by - 0.3 - lift]
+    const root: Pt = [1.79, -1.22]
+    taper(g, cubic(root, [root[0] - 0.26, root[1] - 0.62], [(root[0] + x) / 2 - 0.1, Math.min(y, root[1]) - 0.62], [x, y - 0.06]), (q) => 0.085 * (1 - q) + 0.022, 24, true)
+    paint(g, pal.rust, pal.ink, 0.018)
     frame(g, 2.42 + jar, -0.42, jar * 0.6, () => {
       // Tail.
       const beat = Math.sin(l.clock * 2.4) * 0.12 + kick(l.since(s.flick - 0.08), 0.1, 0.45) * -0.55
@@ -350,21 +377,22 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
       // Lower jaw, on its hinge.
       frame(g, 0.12, 0.14, -gape * 0.5, () => {
         const teeth: [number, number][] = [[-1.18, 0.3], [-1.02, 0.4], [-0.85, 0.26], [-0.7, 0.36], [-0.54, 0.22]]
-        for (const [x, h] of teeth) { curve(g, [[x - 0.045, 0.12], [x - 0.02, 0.12 - h * 0.6], [x + 0.05, 0.12 - h], [x + 0.05, 0.12]], true); paint(g, pal.sand, pal.ink, 0.014) }
+        for (const [x, h] of teeth) { curve(g, [[x - 0.045, 0.34], [x - 0.02, 0.12 - h * 0.6], [x + 0.05, 0.12 - h], [x + 0.06, 0.34]], true); paint(g, pal.sand, pal.ink, 0.014) }
         curve(g, [[-1.34, 0.02], [-1.18, 0.16], [-0.7, 0.24], [0, 0.06], [0.24, 0.3], [0.1, 0.72], [-0.44, 0.78], [-1.02, 0.56], [-1.34, 0.26]], true)
         paint(g, pal.plum, pal.ink, LW)
         for (let i = 0; i < 6; i++) { g.save(); g.globalAlpha *= 0.4; curve(g, [[-1.12 + i * 0.19, 0.36 + i * 0.012], [-1.0 + i * 0.19, 0.46 + i * 0.02], [-0.92 + i * 0.19, 0.6 + i * 0.012]]); paint(g, null, pal.ink, 0.013); g.restore() }
       })
+      for (const [x, h] of [[-1.08, 0.3], [-0.92, 0.42], [-0.74, 0.3], [-0.56, 0.38], [-0.4, 0.24]] as const) { const y = -0.24 - Math.abs(x + 0.7) * 0.05; curve(g, [[x - 0.06, y - 0.12], [x - 0.03, y + h * 0.6], [x + 0.03, y + h], [x + 0.06, y - 0.12]], true); paint(g, pal.sand, pal.ink, 0.014) }
+      for (let i = 0; i < 4; i++) { const x = 0.26 + i * 0.17; const y = -1.14 + i * i * 0.032; taper(g, (q) => [x - 0.02 + (0.09 + flap * 0.012) * q, y + 0.06 - (0.27 - i * 0.02) * q], (q) => 0.06 * (1 - q) + 0.01, 4, true); paint(g, pal.ink) }
       // All the rest: a bag, with a small eye in it.
       curve(g, [[-1.24, -0.32], [-1.0, -0.78], [-0.42, -1.12], [0.3, -1.16], [0.86, -0.84], [1.18, -0.24], [1.16, 0.24], [0.8, 0.66], [0.16, 0.86], [-0.24, 0.74], [-0.02, 0.42], [0.1, 0.1], [-0.12, -0.18], [-0.7, -0.3], [-1.14, -0.2]], true)
       paint(g, pal.plum, pal.ink, LW * 1.1)
-      for (const [x, h] of [[-1.08, 0.3], [-0.92, 0.42], [-0.74, 0.3], [-0.56, 0.38], [-0.4, 0.24]] as const) { const y = -0.24 - Math.abs(x + 0.7) * 0.05; curve(g, [[x - 0.05, y], [x - 0.03, y + h * 0.6], [x + 0.03, y + h], [x + 0.05, y]], true); paint(g, pal.sand, pal.ink, 0.014) }
       for (let r = 0; r < 4; r++) { g.save(); g.globalAlpha *= 0.34; curve(g, [[-0.36 + r * 0.3, -0.96 + r * r * 0.03], [-0.1 + r * 0.26, -0.42], [0.06 + r * 0.24, 0.1], [0.02 + r * 0.24, 0.62 - r * 0.05]]); paint(g, null, pal.ink, 0.014); g.restore() }
       for (const [x, y, r] of [[-0.1, -0.86, 0.045], [0.2, -0.72, 0.06], [0.5, -0.6, 0.045], [0.36, -0.36, 0.05], [0.7, -0.22, 0.05], [0.42, 0.42, 0.045], [0.66, 0.24, 0.035], [0.26, 0.6, 0.04]] as const) { disc(g, x, y, r); paint(g, pal.rust, pal.ink, 0.012) }
       frame(g, 0.5, 0.1, 0.24 + flap * 0.16, () => { curve(g, [[0, -0.12], [0.26, -0.16], [0.42, 0.04], [0.32, 0.22], [0.04, 0.14]], true); paint(g, pal.rust, pal.ink, LW * 0.9); for (let i = 0; i < 4; i++) faint(g, pal.ink, 0.7, 0.013, [0.05, -0.04 + i * 0.05], [0.36 - i * 0.012, -0.08 + i * 0.09]) })
-      for (let i = 0; i < 4; i++) { const x = 0.26 + i * 0.17; const y = -1.14 + i * i * 0.032; line(g, pal.ink, 0.022, [x, y], [x + 0.07 + flap * 0.012, y - 0.2 + i * 0.02]) }
-      let look: Pt = [-2, 0.4]
-      l.each((b) => { if (b.x < 2.5) look = [b.x - 2.42, b.y + 0.42] })
+      // It looks at the one on its lamp, and as that goes, round to the next.
+      let look: Pt = [-2.92, 0.42]
+      l.each((b) => { const q = 1 - smooth(ramp01(b.x, 2.1, 2.62)); look = [look[0] + (b.x - 2.42 - look[0]) * q, look[1] + (b.y + 0.42 - look[1]) * q] })
       disc(g, -0.62, -0.62, 0.135)
       paint(g, pal.sea, pal.ink, LW)
       const a = Math.atan2(look[1] + 0.62, look[0] + 0.62)
@@ -373,14 +401,7 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
       curve(g, [[-0.8, -0.72], [-0.64, -0.79], [-0.45, -0.68]])
       paint(g, null, pal.ink, 0.034)
     })
-    // The rod, and what is on the end of it.
-    const f = k < d ? smooth(k / d) : 1 - smooth(ramp01(k, d + 0.05, l.T - 0.16))
-    const lift = k > d ? Math.sin(f * Math.PI) * 0.34 : 0
-    const [bx, by] = CAST(f)
-    const [x, y] = [bx + Math.sin(l.clock * 2) * 0.02 * (k > d ? 1 : 0), by - 0.3 - lift]
-    const root: Pt = [1.78, -1.3]
-    taper(g, cubic(root, [root[0] - 0.26, root[1] - 0.62], [(root[0] + x) / 2 - 0.1, Math.min(y, root[1]) - 0.62], [x, y - 0.06]), (q) => 0.085 * (1 - q) + 0.022, 20, true)
-    paint(g, pal.rust, pal.ink, 0.018)
+    // What is on the end of the rod.
     for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.55; line(g, pal.ink, 0.018, [x, y], [x + Math.cos(a) * 0.17, y + Math.sin(a) * 0.17]) }
     disc(g, x, y, 0.09)
     paint(g, pal.glow, pal.ink, 0.02)
@@ -390,7 +411,7 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
   },
 })
 /** Down its back, from the top fin to the root of the tail. */
-const BACK = even([[2.9, -1.5], [3.24, -1.26], [3.5, -0.84], [3.64, -0.6]])
+const BACK = even([[2.92, -1.71], [3.24, -1.55], [3.5, -1.29], [3.71, -0.94]])
 
 /* ------------------------------------------------------------------ the great medusa */
 
@@ -429,8 +450,7 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
       const drag = pulse(l, s.in, 0.1 + (i % 3) * 0.05)
       const len = 1.7 + ((i * 7) % 5) * 0.24
       const at = cubic([x0, by + 0.16], [x0 + (f - 0.5) * 0.5 * (1 - drag), by + 0.6], [x0 - (f - 0.5) * 0.4 + Math.sin(l.clock * 1.4 + i) * 0.1, by + len * 0.6], [x0 + (f - 0.5) * 0.5 + Math.sin(l.clock * 1.1 + i * 1.3) * 0.12, by + len])
-      g.beginPath()
-      for (let q = 0; q <= 12; q++) { const [x, y] = at(q / 12); if (q) g.lineTo(x, y); else g.moveTo(x, y) }
+      curve(g, Array.from({ length: 13 }, (_, q) => at(q / 12)))
       paint(g, null, i % 2 ? pal.rose : pal.ink, 0.018)
     }
     // The inside of the bell, that the ball gets to at the end.
@@ -438,12 +458,21 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
     g.ellipse(bx, by, rx, 0.98 + c * 0.06, 0, Math.PI, TAU)
     g.quadraticCurveTo(bx, by + 0.34, bx - rx, by)
     g.closePath()
-    paint(g, pal.wall, pal.ink, LW)
+    paint(g, pal.wall)
     g.save()
     g.clip()
     for (let i = 1; i < 8; i++) { const a = Math.PI + (i / 8) * Math.PI; faint(g, pal.ink, 0.35, 0.014, [bx, by - 0.98], [bx + Math.cos(a) * rx * 1.1, by + 0.1 + Math.sin(a) * 0.02]) }
     for (let i = 0; i < 4; i++) { oval(g, bx + (i - 1.5) * 0.36, by - 0.3, 0.13, 0.17); wash(g, pal.rose, 0.7); oval(g, bx + (i - 1.5) * 0.36, by - 0.3, 0.13, 0.17); paint(g, null, pal.ink, 0.014) }
     g.restore()
+    // The edge of it, which parts for one that is going out through it, and closes up behind.
+    const gone = l.since(s.out + 0.1)
+    const part = 0.24 * (l.until(s.out) < 0.1 ? smooth(1 - l.until(s.out) / 0.1) : l.since(s.out) < 0.1 ? 1 : 1 - smooth(ramp01(gone, 0, 0.22)))
+    const at = -0.52
+    g.beginPath()
+    g.ellipse(bx, by, rx, 0.98 + c * 0.06, 0, -Math.PI, at - part)
+    g.moveTo(bx + Math.cos(at + part) * rx, by + Math.sin(at + part) * (0.98 + c * 0.06))
+    g.ellipse(bx, by, rx, 0.98 + c * 0.06, 0, at + part, 0)
+    paint(g, null, pal.ink, LW)
     // Its arms, all frill.
     for (let i = 0; i < 4; i++) {
       const o = i - 1.5
@@ -466,6 +495,7 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
     // The skin of the bell, to be seen through, and its hem.
     g.beginPath()
     g.ellipse(bx, by, rx, 0.98 + c * 0.06, 0, Math.PI, TAU)
+    g.quadraticCurveTo(bx, by + 0.28, bx - rx, by)
     g.closePath()
     wash(g, pal.coral, 0.26)
     const n = 12
@@ -478,8 +508,6 @@ const medusa: Contraption = contraption<{ in: number; up: number; out: number }>
       disc(g, x, y + 0.075, 0.022)
       paint(g, pal.dark)
     }
-    const pop = l.since(s.out)
-    if (pop < 0.5) { oval(g, bx + rx * 0.92, -3, 0.07 + pop * 0.12, 0.26 + pop * 0.3); paint(g, null, pal.ink, 0.03 * (1 - pop / 0.5)) }
   },
 })
 /** A frilled arm: a stem, and a hem to it three times as long as it is. */
@@ -499,8 +527,7 @@ function ribbon(g: G, pal: Pal, at: (f: number) => Pt, w: number, fill: string, 
   }
   curve(g, [...near, ...far.reverse()], true)
   paint(g, fill, pal.ink, 0.018)
-  g.beginPath()
-  for (let i = 0; i <= 12; i++) { const [x, y] = at(i / 12); if (i) g.lineTo(x, y); else g.moveTo(x, y) }
+  curve(g, Array.from({ length: 13 }, (_, i) => at((i / 12) * 0.9)))
   g.save()
   g.globalAlpha *= 0.5
   paint(g, null, pal.dark, 0.022)
@@ -518,7 +545,29 @@ function gape(l: Live, s: { in: number; out: number }): number {
   return Math.min(1, smooth(ramp01(k, d - 0.08, d + 0.05)) + wobble(Math.max(0, k - d), 0.5, 2) * 0.12)
 }
 
-/** A shoal going the same way as the ball, some of it behind and some of it in front. */
+/** The two halves of the clam, and the hinge of it. */
+function clamShell(l: Live, s: { in: number; out: number }): void {
+  const { g, pal, n } = l
+  const o = gape(l, s)
+  const k = l.since(s.in)
+  // Thinking about it.
+  const chew = k > 0.12 && k < 0.44 ? Math.sin(k * 52) * 0.02 : 0
+  frame(g, (n - 1) / 2 + chew, 0.45, 0, () => {
+    for (const e of [-1, 1]) frame(g, e * 0.025, 0, e * o * 0.72, () => {
+      const rib = (q: number, r: number): Pt => [e * Math.sin(q) * r, -Math.cos(q) * r]
+      const edge: Pt[] = [[0, 0.04]]
+      for (let i = 0; i <= 10; i++) edge.push(rib((i / 10) * 1.18, i % 2 ? 0.86 : 0.75))
+      edge.push([e * 0.2, 0.06])
+      curve(g, edge, true)
+      paint(g, pal.sand, pal.ink, LW)
+      for (let i = 1; i < 10; i += 2) { const [x, y] = rib((i / 10) * 1.18, 0.8); g.save(); g.globalAlpha *= 0.55; line(g, pal.rust, 0.03, [e * 0.04, -0.04], [x, y]); g.restore() }
+      for (const r of [0.36, 0.54, 0.68]) { const pts: Pt[] = []; for (let i = 0; i <= 10; i++) pts.push(rib((i / 10) * 1.16, r * (i % 2 ? 1.07 : 0.97))); g.save(); g.globalAlpha *= 0.6; curve(g, pts); paint(g, null, pal.rust, 0.014); g.restore() }
+    })
+    round(g, -0.16, -0.05, 0.32, 0.11, 0.05)
+    paint(g, pal.rust, pal.ink, LW)
+  })
+}
+
 /** Where he waits for one. */
 const CRAB = -0.12
 /** It is the right size, it is a nice colour, and it is going somewhere. He moves out of it at the other end, every time. */
@@ -534,6 +583,8 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
   const y = k < go ? -Math.abs(Math.sin(f * Math.PI * (n - 1) * 3)) * 0.035 : 0
   const stepping = f * (n - 1) * 3 * Math.PI
   const housed = k < go + 0.04 || l.until(s.on) < 0.09
+  // His tail, which he tucks up under it.
+  const out = k < go ? 0 : smooth(ramp01(k, go, go + 0.14)) * smooth(ramp01(l.until(s.on), 0.02, 0.14))
   const dir = away ? -1 : 1
   if (!front) {
     // The floor of it, which somebody has raked.
@@ -551,12 +602,12 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
     }
     if (!front) {
       for (const i of [-0.4, 0.7, 1.8]) leg(i, pal.rust)
-      if (!housed) {
+      if (out > 0.02) {
         // What he would rather nobody saw.
         const wag = Math.sin(l.clock * 11) * 0.03
-        taper(g, (q) => { const a = 0.5 + q * 3.6; const r = 0.17 - q * 0.075; return [-0.13 - Math.sin(a) * r * 1.15 + 0.06, 0.2 - Math.cos(a) * r + wag * q] }, (q) => 0.2 * (1 - q * 0.72), 18, true)
+        taper(g, (f) => { const q = f * out; const a = 0.5 + q * 3.6; const r = 0.17 - q * 0.075; return [-0.13 - Math.sin(a) * r * 1.15 + 0.06, 0.2 - Math.cos(a) * r + wag * q] }, (q) => 0.2 * (1 - q * 0.72) * Math.min(1, out * 2.5), 18, true)
         paint(g, pal.peach, pal.ink, LW)
-        for (let i = 1; i < 6; i++) { const q = i / 7; const a = 0.5 + q * 3.6; const r = 0.17 - q * 0.075; faint(g, pal.rust, 0.7, 0.014, [-0.07 - Math.sin(a) * (r + 0.07 * (1 - q)) * 1.15, 0.2 - Math.cos(a) * (r + 0.07 * (1 - q))], [-0.07 - Math.sin(a) * (r - 0.06 * (1 - q)) * 1.15, 0.2 - Math.cos(a) * (r - 0.06 * (1 - q))]) }
+        for (let i = 1; i < 6; i++) { const q = (i / 7) * out; const a = 0.5 + q * 3.6; const r = 0.17 - q * 0.075; faint(g, pal.rust, 0.7, 0.014, [-0.07 - Math.sin(a) * (r + 0.07 * (1 - q)) * 1.15, 0.2 - Math.cos(a) * (r + 0.07 * (1 - q))], [-0.07 - Math.sin(a) * (r - 0.06 * (1 - q)) * 1.15, 0.2 - Math.cos(a) * (r - 0.06 * (1 - q))]) }
       }
       return
     }
@@ -592,22 +643,31 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
     }
   })
 }
+/** A shoal going the same way as the ball, some of it behind and some of it in front. It comes out from behind the one tube and goes in behind the next. */
 function school(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
   const { g, pal } = l
-  l.each((b, age) => {
-    const here = smooth(ramp01(age, s.on - 0.18, s.on + 0.22)) * (1 - smooth(ramp01(age, s.off - 0.24, s.off + 0.1)))
-    if (here < 0.02) return
-    const ahead = l.at(age + 0.08)
-    const way = Math.atan2(ahead.y - b.y, ahead.x - b.x)
+  g.save()
+  g.beginPath()
+  g.rect(-2, -2, l.n + 3, 4)
+  for (const x of [-2, l.n - 0.53]) g.rect(x, -0.29, 1.53, 0.58)
+  g.clip('evenodd')
+  l.near(0.35, 0.35, ([bx, by], age) => {
+    const [come, go] = [smooth(ramp01(age, s.on - 0.2, s.on + 0.45)), smooth(ramp01(age, s.off - 0.5, s.off + 0.1))]
+    if (come * (1 - go) < 0.001) return
+    const [now, ahead] = [l.at(Math.max(0, age)), l.at(Math.max(0, age) + 0.08)]
+    const way = come < 1 || go > 0 ? 0 : Math.atan2(ahead.y - now.y, ahead.x - now.x)
     for (let i = 0; i < 18; i++) {
       const a = i * 2.4 + age * (1.6 + (i % 3) * 0.3)
       const deepness = Math.sin(a)
       if ((deepness > 0) !== !!front) continue
       const r = 0.31 + ((i * 7) % 5) * 0.045
-      const x = b.x + (Math.cos(i * 1.9) * 0.46 + Math.cos(a) * 0.08) * (2 - here)
-      const y = b.y + Math.cos(a) * r * (2 - here) + Math.sin(i * 3.1) * 0.05
-      if (front && Math.hypot(x - b.x, y - b.y) < 0.17) continue
-      const s1 = (0.8 + deepness * 0.22) * here
+      // Round it, and not across the face of it.
+      const o = Math.cos(i * 1.9) * 0.46
+      const [at, up] = [bx + Math.sign(o) * Math.max(0.3, Math.abs(o)) + Math.cos(a) * 0.08, by + Math.cos(a) * r + Math.sin(i * 3.1) * 0.05]
+      const hid = (i % 2 ? -1 : 1) * (0.1 + (i % 3) * 0.05)
+      const [x0, y0] = [at + (l.n - 0.2 + (i % 3) * 0.1 - at) * go, up + (hid - up) * go]
+      const [x, y] = [-0.9 - (i % 3) * 0.1 + (x0 + 0.9 + (i % 3) * 0.1) * come, hid + (y0 - hid) * come]
+      const s1 = 0.8 + deepness * 0.22
       frame(g, x, y, way + Math.sin(a + 0.8) * 0.28, () => {
         const wag = Math.sin(age * 22 + i) * 0.03
         curve(g, [[0.1, 0], [0.03, -0.042], [-0.05, -0.02], [-0.12, -0.05 + wag], [-0.1, wag], [-0.12, 0.05 + wag], [-0.05, 0.02], [0.03, 0.042]], true)
@@ -617,6 +677,7 @@ function school(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
       }, s1)
     }
   })
+  g.restore()
 }
 
 /** One of the seahorses, by a stem of weed, with its tail out for the ball. */
@@ -624,18 +685,24 @@ function seahorse(l: Live, at: number, y: number, far: number, side: 1 | -1, n: 
   const { g, pal } = l
   const k = l.since(at)
   const down = k < 0.34 ? smooth(k / 0.34) : 1 - smooth(ramp01(k, 0.42, 1.05))
-  const hold = l.until(at) < 0.16 ? smooth(1 - l.until(at) / 0.16) : k < 0.32 ? 1 : Math.max(0, 1 - (k - 0.32) / 0.12)
+  const hold = l.until(at) < 0.3 ? smooth(1 - l.until(at) / 0.3) : k < 0.32 ? 1 : 1 - smooth(ramp01(k, 0.32, 0.5))
   const fill = n % 2 ? pal.ochre : pal.coral
-  const sway = Math.sin(l.clock * 1.3 + n) * 0.03
-  curve(g, [[side * 0.44, y + 0.72], [side * (0.42 + sway), y + 0.3], [side * 0.46, y - 0.1], [side * (0.43 + sway), y - 0.46]])
-  paint(g, null, pal.moss, 0.045)
+  // The weed they stand by, grown on the lip of the tube below and up past every one on that side.
+  if (n < 2) {
+    const foot = l.n - 0.46
+    taper(g, (f) => [side * (0.36 + 0.09 * smooth(ramp01(f, 0, 0.16))) + Math.sin(f * 5 + l.clock * 1.3 + n) * 0.03 * Math.min(1, f * 3), foot + (y - 0.34 - foot) * f], (f) => 0.045 * (1 - f ** 6 * 0.7), 24, true)
+    paint(g, pal.moss)
+  }
   frame(g, 0, y + down * far, 0, () => {
     // Chest, belly, tail; and the tail goes under the ball and up the other side of it.
-    const end = 2.95 - hold * 2.3 - (1 - hold) * 0.9
+    // It is all one length: curled up under it when there is nothing to hold.
+    const tail: Pt[] = [[-0.245, 0.101]]
+    for (let i = 0, a = 1.18; i < 20; i++) { const [x, v] = tail[i]; a -= (3.8 + (1 - hold) * (i / 20) * 15) * 0.014; tail.push([x + Math.cos(a) * 0.028, v + Math.sin(a) * 0.028]); a -= (3.8 + (1 - hold) * (i / 20) * 15) * 0.014 }
     const at2 = (f: number): Pt => {
       if (f < 0.6) return cubic([-0.29, -0.5], [-0.46, -0.3], [-0.12, -0.12], [-0.262 + 0.01, 0.1])(f / 0.6)
-      const a = 2.75 + (end - 2.75) * ((f - 0.6) / 0.4)
-      return [Math.cos(a) * 0.265, Math.sin(a) * 0.265]
+      const i = Math.min(19, Math.floor((f - 0.6) * 50))
+      const q = (f - 0.6) * 50 - i
+      return [tail[i][0] + (tail[i + 1][0] - tail[i][0]) * q, tail[i][1] + (tail[i + 1][1] - tail[i][1]) * q]
     }
     const thick = (f: number) => (f < 0.6 ? 0.1 + 0.15 * Math.sin((f / 0.6) * Math.PI * 0.94) : 0.105 * (1 - (f - 0.6) / 0.4) + 0.03)
     const fin = Math.sin(l.clock * 16) * 0.03
@@ -707,8 +774,11 @@ export const deep: Realm = {
     runMarks(run, 0.25, (x, y, a) => { for (const e of [-1, 1]) { disc(g, x - Math.sin(a) * 0.29 * e, y + Math.cos(a) * 0.29 * e, 0.03); paint(g, pal.ground, pal.ink, 0.014) } })
     ends(run, (x, y, a) => frame(g, x, y, a, () => {
       // The frill of it.
-      curve(g, [[-0.08, -0.28], [-0.02, -0.38], [0.05, -0.4], [0.02, -0.2], [0.05, 0], [0.02, 0.2], [0.05, 0.4], [-0.02, 0.38], [-0.08, 0.28]])
-      paint(g, pal.wall, pal.ink, LW)
+      const frill: Pt[] = [[-0.08, -0.28], [-0.02, -0.38], [0.05, -0.4], [0.02, -0.2], [0.05, 0], [0.02, 0.2], [0.05, 0.4], [-0.02, 0.38], [-0.08, 0.28]]
+      curve(g, frill)
+      paint(g, pal.wall)
+      curve(g, [[-0.16, -0.275], ...frill, [-0.16, 0.275]])
+      paint(g, null, pal.ink, 0.03)
       for (const d of [-0.3, -0.18, -0.06, 0.06, 0.18, 0.3]) faint(g, pal.ink, 0.6, 0.012, [-0.07, d * 0.9], [0.025, d * 1.15])
     }))
   },
@@ -734,7 +804,7 @@ export const deep: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         const balls: Pt[] = []
-        l.each((b) => { balls.push([b.x, b.y]) })
+        l.near(0.3, 0.3, (b) => { balls.push(b) })
         curve(g, [[-0.48, 0.5], [-0.4, 0.42], [0.2, 0.44], [n / 2 - 0.5, 0.4], [n - 1.2, 0.45], [n - 0.6, 0.41], [n - 0.52, 0.5]], true)
         paint(g, pal.wall, pal.ink, LW)
         for (let i = 0; i < n; i++) {
@@ -743,16 +813,22 @@ export const deep: Realm = {
           curve(g, [[i - 0.17, 0.46], [i - 0.13, 0.36], [i - 0.2, 0.26], [i + 0.2, 0.26], [i + 0.13, 0.36], [i + 0.17, 0.46]], true)
           paint(g, fill, pal.ink, LW)
           for (const d of [-0.08, 0, 0.08]) faint(g, pal.dark, 0.6, 0.016, [i + d * 0.9, 0.44], [i + d * 1.2, 0.29])
-          for (let j = 0; j < 13; j++) {
+          // It folds them up when it shuts: every other one goes in, and the rest come together over the middle.
+          for (let q = 0; q < 13; q++) {
+            const j = q < 6 ? q * 2 + 1 : (q - 6) * 2
             const o = (j / 12) * 2 - 1
             const from: Pt = [i + o * 0.17, 0.27 - (1 - Math.abs(o)) * 0.02]
-            let tip: Pt = [i + o * (0.47 - shut * 0.3) + Math.sin(l.clock * 1.8 + j * 1.1 + i) * 0.03, 0.12 + Math.abs(o) * 0.08 - (1 - Math.abs(o)) * (0.2 - shut * 0.16) + (j % 2) * 0.05]
+            const wide: Pt = [i + o * 0.47 + Math.sin(l.clock * 1.8 + j * 1.1 + i) * 0.03, 0.12 + Math.abs(o) * 0.08 - (1 - Math.abs(o)) * 0.2 + (j % 2) * 0.05]
+            const bud: Pt = j % 2 ? from : [i + o * 0.11, 0.1 + Math.abs(o) * 0.08]
+            let tip: Pt = [wide[0] + (bud[0] - wide[0]) * shut, wide[1] + (bud[1] - wide[1]) * shut]
+            const bend = 1 - shut * 0.6
             for (const [bx, by] of balls) {
               const [u, v] = [tip[0] - bx, tip[1] - by]
               const d = Math.hypot(u, v)
               if (d < 0.27) tip = v < 0.05 ? [bx + (u < 0 ? -0.262 : 0.262), by + 0.06] : [bx + (u / d) * 0.27, by + (v / d) * 0.27]
             }
-            taper(g, cubic(from, [from[0] + o * 0.05, from[1] - 0.1], [tip[0] - o * 0.02, tip[1] + 0.12], tip), (f) => 0.05 * (1 - f) + 0.026, 7)
+            if (j % 2 && shut > 0.9) continue
+            taper(g, cubic(from, [from[0] + o * 0.05 * bend, from[1] - 0.1 * bend], [tip[0] - o * 0.02 * bend, tip[1] + 0.12 * bend], tip), (f) => (0.05 * (1 - f) + 0.026) * (j % 2 ? bend : 1), 7, true)
             paint(g, j % 2 ? fill : pal.peach, pal.ink, 0.013)
           }
         }
@@ -769,8 +845,7 @@ export const deep: Realm = {
         p.to(c - 0.62, 0)
         p.hop(c, 0.04, 0.3, 0.34)
         const at = p.t
-        p.wait(0.05)
-        p.hide(c, 0.1, 0.42)
+        p.wait(0.12).hide(c, 0.1, 0.27).wait(0.08)
         const out = p.t
         p.hop(c + 0.66, 0, 0.32, 0.4)
         p.to(...exitOf(on))
@@ -786,29 +861,13 @@ export const deep: Realm = {
           // What it is like in there.
           curve(g, [[-0.1, 0], [-0.52 * o - 0.06, -0.5], [0, -0.34 - 0.1 * (1 - o)], [0.52 * o + 0.06, -0.5], [0.1, 0]], true)
           paint(g, pal.dark)
-          for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const f = i / 5; disc(g, e * (0.08 + o * (0.12 + f * 0.36)), -0.14 - f * 0.42, 0.055 * (0.5 + o * 0.5)); paint(g, i % 2 ? pal.rose : pal.sea, pal.ink, 0.013) }
+          for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const f = i / 5; const [a, q] = [o * 0.72 - 0.05, 0.2 + f * 0.46]; disc(g, e * (0.025 + Math.sin(a) * q), -Math.cos(a) * q, 0.055 * (0.5 + o * 0.5)); paint(g, i % 2 ? pal.rose : pal.sea, pal.ink, 0.013) }
         })
+        clamShell(l, s)
       },
       over(l, s) {
-        const { g, pal, n } = l
-        const o = gape(l, s)
-        const k = l.since(s.in)
-        // Thinking about it.
-        const chew = k > 0.12 && k < 0.44 ? Math.sin(k * 52) * 0.02 : 0
-        frame(g, (n - 1) / 2 + chew, 0.45, 0, () => {
-          for (const e of [-1, 1]) frame(g, e * 0.025, 0, e * o * 0.72, () => {
-            const rib = (q: number, r: number): Pt => [e * Math.sin(q) * r, -Math.cos(q) * r]
-            const edge: Pt[] = [[0, 0.04]]
-            for (let i = 0; i <= 10; i++) edge.push(rib((i / 10) * 1.18, i % 2 ? 0.86 : 0.75))
-            edge.push([e * 0.2, 0.06])
-            curve(g, edge, true)
-            paint(g, pal.sand, pal.ink, LW)
-            for (let i = 1; i < 10; i += 2) { const [x, y] = rib((i / 10) * 1.18, 0.8); g.save(); g.globalAlpha *= 0.55; line(g, pal.rust, 0.03, [e * 0.04, -0.04], [x, y]); g.restore() }
-            for (const r of [0.36, 0.54, 0.68]) { const pts: Pt[] = []; for (let i = 0; i <= 10; i++) pts.push(rib((i / 10) * 1.16, r * (i % 2 ? 1.07 : 0.97))); g.save(); g.globalAlpha *= 0.6; curve(g, pts); paint(g, null, pal.rust, 0.014); g.restore() }
-          })
-          round(g, -0.16, -0.05, 0.32, 0.11, 0.05)
-          paint(g, pal.rust, pal.ink, LW)
-        })
+        // In front of what it has hold of, and behind what is on its way in or out.
+        if (l.since(s.in) < s.out - s.in + 0.05) clamShell(l, s)
       },
     }),
     contraption<{ on: number; off: number }>({
@@ -872,9 +931,12 @@ export const deep: Realm = {
         }
         for (let i = 0; i < 6; i++) { const f = (l.clock * 0.42 + i / 6 + (i % 2) * 0.21) % 1; g.save(); g.globalAlpha *= 0.7 * Math.sin(f * Math.PI); disc(g, (i % 2 ? 0.34 : -0.34) + Math.sin(f * 12 + i) * 0.04, 0.1 - f * (n - 0.5), 0.02 + (i % 3) * 0.012); paint(g, null, pal.ink, 0.013); g.restore() }
         // An urchin, which has an opinion.
-        const y = 0.6 - n
-        const jab = kick(l.since(s.pop - 0.06), 0.06, 0.3)
-        frame(g, 0.46 - jab * 0.05, y + 0.02, 0, () => { for (let i = 0; i < 17; i++) { const a = Math.PI * 0.42 + (i / 16) * Math.PI * 1.16; const r = i === 8 ? 0.33 : 0.2 + (i % 3) * 0.035; taper(g, (f) => [Math.cos(a) * (0.06 + f * r), Math.sin(a) * (0.06 + f * r)], (f) => 0.034 * (1 - f) + 0.006, 3); paint(g, pal.ink) } g.beginPath(); g.arc(0.03, 0, 0.13, Math.PI / 2, Math.PI * 1.5); g.closePath(); paint(g, pal.plum, pal.ink, LW) })
+        const jab = kick(l.since(s.pop - 0.06), 0.06, 0.3) * 0.05
+        frame(g, 0.47 - jab * 0.83, 0.5 - n + jab * 0.56, 0, () => {
+          for (let i = 0; i < 24; i++) { const a = 2.54 + (i / 24) * TAU; const r = i ? 0.1 + (i % 3) * 0.028 : 0.19; taper(g, (f) => [Math.cos(a) * (0.06 + f * r), Math.sin(a) * (0.06 + f * r)], (f) => 0.034 * (1 - f) + 0.006, 3); paint(g, pal.ink) }
+          disc(g, 0, 0, 0.1)
+          paint(g, pal.plum, pal.ink, LW)
+        })
       },
       over(l, s) {
         const { g, pal } = l
@@ -929,9 +991,9 @@ export const deep: Realm = {
           const k = kick(l.since(at - 0.05), 0.07, 0.5)
           const y = s.y[i] + 0.12
           for (const e of [-1, 1]) {
-            frame(g, x(y) + e * 0.05, y, e * (0.24 - k * 0.32), () => {
+            frame(g, x(y) + e * 0.05, y, e * (0.24 - k * 0.18), () => {
               const w = 0.38 - k * 0.07
-              const h = 0.17 - k * 0.055
+              const h = s.step * 0.41 * (1 - k * 0.3)
               curve(g, [[0, -0.05], [e * w * 0.5, -h], [e * w * 0.96, -h * 0.72], [e * w * 1.04, 0], [e * w * 0.92, h * 0.62], [e * w * 0.42, h * 0.86], [0, 0.06]], true)
               g.save()
               g.globalAlpha *= 0.55
@@ -1003,14 +1065,16 @@ export const deep: Realm = {
         const up = k < d ? -l.at(s.on + k).y : 1 - smooth(ramp01(k, d + 0.16, l.T - 0.2))
         // It takes a breath of water, and lets go of it all at once; and of the other thing.
         const full = l.until(s.on) < 0.2 ? smooth(1 - l.until(s.on) / 0.2) : k < 0.14 ? 1 : k < 0.26 ? 1 - smooth((k - 0.14) / 0.12) * 1.5 : -0.5 * (1 - smooth(ramp01(k, d + 0.1, d + 0.7)))
-        const spread = k < d + 0.1 ? Math.max(0, full) * 0.5 : Math.sin(ramp01(k, d + 0.1, l.T - 0.2) * Math.PI)
+        const spread = Math.max(0, full * 0.5, Math.sin(ramp01(k, d + 0.1, l.T - 0.2) * Math.PI))
         const puff = (k - 0.16) / 1.15
         frame(g, s.cx - 0.02, 0, 0, () => {
           // One cloud of it, all of a colour, that thins from the edges in.
           if (puff > 0 && puff < 1) for (let i = 0; i < 9; i++) {
             const a = i * 2.4
-            const r = 0.06 + smooth(Math.min(1, puff * 1.6)) * (0.12 + (i % 4) * 0.055)
-            disc(g, Math.cos(a) * r * 1.1, 1.2 + Math.sin(a) * r * 0.7 - puff * 0.12, 0.15 * Math.min(1, puff * 5) * (1 - puff ** 2))
+            const wide = smooth(Math.min(1, puff * 1.6))
+            const left = 1 - puff ** 3
+            const r = i ? (0.06 + wide * (0.12 + (i % 4) * 0.055)) * left : 0
+            disc(g, Math.cos(a) * r * 1.1, 1.2 + Math.sin(a) * r * 0.7 - puff * 0.12, i ? 0.15 * Math.min(1, puff * 5) * left : (0.05 + wide * 0.19) * Math.min(1, puff * 5) * left)
             paint(g, pal.plum)
           }
           const y = 0.22 - up
@@ -1034,13 +1098,16 @@ export const deep: Realm = {
           }
           disc(g, 0, y + 0.79, 0.115)
           paint(g, pal.peach, pal.ink, 0.02)
-          curve(g, [[0, y - 0.02], [w * 0.62, y + 0.12], [w, y + 0.36], [w * 0.98, y + 0.58], [w * 0.8, y + 0.74], [0, y + 0.79], [-w * 0.8, y + 0.74], [-w * 0.98, y + 0.58], [-w, y + 0.36], [-w * 0.62, y + 0.12]], true)
-          paint(g, pal.coral, pal.ink, LW)
+          const mantle = () => curve(g, [[0, y - 0.02], [w * 0.62, y + 0.12], [w, y + 0.36], [w * 0.98, y + 0.58], [w * 0.8, y + 0.74], [0, y + 0.79], [-w * 0.8, y + 0.74], [-w * 0.98, y + 0.58], [-w, y + 0.36], [-w * 0.62, y + 0.12]], true)
+          mantle()
+          paint(g, pal.coral)
           g.save()
           g.clip()
           for (let i = 0; i < 34; i++) { const q = (i * 0.618) % 1; const v = i / 34; disc(g, (q - 0.5) * 2 * w, y + 0.06 + v * 0.7, 0.014 + ((i * 7) % 5) * 0.004); wash(g, i % 3 ? pal.rust : pal.plum, 0.75) }
           for (const e of [-0.4, 0, 0.4]) faint(g, pal.ink, 0.4, 0.012, [e * w * 0.4, y + 0.1], [e * w * 1.2, y + 0.7])
           g.restore()
+          mantle()
+          paint(g, null, pal.ink, LW)
           for (const e of [-1, 1]) { disc(g, e * 0.09, y + 0.82, 0.058); paint(g, pal.ink, pal.dark, 0.012); oval(g, e * 0.09, y + 0.82, 0.04, 0.018); paint(g, pal.dark) }
         })
       },
@@ -1082,14 +1149,16 @@ export const deep: Realm = {
           // Spines: flat along it until they are wanted.
           for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU + 0.14; if (Math.abs(a - Math.PI * 1.5) < 0.42 && f > 0.02) continue; const [cx, cy] = [Math.cos(a), Math.sin(a)]; const r = 0.03 + f * 0.1; taper(g, (q) => [cx * (rx + q * r), cy * (ry + q * r)], (q) => 0.05 * (1 - q) + 0.006, 3); paint(g, pal.ink) }
           oval(g, 0, 0, rx, ry)
-          paint(g, pal.ochre, pal.ink, LW)
+          paint(g, pal.ochre)
           g.save()
           oval(g, 0, 0, rx, ry)
           g.clip()
           oval(g, 0, ry * 0.72, rx * 0.92, ry * 0.62)
           paint(g, pal.sand)
-          for (const [x, v] of [[-0.62, -0.5], [-0.24, -0.76], [0.2, -0.72], [0.6, -0.46], [0, -0.42]] as const) { disc(g, x * rx, v * ry, 0.05 + f * 0.03); wash(g, pal.rust, 0.7) }
+          for (const [x, v] of [[-0.62, -0.5], [-0.24, -0.76], [0.2, -0.72], [0.6, -0.46], [0, -0.42]] as const) { oval(g, x * rx, v * ry, 0.05 + f * 0.03, Math.min(0.05 + f * 0.03, ry * 0.17)); wash(g, pal.rust, 0.7) }
           g.restore()
+          oval(g, 0, 0, rx, ry)
+          paint(g, null, pal.ink, LW)
           // It would rather not.
           for (const e of [-1, 1]) { disc(g, e * rx * 0.5, -ry * 0.12, 0.075 + f * 0.03); paint(g, pal.ink, pal.dark, 0.014); disc(g, e * rx * 0.5 + (f > 0.4 ? 0 : -0.02), -ry * 0.12 - f * 0.03, 0.036); paint(g, pal.dark) }
           oval(g, 0, ry * 0.3, 0.045 + f * 0.012, 0.03 + f * 0.03)
@@ -1120,7 +1189,7 @@ export const deep: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) shelf(g, pal, -0.5, s.cx - 0.4, 0.2)
+        if (s.cx) shelf(g, pal, -0.5, s.cx - 0.54, 0.2)
         if (ex > s.cx + 0.6) shelf(g, pal, s.cx + 0.42, ex, 1.2)
         const k = l.since(s.on)
         const d = s.off - s.on
@@ -1129,17 +1198,19 @@ export const deep: Realm = {
         const grip = l.until(s.on) < 0.2 ? smooth(1 - l.until(s.on) / 0.2) : k < d ? 1 : Math.max(0, 1 - (k - d) / 0.25)
         frame(g, s.cx + STAR[0], STAR[1], NOTCH + TAU / 10 + turn, () => {
           const pts: Pt[] = []
+          // The two arms with the ball between them lean in to it.
+          const leans = [0, 1, 2, 3, 4].map((i) => (i === 0 ? -1 : i === 4 ? 1 : 0) * 0.13 * grip + Math.sin(l.clock * 1.4 + i * 2) * 0.04 * (1 - grip))
           for (let i = 0; i < 5; i++) {
             const a = (i / 5) * TAU
-            // The two arms with the ball between them lean in to it.
-            const lean = (i === 0 ? -1 : i === 4 ? 1 : 0) * 0.13 * grip + Math.sin(l.clock * 1.4 + i * 2) * 0.04 * (1 - grip)
+            const lean = leans[i]
             pts.push([Math.cos(a - 0.36) * 0.36, Math.sin(a - 0.36) * 0.36], [Math.cos(a + lean - 0.07) * 0.72, Math.sin(a + lean - 0.07) * 0.72], [Math.cos(a + lean + 0.07) * 0.72, Math.sin(a + lean + 0.07) * 0.72], [Math.cos(a + 0.36) * 0.36, Math.sin(a + 0.36) * 0.36])
           }
           curve(g, pts, true)
           paint(g, pal.coral, pal.ink, LW)
           for (let i = 0; i < 5; i++) frame(g, 0, 0, (i / 5) * TAU, () => {
-            for (let q = 0; q < 7; q++) { disc(g, 0.14 + q * 0.082, 0, 0.034 - q * 0.0025); paint(g, pal.peach, pal.ink, 0.011) }
-            for (let q = 0; q < 5; q++) for (const e of [-1, 1]) { disc(g, 0.22 + q * 0.09, e * (0.1 - q * 0.012), 0.014); paint(g, pal.ink) }
+            const spot = (x: number, y: number, r: number) => { const a = leans[i] * ramp01(x, 0.25, 0.72); disc(g, Math.cos(a) * x - Math.sin(a) * y, Math.sin(a) * x + Math.cos(a) * y, r) }
+            for (let q = 0; q < 7; q++) { spot(0.14 + q * 0.082, 0, 0.034 - q * 0.0025); paint(g, pal.peach, pal.ink, 0.011) }
+            for (let q = 0; q < 5; q++) for (const e of [-1, 1]) { spot(0.22 + q * 0.09, e * (0.1 - q * 0.012), 0.014); paint(g, pal.ink) }
           })
           disc(g, 0, 0, 0.09)
           paint(g, pal.ochre, pal.ink, 0.018)
@@ -1173,17 +1244,17 @@ export const deep: Realm = {
       w: 2, h: 2, max: 1,
       draw(g, pal, rng) {
         const hue = rng.pick([pal.coral, pal.rose, pal.ochre])
+        const twigs: [Pt[], number][] = []
         const grow = (x: number, y: number, a: number, len: number, lw: number) => {
           const [u, v] = [x + Math.cos(a) * len, y + Math.sin(a) * len]
           const m: Pt = [(x + u) / 2 + rng.range(-0.03, 0.03), (y + v) / 2]
-          curve(g, [[x, y], m, [u, v]])
-          paint(g, null, pal.ink, lw + 0.022)
-          curve(g, [[x, y], m, [u, v]])
-          paint(g, null, hue, lw)
+          twigs.push([[[x, y], m, [u, v]], lw])
           if (lw < 0.012 || v < 0.1) return
           for (const d of [-1, 0, 1]) if (d || rng.bool(0.5)) grow(u, v, a + d * rng.range(0.3, 0.5), len * rng.range(0.72, 0.9), lw * 0.7)
         }
         grow(1, 1.95, -Math.PI / 2, 0.42, 0.09)
+        for (const [at, lw] of twigs) { curve(g, at); paint(g, null, pal.ink, lw + 0.022) }
+        for (const [at, lw] of twigs) { curve(g, at); paint(g, null, hue, lw) }
         curve(g, [[0.6, 1.98], [0.8, 1.86], [1.2, 1.86], [1.42, 1.98]], true)
         paint(g, pal.wall, pal.ink, LW)
       },
@@ -1191,11 +1262,11 @@ export const deep: Realm = {
     {
       // A sea pen, writing nothing down.
       w: 1, h: 2, max: 1,
-      draw(g, pal) { curve(g, [[0.2, 1.98], [0.36, 1.88], [0.64, 1.88], [0.8, 1.98]], true); paint(g, pal.wall, pal.ink, LW) },
+      draw() {},
       live(g, pal, clock, rng) {
         const o = rng.next() * 6
         const lean = Math.sin(clock * 0.8 + o) * 0.1
-        const stem = cubic([0.5, 1.9], [0.5, 1.4], [0.5 + lean * 0.5, 0.8], [0.5 + lean, 0.12])
+        const stem = cubic([0.5, 1.92], [0.5, 1.4], [0.5 + lean * 0.5, 0.8], [0.5 + lean, 0.12])
         const hue = rng.pick([pal.rose, pal.ochre, pal.sea])
         for (let i = 13; i > 0; i--) for (const e of [-1, 1]) {
           const f = 0.22 + (i / 14) * 0.74
@@ -1207,6 +1278,8 @@ export const deep: Realm = {
         }
         taper(g, stem, (f) => 0.075 * (1 - f) + 0.02, 10)
         paint(g, pal.sand, pal.ink, 0.016)
+        curve(g, [[0.2, 1.98], [0.36, 1.86], [0.64, 1.86], [0.8, 1.98]], true)
+        paint(g, pal.wall, pal.ink, LW)
       },
     },
     {
@@ -1251,8 +1324,8 @@ export const deep: Realm = {
           curve(g, [[-0.2, -0.16], [-0.17, -0.36], [0, -0.43], [0.17, -0.36], [0.2, -0.16], [0, -0.2]], true)
           paint(g, pal.wall, pal.ink, LW)
           for (const e of [-1, 1]) { oval(g, e * 0.1, -0.3, 0.035, 0.05, e * 0.4); paint(g, pal.ochre, pal.ink, 0.014) }
-          for (let i = 0; i < 9; i++) { const y = -0.15 + i * 0.056; const w = 0.21 - i * 0.012; for (const e of [-1, 1]) { curve(g, [[e * 0.06, y], [e * w * 0.8, y + 0.01], [e * w * 1.08, y + 0.07]]); paint(g, null, pal.ink, 0.02) } round(g, -0.06, y - 0.02, 0.12, 0.045, 0.02); paint(g, pal.wall, pal.ink, 0.014) }
-          curve(g, [[-0.1, 0.34], [0, 0.45], [0.1, 0.34], [0, 0.32]], true)
+          for (let i = 0; i < 8; i++) { const y = -0.15 + i * 0.056; const w = 0.21 - i * 0.012; for (const e of [-1, 1]) { curve(g, [[e * 0.06, y], [e * w * 0.8, y + 0.01], [e * w * 1.08, y + 0.07]]); paint(g, null, pal.ink, 0.02) } round(g, -0.06, y - 0.02, 0.12, 0.045, 0.02); paint(g, pal.wall, pal.ink, 0.014) }
+          curve(g, [[-0.14, 0.29], [-0.09, 0.39], [0, 0.44], [0.09, 0.39], [0.14, 0.29], [0, 0.27]], true)
           paint(g, pal.wall, pal.ink, 0.02)
         })
       },
@@ -1266,7 +1339,7 @@ export const deep: Realm = {
         const lean = Math.sin(clock * 0.6 + o) * 0.08
         const hue = rng.pick([pal.coral, pal.peach, pal.ochre])
         const stem = cubic([0.5, 1.86], [0.5, 1.5], [0.5 + lean * 0.4, 1.2], [0.5 + lean, 0.92])
-        for (let i = 0; i <= 15; i++) { const [x, y] = stem(i / 15); oval(g, x, y, 0.045, 0.026); paint(g, pal.wall, pal.ink, 0.014) }
+        for (let i = 0; i <= 15; i++) { const [x, y] = stem(i / 15); oval(g, x, y, 0.045, 0.033); paint(g, pal.wall, pal.ink, 0.014) }
         const [cx, cy] = stem(1)
         for (let i = 0; i < 9; i++) {
           const q = (i - 4) / 4
@@ -1346,7 +1419,7 @@ export const deep: Realm = {
       live(g, pal, clock, rng) {
         const t = clock * 0.45 + rng.next()
         const f = t % 1
-        const x = 1.5 + Math.sin(Math.floor(t) * 2.1) * 0.12 - 0.34 + (f < 0.25 ? smooth(f / 0.25) : 1 - smooth((f - 0.25) / 0.75)) * 0.5
+        const x = 1.5 + Math.sin(clock * 0.21) * 0.12 - 0.34 + (f < 0.25 ? smooth(f / 0.25) : 1 - smooth((f - 0.25) / 0.75)) * 0.5
         const c = f < 0.25 ? smooth(f / 0.25) : 1 - smooth((f - 0.25) / 0.75)
         const y = 0.5 + Math.sin(clock * 0.7) * 0.05
         const hue = pal.rose

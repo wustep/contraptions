@@ -45,6 +45,9 @@ export interface Placed {
   start: number
   rate: number
   cells: Pt[]
+  /** The machines straight before and after it, with no track between. */
+  prev?: Placed
+  next?: Placed
 }
 
 /** A thing on a track: when a ball comes to it and how long it is there, by the clock, and how long it would like to be. */
@@ -832,6 +835,11 @@ export function makeUniverse(atlas: Atlas, i: number, j: number): Universe {
       if (isPlaced(x)) {
         x.rate = x.c.firm ? 1 : rate
         x.start = t
+        const next = items[n + 1]
+        if (next && isPlaced(next)) {
+          x.next = next
+          next.prev = x
+        }
         on.push(x)
         if (run) run.tail = 'stand'
         run = null

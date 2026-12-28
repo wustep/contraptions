@@ -1,4 +1,5 @@
-import { contraption, disc, frame, kick, line, paint, Path, poly, ramp01, rect, row, runOf, say, smooth, TAU, type Pt } from '../kit'
+import { contraption, disc, fit, frame, line, paint, Path, poly, ramp01, rect, row, runOf, say, smooth, TAU, type Pt } from '../kit'
+import { ruled } from '../great/modern'
 
 /** One more thing for a level track, for two that were done with a ruler. */
 
@@ -40,8 +41,8 @@ export const dividers = contraption<{ on: number; off: number; one: number; a: n
     const swung = (from + to) / 2 + ((from - to) / 2) * c
     const x = (stay + swung) / 2
     const lift = Math.sin(q * Math.PI) * 0.09
-    rect(g, -0.5, 0.21, 0.3, 0.05, pal.ink)
-    rect(g, n - 0.8, 0.21, 0.3, 0.05, pal.ink)
+    ruled(l, [-0.5, 0.23], [-0.2, 0.23])
+    ruled(l, [n - 0.8, 0.23], [n - 0.5, 0.23])
     // A rule, for it to walk along.
     rect(g, -0.55, PAPER, n + 0.1, 0.16, pal.paper, pal.ink, 0.03)
     for (let m = 0; m <= n * 10; m++) line(g, pal.ink, 0.014, [-0.5 + m * 0.1, PAPER], [-0.5 + m * 0.1, PAPER + (m % 5 ? 0.045 : 0.085)])
@@ -89,9 +90,9 @@ export const dividers = contraption<{ on: number; off: number; one: number; a: n
 /* ------------------------------------------------------------------ the poster */
 
 const type = '900 $ "Arial Narrow", Oswald, "Roboto Condensed", Impact, "Inter Black", Inter, sans-serif'
-const [SPEED, WAVE] = [1.5, 1.5]
+const SPEED = 1.5
 /** There is a wind behind it, and the ball has got on the front of a wave. The word is either Forward or Hurrah. */
-export const banner = contraption<{ off: number }>({
+export const banner = contraption<null>({
   name: 'the flag',
   weight: 1.8,
   on: ['RRR', 'RRRR'],
@@ -101,45 +102,59 @@ export const banner = contraption<{ off: number }>({
     const p = new Path()
     const far = n - 0.76
     p.along((f) => { const x = -0.5 + f * (far + 0.5); return [x, heave(x, n) + 0.01] }, (far + 0.5) / SPEED, 22)
-    const off = p.t
     p.hop(n - 0.5, 0, 0.17, 0.05)
-    return { path: p, s: { off } }
+    return { path: p, s: null }
   },
-  draw(l, s) {
+  draw(l) {
     const { g, pal, n } = l
     const red = pal.red === pal.paper
+    // From the top of one wave to the next, so that there is one there for every ball.
+    const WAVE = (SPEED * l.T) / Math.round((SPEED * l.T) / 1.5)
     const b = -0.5 + SPEED * l.since(0)
     // The top of it is lowest under the ball, wherever that has got to.
     const y = (x: number, lag = 0): number => 0.235 + heave(x, n) * Math.cos(((x - lag - b) / WAVE) * TAU)
-    const [x0, x1] = [-0.4, n - 0.62]
-    const m = n * 9
-    const at = (i: number) => x0 + ((x1 - x0) * i) / m
+    const [x0, x1] = [-0.33, n - 0.62]
     const deep = 0.84
-    const sheet = (a: number, z: number): Pt[] => [...Array.from({ length: z - a + 1 }, (_, i): Pt => [at(a + i), y(at(a + i))]), ...Array.from({ length: z - a + 1 }, (_, i): Pt => [at(z - i), y(at(z - i), 0.12) + deep])]
+    const sheet = (a: number, z: number): Pt[] => {
+      const m = Math.max(1, Math.ceil((z - a) * 9))
+      const xs = Array.from({ length: m + 1 }, (_, i) => a + ((z - a) * i) / m)
+      return [...xs.map((x): Pt => [x, y(x)]), ...xs.reverse().map((x): Pt => [x, y(x, 0.12) + deep])]
+    }
     // Everybody who has turned out for it.
-    for (const [r, dy, ink] of [[0.125, 1.33, pal.mid], [0.14, 1.45, pal.ink]] as const) for (let i = 0; i < n * 4; i++) { const x = -0.4 + i * 0.252 + (dy > 1.4 ? 0 : 0.12); if (x < n - 0.52) { disc(g, x, dy + Math.abs(Math.sin(l.clock * Math.PI + i * 2)) * -0.025, r * 0.8); paint(g, ink) } }
-    rect(g, -0.5, 1.45, n, 0.05, pal.ink)
+    for (const [r, dy, ink] of [[0.068, 1.2, pal.mid], [0.074, 1.3, pal.ink]] as const) for (let i = 0; i < n * 4; i++) { const x = -0.4 + i * 0.252 + (dy > 1.25 ? 0 : 0.12); if (x < n - 0.55) {
+      const up = dy - Math.abs(Math.sin(l.clock * Math.PI + i * 2)) * 0.025
+      disc(g, x, up, r)
+      paint(g, ink)
+      g.beginPath()
+      g.arc(x, up + 0.18, 0.115, Math.PI, 0)
+      paint(g, ink)
+    } }
+    rect(g, -0.52, 1.45, n + 0.02, 0.05, pal.ink)
     // The pole, and the point on it.
     line(g, pal.ink, 0.06, [x0 - 0.02, -0.26], [x0 - 0.02, 1.47])
     poly(g, [[x0 - 0.09, -0.24], [x0 - 0.02, -0.47], [x0 + 0.05, -0.24]])
     paint(g, pal.ink)
-    poly(g, sheet(0, m))
+    poly(g, sheet(x0, x1))
     paint(g, pal.red, red ? pal.ink : null, 0.03)
     // It is darker where it falls away.
     g.save()
     g.globalAlpha *= 0.2
-    for (let i = 0; i < m; i++) { const down = Math.sin(((at(i + 0.5) - b) / WAVE) * TAU); if (down > 0.25) { poly(g, sheet(i, i + 1)); paint(g, pal.ink, pal.ink, 0.004) } }
+    for (let i = Math.floor((x0 - b) / WAVE) - 1; b + i * WAVE < x1; i++) {
+      const [a, z] = [Math.max(x0, b + (i + 0.04) * WAVE), Math.min(x1, b + (i + 0.46) * WAVE)]
+      if (z > a) { poly(g, sheet(a, z)); paint(g, pal.ink) }
+    }
     g.restore()
     const word = n > 2 ? 'ВПЕРЁД' : 'УРА!'
-    const step = (x1 - x0 - 0.3) / word.length
-    for (let i = 0; i < word.length; i++) {
-      const x = x0 + 0.17 + step * (i + 0.5)
-      const c = word[l.flip < 0 ? word.length - 1 - i : i]
-      frame(g, x, y(x, 0.05) + deep * 0.52, Math.atan2(y(x + 0.1) - y(x - 0.1), 0.2) * 0.8, () => say(g, c, 0, 0, 0.6, type, red ? pal.ink : pal.paper, l.flip))
+    // Every letter as wide as it is, and the same between them.
+    const set = [...word].map((c) => ({ c, w: 0.49 / fit(g, c, type, 1, 99) }))
+    if (l.flip < 0) set.reverse()
+    const gap = (x1 - x0 - 0.26 - set.reduce((sum, { w }) => sum + w, 0)) / (set.length - 1)
+    let left = x0 + 0.14
+    for (const { c, w } of set) {
+      const x = left + w / 2
+      left += w + gap
+      frame(g, x, y(x, 0.05) + deep * 0.52, Math.atan2(y(x + 0.1) - y(x - 0.1), 0.2) * 0.8, () => say(g, c, 0, 0, 0.49, type, red ? pal.ink : pal.paper, l.flip))
     }
-    // And the end of it cracks as the ball goes.
-    const crack = kick(l.since(s.off), 0.05, 0.3)
-    if (crack > 0.05) for (let i = 0; i < 3; i++) line(g, pal.ink, 0.03, [x1 + 0.06 + i * 0.01, 0.42 + i * 0.2], [x1 + 0.06 + crack * 0.13, 0.36 + i * 0.22])
   },
 })
 /** How far it goes up and down there: not at all at the pole. */

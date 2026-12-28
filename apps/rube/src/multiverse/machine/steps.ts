@@ -1,6 +1,6 @@
-import { BALL, TAU, contraption, curve, disc, exitOf, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, runOf, say, smooth, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
-import { star } from '../figures'
-import { LW } from './great'
+import { BALL, TAU, contraption, curve, disc, elbow, exitOf, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, runOf, say, smooth, V, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
+import { facing, star } from '../figures'
+import { LW, only } from './great'
 
 /**
  * One step up and one step down, for each of Machine's own worlds, whose pieces mostly want more room than that; and two
@@ -33,26 +33,30 @@ export const mousetrap: Contraption = contraption<{ snap: number; cx: number }>(
   draw(l, s) {
     const { g, pal } = l
     const w = LW(pal)
-    const k = l.since(s.snap)
+    // It is home before the next, however soon that is.
+    const k = l.since(s.snap) * Math.max(1, 1.86 / l.T)
     const ex = l.at(1e9).x
     if (s.cx) shelf(g, pal, -0.5, s.cx - 0.46)
     shelf(g, pal, s.cx + 0.34, ex, -1)
     frame(g, s.cx, 0, 0, () => {
-      // It comes out of the hole, gets its nose under the bar, walks that over the top, and goes home.
+      // It comes out of the hole, gets its nose under the bar, walks that over the top, turns round and goes home.
       const [come, push, fall, go] = [0.36, 0.7, 1.1, 1.22]
-      const nose = k < come ? 1.2 : k < push ? lerp(1.2, HINGE[0] + BAR, smooth((k - come) / (push - come))) : k < fall ? lerp(HINGE[0] + BAR, HINGE[0] - 0.01, smooth((k - push) / (fall - push))) : k < go ? HINGE[0] - 0.01 : lerp(HINGE[0] + 0.63, 1.62, smooth(ramp01(k, go, go + 0.42)))
+      const about = go + 0.14
+      const nose = k < come ? 1.2 : k < push ? lerp(1.2, HINGE[0] + BAR, smooth((k - come) / (push - come))) : k < fall ? lerp(HINGE[0] + BAR, HINGE[0] - 0.01, smooth((k - push) / (fall - push))) : k < go ? HINGE[0] - 0.01 : lerp(HINGE[0] + 0.63, 2.16, smooth(ramp01(k, about, about + 0.48)))
       const lifted = Math.atan2(0.15 * ramp01(k, push - 0.05, push + 0.04), Math.max(0.001, nose - HINGE[0]))
       const a = k < 0.07 ? Math.PI * (1 - (k / 0.07) ** 2) : k < push - 0.05 ? Math.max(0, wobble(k - 0.07, 0.25, 2) * 0.12) : k < fall ? lifted : k < go ? lerp(1.57, Math.PI, ((k - fall) / (go - fall)) ** 2) : Math.PI
       line(g, pal.ink, w, [-0.5, 0.36], [1.46, 0.36])
       // Skirting board, and a hole in it with nobody's name on it.
       rect(g, 0.84, -0.22, 0.62, 0.58, pal.c, pal.ink, w)
       line(g, pal.ink, w * 0.7, [0.84, -0.13], [1.46, -0.13])
+      const hole = () => {
+        g.moveTo(0.98, 0.36)
+        g.lineTo(0.98, 0.09)
+        g.arc(1.16, 0.09, 0.18, Math.PI, TAU)
+        g.lineTo(1.34, 0.36)
+      }
       g.beginPath()
-      g.moveTo(0.98, 0.36)
-      g.lineTo(0.98, 0.17)
-      g.arc(1.16, 0.17, 0.18, Math.PI, TAU)
-      g.lineTo(1.34, 0.36)
-      g.closePath()
+      hole()
       paint(g, pal.ink)
       // The trap: a board, a spring, a bar, and what it is all in aid of.
       rect(g, -0.46, 0.2, 1.02, 0.13, pal.e, pal.ink, w)
@@ -68,30 +72,40 @@ export const mousetrap: Contraption = contraption<{ snap: number; cx: number }>(
       for (let i = 0; i < 4; i++) { oval(g, HINGE[0] - 0.06 + i * 0.04, HINGE[1] - 0.01, 0.022, 0.065); paint(g, pal.a, pal.ink, w * 0.6) }
       const back = k >= go
       const x = nose + (back ? -0.32 : 0.32)
-      if (k > come && k < go + 0.42) {
+      if (k > come && k < about + 0.48) {
+        // In the room, or in the hole.
         g.save()
         g.beginPath()
-        g.rect(-0.7, -0.8, 1.88, 1.6)
+        g.rect(-0.7, -0.8, 1.69, 1.6)
+        hole()
         g.clip()
-        mouse(g, pal, x, x < 0.62 ? 0.19 : lerp(0.35, 0.19, smooth(ramp01(x, 0.86, 0.62))), back ? 1 : -1, l.clock * 26, w)
+        mouse(g, pal, x, x < 0.62 ? 0.175 : lerp(0.335, 0.175, smooth(ramp01(x, 0.86, 0.62))), facing(-Math.cos(ramp01(k, go, about) * Math.PI)), w)
         g.restore()
+        g.beginPath()
+        g.arc(1.16, 0.09, 0.18, -Math.PI / 2, 0)
+        g.lineTo(1.34, 0.36)
+        paint(g, null, pal.ink, w * 0.7)
       }
     })
   },
 })
-/** On its toes at (x, y), looking the way it faces. */
-function mouse(g: G, p: Pal, x: number, y: number, face: 1 | -1, run: number, w: number): void {
+/** On its toes at (x, y), looking the way it faces. Its feet go by how far it has gone. */
+function mouse(g: G, p: Pal, x: number, y: number, face: number, w: number): void {
   frame(g, x, y, 0, () => {
-    curve(g, [[-0.18, -0.07], [-0.32, -0.03], [-0.38, -0.17], [-0.5, -0.13]])
+    curve(g, [[-0.18, -0.12], [-0.32, -0.07], [-0.38, -0.2], [-0.5, -0.16]])
     paint(g, null, p.ink, w * 0.9)
-    for (const [q, o] of [[-0.1, 0], [0.09, 1.6]] as const) line(g, p.ink, w, [q, -0.05], [q + Math.sin(run + o * 2) * 0.05, 0.0])
-    curve(g, [[-0.21, -0.05], [-0.2, -0.2], [-0.04, -0.27], [0.13, -0.24], [0.31, -0.1], [0.29, -0.05], [0.12, -0.01], [-0.12, -0.01]], true)
+    for (const [q, o] of [[-0.14, 0], [-0.07, 0.5], [0.08, 0.6], [0.15, 0.1]] as const) {
+      const a = (x / 0.24 + o) * TAU
+      const toe: Pt = [q + Math.sin(a) * 0.035, -Math.max(0, Math.cos(a)) * 0.02]
+      line(g, p.ink, w * 0.8, [q, -0.09], toe, [toe[0] + 0.025, toe[1]])
+    }
+    curve(g, [[-0.21, -0.11], [-0.2, -0.26], [-0.04, -0.33], [0.13, -0.3], [0.31, -0.16], [0.29, -0.11], [0.12, -0.07], [-0.12, -0.07]], true)
     paint(g, p.e, p.ink, w * 0.9)
-    disc(g, 0.03, -0.27, 0.085)
+    disc(g, 0.03, -0.32, 0.08)
     paint(g, p.e, p.ink, w * 0.9)
-    disc(g, 0.17, -0.16, 0.021)
+    disc(g, 0.17, -0.22, 0.021)
     paint(g, p.ink)
-    disc(g, 0.31, -0.08, 0.026)
+    disc(g, 0.31, -0.14, 0.026)
     paint(g, p.b)
   }, face, 1)
 }
@@ -132,7 +146,7 @@ export const ruler: Contraption = contraption<{ on: number; off: number; cx: num
     const { g, pal } = l
     const w = LW(pal)
     const ex = l.at(1e9).x
-    if (s.cx) shelf(g, pal, -0.5, s.cx - 0.46)
+    shelf(g, pal, -0.5, s.cx - 0.4)
     if (ex > s.cx + 0.6) shelf(g, pal, s.cx + 0.4, ex, 1)
     const k = l.since(s.on)
     const d = s.off - s.on
@@ -152,13 +166,14 @@ export const ruler: Contraption = contraption<{ on: number; off: number; cx: num
       for (let i = 0; i < 9; i++) { const { p: [x, y], a } = ruled(0.36 + i * 0.07, bent); const long = i % 4 ? 0.04 : 0.075; line(g, pal.ink, w * 0.4, [x + Math.sin(a) * 0.03, y - Math.cos(a) * 0.03], [x + Math.sin(a) * (0.03 - long), y - Math.cos(a) * (0.03 - long)]) }
       // The desk, and a cramp that has hold of both of them.
       rect(g, -0.5, 0.285, 0.34, 0.1, pal.d, pal.ink, w)
-      line(g, pal.ink, w, [-0.42, 0.385], [-0.42, 1.46])
-      line(g, pal.ink, w, [-0.24, 0.385], [-0.24, 0.6], [-0.42, 0.78])
-      line(g, pal.ink, 0.075 + w, [-0.32, 0.215], [-0.12, 0.215], [-0.12, 0.56], [-0.28, 0.56])
-      line(g, pal.b, 0.075 - w * 0.3, [-0.32, 0.215], [-0.12, 0.215], [-0.12, 0.56], [-0.28, 0.56])
-      line(g, pal.ink, w * 1.2, [-0.28, 0.42], [-0.28, 0.72])
-      line(g, pal.ink, w * 1.2, [-0.34, 0.72], [-0.22, 0.72])
-      round(g, -0.33, 0.385, 0.1, 0.05, 0.015)
+      line(g, pal.ink, w, [-0.44, 0.385], [-0.44, 1.46])
+      line(g, pal.ink, w, [-0.5, 1.46], [0.32, 1.46])
+      // Its upper jaw lies as flat as the ruler does, and is rolled over with it.
+      line(g, pal.ink, w * 0.9, [-0.25, 0.43], [-0.25, 0.9])
+      line(g, pal.ink, w * 0.9, [-0.33, 0.9], [-0.17, 0.9])
+      poly(g, [[-0.31, 0.2], [-0.05, 0.2], [-0.05, 0.74], [-0.32, 0.74], [-0.32, 0.62], [-0.15, 0.62], [-0.15, 0.27], [-0.31, 0.27]])
+      paint(g, pal.b, pal.ink, w * 0.9)
+      round(g, -0.31, 0.385, 0.12, 0.06, 0.015)
       paint(g, pal.e, pal.ink, w * 0.7)
       // Homework.
       frame(g, -0.33, 1.46, 0, () => { for (const [y, h, hue, o] of [[0, 0.11, pal.b, 0], [0.11, 0.08, pal.c, 0.03], [0.19, 0.1, pal.d, -0.02]] as const) rect(g, -0.15 + o + 0.3, -y - h, 0.44, h, hue, pal.ink, w * 0.8) })
@@ -202,7 +217,7 @@ export const gnome: Contraption = contraption<{ on: number; off: number; cx: num
       // Turf, and a hole in it that he is getting on with.
       curve(g, [[-0.46, 0.36], [-0.34, 0.31], [-0.24, 0.4], [0.0, 0.44], [0.24, 0.38], [0.4, 0.33], [0.9, 0.35], [1.42, 0.34], [1.45, 0.47], [0.5, 0.49], [-0.46, 0.48]], true)
       paint(g, pal.b, pal.ink, w)
-      for (const x of [-0.4, 0.34, 1.02, 1.32]) for (const e of [-1, 0, 1]) line(g, pal.a, w, [x, 0.34], [x + e * 0.06, 0.24 - (e ? 0 : 0.03)])
+      for (const x of [-0.4, 0.34, 1.32]) for (const e of [-1, 0, 1]) line(g, pal.a, w, [x, 0.34], [x + e * 0.06, 0.24 - (e ? 0 : 0.03)])
       const a = dug(f)
       const lean = (f - 0.4) * 0.26
       // The spade.
@@ -210,8 +225,8 @@ export const gnome: Contraption = contraption<{ on: number; off: number; cx: num
       const back: Pt = [GRIP[0] - Math.cos(a) * 0.22, GRIP[1] - Math.sin(a) * 0.22]
       const body = () => {
         // Boots, coat, beard, and most of the rest of him is hat.
-        for (const e of [-0.1, 0.12]) { round(g, 0.86 + e - 0.1, 0.25, 0.19, 0.12, 0.05); paint(g, pal.ink) }
-        frame(g, 0.88, 0.28, lean, () => {
+        for (const x of [0.83, 0.59]) { g.beginPath(); g.moveTo(x + 0.25, 0.14); g.lineTo(x + 0.25, 0.335); g.lineTo(x, 0.335); g.quadraticCurveTo(x - 0.02, 0.23, x + 0.1, 0.22); g.lineTo(x + 0.1, 0.14); g.lineJoin = 'round'; g.closePath(); paint(g, pal.c, pal.ink, w * 0.9) }
+        frame(g, 0.88, 0.21, lean, () => {
           curve(g, [[-0.19, 0.0], [-0.21, -0.18], [-0.12, -0.34], [0.12, -0.34], [0.21, -0.18], [0.19, 0.0]], true)
           paint(g, pal.d, pal.ink, w)
           line(g, pal.ink, w * 1.4, [-0.2, -0.1], [0.2, -0.1])
@@ -228,17 +243,27 @@ export const gnome: Contraption = contraption<{ on: number; off: number; cx: num
           for (const e of [-0.1, 0.02]) { disc(g, e, -0.415, 0.014); paint(g, pal.ink) }
         })
       }
-      const hand = (q: Pt, from: Pt) => { line(g, pal.ink, 0.085 + w, from, q); line(g, pal.d, 0.085, from, q); disc(g, q[0], q[1], 0.05); paint(g, '#eab694', pal.ink, w * 0.7) }
-      const neck: Pt = [0.88 + Math.sin(lean) * 0.2, 0.28 - Math.cos(lean) * 0.2]
+      // Some of the garden goes with it, and comes down again.
+      const up = k - d
+      if (up > 0) for (const [vx, vy, r] of [[-0.42, -1.2, 0.022], [-0.2, -1.6, 0.032], [0.06, -1.35, 0.018], [0.24, -1.75, 0.026], [0.5, -1.3, 0.02]]) {
+        const y = heaped(1)[1] + 0.12 + vy * up + 3.4 * up * up
+        if (y < 0.34) { disc(g, heaped(1)[0] + vx * (up + 0.1), y, r); paint(g, pal.b, pal.ink, w * 0.5) }
+      }
+      const arm = (q: Pt, from: Pt) => { line(g, pal.ink, 0.085 + w, from, q); line(g, pal.d, 0.085, from, q) }
+      const hand = (q: Pt) => { disc(g, q[0], q[1], 0.05); paint(g, '#eab694', pal.ink, w * 0.7) }
+      const neck: Pt = [0.88 + Math.sin(lean) * 0.2, 0.21 - Math.cos(lean) * 0.2]
+      const near: Pt = [lerp(GRIP[0], back[0], 0.8), lerp(GRIP[1], back[1], 0.8)]
+      arm(GRIP, [neck[0] - 0.1, neck[1] + 0.06])
       body()
-      hand([lerp(GRIP[0], back[0], 0.9), lerp(GRIP[1], back[1], 0.9)], [neck[0] + 0.02, neck[1] + 0.06])
       line(g, pal.ink, 0.045 + w, tip, back)
       line(g, pal.c, 0.045, tip, back)
       line(g, pal.ink, w * 1.3, [back[0] - Math.sin(a) * 0.06, back[1] + Math.cos(a) * 0.06], [back[0] + Math.sin(a) * 0.06, back[1] - Math.cos(a) * 0.06])
       frame(g, tip[0], tip[1], a, () => { poly(g, [[-0.16, -0.05], [-0.13, -0.085], [0.12, -0.085], [0.2, 0], [0.12, 0.085], [-0.13, 0.085], [-0.16, 0.05]]); g.lineJoin = 'round'; paint(g, pal.e, pal.ink, w) })
-      hand([GRIP[0], GRIP[1]], [neck[0] - 0.13, neck[1] + 0.04])
-      // Some of the garden goes with it.
-      if (k > d * 0.6 && k < d + 0.4) for (let i = 0; i < 5; i++) { const q = (k - d * 0.6) / 0.46; disc(g, heaped(1)[0] - 0.16 + i * 0.07 + q * 0.1, heaped(1)[1] - q * (0.5 + i * 0.06) + q * q * 0.9, 0.024); paint(g, pal.b, pal.ink, w * 0.4) }
+      hand(GRIP)
+      const from: Pt = [neck[0] + 0.06, neck[1] + 0.06]
+      const bend = elbow(from, near, 0.17, 0.17, -1)
+      for (const [ink, lw] of [[pal.ink, 0.085 + w], [pal.d, 0.085]] as const) line(g, ink, lw, from, bend, near)
+      hand(near)
     })
   },
 })
@@ -268,24 +293,32 @@ export const pod: Contraption = contraption<{ on: number; off: number; cx: numbe
     if (ex > s.cx + 0.6) shelf(g, pal, s.cx + 0.42, ex, 1)
     frame(g, s.cx, 0, 0, () => {
       // The cane it goes up, and what it holds on with.
-      line(g, pal.ink, 0.05 + w, [-0.44, 1.48], [-0.36, -0.46])
-      line(g, pal.c, 0.05, [-0.44, 1.48], [-0.36, -0.46])
-      const vine: Pt[] = Array.from({ length: 12 }, (_, i): Pt => [-0.44 + i * 0.0073 + Math.sin(i * 1.55) * 0.07, 1.48 - i * 0.165])
+      line(g, pal.ink, 0.05 + w, [-0.44, 1.44], [-0.36, -0.46])
+      line(g, pal.c, 0.05, [-0.44, 1.44], [-0.36, -0.46])
+      const vine: Pt[] = Array.from({ length: 12 }, (_, i): Pt => [-0.44 + i * 0.0073 + Math.sin(i * 1.55) * 0.07, 1.42 - i * 0.16])
       curve(g, vine)
       paint(g, null, pal.ink, w)
       for (const [x, y, a, r] of [[-0.36, 1.24, 0.5, 0.2], [-0.46, 0.86, 2.7, 0.19], [-0.45, 0.5, 2.5, 0.18]] as const) frame(g, x, y, a, () => { g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(r * 0.5, -r * 0.5, r, 0); g.quadraticCurveTo(r * 0.5, r * 0.5, 0, 0); paint(g, pal.a, pal.ink, w * 0.9) })
       curve(g, [[-0.38, -0.3], [-0.3, -0.36], [-0.24, -0.28], [-0.3, -0.24]])
       paint(g, null, pal.ink, w * 0.8)
+      g.beginPath()
+      g.moveTo(-0.62, 1.47)
+      g.quadraticCurveTo(-0.56, 1.34, -0.44, 1.34)
+      g.quadraticCurveTo(-0.32, 1.34, -0.26, 1.47)
+      g.closePath()
+      g.lineJoin = 'round'
+      paint(g, pal.soil ?? pal.b, pal.ink, w)
       const wide = gaping(l, s)
+      podHalf(g, -0.14, 1)
+      paint(g, pal.e)
       podHalf(g, 0.2 + wide * 0.09, -1)
       paint(g, pal.a, pal.ink, w)
-      podHalf(g, 0.1, -1)
-      paint(g, pal.d === pal.a ? pal.e : pal.e)
       // Those that are peas make room, and close up again.
-      const f = l.since(s.on) < s.off - s.on ? (l.since(s.on) / (s.off - s.on)) ** 2 * 0.55 + (l.since(s.on) / (s.off - s.on)) * 0.45 : -1
+      const [k, d] = [l.since(s.on), s.off - s.on]
+      const f = k < d ? (k / d) ** 2 * 0.55 + (k / d) * 0.45 : k < d + 0.3 ? 1 + (k - d) * 1.1 : -l.until(s.on) * 1.1
       for (let i = 0; i < 5; i++) {
         const home = 0.1 + i * 0.2
-        const near = f < 0 ? 0 : Math.max(0, 1 - Math.abs(f - home) / 0.28)
+        const near = Math.max(0, 1 - Math.abs(f - home) / 0.28)
         const [x, y] = inPod(home)
         const r = [0.085, 0.105, 0.115, 0.105, 0.085][i]
         disc(g, x - 0.02 + near * 0.15, y + 0.03 - near * 0.17 + Math.sin(l.clock * 2 + i) * 0.004, r)
@@ -299,25 +332,28 @@ export const pod: Contraption = contraption<{ on: number; off: number; cx: numbe
     const { g, pal } = l
     const w = LW(pal)
     frame(g, s.cx, 0, 0, () => {
-      podHalf(g, 0.27 + gaping(l, s) * 0.03, 1)
+      // Its end drops open to let the ball out.
+      const [k, d] = [l.since(s.on), s.off - s.on]
+      podHalf(g, 0.27 + gaping(l, s) * 0.03, 1, smooth(ramp01(k, d - 0.2, d - 0.05)) - smooth(ramp01(k, d + 0.16, d + 0.42)))
       paint(g, pal.a, pal.ink, w)
       for (let i = 0; i < 4; i++) { const [x, y] = inPod(0.2 + i * 0.2); curve(g, [[x - 0.13, y + 0.13], [x - 0.09, y + 0.19], [x - 0.02, y + 0.21]]); g.save(); g.globalAlpha *= 0.5; paint(g, null, pal.ink, w * 0.6); g.restore() }
     })
   },
 })
 const gaping = (l: Live, s: { on: number; off: number }): number => { const k = l.since(s.on); const d = s.off - s.on; return l.until(s.on) < 0.3 ? smooth(1 - l.until(s.on) / 0.3) : k < d + 0.1 ? 1 : 1 - smooth(ramp01(k, d + 0.1, d + 0.5)) }
-/** One side of the pod, from its seam out to `out`: the side nearer the ground (1) or the other. */
-function podHalf(g: G, out: number, side: 1 | -1): void {
+/** One side of the pod, from its seam out to `out`: the side nearer the ground (1) or the other. And how far its lower end hangs open. */
+function podHalf(g: G, out: number, side: 1 | -1, open = 0): void {
   const seam: Pt[] = []
   const edge: Pt[] = []
   for (let i = 0; i <= 14; i++) {
     const f = -0.1 + (i / 14) * 1.2
+    const drop = open * Math.max(0, (f - 0.45) / 0.65) ** 2
     const [x, y] = inPod(f)
     const [u, v] = inPod(f + 0.02)
     const n = Math.hypot(u - x, v - y) || 1
     const o = Math.max(0, Math.sin((i / 14) * Math.PI)) ** 0.6
-    seam.push([x - ((v - y) / n) * 0.12 * o * side, y + ((u - x) / n) * 0.12 * o * side])
-    edge.unshift([x - ((v - y) / n) * out * o * side, y + ((u - x) / n) * out * o * side])
+    seam.push([x - drop * 0.1 - ((v - y) / n) * 0.12 * o * side, y + drop * 0.18 + ((u - x) / n) * 0.12 * o * side])
+    edge.unshift([x - drop * 0.1 - ((v - y) / n) * out * o * side, y + drop * 0.18 + ((u - x) / n) * out * o * side])
   }
   curve(g, [...seam, ...edge], true)
 }
@@ -343,12 +379,13 @@ export const jack: Contraption = contraption<{ pop: number; cx: number }>({
     const w = LW(pal)
     const k = l.since(s.pop)
     const ex = l.at(1e9).x
-    if (s.cx) shelf(g, pal, -0.5, s.cx - 0.38)
+    shelf(g, pal, -0.5, s.cx - 0.38)
     shelf(g, pal, s.cx + 0.36, ex, -1)
-    // Up like a shot, a good deal of nodding about, and then somebody has to put him away.
-    const up = k < 0.07 ? smooth(k / 0.07) * 1.12 : k < 1.05 ? 1 + 0.12 * Math.cos((k - 0.07) * 19) * Math.exp(-(k - 0.07) * 4) : 1 - smooth(ramp01(k, 1.05, 1.42))
+    // Up like a shot, a good deal of nodding about, and then somebody has to put him away, before the next.
+    const q = Math.min(1, (l.T - 0.38) / 1.5)
+    const up = k < 0.07 ? smooth(k / 0.07) * 1.12 : k < 1.05 * q ? 1 + 0.12 * Math.cos((k - 0.07) * 19) * Math.exp(-(k - 0.07) * 4) : 1 - smooth(ramp01(k, 1.05 * q, 1.42 * q))
     const sway = k < 1.3 ? Math.sin(k * 11) * 0.24 * Math.exp(-k * 1.7) : 0
-    const lid = k < 0.05 ? k / 0.05 : k < 1.36 ? 1 : 1 - ramp01(k, 1.36, 1.5) ** 2
+    const lid = k < 0.05 ? k / 0.05 : k < 1.36 * q ? 1 : 1 - ramp01(k, 1.36 * q, 1.5 * q) ** 2
     const wind = l.until(s.pop) < 0.24 ? Math.sin((1 - l.until(s.pop) / 0.24) * Math.PI * 3) * 0.012 : 0
     frame(g, s.cx, 0, 0, () => {
       if (up > 0.02) {
@@ -358,7 +395,7 @@ export const jack: Contraption = contraption<{ pop: number; cx: number }>({
         const pts: Pt[] = Array.from({ length: N + 1 }, (_, i): Pt => { const f = i / N; return [sway * 0.8 * f * f + (i % 2 ? 0.12 : -0.12) * (i && i < N ? 1 : 0), 0.62 + (head[1] + 0.26 - 0.62) * f] })
         g.save()
         g.beginPath()
-        g.rect(-0.7, -1.4, 1.4, 1.62)
+        g.rect(-0.7, -1.4, 1.4, 1.7)
         g.clip()
         g.lineJoin = 'round'
         line(g, pal.ink, 0.055 + w, ...pts)
@@ -387,8 +424,12 @@ export const jack: Contraption = contraption<{ pop: number; cx: number }>({
         g.lineJoin = 'round'
         paint(g, pal.c, pal.ink, w * 0.8)
         rect(g, -0.36, 0.95, 0.72, 0.09, pal.a, pal.ink, w)
-        const turn = k > 0.9 && k < 1.5 ? (k - 0.9) * -16 : l.until(s.pop) < 0.5 ? (0.5 - l.until(s.pop)) * 9 : 0
-        frame(g, -0.34, 0.62, turn, () => { line(g, pal.ink, w * 1.2, [0, 0], [0, -0.15], [-0.07, -0.15]); disc(g, -0.09, -0.15, 0.036); paint(g, pal.c, pal.ink, w * 0.7) })
+        // The crank is on the side, so it is seen going up and down.
+        const turn = k < 1.5 * q ? -2 * smooth(ramp01(k, 0.9 * q, 1.5 * q)) : ramp01(k, Math.max(l.T - 0.5, 1.5 * q), l.T)
+        const y = 0.62 - 0.15 * Math.cos(turn * TAU)
+        line(g, pal.ink, w * 1.2, [-0.31, 0.62], [-0.385, 0.62], [-0.385, y], [-0.44, y])
+        disc(g, -0.46, y, 0.036)
+        paint(g, pal.c, pal.ink, w * 0.7)
         frame(g, 0.31, 0.27, lid * 2.0, () => { rect(g, -0.65, -0.065, 0.68, 0.08, pal.a, pal.ink, w) })
       })
     })
@@ -406,7 +447,7 @@ export const clown: Contraption = contraption<{ in: number; out: number; cx: num
     const p = new Path().to(cx - 0.24, 0).in(cx, 0.36, 0.2, 'in')
     p.in(cx, 0.68, 0.08, 'in')
     const at = p.t
-    p.hide(cx + 0.36, 1, 0.42)
+    p.hide(cx + 0.22, 1, 0.42 - 0.14 / V)
     const out = p.t
     p.to(cx + 0.5, 1).to(...exitOf(on))
     return { path: p, s: { in: at, out, cx } }
@@ -415,51 +456,66 @@ export const clown: Contraption = contraption<{ in: number; out: number; cx: num
     const { g, pal } = l
     const w = LW(pal)
     const ex = l.at(1e9).x
-    if (s.cx) shelf(g, pal, -0.5, s.cx - 0.36)
-    if (ex > s.cx + 0.6) shelf(g, pal, s.cx + 0.44, ex, 1)
-    const k = l.since(s.in)
-    // Left, and right, and left, and right; and in front of you exactly when it matters.
-    const turn = Math.sin(((k + 0.08) / l.T) * TAU) * Math.min(1, Math.abs(k + 0.08 - (k > l.T / 2 ? l.T : 0)) * 4)
-    const gulp = kick(k, 0.05, 0.3)
-    frame(g, s.cx, 0, 0, () => {
-      // Where it all ends up: a slot, some lamps, and a number that is never yours.
-      rect(g, -0.42, 1.18, 0.84, 0.28, pal.a, pal.ink, w)
-      for (let i = 0; i < 4; i++) { const lit = Math.floor(l.clock * 2) % 4 === i; disc(g, -0.27 + i * 0.18, 1.32, 0.05); g.save(); g.globalAlpha *= lit ? 1 : 0.4; paint(g, pal.c); g.restore(); paint(g, null, pal.ink, w * 0.6) }
-      poly(g, [[-0.17, 0.92], [0.17, 0.92], [0.24, 1.18], [-0.24, 1.18]])
-      paint(g, pal.b, pal.ink, w)
-      round(g, 0.12, 0.8, 0.32, 0.42, 0.06)
-      paint(g, pal.e, pal.ink, w)
-      // The ruff.
-      for (let i = 0; i < 7; i++) { const x = -0.27 + i * 0.09; oval(g, x, 0.98 + Math.sin((i / 6) * Math.PI) * 0.04, 0.075, 0.09, (i - 3) * -0.14); paint(g, i % 2 ? pal.c : pal.e, pal.ink, w * 0.7) }
-      const o = turn * 0.16
-      // Hair, ears, and the paint.
-      for (const e of [-1, 1]) for (const [x, y, r] of [[0.33, 0.42, 0.12], [0.39, 0.56, 0.11], [0.35, 0.69, 0.09]] as const) { disc(g, e * x - o * 0.5, y, r); paint(g, pal.b, pal.ink, w * 0.8) }
-      oval(g, 0, 0.59, 0.34, 0.37)
-      paint(g, '#f6efe4', pal.ink, w)
-      for (const e of [-1, 1]) {
-        const x = o + e * 0.145
-        poly(g, [[x, 0.27], [x + 0.055, 0.4], [x, 0.51], [x - 0.055, 0.4]])
-        paint(g, pal.d)
-        disc(g, x + turn * 0.012, 0.395, 0.032)
-        paint(g, '#15132a')
-      }
-      oval(g, o, 0.68 + gulp * 0.01, 0.25 - gulp * 0.03, 0.225 - gulp * 0.07)
-      paint(g, pal.a, pal.ink, w * 0.9)
-      oval(g, o, 0.68 + gulp * 0.01, 0.2 - gulp * 0.03, 0.175 - gulp * 0.07)
-      paint(g, '#2a0d16')
-      disc(g, o * 1.25, 0.475, 0.055)
-      paint(g, pal.a, pal.ink, w * 0.8)
-      // A hat, a long way off to one side.
-      frame(g, 0.2 + o * 0.4, 0.3, 0.62, () => { poly(g, [[-0.11, 0], [0.11, 0], [0, -0.3]]); g.lineJoin = 'round'; paint(g, pal.c, pal.ink, w); disc(g, 0, -0.31, 0.04); paint(g, pal.a, pal.ink, w * 0.7) })
-    })
+    shelf(g, pal, -0.5, s.cx - 0.36)
+    shelf(g, pal, s.cx + 0.44, ex, 1)
+    clownFace(l, s, w)
   },
   over(l, s) {
-    // The lower lip, while it is going in over it.
     const { g, pal } = l
+    const w = LW(pal)
+    // One on its way out is still behind the hatch.
+    l.near(0, 0.25, (b, age) => {
+      if (age < s.out || b[0] > s.cx + 0.7) return
+      g.save()
+      only(g, s.cx - 0.1, 0.76, s.cx + 0.44 + w / 2, 1.24)
+      clownFace(l, s, w)
+      g.restore()
+    })
+    // The lower lip, while it is going in over it.
     if (l.until(s.in) > 0.09 || l.until(s.in) <= 0) return
     frame(g, s.cx, 0, 0, () => { g.beginPath(); g.ellipse(0, 0.68, 0.225, 0.2, 0, 0.12, Math.PI - 0.12); paint(g, null, pal.a, 0.055) })
   },
 })
+function clownFace(l: Live, s: { in: number; cx: number }, w: number): void {
+  const { g, pal } = l
+  const k = l.since(s.in)
+  // Left, and right, and left, and right; and in front of you exactly when it matters.
+  const turn = Math.sin(((k + 0.08) / l.T) * TAU) * Math.min(1, Math.abs(k + 0.08 - (k > l.T / 2 ? l.T : 0)) * 4)
+  const gulp = kick(k, 0.05, 0.3)
+  frame(g, s.cx, 0, 0, () => {
+    // Where it all ends up: a slot, some lamps, and a number that is never yours.
+    rect(g, -0.42, 1.18, 0.84, 0.28, pal.a, pal.ink, w)
+    for (let i = 0; i < 4; i++) { const lit = Math.floor(l.clock * 2) % 4 === i; disc(g, -0.27 + i * 0.18, 1.32, 0.05); g.save(); g.globalAlpha *= lit ? 1 : 0.4; paint(g, pal.c); g.restore(); paint(g, null, pal.ink, w * 0.6) }
+    poly(g, [[-0.17, 0.92], [0.17, 0.92], [0.24, 1.18], [-0.24, 1.18]])
+    paint(g, pal.b, pal.ink, w)
+    round(g, 0.12, 0.8, 0.32, 0.42, 0.06)
+    paint(g, pal.e, pal.ink, w)
+    // The ruff.
+    for (let i = 0; i < 7; i++) { const x = -0.27 + i * 0.09; oval(g, x, 0.98 + Math.sin((i / 6) * Math.PI) * 0.04, 0.075, 0.09, (i - 3) * -0.14); paint(g, i % 2 ? pal.c : pal.e, pal.ink, w * 0.7) }
+    const o = turn * 0.1
+    // Hair, ears, and the paint.
+    for (const e of [-1, 1]) for (const [x, y, r] of [[0.33, 0.42, 0.12], [0.39, 0.56, 0.11], [0.35, 0.69, 0.09]] as const) { disc(g, e * x - turn * 0.08, y, r); paint(g, pal.b, pal.ink, w * 0.8) }
+    oval(g, 0, 0.59, 0.34, 0.37)
+    paint(g, '#f6efe4', pal.ink, w)
+    for (const e of [-1, 1]) {
+      // Round the side of his face, and narrower as they go.
+      const x = 0.3 * Math.sin(turn * 0.45 + e * 0.5)
+      const wide = Math.cos(turn * 0.45 + e * 0.5) / Math.cos(0.5)
+      poly(g, [[x, 0.27], [x + 0.055 * wide, 0.4], [x, 0.51], [x - 0.055 * wide, 0.4]])
+      paint(g, pal.d)
+      oval(g, x + turn * 0.008, 0.395, 0.032 * wide, 0.032)
+      paint(g, '#15132a')
+    }
+    oval(g, o, 0.68 + gulp * 0.01, 0.25 - gulp * 0.03 - Math.abs(turn) * 0.03, 0.225 - gulp * 0.07)
+    paint(g, pal.a, pal.ink, w * 0.9)
+    oval(g, o, 0.68 + gulp * 0.01, 0.2 - gulp * 0.03 - Math.abs(turn) * 0.03, 0.175 - gulp * 0.07)
+    paint(g, '#2a0d16')
+    disc(g, turn * 0.17, 0.475, 0.055)
+    paint(g, pal.a, pal.ink, w * 0.8)
+    // A hat, a long way off to one side.
+    frame(g, 0.2 + turn * 0.064, 0.3, 0.62, () => { poly(g, [[-0.11, 0], [0.11, 0], [0, -0.3]]); g.lineJoin = 'round'; paint(g, pal.c, pal.ink, w); disc(g, 0, -0.31, 0.04); paint(g, pal.a, pal.ink, w * 0.7) })
+  })
+}
 
 /** Where the two of them are to begin with, and where they get to. */
 const lanes = (n: number): { a: [number, number]; b: [number, number] } => { const m = (n - 1) / 2; return { a: [-0.08, m - 0.27], b: [m + 0.27, n - 0.92] } }
@@ -487,13 +543,14 @@ export const dodgems: Contraption = contraption<{ go: number; hit: number; end: 
     const { a, b } = lanes(n)
     const [ka, kb] = [l.since(s.go), l.since(s.hit)]
     const [da, db] = [s.hit - s.go, s.end - s.hit]
-    // Mesh over them, that the poles run along; floor under.
+    // Mesh over them, that the poles run along, and what holds it up; floor under.
+    for (const x of [-0.46, n - 0.54]) line(g, pal.ink, w, [x, -0.46], [x, 0.46])
     line(g, pal.ink, w * 0.8, [-0.46, -0.46], [n - 0.54, -0.46])
     for (let x = -0.4; x < n - 0.6; x += 0.12) line(g, pal.ink, w * 0.4, [x, -0.46], [x + 0.06, -0.5], [x + 0.12, -0.46])
     line(g, pal.ink, w, [-0.46, 0.46], [n - 0.54, 0.46])
     for (let i = 0; i < n * 5 - 1; i++) line(g, pal.ink, w * 0.6, [-0.4 + i * 0.2, 0.46], [-0.46 + i * 0.2, 0.5])
-    const xa = ka < da ? lerp(a[0], a[1], (ka / da) ** 2) : lerp(a[1], a[0], smooth(ramp01(ka, da + 0.12, da + 0.95))) - kick(ka - da, 0.05, 0.3) * 0.06
-    const xb = kb < 0.24 ? b[0] + kick(kb, 0.05, 0.3) * 0.08 : kb < db ? lerp(b[0] + 0.06, b[1], smooth((kb - 0.24) / (db - 0.24))) : lerp(b[1], b[0], smooth(ramp01(kb, db + 0.14, db + 0.95)))
+    const xa = ka < da ? lerp(a[0], a[1], (ka / da) ** 2) : lerp(a[1], a[0], smooth(ramp01(ka, da + 0.12, Math.min(da + 0.95, l.T - 0.04)))) - kick(ka - da, 0.05, 0.3) * 0.06
+    const xb = kb < 0.24 ? b[0] + kick(kb, 0.05, 0.24) * 0.05 + smooth(kb / 0.24) * 0.06 : kb < db ? lerp(b[0] + 0.06, b[1], smooth((kb - 0.24) / (db - 0.24))) : lerp(b[1], b[0], smooth(ramp01(kb, db + 0.14, Math.min(db + 0.95, l.T - 0.04))))
     dodgem(l, xb, pal.b, 7, kick(kb, 0.04, 0.35) * 0.12, w, 1)
     dodgem(l, xa, pal.a, 3, kick(ka - da, 0.04, 0.35) * 0.14, w, 1)
   },
@@ -512,6 +569,7 @@ function dodgem(l: Live, x: number, hue: string, number: number, jolt: number, w
     paint(g, pal.e, pal.ink, w * 0.5)
     say(g, String(number), 0, -0.1, 0.085, '700 $ "Trebuchet MS", Inter, sans-serif', pal.ink, l.flip)
     line(g, pal.ink, w * 0.8, [0.15, -0.21], [0.09, -0.3])
+    line(g, pal.ink, w * 1.1, [0.04, -0.267], [0.14, -0.333])
     disc(g, 0.27, -0.12, 0.028)
     paint(g, pal.c, pal.ink, w * 0.5)
   })
@@ -540,7 +598,7 @@ export const ghosts: Contraption = contraption<{ go: number; end: number }>({
     rect(g, 0.0, -0.36, n - 1, 0.78, '#07060f')
     for (let i = 0; i < n * 2 - 1; i++) { const x = 0.24 + i * 0.4; const blink = Math.sin(l.clock * 2.3 + i * 2.1) > 0.92; if (blink || x > n - 1.12) continue; for (const e of [-0.04, 0.04]) { oval(g, x + e, -0.06 + (i % 2) * 0.12, 0.022, 0.03); paint(g, pal.c) } }
     const x = cart(l, s)
-    line(g, pal.ink, w, [x - 0.27, 0.36], [x - 0.36, 0.36])
+    line(g, pal.ink, w, [x - 0.2, 0.28], [x - 0.35, 0.28], [x - 0.37, 0.24])
     for (const e of [-0.14, 0.14]) { disc(g, x + e, 0.36, 0.06); paint(g, pal.c, pal.ink, w * 0.8) }
     curve(g, [[x - 0.27, 0.1], [x - 0.2, 0.18], [x + 0.2, 0.18], [x + 0.29, 0.06], [x + 0.29, 0.3], [x + 0.2, 0.33], [x - 0.22, 0.33]], true)
     paint(g, pal.d, pal.ink, w)
@@ -566,8 +624,8 @@ export const ghosts: Contraption = contraption<{ go: number; end: number }>({
     paint(g, null, pal.ink, w)
     // Two doors, that only ever open the one way.
     for (const [q, o] of [[a, Math.max(0, 1 - Math.abs(x - a) / 0.42)], [b, Math.max(0, 1 - Math.abs(x - b) / 0.42)]] as const) { const v = 0.12 * (1 - o) + 0.02; rect(g, q - v / 2, -0.24, v, 0.66, pal.a, pal.ink, w * 0.9) }
-    // And that.
-    const k = l.since(s.go + (s.end - s.go) * 0.42)
+    // And that, once it has got past.
+    const k = l.since(s.go + (s.end - s.go) * 0.66)
     const boo = k < 0.7 ? Math.sin(Math.min(1, k / 0.7) * Math.PI) : 0
     if (boo > 0.02) frame(g, (a + b) / 2 + Math.sin(k * 9) * 0.03, 0.22 - boo * 0.34, Math.sin(k * 7) * 0.1, () => {
       curve(g, [[-0.16, 0.26], [-0.18, -0.02], [-0.1, -0.2], [0, -0.24], [0.1, -0.2], [0.18, -0.02], [0.16, 0.26], [0.08, 0.18], [0, 0.27], [-0.08, 0.18]], true)
@@ -602,7 +660,7 @@ export const seal: Contraption = contraption<{ on: number; off: number; cx: numb
     const { g, pal } = l
     const w = LW(pal)
     const ex = l.at(1e9).x
-    if (s.cx) shelf(g, pal, -0.5, s.cx - 0.34)
+    shelf(g, pal, -0.5, s.cx - 0.34)
     shelf(g, pal, s.cx + 0.36, ex, -1)
     const k = l.since(s.on)
     const d = s.off - s.on
@@ -610,7 +668,7 @@ export const seal: Contraption = contraption<{ on: number; off: number; cx: numb
     const f = has ? k / d : 0
     const [ox, oy] = has ? [Math.sin(f * TAU) * 0.035, 0.05 * Math.sin(f * Math.PI)] : [0, 0]
     const toss = kick(k - d, 0.06, 0.3)
-    const proud = smooth(ramp01(k, d + 0.22, d + 0.36)) * (1 - smooth(ramp01(k, d + 0.96, d + 1.12)))
+    const proud = smooth(ramp01(k, d + 0.22, d + 0.36)) * (1 - smooth(ramp01(k, Math.min(d + 0.96, l.T - 0.2), Math.min(d + 1.12, l.T - 0.04))))
     const clap = proud * Math.abs(Math.sin((k - d) * 15))
     // Down off the tips of its toes in between.
     const nose: Pt = [-0.02 + ox + 0.05 * proud, 0.225 + oy - toss * 0.07 + (k > d + 0.2 ? 0.05 * smooth(ramp01(k, d + 0.2, d + 0.4)) * (1 - smooth(ramp01(k, l.T - 0.4, l.T - 0.1))) : 0)]
@@ -631,8 +689,10 @@ export const seal: Contraption = contraption<{ on: number; off: number; cx: numb
         const n: Pt = [nose[0], nose[1] - bob]
         // Its tail, up behind it.
         frame(g, 0.27, 1.12, -0.95 - Math.sin(l.clock * 2.2) * 0.08 - clap * 0.14, () => { curve(g, [[-0.08, 0.06], [0.08, -0.07], [0.26, -0.15], [0.2, -0.01], [0.28, 0.1], [0.08, 0.09]], true); paint(g, pal.e, pal.ink, w) })
-        // From the end of its nose to the end of the rest of it.
-        curve(g, [[n[0] - 0.04, n[1]], [n[0] - 0.1, n[1] + 0.13], [n[0] - 0.13, n[1] + 0.27], [-0.15, 0.62], [-0.24, 0.82], [-0.3, 1.04], [-0.24, 1.2], [0.04, 1.22], [0.32, 1.2], [0.38, 1.06], [0.3, 0.84], [0.17, 0.62], [n[0] + 0.15, n[1] + 0.27], [n[0] + 0.12, n[1] + 0.13], [n[0] + 0.04, n[1]]], true)
+        // From the end of its nose to the end of the rest of it. It draws its neck in by the shoulders.
+        const sy = 0.62 + (n[1] - 0.225) * 0.7
+        const neck = (n[1] + 0.13 + sy) / 2
+        curve(g, [[n[0] - 0.04, n[1]], [n[0] - 0.1, n[1] + 0.13], [(n[0] - 0.27) / 2, neck], [-0.165, sy], [-0.24, 0.82], [-0.3, 1.04], [-0.24, 1.2], [0.04, 1.22], [0.32, 1.2], [0.38, 1.06], [0.3, 0.84], [0.18, sy], [(n[0] + 0.3) / 2, neck], [n[0] + 0.12, n[1] + 0.13], [n[0] + 0.04, n[1]]], true)
         paint(g, pal.e, pal.ink, w)
         for (const [x, y, r] of [[0.2, 0.86, 0.034], [0.27, 1.0, 0.028], [0.12, 0.72, 0.024], [0.17, 1.02, 0.02], [0.08, 0.57, 0.018]] as const) { oval(g, x, y, r * 1.2, r); g.save(); g.globalAlpha *= 0.45; paint(g, pal.ink); g.restore() }
         const flip = (x: number, a: number, e: 1 | -1) => frame(g, x, 0.8, a, () => { curve(g, [[-0.055, -0.03], [-0.09, 0.16], [-0.17, 0.34], [-0.04, 0.35], [0.05, 0.2], [0.065, 0.0]], true); paint(g, pal.e, pal.ink, w) }, e, 1)

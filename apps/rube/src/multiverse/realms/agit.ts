@@ -1,5 +1,5 @@
 import { BEAT, H, W } from '../atlas'
-import { contraption, curve, disc, ends, even, exitOf, fit, flat, frame, kick, line, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, said, say, sliver, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { contraption, curve, disc, ends, even, exitOf, fit, flat, frame, kick, limb, line, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, said, say, sliver, smooth, TAU, V, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { person, posed, shuttle, star } from '../figures'
 import { banner } from '../small/modern'
 
@@ -19,6 +19,20 @@ function lattice(g: G, pal: Pal, x: number, y0: number, y1: number, w: number, l
   }
 }
 
+/** What a machine has for a floor: as thick as the edge of the track, and up against the plate that a track ends in. */
+function floor(l: Live, x0: number, x1: number, y = 0): void {
+  const a = Math.abs(x0 + 0.5) < 0.01 && !l.first ? x0 + 0.035 : x0
+  const b = Math.abs(x1 - l.at(1e9).x) < 0.01 && !l.last ? x1 - 0.035 : x1
+  if (b > a) rect(l.g, a, y + 0.21, b - a, 0.07, l.pal.ink)
+}
+/** A worker's cap, from one side (1), or the other (-1), or on the way round. */
+function cap(g: G, pal: Pal, x: number, y: number, r: number, c: number): void {
+  disc(g, x, y, r)
+  paint(g, pal.paper, pal.ink, 0.045)
+  poly(g, [[x - r * (1.05 + 0.65 * Math.max(0, -c)), y - r * 0.2], [x + r * (1.05 + 0.65 * Math.max(0, c)), y - r * 0.2], [x + r * (0.825 - 0.125 * c), y - r * (1.1 + 0.05 * c)], [x - r * (0.825 + 0.125 * c), y - r * (1.1 - 0.05 * c)]])
+  paint(g, pal.ink)
+}
+
 /** Up the middle of the tower, leaning; how wide it is there; and the way down round the outside of it. */
 const axis = (f: number): Pt => [1.02 + f * 0.62, 3.3 - f * 3.55]
 const wide = (f: number): number => 1.22 - f * 0.92
@@ -32,32 +46,40 @@ function coil(f: number): Pt {
 }
 /** The ramp, the half of it on the far side or the near. */
 function half(g: G, pal: Pal, side: 1 | -1): void {
-  const N = 132
-  for (const [ink, w, dy] of [[pal.ink, 0.13, 0.24], [pal.paper, 0.045, 0.235]] as const) {
-    g.beginPath()
-    let on = false
-    for (let i = 0; i <= N; i++) {
-      const f = i / N
-      const a = Math.PI * 1.1 + f * TURNS * TAU - f * Math.PI * 0.6
-      const [x, y] = coil(f)
-      if ((Math.sin(a) >= 0 ? 1 : -1) === side) { if (on) g.lineTo(x, y + dy); else g.moveTo(x, y + dy); on = true } else on = false
-    }
-    paint(g, null, ink, w)
-  }
-  // Struts from the ramp down to the next turn of it.
+  // Struts from the ramp down to the next turn of it, and under the edges of both.
   if (side > 0) for (let i = 0; i < 26; i++) {
     const f = i / 26
     const a = Math.PI * 1.1 + f * TURNS * TAU - f * Math.PI * 0.6
     if (Math.sin(a) < 0) continue
     const [x, y] = coil(f)
-    const [x1, y1] = coil(Math.min(1, f + 0.37))
-    line(g, pal.ink, 0.034, [x, y + 0.24], [x1, f + 0.37 > 1 ? 3.36 : y1 + 0.24])
+    if (f + 0.37 > 1) continue
+    const [x1, y1] = coil(f + 0.37)
+    line(g, pal.ink, 0.034, [x, y + 0.28], [x1, y1 + 0.2])
   }
+  const N = 132
+  const near = (i: number) => (Math.sin(Math.PI * 1.1 + (i / N) * (TURNS * TAU - Math.PI * 0.6)) >= 0 ? 1 : -1) === side
+  g.save()
+  g.lineCap = 'butt'
+  for (const i of [0, N]) if (near(i)) { const [x, y] = coil(i / N); disc(g, x, y + 0.24, 0.065); paint(g, pal.ink) }
+  // Cut square, and each half goes on a little way under or over the end of the other.
+  for (const [ink, w, dy, on] of [[pal.ink, 0.13, 0.24, side > 0 ? 0.7 : 1], [pal.paper, 0.045, 0.235, 2]] as const) for (let i = 0; i <= N; i++) {
+    if (!near(i)) continue
+    const from = i
+    while (i < N && near(i + 1)) i++
+    const pts: Pt[] = []
+    const end = Math.min(N, i + on)
+    for (let q = Math.max(0, from - on); q < end + 1; q++) { const [x, y] = coil(Math.min(q, end) / N); pts.push([x, y + dy]) }
+    line(g, ink, w, ...pts)
+  }
+  g.restore()
 }
 
 /* ------------------------------------------------------------------ the engine, and the press */
 
 const FUNNEL: Pt = [3.22, -1.28]
+const DOOR: Pt = [1.36, -0.32]
+/** Where the blade of the shovel is, from the rail (0) round in front of the one who has it to the door (1), and how far to that side. */
+const shovel = (f: number): { at: Pt; c: number } => { const c = Math.cos(f * Math.PI * 0.8); return { at: [0.65 - c * 0.67, 0.22 - 0.2 * smooth(f)], c } }
 /** Coal is short. It runs on these. */
 const engine = contraption<{ scoop: number; fire: number; out: number }>({
   name: 'the locomotive',
@@ -68,7 +90,7 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
   make() {
     const p = new Path().to(-0.02, 0.02)
     const scoop = p.t
-    p.wait(0.1).hop(1.34, -0.16, 0.46, 0.5)
+    p.wait(0.1).along((f) => { const [x, y] = shovel(f ** 1.5).at; return [x, y - 0.2] }, 0.4, 20).in(DOOR[0] - 0.02, DOOR[1] + 0.02, 0.06)
     const fire = p.t
     p.hide(FUNNEL[0], FUNNEL[1] + 0.1, 0.62)
     const out = p.t
@@ -80,16 +102,17 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     const paper = pal.paper
     const red = pal.red === paper ? pal.mid : pal.red
     const roll = -l.clock * Math.PI
-    line(g, pal.ink, 0.07, [-0.5, 0.235], [0.3, 0.235])
-    line(g, pal.ink, 0.07, [4.06, 0.235], [4.5, 0.235])
+    floor(l, -0.5, -0.1)
+    floor(l, 4.06, 4.5)
     // Track, going away behind it.
     rect(g, -0.4, 1.36, 4.8, 0.08, pal.ink)
-    for (let i = 0; i < 10; i++) { const x = -0.4 + ((((i * 0.5 - l.clock * 1.75) % 4.8) + 4.8) % 4.8); rect(g, x, 1.43, Math.min(0.22, 4.4 - x), 0.07, red) }
-    // Smoke, which goes back over it in blocks.
+    for (let i = 0; i < 10; i++) { const x = -0.6 + ((((i * 0.5 - l.clock * 1.75) % 5) + 5) % 5); const a = Math.max(-0.4, x); rect(g, a, 1.43, Math.max(0, Math.min(x + 0.22, 4.4) - a), 0.07, red) }
+    // Smoke, which comes up out of the funnel, and goes back over it in blocks.
     for (let i = 0; i < 7; i++) {
       const f = (l.clock * 0.5 + i / 7) % 1
       const r = 0.12 + f * 0.24
-      disc(g, FUNNEL[0] - 0.1 - f * 2.5, FUNNEL[1] - 0.34 - Math.sin(f * 2.4) * 0.62, r * (1 - Math.max(0, f - 0.82) * 5))
+      const up = smooth(Math.min(1, f * 8))
+      disc(g, FUNNEL[0] - 0.1 * up - f * 2.5, FUNNEL[1] + 0.06 - 0.4 * up - Math.sin(f * 2.4) * 0.62, r * (1 - Math.max(0, f - 0.82) * 5))
       paint(g, i & 1 ? paper : pal.mid, pal.ink, 0.045)
     }
     // Boiler, funnel, dome, cab.
@@ -109,10 +132,10 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     poly(g, [[0.78, -1.32], [1.98, -1.32], [1.86, -1.5], [0.9, -1.5]])
     paint(g, pal.ink)
     rect(g, 1.14, -1.14, 0.48, 0.42, paper, pal.ink, 0.045)
-    say(g, 'No.5', 1.39, 0.06, 0.24, type, paper, l.flip)
+    say(g, 'No.5', 1.39, 0.09, 0.24, type, paper, l.flip)
     // The door of the fire, open while there is something for it.
     const near = Math.max(1 - ramp01(l.until(s.fire), 0.04, 0.4), 1 - ramp01(l.since(s.fire), 0.02, 0.3))
-    if (near > 0) { disc(g, 1.36, -0.24, 0.27 * smooth(near)); paint(g, paper, pal.ink, 0.05); disc(g, 1.36, -0.24, 0.17 * smooth(near)); paint(g, red) }
+    if (near > 0) { disc(g, ...DOOR, 0.21 * smooth(near)); paint(g, paper, pal.ink, 0.05); disc(g, ...DOOR, 0.13 * smooth(near)); paint(g, red) }
     // Frame, cowcatcher, wheels, and the rod that ties them.
     rect(g, 0.96, 0.24, 2.94, 0.2, pal.ink)
     poly(g, [[3.76, 0.3], [4.02, 0.3], [4.3, 1.32], [3.7, 1.32]])
@@ -129,36 +152,43 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     }
     const pin = (x: number): Pt => [x - Math.cos(roll) * 0.26, 0.86 + Math.sin(roll) * 0.26]
     const [pa, pb] = [pin(1.42), pin(2.46)]
-    rect(g, 3.0, 0.62, 0.62, 0.3, pal.ink, paper, 0.03)
-    line(g, pal.ink, 0.14, pb, [3.06, 0.78])
+    line(g, pal.ink, 0.14, pb, [3.1, 0.78])
     line(g, pal.ink, 0.2, pa, pb)
     line(g, paper, 0.08, pa, pb)
-    line(g, paper, 0.05, pb, [3.06, 0.78])
+    line(g, paper, 0.05, pb, [3.1, 0.78])
+    // The rod goes in at the end of it.
+    rect(g, 3.0, 0.62, 0.62, 0.3, pal.ink, paper, 0.03)
     for (const q of [pa, pb]) { disc(g, ...q, 0.07); paint(g, red, pal.ink, 0.035) }
     // The stoker.
     const t = l.since(s.scoop)
-    const wind = 1 - ramp01(l.until(s.scoop), 0, 0.4)
-    const swing = t < 0.34 ? smooth(t / 0.34) : 1 - smooth(ramp01(t, 0.7, 1.5))
     rect(g, -0.16, 0.42, 1.16, 0.12, pal.ink)
     rect(g, -0.1, 0.54, 0.94, 0.52, red, pal.ink, 0.05)
-    for (const x of [0.14, 0.6]) { disc(g, x, 1.16, 0.2); paint(g, paper, pal.ink, 0.08); disc(g, x, 1.16, 0.06); paint(g, pal.ink) }
-    const hip: Pt = [0.62, 0.02]
-    const lean = -0.35 + swing * 0.75
-    line(g, pal.ink, 0.15, hip, [0.52, 0.4])
-    line(g, pal.ink, 0.15, hip, [0.78, 0.4])
+    for (const x of [0.14, 0.6]) {
+      disc(g, x, 1.16, 0.2)
+      paint(g, paper, pal.ink, 0.08)
+      for (let i = 0; i < 2; i++) { const a = -roll * 2.5 + (i * Math.PI) / 2; const [c, q] = [Math.cos(a) * 0.17, Math.sin(a) * 0.17]; line(g, pal.ink, 0.035, [x - c, 1.16 - q], [x + c, 1.16 + q]) }
+      disc(g, x, 1.16, 0.06)
+      paint(g, pal.ink)
+    }
+    // The ball is on the blade from the rail to the door, and all of that is at the height of the waist.
+    const { at: blade, c } = shovel(t < 0.5 ? ramp01(t, 0.1, 0.5) ** 1.5 : 1 - smooth(ramp01(t, 0.75, 1.6)))
+    const hip: Pt = [0.65, 0.0]
+    const lean = -0.32 * c
+    for (const x of [0.5, 0.78]) {
+      line(g, pal.ink, 0.15, hip, [x, 0.33])
+      line(g, pal.ink, 0.1, [x, 0.365], [x + 0.08 * (x < hip[0] ? -1 : 1), 0.365])
+    }
     const neck: Pt = [hip[0] + Math.sin(lean) * 0.46, hip[1] - Math.cos(lean) * 0.46]
     line(g, red, 0.24, hip, neck)
-    const head: Pt = [neck[0] + Math.sin(lean) * 0.18, neck[1] - Math.cos(lean) * 0.18]
-    disc(g, ...head, 0.12)
-    paint(g, paper, pal.ink, 0.04)
-    poly(g, [[head[0] - 0.14, head[1] - 0.04], [head[0] + 0.2, head[1] - 0.04], [head[0] + 0.08, head[1] - 0.17], [head[0] - 0.12, head[1] - 0.15]])
-    paint(g, pal.ink)
-    const blade: Pt = swing > 0 ? [-0.02 + swing * 1.02, 0.24 - Math.sin(swing * 2.1) * 0.5 - swing * 0.02] : [-0.02 - wind * 0.0, 0.24]
-    const grip: Pt = [neck[0] + 0.14, neck[1] + 0.3]
-    line(g, pal.ink, 0.1, neck, grip)
-    line(g, pal.ink, 0.055, [grip[0] + (grip[0] - blade[0]) * 0.35, grip[1] + (grip[1] - blade[1]) * 0.35], blade)
-    line(g, pal.ink, 0.1, neck, [(grip[0] + blade[0]) / 2, (grip[1] + blade[1]) / 2])
-    frame(g, ...blade, Math.atan2(blade[1] - grip[1], blade[0] - grip[0]), () => { poly(g, [[-0.08, -0.12], [0.2, -0.1], [0.26, 0.02], [0.2, 0.12], [-0.08, 0.12]]); paint(g, pal.mid, pal.ink, 0.045) })
+    // Eyes on it both ways.
+    cap(g, pal, neck[0] + Math.sin(lean) * 0.18, neck[1] - Math.cos(lean) * 0.18, 0.12, Math.max(-1, Math.min(1, -c * 1.6)))
+    const butt: Pt = [0.65 + c * 0.26, -0.03 - c * 0.08]
+    const hold: Pt = [butt[0] + (blade[0] - butt[0]) * 0.42, butt[1] + (blade[1] + 0.03 - butt[1]) * 0.42]
+    line(g, pal.ink, 0.055, butt, [blade[0], blade[1] + 0.03])
+    const w = 0.13 + Math.abs(c) * 0.05
+    poly(g, [[blade[0] - w, blade[1]], [blade[0] + w, blade[1]], [blade[0] + w * 0.75, blade[1] + 0.07], [blade[0] - w * 0.75, blade[1] + 0.07]])
+    paint(g, pal.mid, pal.ink, 0.045)
+    for (const [hand, side] of [[butt, 1], [hold, -1]] as const) { limb(g, neck, hand, 0.27, 0.27, side, pal.ink, 0.1); disc(g, ...hand, 0.065); paint(g, pal.ink) }
   },
   over(l, s) {
     // What goes in at the door goes in behind the edge of it.
@@ -166,7 +196,7 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     const k = l.until(s.fire)
     if (k > 0.09 && l.since(s.fire) > 0.05) return
     g.beginPath()
-    g.arc(1.36, -0.24, 0.27, 0.2, Math.PI - 0.2)
+    g.arc(...DOOR, 0.21, 0.2, Math.PI - 0.2)
     paint(g, null, pal.ink, 0.05)
   },
 })
@@ -175,6 +205,13 @@ const DRUMS = [0.72, 2.0, 3.28]
 const NIPS = [1.36, 2.64]
 /** The paper as it goes through: over the three drums and slack in between. */
 const web = (x: number): number => 0.3 - Math.cos(((x - DRUMS[0]) / 1.28) * TAU) * 0.13
+/** And at both ends it comes in, and goes out, close up under the rail. */
+const paper = (x: number): number => {
+  const f = Math.min(x, 4 - x) / 0.4
+  if (f >= 1) return web(x)
+  const t = Math.max(0, f)
+  return 0.335 + (web(0.4) - 0.335) * t * t * (3 - 2 * t) - 0.2553 * (t * t * t - t * t)
+}
 /** It will be in every hand by morning. */
 const rotary = contraption<{ at: number; nips: number[] }>({
   name: 'the rotary press',
@@ -193,13 +230,11 @@ const rotary = contraption<{ at: number; nips: number[] }>({
     const { g, pal } = l
     const red = pal.red === pal.paper ? pal.mid : pal.red
     const v = 3.2 / 2.1
-    line(g, pal.ink, 0.07, [-0.5, 0.235], [0.2, 0.235])
-    line(g, pal.ink, 0.07, [3.78, 0.235], [4.5, 0.235])
     // Frame.
-    for (const x of [0.06, 3.94]) lattice(g, pal, x, 0.3, 1.42, 0.22)
+    for (const x of [0.06, 3.94]) lattice(g, pal, x, 0.25, 1.42, 0.22)
     rect(g, -0.2, 1.36, 4.4, 0.13, pal.ink)
     rect(g, 0.3, -1.3, 3.4, 0.16, pal.ink)
-    for (const x of [0.36, 3.64]) rect(g, x - 0.07, -1.3, 0.14, 1.5, pal.ink)
+    for (const x of [0.36, 3.64]) rect(g, x - 0.07, -1.3, 0.14, 2.68, pal.ink)
     rect(g, 0.62, -1.24, 2.76, 0.42, red, pal.ink, 0.05)
     say(g, 'EXTRA!  BALL!  EXTRA!', 2, -1.02, fit(g, 'EXTRA!  BALL!  EXTRA!', type, 2.5, 0.34), type, pal.paper, l.flip)
     // Drums, with a page made up on each.
@@ -214,24 +249,26 @@ const rotary = contraption<{ at: number; nips: number[] }>({
     }
     // The web of paper itself, on its way, with the news on it.
     const pts: Pt[] = []
-    for (let i = 0; i <= 60; i++) { const x = 0.12 + (i / 60) * 3.76; pts.push([x, web(x)]) }
+    for (let i = 0; i <= 80; i++) { const x = -0.46 + (i / 80) * 4.92; pts.push([x, paper(x)]) }
     g.save()
     g.lineCap = 'butt'
     line(g, pal.ink, 0.13, ...pts)
     line(g, pal.paper, 0.075, ...pts)
-    for (let i = 0; i < 26; i++) {
-      const x = 0.12 + ((i * 0.15 + ((l.clock * v) % 3.9)) % 3.9)
-      if (x > 3.8 || i % 6 === 5) continue
-      line(g, i % 6 === 0 ? red : pal.ink, 0.075, [x, web(x)], [x + 0.045, web(x + 0.045)])
+    for (let i = 0; i < 36; i++) {
+      const x = -0.6 + ((i * 0.15 + ((l.clock * v) % 5.4)) % 5.4)
+      if (x < -0.46 || x > 4.41 || i % 6 === 5) continue
+      line(g, i % 6 === 0 ? red : pal.ink, 0.075, [x, paper(x)], [x + 0.045, paper(x + 0.045)])
     }
     g.restore()
+    floor(l, -0.5, 0.2)
+    floor(l, 3.8, 4.5)
     // Ink rollers in the slack, which get up for a ball.
     for (const [i, x] of NIPS.entries()) {
       const k = l.since(s.nips[i])
       const u = l.until(s.nips[i])
       const lift = Math.max(u < 0.3 ? smooth(1 - u / 0.3) : 0, 1 - smooth(ramp01(k, 0.04, 0.42)))
       const y = web(x) - 0.4 - lift * 0.42
-      line(g, pal.ink, 0.08, [x, -0.84], [x, y])
+      rect(g, x - 0.04, -0.8, 0.08, y + 0.8, pal.ink)
       const m = 5
       for (let q = 0; q < m; q++) { const [a, b] = [-0.8 + ((y - 0.1 + 0.8) * q) / m, -0.8 + ((y - 0.1 + 0.8) * (q + 1)) / m]; line(g, pal.ink, 0.035, [x - 0.11, a], [x + 0.11, (a + b) / 2], [x - 0.11, b]) }
       disc(g, x, y, 0.31)
@@ -296,17 +333,22 @@ const actors = contraption<{ up: number; go: number; got: number; off: number }>
     wheel(g, 1.98, -0.36, 0.42, n * 1.7, red, ink, paper, 6)
     wheel(g, 2.66, 0.5, 0.68, -n * 1.05, ink, paper, red, 5)
     frame(g, 2.66, 0.5, -n * 1.05, () => ['B', 'LL', 'M', 'CH', 'N'].forEach((t, i) => frame(g, 0, 0, ((i + 0.5) / 5) * TAU, () => say(g, t, 0, -0.48, 0.22, type, paper, l.flip))))
-    wheel(g, 3.62, 1.0, 0.3, n * 2.4, paper, ink, red, 4)
+    wheel(g, 3.62, 0.85, 0.3, n * 2.4, paper, ink, red, 4)
     // Upstairs, and the way down from it.
     rect(g, 1.94, -1.05, 1.16, 0.11, ink)
     rect(g, 1.94, -1.05, 1.16, 0.035, red)
     const under = (f: number): Pt => { const [x, y] = CHUTE(f); const [u, v] = CHUTE(Math.min(1, f + 0.02)); const [q, w] = CHUTE(Math.max(0, f - 0.02)); const d = Math.hypot(u - q, v - w); return [x - ((v - w) / d) * 0.25, y + ((u - q) / d) * 0.25] }
-    const slide: Pt[] = [[2.94, -1.05]]
-    for (let i = 0; i <= 14; i++) slide.push(under(i / 14))
+    // It goes off from the edge of the platform, flat, and comes in flat at the foot.
+    const slide: Pt[] = [[2.9, -0.995], [3.0, -0.99], [3.07, -0.95]]
+    for (let i = 10; i < 56; i++) slide.push(under(i / 56))
+    slide.push([4.47, 0.25])
+    g.save()
+    g.lineCap = 'butt'
     line(g, ink, 0.12, ...slide)
     line(g, paper, 0.04, ...slide)
+    g.restore()
     // Downstairs, where he throws from.
-    line(g, ink, 0.09, [-0.5, 0.25], [1.62, 0.25])
+    floor(l, -0.5, 1.66)
     thrower(l, l.since(s.up))
     catcher(l, l.since(s.got))
   },
@@ -315,22 +357,18 @@ function wheel(g: G, x: number, y: number, r: number, a: number, fill: string, i
   disc(g, x, y, r)
   paint(g, fill)
   frame(g, x, y, a, () => {
-    for (let i = 0; i < spokes; i++) { const q = (i / spokes) * TAU; line(g, ink, 0.05, [Math.cos(q) * r * 0.26, Math.sin(q) * r * 0.26], [Math.cos(q) * r * 0.94, Math.sin(q) * r * 0.94]) }
+    // As far as the rim and no further, on a small one too.
+    const out = Math.min(r * 0.94, r - 0.04)
+    for (let i = 0; i < spokes; i++) { const q = (i / spokes) * TAU; line(g, ink, 0.05, [Math.cos(q) * r * 0.26, Math.sin(q) * r * 0.26], [Math.cos(q) * out, Math.sin(q) * out]) }
     disc(g, 0, 0, r * 0.9)
     paint(g, null, ink, 0.03)
     disc(g, 0, 0, r * 0.24)
-    paint(g, hub, ink, 0.04)
+    paint(g, hub, r > 0.2 ? ink : null, 0.04)
   })
 }
 /** In overalls, like everybody. */
 const overall = (l: Live, h: number) => ({ h, skin: l.pal.ink, limb: 0.1, cloth: l.pal.red, trunk: 0.27, head: 0.12 })
-const capped = (l: Live, face: 1 | -1) => (_: Pt, [x, y]: Pt, r: number): void => {
-  const { g, pal } = l
-  disc(g, x, y, r)
-  paint(g, pal.paper, pal.ink, 0.045)
-  poly(g, [[x - face * r * 1.05, y - r * 0.2], [x + face * r * 1.7, y - r * 0.2], [x + face * r * 0.7, y - r * 1.15], [x - face * r * 0.95, y - r * 1.05]])
-  paint(g, pal.ink)
-}
+const capped = (l: Live, face: number) => (_: Pt, [x, y]: Pt, r: number): void => cap(l.g, l.pal, x, y, r, face)
 /** He stoops for it, and it goes right round and away over his head: `t` seconds since he had it. */
 function thrower(l: Live, t: number): void {
   const [hx, hy, lean, fx, fy, ax, ay] = posed(t, [
@@ -348,27 +386,46 @@ function thrower(l: Live, t: number): void {
     const [bx, by] = WOUND((t / 0.62) ** 1.7)
     const d = Math.hypot(neck[0] - bx, neck[1] - by) || 1
     hand = [bx + ((neck[0] - bx) / d) * 0.2, by + ((neck[1] - by) / d) * 0.2]
-  } else hand = posed(t, [[0.62, 0.98, -1.07], [0.84, 1.66, -0.5], [1.3, 1.0, -0.08], [2, 0.68, -0.14]]) as unknown as Pt
-  person(l.g, overall(l, 1.12), { hip: [hx, hy], lean, hands: [hand, [ax, ay]], feet: [[0.86, 0.2], [fx, fy]], bend: -1 }, capped(l, 1))
+  } else {
+    // On over the top after it, down in front, and back for the next.
+    const [a, r] = posed(t, [[0.62, -2.027, 0.465], [0.82, 0.2, 0.44], [1.1, 0.95, 0.42], [1.5, 1.5, 0.44], [2, 2.007, 0.354]])
+    hand = [neck[0] + Math.cos(a) * r, neck[1] + Math.sin(a) * r]
+  }
+  // He looks at it on the way round, then after it, and then for another.
+  const face = -1 + 2 * smooth(ramp01(t, 0.36, 0.6)) - 2 * smooth(ramp01(t, 1.2, 1.5))
+  person(l.g, overall(l, 1.12), { hip: [hx, hy], lean, hands: [hand, [ax, ay]], feet: [[0.86, 0.2], [fx, fy]], bend: -1 }, capped(l, face))
 }
 /** Over his head from one side to the other, and he looks round for the next. */
 function catcher(l: Live, t: number): void {
-  const a = t < 0.46 ? 3.24 + 2.8 * smooth(t / 0.46) : 6.04 - 2.8 * smooth(ramp01(t, 0.72, 1.5))
+  const a = 3.24 + 2.8 * smooth(ramp01(t, 0, 0.46))
   const low = kick(Math.max(0, t - 0.36), 0.12, 0.44) * 0.16
   const ball: Pt = [2.72 + Math.cos(a) * 0.48, -1.62 + Math.sin(a) * 0.52 + low]
-  const side = Math.cos(a)
+  // When it has gone he lets his hands down in front of him, and comes round with them there.
+  const side = t < 0.46 ? Math.cos(a) : posed(t, [[0.46, 0.97], [0.76, 0.97], [1.4, -0.995], [2, -0.995]])[0]
   const hip: Pt = [2.72 - side * 0.03, -1.5 + low * 0.4]
   const lean = side * 0.34
-  const grip = (d: number): Pt => [ball[0] - Math.cos(a) * 0.13 + d * Math.sin(a) * 0.12, ball[1] - Math.sin(a) * 0.13 - d * Math.cos(a) * 0.12]
-  person(l.g, overall(l, 0.92), { hip, lean, hands: [grip(-1), grip(1)], feet: [[2.5, -1.09], [2.92, -1.09 - kick(t, 0.2, 0.5) * 0.14]], face: 1, bend: 1 }, capped(l, side > 0 ? 1 : -1))
+  const [x, y, q] = posed(t, [[0.46, 3.06, -1.566, -1.814], [0.64, 3.06, -1.5, -2.2], [0.95, 2.88, -1.45, -3.1], [1.4, 2.54, -1.46, -3.1], [1.68, 2.46, -1.5, -3.6], [2, 2.371, -1.658, -4.614]])
+  const grip = (d: number): Pt => (t < 0.46 ? [ball[0] - Math.cos(a) * 0.13 + d * Math.sin(a) * 0.12, ball[1] - Math.sin(a) * 0.13 - d * Math.cos(a) * 0.12] : [x + d * Math.cos(q) * 0.12, y + d * Math.sin(q) * 0.12])
+  person(l.g, overall(l, 0.92), { hip, lean, hands: [grip(-1), grip(1)], feet: [[2.5, -1.09], [2.92, -1.09 - kick(t, 0.2, 0.5) * 0.14]], face: 1, bend: 1 }, capped(l, Math.max(-1, Math.min(1, side * 1.8))))
 }
 
 /** How far down the steps it has got, and what they are doing to it. */
-const [PRAM, STEP]: [Pt, number] = [[0.16, 0.02], 0.25]
-const jolted = (f: number): { x: number; y: number; a: number } => {
-  const x = f * 1.0
-  const q = (x / STEP) % 1
-  return { x: PRAM[0] + x, y: PRAM[1] + x * 0.94 - Math.abs(Math.sin(q * Math.PI)) * 0.045 * (f > 0 && f < 1 ? 1 : 0), a: (0.42 + Math.sin(q * TAU) * 0.17) * smooth(ramp01(f, 0, 0.1)) * (1 - smooth(ramp01(f, 0.94, 1)) * 0.7) }
+const [STEP, RISE, TOP] = [0.25, 0.235, 0.51]
+/** How high the middle of a wheel is there: it rolls along a step, and round the corner of it, and drops. */
+const rolling = (x: number): number => { let y = TOP - 0.13; for (let i = 0; i < 4; i++) y += RISE * ramp01(x, 0.36 + i * STEP, 0.52 + i * STEP) ** 4; return y }
+/** Its two wheels are as far apart as they are, and what lies in it goes by them. `tip` is over the front one. */
+function jolted(f: number, tip = 0): { x: number; y: number; a: number; w: number } {
+  const x = -0.01 + f * 0.94
+  let [lo, hi] = [x, x + 0.36]
+  for (let i = 0; i < 16; i++) { const q = (lo + hi) / 2; if (Math.hypot(q - x, rolling(q) - rolling(x)) < 0.36) lo = q; else hi = q }
+  const a = Math.atan2(rolling(lo) - rolling(x), lo - x) + tip
+  return { x: lo - Math.cos(a) * 0.19 + Math.sin(a) * 0.34, y: rolling(lo) - Math.sin(a) * 0.19 - Math.cos(a) * 0.34, a, w: f * 9 }
+}
+/** Down with the ball, over at the foot of them, where it stops and nothing in it does, and up again for the next. */
+function pram(l: Live, s: { on: number; off: number }): ReturnType<typeof jolted> {
+  const k = l.since(s.on)
+  const d = s.off - s.on
+  return k < d ? jolted((k / d) ** 1.5) : jolted(1 - smooth(ramp01(k, d + 0.24, l.T - 0.05)), 0.5 * kick(k - d, 0.08, 0.32))
 }
 
 export const agit: Realm = {
@@ -433,8 +490,8 @@ export const agit: Realm = {
       draw(l) {
         const { g, pal } = l
         const t = l.clock
-        line(g, pal.ink, 0.07, [-0.5, 0.235], [0.62, 0.235])
-        line(g, pal.ink, 0.07, [2.3, 3.235], [3.5, 3.235])
+        floor(l, -0.5, 0.65)
+        floor(l, 2.3, 3.5, 3)
         rect(g, -0.3, 3.36, 2.9, 0.12, pal.ink)
         // The halls inside it, each turning at its own rate: a year, a month, a day.
         const hall = (f0: number, f1: number, rate: number, ink: string, cone = 1) => {
@@ -488,9 +545,9 @@ export const agit: Realm = {
         const { g, pal, n } = l
         const k = l.since(s.hit)
         const u = l.until(s.hit)
-        rect(g, -0.5, 0.21, n, 0.09, pal.ink)
+        floor(l, -0.5, n - 0.5)
         const f = u < 0.08 ? 1 - u / 0.08 : k < 0.16 ? 1 : 1 - smooth(ramp01(k, 0.16, 0.85))
-        const back = u < 0.4 && u > 0.08 ? smooth(1 - (u - 0.08) / 0.32) * 0.16 : 0
+        const back = u < 0.08 ? (u / 0.08) * 0.16 : u < 0.4 ? smooth(1 - (u - 0.08) / 0.32) * 0.16 : 0
         const a = 0.98
         const o = 0.5 * (1 - f) + back
         const tip: Pt = [0.36 - Math.cos(a) * o, -0.13 - Math.sin(a) * o]
@@ -513,22 +570,30 @@ export const agit: Realm = {
         const p = new Path(0, 0.5)
         p.to(0, 0.24)
         const a = p.t
-        p.in(0, 1.06 - n, 0.44 * n + 0.12, 'inout')
+        // It has to be down again for the next, so it is never long about it: what is over goes on the way out.
+        const ride = Math.min(1.16, 0.44 * n + 0.12)
+        p.in(0, 1.06 - n, ride, 'inout')
         const b = p.t
-        p.to(0, 0.5 - n)
+        p.in(0, 0.5 - n, 0.56 / V + 0.44 * n + 0.12 - ride)
         return { path: p, s: { a, b } }
       },
       draw(l, s) {
         const { g, pal, n } = l
-        const up = l.since(s.a) < s.b - s.a
+        const k = l.since(s.a)
+        const up = k < s.b - s.a
         const f0 = shuttle(l, s.a, s.b)
         const y = 0.24 + (0.82 - n) * (up ? 0.5 - Math.cos(f0 * Math.PI) / 2 : f0)
         const top = 0.56 - n
-        lattice(g, pal, -0.36, 0.5, top, 0.2)
+        lattice(g, pal, -0.36, 0.44, top, 0.2)
+        rect(g, -0.54, 0.42, 0.36, 0.06, pal.ink)
         rect(g, -0.5, top - 0.02, 1.0, 0.09, pal.ink)
-        for (const e of [-0.2, 0.2]) line(g, pal.ink, 0.022, [e * 0.4 + 0.06, top], [e, y - 0.24])
-        line(g, pal.red, 0.06, [-0.24, y - 0.24], [0.24, y - 0.24])
-        for (const e of [-1, 1]) line(g, pal.red, 0.05, [e * 0.24, y - 0.24], [e * 0.27, y + 0.1], [e * 0.1, y + 0.24])
+        rect(g, -0.2, top + 0.06, 0.4, 0.07, pal.ink)
+        // Two halves, each on its own rope: apart when it is let go, and shut under the next as that comes in.
+        const open = up ? 0 : Math.min(smooth(ramp01(k, s.b - s.a, s.b - s.a + 0.14)), smooth(ramp01(l.until(s.a), 0, 0.12)))
+        for (const e of [-1, 1]) {
+          line(g, pal.ink, 0.022, [e * 0.14, top + 0.1], [e * 0.14, y - 0.24])
+          frame(g, e * 0.14, y - 0.24, -e * open * 0.56, () => line(g, pal.red, 0.055, [-e * 0.14, 0], [e * 0.1, 0], [e * 0.13, 0.34], [-e * 0.04, 0.48]))
+        }
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -539,9 +604,11 @@ export const agit: Realm = {
         const p = new Path(0, 0.5)
         p.to(0.1, 0.06)
         const a = p.t
-        p.in(0.1, 1.04 - n, 0.42 * n + 0.12, 'in')
+        // And down again before the next one, however soon that is.
+        const ride = Math.min(1.2, 0.42 * n + 0.12)
+        p.in(0.1, 1.04 - n, ride, 'in')
         const b = p.t
-        p.to(0, 0.5 - n)
+        p.in(0, 0.5 - n, Math.hypot(0.1, 0.54) / V + 0.42 * n + 0.12 - ride)
         return { path: p, s: { a, b } }
       },
       draw(l, s) {
@@ -552,8 +619,8 @@ export const agit: Realm = {
         const f = up ? f0 * f0 : f0
         const y = 0.06 + (0.98 - n) * f + 0.2
         // The figures for the year.
-        line(g, pal.ink, 0.045, [-0.4, 0.5], [-0.4, 0.56 - n])
-        poly(g, [[-0.5, 0.6 - n], [-0.4, 0.5 - n], [-0.3, 0.6 - n]])
+        line(g, pal.ink, 0.045, [-0.4, 0.47], [-0.4, 0.68 - n])
+        poly(g, [[-0.5, 0.72 - n], [-0.4, 0.62 - n], [-0.3, 0.72 - n]])
         paint(g, pal.ink)
         for (let i = 1; i < n * 5; i++) line(g, pal.ink, i % 5 ? 0.022 : 0.045, [-0.4, 0.48 - (i * (n - 0.2)) / (n * 5)], [i % 5 ? -0.32 : -0.26, 0.48 - (i * (n - 0.2)) / (n * 5)])
         g.save()
@@ -589,20 +656,21 @@ export const agit: Realm = {
         const k = l.since(s.hit)
         // The shout, and what is shouted.
         for (let i = 0; i < 3; i++) {
-          const r = 0.4 + ((k * 2.2 + i * 0.46) % 1.4)
-          if (k > 0.9 || r > n - 0.65) continue
+          // One after another out of the mouth of it, and thinner as they go.
+          const f = ((k - 0.06 - i * 0.16) * 2.4) / (n - 1.05)
+          if (f <= 0 || f >= 1) continue
           g.beginPath()
-          g.arc(-0.1, 0, r, -0.42, 0.42)
-          paint(g, null, pal.ink, 0.055 * (1 - k))
+          g.arc(-0.1, 0, 0.4 + f * (n - 1.05), -0.24, 0.24)
+          paint(g, null, pal.ink, 0.055 * (1 - f))
         }
-        if (k < 0.8) say(g, 'ШАР!', n - 0.98, -0.42, 0.24 * said(k, 0.8), type, pal.red, l.flip, pal.red === pal.paper ? pal.ink : pal.paper, 0.06)
-        rect(g, 0.3, 0.24, n - 0.8, 0.06, pal.ink)
+        if (k < 0.8) say(g, 'ШАР!', n - 0.98, -0.44, 0.24 * said(k, 0.8), type, pal.red, l.flip, pal.red === pal.paper ? pal.ink : pal.paper, 0.06)
+        floor(l, 0.08, n - 0.5)
       },
       over(l, s) {
         const { g, pal } = l
         const k = l.since(s.hit)
         const u = l.until(s.hit)
-        const b = u < 0.24 ? 1 - 0.1 * smooth(1 - u / 0.24) : 1 + kick(k, 0.05, 0.3) * 0.14
+        const b = u < 0.24 ? 1 - 0.1 * smooth(1 - u / 0.24) : 1 + kick(k, 0.05, 0.3) * 0.14 - 0.1 * (1 - ramp01(k, 0, 0.05))
         frame(g, -0.42, 0, wobble(k, 0.5, 4) * 0.05, () => {
           poly(g, [[0, -0.13], [0.66, -0.42], [0.66, 0.42], [0, 0.13]])
           paint(g, pal.red)
@@ -639,7 +707,7 @@ export const agit: Realm = {
         const { g, pal, n } = l
         // Pistons to both sides, on a frame: they catch it, look at it, and let it go.
         for (const e of [-1, 1]) {
-          line(g, pal.ink, 0.045, [e * 0.46, -0.44], [e * 0.46, n - 0.56])
+          line(g, pal.ink, 0.045, [e * 0.36, -0.445], [e * 0.46, -0.445], [e * 0.46, n - 0.555], [e * 0.36, n - 0.555])
           for (let y = 0.5; y < n - 0.6; y += 1) rect(g, e * 0.46 - 0.05, y - 0.05, 0.1, 0.1, pal.ink)
         }
         s.at.forEach((at, i) => {
@@ -648,7 +716,7 @@ export const agit: Realm = {
           const shut = u < 0.22 ? smooth(ramp01(0.22 - u, 0, 0.06)) : k < 0.12 ? 1 - k / 0.12 : 0
           for (const e of [-1, 1]) {
             const x = e * (0.21 + (1 - shut) * 0.13)
-            line(g, pal.ink, 0.07, [e * 0.46, s.y[i]], [x, s.y[i]])
+            line(g, pal.ink, 0.07, [e * 0.46, s.y[i]], [x + e * 0.045, s.y[i]])
             rect(g, e > 0 ? x : x - 0.08, s.y[i] - 0.21, 0.08, 0.42, i % 2 ? pal.ink : pal.red)
             rect(g, e * 0.46 - 0.06, s.y[i] - 0.17, 0.12, 0.34, i % 2 ? pal.red : pal.paper, pal.ink, 0.035)
           }
@@ -679,14 +747,16 @@ export const agit: Realm = {
         const a = Math.atan2(y1 - y0, x1 - x0)
         const d = Math.hypot(x1 - x0, y1 - y0)
         const ex = l.at(1e9).x
-        rect(g, -0.5, 0.21, x0 + 0.42, 0.07, pal.ink)
-        rect(g, x1 + 0.12, -0.79, ex - x1 - 0.12, 0.07, pal.ink)
+        // Up to it and in behind it, at the foot and at the head.
+        const e = -Math.sin(a) * 0.31
+        floor(l, -0.5, x0 + e)
+        floor(l, x1 + e, ex, -1)
         frame(g, x0, y0, a, () => {
-          curve(g, [[-0.02, 0.22], [d + 0.02, 0.22], [d + 0.12, 0.31], [d + 0.02, 0.4], [-0.02, 0.4], [-0.12, 0.31]], true)
+          round(g, -0.09, 0.22, d + 0.18, 0.18, 0.09)
           paint(g, pal.paper, pal.ink, 0.055)
-          const v = 1.5
+          // As fast as the ball, or as near to it as brings a bar round to where one was for the next.
           const gap = 0.16
-          const o = (l.since(s.a) * v) % gap
+          const o = (((l.since(s.a) / l.T) * Math.round((l.T * 1.5) / gap)) % 1) * gap
           for (let q = o; q < d; q += gap) line(g, pal.red, 0.05, [q, 0.2], [q, 0.26])
           for (const q of [0, d / 2, d]) { disc(g, q, 0.31, 0.055); paint(g, pal.ink) }
         })
@@ -698,9 +768,9 @@ export const agit: Realm = {
       on: ['RRDR', 'RRDRR'],
       clear: () => [[0, 1]],
       make(_rng, on) {
-        const p = new Path().to(-0.18, 0).hop(...PRAM, 0.2, 0.14).wait(0.04)
+        const p = new Path().to(-0.18, 0).hop(jolted(0).x, 0.02, 0.2, 0.14).wait(0.04)
         const at = p.t
-        p.along((f) => { const j = jolted(f ** 1.5); return [j.x, j.y] }, 0.78, 34)
+        p.along((f) => { const j = jolted(f ** 1.5); return [j.x, j.y - 0.02] }, 0.78, 48)
         const off = p.t
         p.hop(1.5, 1, 0.2, 0.12).to(...exitOf(on))
         return { path: p, s: { on: at, off } }
@@ -709,31 +779,27 @@ export const agit: Realm = {
         const { g, pal } = l
         const ex = l.at(1e9).x
         const red = pal.ink === '#181414' ? pal.paper : pal.red
-        rect(g, -0.5, 0.21, 0.36, 0.09, pal.ink)
-        rect(g, 1.36, 1.21, Math.max(0.12, ex - 1.36), 0.09, pal.ink)
+        floor(l, -0.5, -0.14)
+        floor(l, 1.34, ex, 1)
         // The steps go on for ever, in the film. Here there are four.
-        const top = 0.51
-        const pts: Pt[] = [[-0.46, top]]
-        for (let i = 0; i < 4; i++) pts.push([0.36 + i * STEP, top + i * STEP * 0.94], [0.36 + i * STEP, top + (i + 1) * STEP * 0.94])
-        poly(g, [...pts, [1.36, top + STEP * 3.76], [1.36, 1.5], [-0.46, 1.5]])
+        const top = TOP
+        const flight = (dy: number): G => {
+          const pts: Pt[] = [[-0.46, top + dy]]
+          for (let i = 0; i < 4; i++) pts.push([0.36 + i * STEP, top + dy + i * RISE], [0.36 + i * STEP, top + dy + (i + 1) * RISE])
+          return poly(g, [...pts, [1.36, top + dy + RISE * 4], [1.36, 1.56], [-0.46, 1.56]])
+        }
+        flight(0)
         paint(g, pal.ink)
-        for (let i = 0; i < 5; i++) line(g, pal.paper, 0.03, [i ? 0.36 + (i - 1) * STEP + 0.03 : -0.42, top + i * STEP * 0.94 + 0.035], [i < 4 ? 0.36 + i * STEP - 0.03 : 1.32, top + i * STEP * 0.94 + 0.035])
-        // Shadows, of whoever is coming down behind it.
+        // Shadows, of whoever is coming down behind it. They fall on the front of the steps, under the edges.
         g.save()
-        poly(g, [...pts, [1.36, top + STEP * 3.76], [1.36, 1.5], [-0.46, 1.5]])
+        flight(0.075)
         g.clip()
         for (let i = 0; i < 5; i++) { const x = -0.5 + ((l.clock * 0.25 + i * 0.44) % 2.2); poly(g, [[x, 1.5], [x + 0.13, 1.5], [x + 0.36, top + 0.2], [x + 0.31, top + 0.2]]); paint(g, red) }
         g.restore()
-        const k = l.since(s.on)
-        const d = s.off - s.on
-        const back = ramp01(k, d + 0.34, l.T - 0.2)
-        const f = k < d ? (k / d) ** 1.5 : 1 - smooth(back)
-        const j = jolted(f)
-        // At the bottom of them it stops, and nothing in it does.
-        const tip = k >= d ? 0.95 * kick(k - d, 0.08, 0.36) : 0
-        frame(g, j.x, j.y, j.a * (k < d ? 1 : 0.6) + tip, () => {
-          const w = f * 7
-          for (const x of [-0.17, 0.19]) wheel(g, x, 0.34, 0.125, w, pal.paper, pal.ink, red, 3)
+        for (let i = 0; i < 5; i++) line(g, pal.paper, 0.03, [i ? 0.36 + (i - 1) * STEP + 0.03 : -0.42, top + i * RISE + 0.035], [i < 4 ? 0.36 + i * STEP - 0.03 : 1.32, top + i * RISE + 0.035])
+        const j = pram(l, s)
+        frame(g, j.x, j.y, j.a, () => {
+          for (const x of [-0.17, 0.19]) wheel(g, x, 0.34, 0.125, j.w, pal.paper, pal.ink, red, 3)
           line(g, pal.ink, 0.035, [-0.17, 0.33], [0.05, 0.14], [0.19, 0.33])
           line(g, pal.ink, 0.04, [-0.24, 0.02], [-0.38, -0.16], [-0.45, -0.16])
           g.beginPath()
@@ -747,12 +813,8 @@ export const agit: Realm = {
       over(l, s) {
         const { g, pal } = l
         const red = pal.ink === '#181414' ? pal.paper : pal.red
-        const k = l.since(s.on)
-        const d = s.off - s.on
-        const back = ramp01(k, d + 0.34, l.T - 0.2)
-        const j = jolted(k < d ? (k / d) ** 1.5 : 1 - smooth(back))
-        const tip = k >= d ? 0.95 * kick(k - d, 0.08, 0.36) : 0
-        frame(g, j.x, j.y, j.a * (k < d ? 1 : 0.6) + tip, () => {
+        const j = pram(l, s)
+        frame(g, j.x, j.y, j.a, () => {
           g.beginPath()
           g.moveTo(-0.27, 0.02)
           g.lineTo(0.29, 0.02)
@@ -793,8 +855,8 @@ export const agit: Realm = {
         const { g, pal } = l
         const red = pal.ink === '#181414' ? pal.paper : pal.red
         const ex = l.at(1e9).x
-        if (s.cx) rect(g, -0.5, 0.21, s.cx + 0.1, 0.09, pal.ink)
-        if (ex > s.cx + 0.6) rect(g, s.cx + 0.4, 1.21, ex - s.cx - 0.4, 0.09, pal.ink)
+        floor(l, -0.5, s.cx - 0.34)
+        floor(l, s.cx + 0.34, ex, 1)
         const k = l.since(s.hit)
         const d = s.down - s.hit
         const plate = k < d ? (k / d) ** 2 : k < d + 0.3 ? 1 : (1 - smooth(ramp01(k, d + 0.3, d + 0.52))) + wobble(Math.max(0, k - d - 0.5), 0.5, 3) * 0.08
@@ -802,21 +864,26 @@ export const agit: Realm = {
         const fist = k < d ? (k / d) ** 2 : k < d + 0.12 ? 1 : 1 - smooth(ramp01(k, d + 0.12, d + 0.6))
         frame(g, s.cx, 0, 0, () => {
           // A shaft, a spring at the bottom, a plate on the spring.
-          for (const x of [-0.34, 0.34]) rect(g, x - 0.025, 0.2, 0.05, 1.26, pal.ink)
+          line(g, pal.ink, 0.05, [-0.34, 0.235], [-0.34, 1.45], [0.34, 1.45], [0.34, 1.245])
+          line(g, pal.ink, 0.05, [0.34, 0.235], [0.34, 0.72])
           const y = 0.21 + plate
           const zig: Pt[] = []
           for (let i = 0; i <= 8; i++) zig.push([i % 2 ? 0.17 : -0.17, 1.44 - ((1.44 - y - 0.06) * i) / 8])
           line(g, pal.ink, 0.05, ...zig)
-          rect(g, -0.36, 1.42, 0.72, 0.06, pal.ink)
           rect(g, -0.31, y, 0.62, 0.075, red, pal.ink, 0.03)
           // Enough of an arm to see whose it is.
-          frame(g, 0, -0.22 - windup + fist * 1.0, 0, () => {
-            rect(g, -0.17, -0.98 - fist * 0.1, 0.34, 0.62 + fist * 0.1, red, pal.ink, 0.035)
+          const at = -0.22 - windup + fist
+          frame(g, 0, at, 0, () => {
+            // The sleeve comes in from above, however far down the hand is, and so there is no line across the end of it.
+            poly(g, [[-0.17, -0.5], [-0.17, -1.47 - at], [0.17, -1.35 - at], [0.17, -0.5]])
+            paint(g, red)
+            for (const [x, y] of [[-0.17, -1.45], [0.17, -1.33]]) line(g, pal.ink, 0.035, [x, -0.5], [x, y - at])
             rect(g, -0.24, -0.62, 0.48, 0.14, pal.paper, pal.ink, 0.035)
-            poly(g, [[-0.27, -0.46], [0.25, -0.46], [0.3, -0.34], [0.28, 0.0], [-0.3, 0.0], [-0.32, -0.3]])
+            poly(g, [[-0.27, -0.46], [0.25, -0.46], [0.29, -0.34], [0.29, -0.1], [-0.31, -0.1], [-0.31, -0.32]])
             paint(g, red, pal.ink, 0.04)
-            for (const x of [-0.16, -0.01, 0.14]) line(g, pal.ink, 0.03, [x, 0.0], [x + 0.005, -0.18])
-            poly(g, [[-0.34, -0.34], [0.05, -0.27], [0.08, -0.18], [-0.02, -0.12], [-0.34, -0.17]])
+            for (let i = 0; i < 4; i++) { round(g, -0.31 + i * 0.15, -0.26, 0.15, 0.27, 0.06); paint(g, red, pal.ink, 0.035) }
+            // The thumb comes out of the side of the hand, and over the fingers.
+            curve(g, [[-0.31, -0.4], [-0.08, -0.35], [0.07, -0.27], [0.06, -0.17], [-0.08, -0.17], [-0.31, -0.23]])
             paint(g, red, pal.ink, 0.032)
           })
         })
@@ -836,11 +903,11 @@ export const agit: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         const word = n > 2 ? 'КИНОКИ' : 'КИНО'
-        rect(g, -0.5, -0.5, n, 1, pal.ink, pal.paper, 0.03)
+        rect(g, -0.45, -0.5, n - 0.1, 1, pal.ink, pal.paper, 0.03)
         // It runs: eight holes to a ball.
         g.save()
         g.beginPath()
-        g.rect(-0.485, -0.485, n - 0.03, 0.97)
+        g.rect(-0.435, -0.485, n - 0.13, 0.97)
         g.clip()
         const run = ((l.clock / BEAT) % 1) * 1.0
         for (const y of [-0.43, 0.36]) for (let i = -1; i < n * 8; i++) rect(g, -0.5 + ((i + run * 8) % (n * 8 + 1)) * 0.125 + 0.03, y, 0.065, 0.07, pal.paper)
@@ -848,8 +915,8 @@ export const agit: Realm = {
         s.at.forEach((at, i) => {
           const k = l.since(at)
           const x = -0.25 + i * 0.5
-          rect(g, x - 0.225, -0.32, 0.45, 0.64, pal.paper)
-          poly(g, [[x - 0.225, 0.32], [x + 0.225, 0.32], [x + 0.225, 0.1 - (i % 2) * 0.2], [x - 0.225, 0.2 - ((i + 1) % 2) * 0.2]])
+          rect(g, x - 0.2, -0.32, 0.4, 0.64, pal.paper)
+          poly(g, [[x - 0.2, 0.32], [x + 0.2, 0.32], [x + 0.2, 0.1 - (i % 2) * 0.2], [x - 0.2, 0.2 - ((i + 1) % 2) * 0.2]])
           paint(g, pal.mid)
           const jump = kick(k, 0.05, 0.4)
           const c = word[l.flip < 0 ? word.length - 1 - i : i]
@@ -865,14 +932,14 @@ export const agit: Realm = {
         // The works, smoking.
         rect(g, 0.2, 1.24, 2.6, 0.66, pal.ink)
         for (let i = 0; i < 5; i++) { poly(g, [[0.2 + i * 0.34, 1.26], [0.2 + i * 0.34, 0.98], [0.54 + i * 0.34, 1.26]]); paint(g, pal.ink) }
-        for (const [x, h] of [[2.1, 0.9], [2.36, 0.62], [2.62, 0.78]] as const) { rect(g, x, 1.3 - h, 0.13, h, pal.red); for (let i = 0; i < 3; i++) line(g, pal.ink, 0.06, [x + 0.06 + i * 0.18, 1.18 - h - i * 0.13], [x + 0.06 - 1.0 + i * 0.2, 1.05 - h - i * 0.11]) }
+        for (const [x, h] of [[2.1, 0.9], [2.36, 0.62], [2.62, 0.78]] as const) { rect(g, x, 1.3 - h, 0.13, h, pal.red); for (let i = 0; i < 3; i++) line(g, pal.ink, 0.05, [x + 0.115 - i * 0.02, 1.225 - h - i * 0.105], [x - 0.02 - i * 0.05, 1.205 - h - i * 0.115]) }
         for (let i = 0; i < 6; i++) rect(g, 0.36 + i * 0.4, 1.46, 0.2, 0.26, rng.bool(0.4) ? pal.red : pal.paper)
       },
     },
     { w: 3, h: 1, max: 1, draw(g, pal, rng) { const t = rng.pick(['ВПЕРЁД!', 'ШАР — ВСЕМ', 'КАТИСЬ!']); rect(g, 0.1, 0.16, 2.8, 0.68, pal.ink); say(g, t, 1.5, 0.53, fit(g, t, type, 2.5, 0.56), type, pal.paper) } },
     { w: 2, h: 2, max: 1, of: 'red wedge', draw(g, pal) { disc(g, 1.1, 1.06, 0.74); paint(g, pal.ink); disc(g, 1.1, 1.06, 0.6); paint(g, pal.paper); poly(g, [[0.1, 0.12], [1.36, 1.0], [0.34, 1.5]]); paint(g, pal.red, pal.ink, 0.02); for (let i = 0; i < 4; i++) line(g, pal.ink, 0.05, [1.5 + i * 0.08, 1.9 - i * 0.02], [1.9, 1.5 + i * 0.08]) } },
     { w: 1, h: 1, max: 1, draw(g, pal) { star(g, 0.5, 0.53, 0.16, 0.42, 5, -Math.PI / 2); paint(g, pal.red) } },
-    { w: 1, h: 3, max: 1, draw(g, pal) { lattice(g, pal, 0.5, 2.95, 0.4, 0.42, 0.045); poly(g, [[0.5, 0.42], [1.0, 0.1], [1.0, 0.44]]); paint(g, pal.red) } },
+    { w: 1, h: 3, max: 1, draw(g, pal) { lattice(g, pal, 0.5, 2.9, 0.4, 0.42, 0.045); line(g, pal.ink, 0.07, [0.16, 2.93], [0.84, 2.93]); poly(g, [[0.38, 0.22], [0.56, 0.2], [0.96, 0.03], [0.96, 0.5], [0.56, 0.385], [0.38, 0.385]]); paint(g, pal.red) } },
     { w: 2, h: 1, max: 1, draw(g, pal) { for (let i = 0; i < 3; i++) frame(g, 1, 0.5, -0.36, () => rect(g, -0.85 + i * 0.12, -0.3 + i * 0.24, 1.6 - i * 0.3, [0.13, 0.08, 0.05][i], i === 1 ? pal.red : pal.ink)) } },
     {
       w: 3, h: 2, max: 1, weight: 1.3,
@@ -884,13 +951,15 @@ export const agit: Realm = {
         disc(g, 0.82, 1, 0.78)
         paint(g, pal.red, pal.ink, 0.05)
         g.save()
-        disc(g, 0.82, 1, 0.755)
+        disc(g, 0.82, 1, 0.78)
         g.clip()
         poly(g, [[0.5, 1.16], [0.86, 1.36], [0.9, 1.56], [1.2, 1.8], [0.2, 1.8], [0.46, 1.5]])
         paint(g, pal.paper, pal.ink, 0.04)
         poly(g, [[0.44, 1.5], [0.72, 1.72], [0.98, 1.6], [1.3, 1.84], [0.1, 1.84]])
         paint(g, pal.ink)
         g.restore()
+        disc(g, 0.82, 1, 0.78)
+        paint(g, null, pal.ink, 0.05)
         curve(g, [[0.96, 0.56], [1.04, 0.72], [1.03, 0.8], [1.06, 0.86], [1.18, 1.0], [1.08, 1.03]])
         for (const [x, y] of [[1.11, 1.08], [0.92, 1.12], [1.07, 1.25], [1.05, 1.33], [0.97, 1.4], [0.8, 1.37], [0.62, 1.2], [0.6, 0.9], [0.72, 0.64]]) g.lineTo(x, y)
         g.closePath()
@@ -914,10 +983,11 @@ export const agit: Realm = {
         // One hammer, one man, one minute to go.
         line(g, pal.red, 0.09, [0.2, 1.24], [0.78, 0.24])
         frame(g, 0.76, 0.26, 0.52, () => rect(g, -0.21, -0.12, 0.42, 0.24, pal.red))
-        for (const [k, f] of [[[0.4, 1.56], [0.3, 1.9]], [[0.68, 1.54], [0.76, 1.9]]] as [Pt, Pt][]) line(g, pal.ink, 0.15, [0.52, 1.2], k, f)
+        for (const [k, f] of [[[0.4, 1.54], [0.3, 1.82]], [[0.68, 1.52], [0.74, 1.82]]] as [Pt, Pt][]) { line(g, pal.ink, 0.15, [0.52, 1.2], k, f); line(g, pal.ink, 0.11, [f[0] - 0.01, 1.86], [f[0] + 0.1, 1.86]) }
         poly(g, [[0.32, 0.74], [0.72, 0.74], [0.68, 1.3], [0.38, 1.3]])
         paint(g, pal.ink)
         for (const [e, h] of [[[0.14, 0.9], [0.28, 1.1]], [[0.86, 0.84], [0.62, 0.52]]] as [Pt, Pt][]) line(g, pal.ink, 0.11, [0.52, 0.8], e, h)
+        rect(g, 0.46, 0.62, 0.12, 0.16, pal.ink)
         disc(g, 0.52, 0.56, 0.13)
         paint(g, pal.ink)
         poly(g, [[0.36, 0.54], [0.4, 0.4], [0.62, 0.4], [0.76, 0.54]])
@@ -997,7 +1067,6 @@ export const agit: Realm = {
         }
         frame(g, 1.44, 0.46, 0.34, () => rect(g, -0.32, -0.32, 0.64, 0.64, pal.red))
         frame(g, 0.44, 0.62, -0.2, () => rect(g, -0.27, -0.27, 0.54, 0.54, pal.ink))
-        line(g, pal.ink, 0.018, [1.2, 0.86], [1.0, 1.12])
       },
     },
     {
@@ -1005,8 +1074,8 @@ export const agit: Realm = {
       draw(g, pal) {
         // It has come to help.
         rect(g, 0.86, 0.3, 0.86, 0.3, pal.ink)
-        rect(g, 0.4, 0.06, 0.62, 0.07, pal.red)
         for (const x of [0.46, 0.92]) line(g, pal.ink, 0.045, [x, 0.12], [x, 0.44])
+        rect(g, 0.4, 0.06, 0.62, 0.09, pal.red)
         rect(g, 0.34, 0.42, 0.7, 0.2, pal.ink)
         line(g, pal.ink, 0.06, [1.42, 0.3], [1.42, 0.08])
         for (let i = 0; i < 4; i++) rect(g, 1.14 + i * 0.13, 0.36, 0.05, 0.17, pal.paper)

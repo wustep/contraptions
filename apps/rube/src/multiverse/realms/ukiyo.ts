@@ -1,7 +1,7 @@
 import { H, W } from '../atlas'
-import { BALL, BLUE, clouds, contraption, curve, disc, ends, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, round, row, runOf, runPath, say, sliver, smooth, TAU, turned, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
-import { about, facing, person, shuttle } from '../figures'
-import { wave } from '../great/middle'
+import { BALL, BLUE, clouds, contraption, curve, disc, ends, even, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, round, row, runOf, runPath, say, sliver, smooth, TAU, turned, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { about, person, taper } from '../figures'
+import { curls, oarsman, shelf, tuck, wave } from '../great/middle'
 import { onden } from '../great/second'
 import { litter } from '../small/middle'
 import { wrestler } from '../small/steps'
@@ -50,24 +50,27 @@ function koi(g: G, pal: Pal, t: number): void {
 /* ------------------------------------------------------------------ the carp, the tub, and the crane */
 
 const [MOUTH, TAIL] = [0.42, 3.86]
+/** The notch in the tail, where a ball comes out, is this much of the way along the cloth. */
+const OF = 0.935
 const THROUGH = 1.7
 /** Where the middle of the cloth is, `f` along it and `t` seconds into its wave: held at the mouth, loose at the tail. */
 const ripple = (f: number, t: number): number => (0.03 + f * f * 0.3) * Math.sin(f * 5.2 - t * Math.PI * 2 + 0.6) * smooth(Math.min(1, f * 3))
 const girth = (f: number): number => (f < 0.2 ? 0.3 + smooth(f / 0.2) * 0.14 : f < 0.86 ? 0.44 - smooth((f - 0.2) / 0.66) * 0.24 : 0.2 + smooth((f - 0.86) / 0.14) * 0.36)
-/** A cloth carp on a line, `long` cells of it from (x, y), with something going down it at each of `lumps`. */
-function streamer(g: G, pal: Pal, x: number, y: number, long: number, fat: number, t: number, body: string, scale: string, lumps: number[]): void {
+/** A cloth carp on a line, `long` cells of it from (x, y), with something going down it at each of `lumps`: how far along, and how much of it is in there. */
+function streamer(g: G, pal: Pal, x: number, y: number, long: number, fat: number, t: number, body: string, scale: string, lumps: Pt[]): void {
   const at = (f: number, q: number): Pt => {
-    const lump = lumps.reduce((m, u) => m + Math.exp(-(((f - u) * long) ** 2) / 0.055), 0)
+    const lump = lumps.reduce((m, [u, much]) => m + much * Math.exp(-(((f - u) * long) ** 2) / 0.055), 0)
     return [x + f * long, y + ripple(f, t) * fat * 1.4 + q * (girth(f) * fat + lump * 0.17 * (0.4 + (1 - girth(f))))]
   }
-  const N = 26
+  const N = 64
   const edge = (q: number): Pt[] => Array.from({ length: N + 1 }, (_, i) => at(i / N, q))
   const outline = () => { const [a, b] = [edge(-1), edge(1)]; g.beginPath(); a.forEach(([u, v], i) => (i ? g.lineTo(u, v) : g.moveTo(u, v))); const m = at(0.93, 0); g.lineTo(m[0], m[1]); b.reverse().forEach(([u, v]) => g.lineTo(u, v)); g.closePath() }
   // Fins, behind.
   for (const [f, q, d] of [[0.34, -1, -1], [0.3, 1, 1], [0.66, 1, 1]] as const) {
     const [fx, fy] = at(f, q * 0.9)
     const w = Math.sin(t * Math.PI * 2 - f * 5) * 0.05
-    curve(g, [[fx - 0.08, fy], [fx + 0.1 * fat, fy + d * 0.26 * fat + w], [fx + 0.42 * fat, fy + d * 0.34 * fat + w], [fx + 0.34 * fat, fy + d * 0.02]], true)
+    const tall = d < 0 ? 0.27 : 0.34
+    curve(g, [[fx - 0.08, fy], [fx + 0.1 * fat, fy + d * (tall - 0.08) * fat + w], [fx + 0.42 * fat, fy + d * tall * fat + w], [fx + 0.34 * fat, fy + d * 0.02]], true)
     paint(g, body, pal.ink, 0.026)
   }
   outline()
@@ -92,7 +95,7 @@ function streamer(g: G, pal: Pal, x: number, y: number, long: number, fat: numbe
   g.restore()
   outline()
   paint(g, null, pal.ink, 0.034)
-  for (const q of [-0.7, -0.35, 0.35, 0.7]) line(g, pal.ink, 0.018, at(0.9, q * 0.8), at(0.99, q))
+  for (const q of [-0.7, -0.35, 0.35, 0.7]) line(g, pal.ink, 0.018, at(0.89, q * 0.8), at(0.93 + 0.07 * Math.abs(q), q))
   // Gill, eye, and the ring that holds its mouth open.
   g.beginPath()
   for (let i = 0; i <= 8; i++) { const [u, v] = at(0.17 + Math.sin((i / 8) * Math.PI) * 0.03, -1 + i / 4); i ? g.lineTo(u, v) : g.moveTo(u, v) }
@@ -113,29 +116,34 @@ const carp = contraption<{ in: number }>({
   on: ['RRRRRR'],
   clear: () => [...row(5, -1), ...row(5, 1)],
   make() {
-    const p = new Path().to(MOUTH, 0)
+    const p = new Path().hop(MOUTH, 0, (MOUTH + 0.5) / 1.7, 0.13)
     const in_ = p.t
-    p.along((f) => [MOUTH + (TAIL - MOUTH) * f, ripple(f, f * THROUGH) * 1.4], THROUGH, 60)
+    p.along((f) => [MOUTH + (TAIL - MOUTH) * f, ripple(f * OF, f * THROUGH) * 1.4], THROUGH, 60)
     p.hop(4.36, 0, 0.26, 0.1).to(4.5, 0)
     return { path: p, s: { in: in_ } }
   },
   draw(l) {
     const { g, pal } = l
     // The pole, with a pinwheel, and a small red one flying from the top of it.
-    line(g, pal.ink, 0.13, [0.2, 1.46], [0.2, -1.3])
-    line(g, '#c98d5a', 0.075, [0.2, 1.46], [0.2, -1.3])
-    for (let i = 0; i < 9; i++) line(g, pal.ink, 0.02, [0.15, 1.3 - i * 0.3], [0.25, 1.3 - i * 0.3])
+    // It stands between two stakes, and is lashed to them.
+    g.lineCap = 'butt'
+    for (const [ink, w] of [[pal.ink, 0.13], ['#c98d5a', 0.075]] as const) line(g, ink, w, [0.2, 1.45], [0.2, -1.3])
+    for (const x of [0.07, 0.33]) for (const [ink, w, top] of [[pal.ink, 0.13, 0.98], ['#a8683c', 0.075, 1.007]] as const) line(g, ink, w, [x, 1.45], [x, top])
+    g.lineCap = 'round'
+    for (const y of [1.12, 1.16, 1.3, 1.34]) line(g, pal.ink, 0.022, [0.02, y], [0.38, y])
+    line(g, pal.ink, 0.045, [-0.24, 1.46], [0.64, 1.46])
+    for (let i = 1; i < 9; i++) line(g, pal.ink, 0.02, [0.15, 1.3 - i * 0.3], [0.25, 1.3 - i * 0.3])
     frame(g, 0.2, -1.32, l.clock * 3.4, () => { for (let i = 0; i < 8; i++) frame(g, 0, 0, (i / 8) * TAU, () => { poly(g, [[0, 0], [0.16, -0.045], [0.17, 0.035]]); paint(g, i % 2 ? pal.red : pal.foam, pal.ink, 0.014) }) })
-    streamer(g, pal, 0.34, -0.86, 2.2, 0.56, l.clock + 0.4, pal.red, pal.foam, [])
-    line(g, pal.ink, 0.02, [0.2, -1.0], [0.36, -0.94])
-    line(g, pal.ink, 0.02, [0.2, -0.72], [0.36, -0.78])
+    streamer(g, pal, 0.34, -1.0, 2.2, 0.5, l.clock + 0.4, pal.red, pal.foam, [])
+    line(g, pal.ink, 0.02, [0.2, -1.12], [0.36, -1.07])
+    line(g, pal.ink, 0.02, [0.2, -0.86], [0.36, -0.93])
     line(g, pal.ink, 0.026, [0.2, -0.36], [MOUTH, -0.26])
     line(g, pal.ink, 0.026, [0.2, 0.36], [MOUTH, 0.26])
   },
   over(l, s) {
-    const lumps: number[] = []
-    l.each((_b, age) => { const f = (age - s.in) / THROUGH; if (f > 0.04 && f < 0.93) lumps.push(f) })
-    streamer(l.g, l.pal, MOUTH, 0, TAIL - MOUTH + 0.24, 1, l.since(s.in), l.pal.sea, l.pal.pale, lumps.map((f) => (f * (TAIL - MOUTH)) / (TAIL - MOUTH + 0.24)))
+    const lumps: Pt[] = []
+    l.each((_b, age) => { const f = (age - s.in) / THROUGH; lumps.push([Math.min(1, f) * OF, smooth(ramp01(f, 0, 0.08)) * (1 - smooth(ramp01(f, 1, 1.12)))]) })
+    streamer(l.g, l.pal, MOUTH, 0, (TAIL - MOUTH) / OF, 1, l.since(s.in), l.pal.sea, l.pal.pale, lumps)
   },
 })
 
@@ -161,6 +169,9 @@ const barrel = contraption<{ in: number; under: number }>({
     const { g, pal } = l
     const [x, y] = TUB
     const R = HOOP + 0.21
+    // The chocks it stands on, cut to the round of it.
+    const round_ = (d: number): Pt => [x + d, y + Math.sqrt((R + 0.24) ** 2 - d * d)]
+    for (const d of [-1, 1]) { poly(g, [[x + d * 0.6, 1.44], [x + d * 1.3, 1.44], ...[1.24, 1.12, 1, 0.88, 0.76, 0.64].map((q) => round_(d * q))]); paint(g, '#a8683c', pal.ink, 0.032) }
     // What there is to see through it: fields, and the mountain, a long way off and quite small.
     g.save()
     disc(g, x, y, R)
@@ -182,36 +193,59 @@ const barrel = contraption<{ in: number; under: number }>({
     g.restore()
     // The tub itself, on its side: staves, end on, and two hoops of plaited bamboo.
     disc(g, x, y, R + 0.13)
+    g.moveTo(x + R - 0.03, y)
     g.arc(x, y, R - 0.03, 0, TAU, true)
     paint(g, '#cf9a62', pal.ink, 0.034)
     for (let i = 0; i < 30; i++) { const a = (i / 30) * TAU + 0.05; line(g, pal.ink, 0.018, [x + Math.cos(a) * (R - 0.02), y + Math.sin(a) * (R - 0.02)], [x + Math.cos(a) * (R + 0.12), y + Math.sin(a) * (R + 0.12)]) }
     disc(g, x, y, R + 0.2)
-    paint(g, null, pal.ink, 0.1)
-    paint(g, null, pal.green, 0.055)
-    for (const d of [-1, 1]) { poly(g, [[x + d * 0.62, 1.44], [x + d * 1.28, 1.44], [x + d * 1.2, 0.98], [x + d * 0.86, 1.18]]); paint(g, '#a8683c', pal.ink, 0.032) }
+    paint(g, null, pal.ink, 0.13)
+    paint(g, null, pal.green, 0.065)
     rect(g, 0.3, 1.41, 3.4, 0.07, pal.ink)
     for (const [a, b] of [[-0.5, 0.9], [3.1, 4.5]]) { rect(g, a, 0.2, b - a, 0.09, '#cf9a62', pal.ink, 0.028) }
-    // The cooper, who gets his feet out of the way.
-    const u = l.until(s.under)
+    tuck(l, 'in')
+    tuck(l, 'out')
+    // The cooper, at the staves with a plane, who gets his feet out of the way.
     const k = l.since(s.under)
-    const leap = u < 0.3 ? smooth(1 - u / 0.3) : 1 - smooth(ramp01(k, 0.06, 0.34))
-    const floor = y + R - 0.05
-    const hip: Pt = [x - 0.02, floor - 0.56 - leap * 0.42 + (1 - leap) * Math.sin(l.clock * TAU) * 0.02]
-    const plane = Math.sin(l.clock * TAU) * 0.12
-    const tool: Pt = [x + 0.5 + plane, y + 0.36 - leap * 0.24]
-    line(g, pal.ink, 0.13, [tool[0] - 0.22, tool[1]], [tool[0] + 0.24, tool[1] - 0.04])
-    line(g, '#cf9a62', 0.075, [tool[0] - 0.22, tool[1]], [tool[0] + 0.24, tool[1] - 0.04])
-    person(g, { h: 1.32, skin: '#e8b48a', limb: 0.085, trunk: 0.25, cloth: pal.deepsea, head: 0.115 }, { hip, hands: [[tool[0] + 0.04, tool[1] - 0.04], [tool[0] - 0.12, tool[1] - 0.02]], feet: [[x + 0.26, floor - leap * 0.5], [x - 0.3, floor - 0.03 - leap * 0.46]], face: 1, lean: 0.5 }, (_n, h, r) => {
-      line(g, pal.foam, 0.06, [h[0] - r * 1.05, h[1] - r * 0.3], [h[0] + r * 1.0, h[1] - r * 0.42])
-      disc(g, h[0] - r * 0.35, h[1] - r * 1.05, r * 0.42)
-      paint(g, pal.ink)
-      disc(g, h[0] + r * 0.45, h[1] + r * 0.05, 0.016)
-      paint(g, pal.ink)
+    const t = k < l.T / 2 ? k : k - l.T
+    const air = Math.max(0, 1 - (t / 0.26) ** 2)
+    // Down before he goes up, and down again as he lands.
+    const bent = t < 0 ? smooth(ramp01(t, -0.54, -0.36)) * (1 - smooth(ramp01(t, -0.36, -0.24))) : smooth(ramp01(t, 0.22, 0.34)) * (1 - smooth(ramp01(t, 0.36, 0.62)))
+    const off = t < 0 ? smooth(ramp01(t, -0.52, -0.32)) : 1 - smooth(ramp01(t, 0.34, 0.62))
+    const push = Math.sin(l.clock * TAU) * (1 - off)
+    const mix = (a: number, b: number) => a + (b - a) * off
+    const wood = (q: number): Pt => [x + Math.sin(q) * (R - 0.03), y + Math.cos(q) * (R - 0.03)]
+    const hip: Pt = [x + mix(0.02 + push * 0.04, -0.02), y + R - 0.61 + bent * 0.15 - air * 0.44]
+    const lean = mix(1.04 + push * 0.04, 0.55)
+    const at = 0.5 + push * 0.09
+    // On the wood while he is at it, and held up in front of him while he is not.
+    const plane: Pt = [mix(wood(at)[0], hip[0] + 0.5), mix(wood(at)[1], hip[1] - 0.02)]
+    const tilt = -at * (1 - off)
+    const grip = (q: number): Pt => [plane[0] + Math.cos(tilt) * q + Math.sin(tilt) * 0.14, plane[1] + Math.sin(tilt) * q - Math.cos(tilt) * 0.14]
+    const foot = (d: number, up: number): Pt => [x + d * (1 - air * 0.45), y + Math.sqrt((R - 0.03) ** 2 - d * d) - 0.045 - air * up]
+    const pose = { hip, lean, hands: [grip(0.07), grip(-0.09)] as [Pt, Pt], feet: [foot(0.24, 0.56), foot(-0.34, 0.5)] as [Pt, Pt] }
+    person(g, { h: 1.32, skin: pal.ink, limb: 0.13, trunk: 0.295, head: 0.135 }, pose)
+    frame(g, plane[0], plane[1], tilt, () => {
+      rect(g, -0.2, -0.11, 0.42, 0.1, '#cf9a62', pal.ink, 0.03)
+      line(g, pal.ink, 0.035, [0.0, -0.1], [-0.05, -0.17])
     })
-    line(g, pal.red, 0.09, [hip[0] - 0.13, hip[1] - 0.02], [hip[0] + 0.13, hip[1] - 0.02])
+    person(g, { h: 1.32, skin: '#e8b48a', limb: 0.085, trunk: 0.25, cloth: pal.red, head: 0.115 }, pose, (_n, h, r) => {
+      // A sash round the coat, a cloth round the brow, and an eye on the work.
+      const [u, v] = [Math.sin(lean), -Math.cos(lean)]
+      const belt = (q: number, up: number): Pt => [hip[0] + u * up - v * q, hip[1] + v * up + u * q]
+      g.lineCap = 'butt'
+      curve(g, [belt(-0.127, 0.05), belt(0, 0.02), belt(0.127, 0.05)])
+      paint(g, null, pal.deepsea, 0.08)
+      g.lineCap = 'round'
+      frame(g, h[0], h[1], lean * 0.45, () => {
+        line(g, pal.foam, 0.06, [-r * 1.0, -r * 0.3], [r * 0.96, -r * 0.42])
+        disc(g, -r * 0.35, -r * 1.05, r * 0.42)
+        paint(g, pal.ink)
+        disc(g, r * 0.5, r * 0.08, 0.016)
+        paint(g, pal.ink)
+      })
+    })
   },
 })
-
 /** A thousand years, they are meant to live. It has time for this. */
 const crane = contraption<{ a: number; b: number; from: Pt; to: Pt }>({
   name: 'the crane',
@@ -226,14 +260,15 @@ const crane = contraption<{ a: number; b: number; from: Pt; to: Pt }>({
     const to: Pt = [ex - (on.endsWith('RR') ? 0.42 : 0.12), ey]
     const p = new Path().to(...from)
     const a = p.t
-    p.along((f) => aloft(from, to, f), Math.hypot(to[0] - from[0], to[1] - from[1]) / 1.7, 24)
+    // It has to be back for the next, however soon that is.
+    p.along((f) => aloft(from, to, f), Math.min(1.12, Math.hypot(to[0] - from[0], to[1] - from[1]) / 1.7), 24)
     const b = p.t
     p.to(ex, ey)
     return { path: p, s: { a, b, from, to } }
   },
   draw(l, s) {
-    const { g, pal } = l
-    for (const [x0, x1, y] of [[-0.5, s.from[0] + 0.1, 0], [s.to[0] - 0.1, exitX(s.to[0]), s.to[1]]]) { for (let i = 0; i < 3; i++) line(g, [pal.ink, pal.foam, pal.sea][i], [0.09, 0.05, 0.02][i], [x0, y + 0.24], [x1, y + 0.24]) }
+    shelf(l, -0.5, s.from[0] + 0.1)
+    shelf(l, s.to[0] - 0.1, l.at(1e9).x, s.to[1])
   },
   over(l, s) {
     const { g, pal } = l
@@ -243,42 +278,84 @@ const crane = contraption<{ a: number; b: number; from: Pt; to: Pt }>({
     const f = laden ? k / d : 1 - smooth(Math.min(1, (k - d) / Math.max(0.05, l.T - d)))
     const [x, y0] = aloft(s.from, s.to, f)
     const y = y0 - (laden ? 0 : Math.sin(f * Math.PI) * 0.12)
-    // It comes about at either end.
-    const face = facing(about(l, s.a, s.b))
-    const flap = Math.sin(l.clock * 11)
-    // The ball is in its feet; its neck is out in front, and its legs would be behind if it had one free.
-    frame(g, x - face * 0.02, y - 0.36, -0.2 * face, () => {
-      for (const q of [-0.06, 0.06]) line(g, pal.ink, 0.028, [q, 0.04], [q * 1.5, laden ? 0.2 : 0.12], [q * 2.2 - face * (laden ? 0 : 0.2) * face, laden ? 0.3 : 0.16])
-      const wing = (o: number, far: boolean) => {
-        const up = -0.12 - flap * 0.3
-        curve(g, [[0.12, -0.04], [0.02 + o, up - 0.18], [-0.3 + o, up * 1.6 - 0.24], [-0.56 + o, up * 1.7 - 0.12], [-0.42 + o, up * 0.9 + 0.0], [-0.18, 0.04]], true)
-        paint(g, far ? pal.pale : pal.foam, pal.ink, 0.026)
-        curve(g, [[-0.26 + o, up * 1.55 - 0.22], [-0.56 + o, up * 1.7 - 0.12], [-0.42 + o, up * 0.9 + 0.0], [-0.3 + o, up * 1.1 - 0.06]], true)
-        paint(g, pal.ink)
+    // It comes about at either end, by way of facing you.
+    const turn = about(l, s.a, s.b)
+    const wide = Math.sqrt(Math.max(0, 1 - turn * turn))
+    const beat = l.clock * 11
+    // Up on the down stroke, and it settles a little between.
+    const lift = 0.02 * Math.cos(beat - 0.5)
+    const held = laden ? 1 : Math.max(1 - smooth(ramp01(k - d, 0.02, 0.27)), 1 - smooth(ramp01(l.until(s.a), 0.02, 0.27)))
+    const a = -0.2 * turn
+    const at = (ahead: number, out: number, v: number): Pt => { const u = (ahead * turn + out * wide) * 0.92; return [x - 0.02 * turn + u * Math.cos(a) - v * 0.92 * Math.sin(a), y - 0.36 - lift + u * Math.sin(a) + v * 0.92 * Math.cos(a)] }
+    // Its feet are round the ball from above, and out behind when it has not got one.
+    const leg = (o: number) => {
+      const hip = at(-0.02 + o, o, 0.05)
+      const free = at(-0.5 + o, o, 0.1)
+      const foot: Pt = [free[0] + (x + o * 1.7 - free[0]) * held, free[1] + (y - 0.215 - free[1]) * held]
+      const knee: Pt = [(hip[0] + foot[0]) / 2 - 0.05 * turn * held, (hip[1] + foot[1]) / 2]
+      line(g, pal.ink, 0.028, hip, knee, foot)
+      for (const q of [-1, 0, 1]) {
+        // Each toe lies along the ball, or straight out in line with the leg.
+        const r = Math.atan2(foot[1] - y, foot[0] - x) + q * 0.5
+        const on: Pt = [x + Math.cos(r) * 0.213, y + Math.sin(r) * 0.213]
+        const out: Pt = [foot[0] - 0.1 * turn, foot[1] + q * 0.028 + 0.02]
+        line(g, pal.ink, 0.026, foot, [out[0] + (on[0] - out[0]) * held, out[1] + (on[1] - out[1]) * held])
       }
-      wing(0.12, true)
-      curve(g, [[-0.34, 0.0], [-0.1, -0.1], [0.16, -0.08], [0.24, 0.0], [0.06, 0.09], [-0.18, 0.07]], true)
-      paint(g, pal.foam, pal.ink, 0.026)
-      curve(g, [[-0.3, 0.0], [-0.48, 0.05], [-0.4, 0.1], [-0.2, 0.06]], true)
+    }
+    const wing = (side: 1 | -1) => {
+      // The tip comes after the wrist, up and down.
+      const much = 0.55 + 0.45 * Math.abs(turn)
+      const [up, late] = [0.16 + 0.86 * much * Math.sin(beat), 0.1 + 0.98 * much * Math.sin(beat - 0.8)]
+      const o = side < 0 ? 0.1 : 0
+      const wrist = [-0.1 + o, side * 0.24, -0.02 - 0.3 * Math.sin(up)]
+      const tip = [wrist[0] - 0.28 - 0.1 * Math.cos(late), side * 0.46, wrist[2] - 0.36 * Math.sin(late)]
+      const mid = [(wrist[0] + tip[0]) / 2, side * 0.36, (wrist[2] + tip[2]) / 2]
+      const edge: Pt[] = [at(0.14 + o, side * 0.03, -0.05), at(wrist[0] + 0.12, wrist[1], wrist[2] - 0.03), at(mid[0] + 0.04, mid[1], mid[2] - 0.03), at(tip[0], tip[1], tip[2])]
+      const back: Pt[] = [at(mid[0] - 0.12, mid[1] - side * 0.12, mid[2] * 0.8 + 0.07), at(wrist[0] - 0.16, side * 0.08, wrist[2] * 0.4 + 0.05), at(-0.12 + o, 0, 0.05)]
+      curve(g, [...edge, ...back], true)
+      paint(g, side < 0 ? pal.pale : pal.foam, pal.ink, 0.026)
+      curve(g, [at(mid[0] - 0.02, mid[1], mid[2]), edge[3], back[0], at(wrist[0] - 0.12, side * 0.12, wrist[2] * 0.5 + 0.03)], true)
       paint(g, pal.ink)
-      curve(g, [[0.2, -0.02], [0.36, -0.06], [0.44, -0.2], [0.58, -0.24]])
-      paint(g, null, pal.ink, 0.085)
-      disc(g, 0.6, -0.25, 0.055)
-      paint(g, pal.foam, pal.ink, 0.022)
-      oval(g, 0.59, -0.295, 0.045, 0.022, -0.1)
-      paint(g, pal.red)
-      line(g, pal.ink, 0.026, [0.64, -0.25], [0.82, -0.23])
-      wing(0, false)
-    }, 0.92 * face, 0.92)
+    }
+    leg(-0.05)
+    wing(-1)
+    leg(0.05)
+    // Drawn out to its length when it is side on, and round when it is not.
+    const long = Math.max(0.36, Math.abs(turn)) * (turn < 0 ? -1 : 1)
+    const of = (u: number, v: number): Pt => { const q = u * long * 0.92; return [x - 0.02 * turn + q * Math.cos(a) - v * 0.92 * Math.sin(a), y - 0.36 - lift + q * Math.sin(a) + v * 0.92 * Math.cos(a)] }
+    curve(g, [of(-0.28, 0.0), of(-0.48, 0.05), of(-0.4, 0.1), of(-0.18, 0.06)], true)
+    paint(g, pal.ink)
+    curve(g, [of(-0.34, 0.0), of(-0.1, -0.1), of(0.16, -0.08), of(0.24, 0.0), of(0.06, 0.09), of(-0.18, 0.07)], true)
+    paint(g, pal.foam, pal.ink, 0.026)
+    // The neck: broad at the breast and thin at the head, black down the throat and white down the nape.
+    const neck = [at(0.13, 0, -0.02), at(0.28, 0, -0.05), at(0.37, 0, -0.13), at(0.43, 0, -0.23), at(0.55, 0, -0.27)]
+    const bone = even(neck)
+    taper(g, bone, (f) => (0.15 - 0.09 * Math.min(1, f * 1.6)) * (0.55 + 0.45 * Math.min(1, f * 7)), 24, true)
+    paint(g, pal.ink)
+    taper(g, (f) => { const [u, v] = bone(0.17 + f * 0.72); return [u - 0.022 * turn * (1 - f * 0.5), v - 0.024] }, (f) => 0.05 - 0.028 * f, 14, true)
+    paint(g, pal.foam)
+    const [hx, hy] = at(0.59, 0, -0.275)
+    poly(g, [[hx + 0.03 * turn, hy - 0.022], at(0.84, 0, -0.245), [hx + 0.03 * turn, hy + 0.026]])
+    paint(g, pal.ink, pal.ink, 0.012)
+    oval(g, hx, hy, 0.062, 0.054)
+    paint(g, pal.foam, pal.ink, 0.022)
+    oval(g, hx - 0.005 * turn, hy - 0.042, 0.042, 0.022, a)
+    paint(g, pal.red)
+    disc(g, hx + 0.026 * turn, hy + 0.002, 0.012)
+    paint(g, pal.ink)
+    wing(1)
   },
 })
-const exitX = (x: number): number => Math.ceil(x) - 0.5 > x ? Math.ceil(x) - 0.5 : Math.ceil(x) + 0.5
 /** Up from one to the other, steepest in the middle. */
 const aloft = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * (0.5 - Math.cos(f * Math.PI) / 2) - Math.sin(f * Math.PI) * 0.06]
 
 /** Where the bamboo is hung, and the way it points empty and full. */
 const SPOUT: Pt = [-0.02, 0.62]
 const [UPRIGHT, OVER] = [-0.92, 0.62]
+/** The mouth of it, which is cut on the slant: where along it, and at what angle. */
+const SLANT: [number, number, number] = [0.4, 0, 1.03]
+/** Which way it points `k` seconds after something fell in, for one that takes `d` to tip that out. */
+const tipped = (k: number, d: number): number => (k < d ? UPRIGHT + (OVER - UPRIGHT) * smooth(k / d) : UPRIGHT + (OVER - UPRIGHT) * (1 - ramp01(k, d + 0.08, d + 0.42) ** 2) - wobble(Math.max(0, k - d - 0.42), 0.4, 2) * 0.05)
 
 /** Far enough apart that a ball goes from the crest of one over the shoulder of the next. */
 const PLEAT = 0.5
@@ -307,6 +384,8 @@ const fans = contraption<{ at: number[]; x: number[]; dur: number }>({
   },
   draw(l, s) {
     const { g, pal } = l
+    // A lacquer rail for all of them to stand on.
+    line(g, pal.ink, 0.045, [s.x[0] - 0.24, 0.535], [s.x[s.x.length - 1] + 0.24, 0.535])
     s.x.forEach((x, i) => {
       const k = l.since(s.at[i])
       const early = l.until(s.at[i])
@@ -319,7 +398,8 @@ const fans = contraption<{ at: number[]; x: number[]; dur: number }>({
         const folds = 9
         // The paper, in pleats.
         const paper = () => { const pts: Pt[] = []; for (let q = 0; q <= folds * 2; q++) pts.push(at(from + ((to - from) * q) / (folds * 2), q % 2 ? LEAF - 0.012 : LEAF)); for (let q = folds * 2; q >= 0; q--) pts.push(at(from + ((to - from) * q) / (folds * 2), 0.17)); poly(g, pts) }
-        for (let q = 0; q <= folds; q++) line(g, pal.ink, 0.028, [0, 0], at(from + ((to - from) * q) / folds, 0.18))
+        // The sticks, no thicker than there is room for between them.
+        for (let q = 0; q <= folds; q++) line(g, pal.ink, Math.max(0.009, Math.min(0.028, (to - from) * 0.0095)), [0, 0], at(from + ((to - from) * q) / folds, 0.18))
         paper()
         paint(g, [pal.red, pal.sea, pal.foam][i % 3], pal.ink, 0.036)
         g.save()
@@ -331,13 +411,11 @@ const fans = contraption<{ at: number[]; x: number[]; dur: number }>({
         } else { for (let q = 0; q < 5; q++) { const [u, v] = at(from + ((to - from) * (q + 0.5)) / 5, 0.24 + (q % 2) * 0.08); for (let z = 0; z < 5; z++) { const a = (z / 5) * TAU + q; disc(g, u + Math.cos(a) * 0.026, v + Math.sin(a) * 0.026, 0.021); paint(g, pal.sky) } disc(g, u, v, 0.012); paint(g, pal.red) } }
         for (let q = 1; q < folds * 2; q++) { const a = from + ((to - from) * q) / (folds * 2); g.globalAlpha = q % 2 ? 0.34 : 0.12; line(g, pal.ink, 0.012, at(a, 0.17), at(a, LEAF)) }
         g.restore()
-        for (const a of [from, to]) line(g, pal.ink, 0.046, [0, 0], at(a, LEAF + 0.005))
+        for (const a of [from, to]) line(g, pal.ink, 0.036, [0, 0], at(a, LEAF + 0.005))
         disc(g, 0, 0, 0.036)
         paint(g, pal.red, pal.ink, 0.024)
       }, FOLD)
     })
-    // A lacquer rail for all of them to stand on.
-    line(g, pal.ink, 0.045, [s.x[0] - 0.24, 0.49], [s.x[s.x.length - 1] + 0.24, 0.49])
   },
 })
 
@@ -363,6 +441,8 @@ const overIt = (mid: number, f: number): Pt => {
   const v = TOP + y - GRIP
   return [mid + x * c - v * s, GRIP + gives(f) + x * s + v * c]
 }
+/** How much lower down the pole her hand is than his. */
+const HERS = 0.085
 /** One of the two, a cell high, standing at (0, 0) with a hand on the pole in front. */
 function lover(g: G, pal: Pal, robe: string, fold: string, lining: string, sash: string, up: number, hand: number): void {
   const body = () => curve(g, [[-0.05, -0.83], [-0.135, -0.74], [-0.15, -0.54], [-0.125, -0.34], [-0.17, -0.12], [-0.235, 0.02], [-0.08, 0.05], [0.085, 0.02], [0.075, -0.2], [0.095, -0.44], [0.085, -0.68], [0.05, -0.81]], true)
@@ -388,17 +468,25 @@ function lover(g: G, pal: Pal, robe: string, fold: string, lining: string, sash:
   frame(g, 0.0, -0.84, up, () => {
     curve(g, [[-0.075, 0.05], [-0.115, -0.05], [-0.1, -0.17], [-0.01, -0.225], [0.085, -0.19], [0.11, -0.1], [0.075, 0.0], [0.05, 0.055]], true)
     paint(g, robe, pal.ink, 0.028)
-    oval(g, 0.045, -0.095, 0.052, 0.07, -0.12)
-    paint(g, pal.foam, pal.ink, 0.016)
-    line(g, pal.ink, 0.013, [0.045, -0.115], [0.078, -0.123])
+    const face = () => oval(g, 0.045, -0.095, 0.054, 0.072, -0.12)
+    face()
+    paint(g, pal.foam)
+    g.save()
+    face()
+    g.clip()
+    // The hair, as much as the hood lets be seen of it.
+    curve(g, [[-0.03, -0.02], [0.0, -0.11], [0.05, -0.142], [0.12, -0.13], [0.12, -0.2], [-0.03, -0.2]], true)
+    paint(g, pal.ink)
+    g.restore()
+    face()
+    paint(g, null, fold, 0.013)
+    line(g, pal.ink, 0.013, [0.045, -0.105], [0.078, -0.113])
     disc(g, 0.07, -0.062, 0.011)
     paint(g, pal.red)
     curve(g, [[-0.05, 0.03], [0.0, -0.01], [0.055, -0.015]])
     paint(g, null, fold, 0.016)
   })
   // A sleeve to the knee, from the hand on the pole.
-  disc(g, 0.2, -0.66 + hand, 0.032)
-  paint(g, pal.foam, pal.ink, 0.018)
   curve(g, [[-0.05, -0.76], [0.06, -0.73 + hand * 0.6], [0.165, -0.71 + hand], [0.18, -0.6 + hand], [0.155, -0.36 + hand * 0.6], [0.075, -0.34 + hand * 0.4], [0.045, -0.5], [-0.05, -0.6]], true)
   paint(g, robe, pal.ink, 0.026)
   curve(g, [[0.15, -0.66 + hand], [0.13, -0.5 + hand * 0.7], [0.115, -0.39 + hand * 0.5]])
@@ -428,7 +516,7 @@ const umbrella = contraption<{ in: number; dur: number; mid: number }>({
     const lean = late < 0 ? leans(f) : -0.03 * Math.sin(late * 10) * Math.exp(-late * 3.6) * Math.min(1, l.until(s.in) / 0.2)
     const give = gives(f)
     const floor = 1.4
-    for (const [x0, x1] of [[-0.5, s.mid - SPAN - 0.1], [s.mid + SPAN + 0.1, n - 0.5]]) if (x1 - x0 > 0.12) for (let i = 0; i < 3; i++) line(g, [pal.ink, pal.foam, pal.sea][i], [0.09, 0.05, 0.02][i], [x0, 0.24], [x1, 0.24])
+    for (const [x0, x1] of [[-0.5, s.mid - SPAN - 0.1], [s.mid + SPAN + 0.1, n - 0.5]]) if (x1 - x0 > 0.12) shelf(l, x0, x1)
     // Snow to either side, and none between.
     for (let i = 0; i < 14; i++) {
       const d = i % 2 ? 1 : -1
@@ -441,9 +529,10 @@ const umbrella = contraption<{ in: number; dur: number; mid: number }>({
     curve(g, [[s.mid - 0.92, floor + 0.08], [s.mid - 0.66, floor - 0.01], [s.mid - 0.34, floor - 0.03], [s.mid, floor + 0.01], [s.mid + 0.32, floor - 0.04], [s.mid + 0.64, floor - 0.02], [s.mid + 0.92, floor + 0.08], [s.mid + 0.4, floor + 0.09], [s.mid - 0.4, floor + 0.09]], true)
     paint(g, pal.foam, pal.ink, 0.028)
     // They watch it go over: he from the start of it, she to the end.
-    const eyes = (at: number) => -0.1 - 0.26 * smooth(ramp01(f, at - 0.3, at)) * (1 - smooth(ramp01(f, at + 0.3, at + 0.55)))
+    const q = k / s.dur
+    const eyes = (at: number) => -0.1 - 0.26 * smooth(ramp01(q, at - 0.3, at)) * (1 - smooth(ramp01(q, at + 0.3, at + 0.55)))
     frame(g, s.mid - 0.2, floor, 0, () => lover(g, pal, pal.ink, pal.sea, pal.foam, pal.deepsea, eyes(0.42), give))
-    frame(g, s.mid + 0.2, floor, 0, () => lover(g, pal, pal.foam, pal.pale, pal.red, pal.ink, eyes(0.6), give), -1, 1)
+    frame(g, s.mid + 0.2, floor, 0, () => lover(g, pal, pal.foam, pal.pale, pal.red, pal.ink, eyes(0.6), give + HERS), -1, 1)
     frame(g, s.mid, GRIP + give, lean, () => {
       const top = TOP - GRIP
       line(g, pal.ink, 0.062, [0, 0.12], [0, top + 0.05])
@@ -468,6 +557,13 @@ const umbrella = contraption<{ in: number; dur: number; mid: number }>({
       oval(g, 0, top + 0.005, 0.07, 0.036)
       paint(g, pal.ink)
       line(g, pal.ink, 0.05, [0, top - 0.035], [0, top])
+      // A hand each round the pole, his over hers.
+      for (const [d, y] of [[1, HERS], [-1, 0]]) {
+        const v = floor - 0.66 - GRIP + y
+        curve(g, [[d * 0.07, v - 0.02], [d * 0.02, v - 0.042], [-d * 0.045, v - 0.034], [-d * 0.052, v + 0.03], [d * 0.02, v + 0.04], [d * 0.07, v + 0.034]], true)
+        paint(g, pal.foam, pal.ink, 0.018)
+        for (const q of [-0.012, 0.012]) line(g, pal.ink, 0.01, [-d * 0.05, v + q], [d * 0.005, v + q])
+      }
     })
   },
 })
@@ -535,10 +631,7 @@ export const ukiyo: Realm = {
       runPath(g, run, d)
       paint(g, null, ink, w)
     }
-    ends(run, (x, y, a) => frame(g, x, y, a, () => {
-      for (const [d, r] of [[-0.24, 0.1], [-0.08, 0.13], [0.1, 0.12], [0.25, 0.1]] as const) { disc(g, -0.03, d, r); paint(g, pal.foam, pal.ink, 0.022) }
-      for (const d of [-0.15, 0.02, 0.18]) { disc(g, 0.09, d, 0.05); paint(g, pal.foam, pal.ink, 0.018) }
-    }))
+    ends(run, (x, y, a) => frame(g, x, y, a, () => curls(g, pal)))
   },
   kit: [
     wave,
@@ -561,27 +654,28 @@ export const ukiyo: Realm = {
         swell(g, pal, -0.5, n - 0.5, 0.3, l.clock * 1.4, 0.2, pal.pale)
         g.save()
         g.beginPath()
-        g.rect(-0.5, -1, n, 2)
+        g.rect(-0.5, -1, n, 1.42)
         g.clip()
         l.near(0.7, 0.7, ([x, y0], age) => {
           const y = y0 + 0.2
           frame(g, x, y, Math.sin(age * 5) * 0.05, () => {
-            for (const [d, o] of [[-0.34, 0], [0.3, 0.4]] as const) {
-              const w = Math.sin(age * 6 + o)
-              person(g, { h: 0.52, skin: pal.foam, limb: 0.045, cloth: pal.red, trunk: 0.13, head: 0.05 }, { hip: [d, 0.04], lean: 0.2 + w * 0.2, hands: [[d + 0.14, -0.06], [d + 0.14, -0.06]], feet: [[d + 0.1, 0.08], [d - 0.04, 0.08]] }, (_k, h, r) => { oval(g, h[0], h[1] - r * 0.6, r * 1.7, r * 0.6); paint(g, pal.ground, pal.ink, 0.016) })
-              line(g, pal.ink, 0.024, [d + 0.14, -0.06], [d - 0.08 - w * 0.14, 0.28])
-            }
-            curve(g, [[-0.62, -0.1], [-0.42, 0.05], [0.42, 0.05], [0.66, -0.14], [0.5, 0.16], [0, 0.2], [-0.46, 0.16]], true)
+            curve(g, [[-0.66, -0.12], [-0.46, 0.05], [0.42, 0.05], [0.66, -0.14], [0.5, 0.16], [0, 0.2], [-0.5, 0.16]], true)
             paint(g, pal.ground, pal.ink, 0.028)
-            line(g, pal.red, 0.026, [-0.44, 0.1], [0.5, 0.1])
+            line(g, pal.red, 0.026, [-0.46, 0.1], [0.5, 0.1])
+            // Two of them, and very nearly together.
+            for (const [d, o] of [[-0.42, 0], [0.31, 0.06]]) oarsman(g, pal, d, 0.06, age * 1.15 - o)
           })
         })
         g.restore()
+        // In from under the one foam and out under the other.
+        tuck(l, 'in')
+        tuck(l, 'out')
       },
       over(l) {
         const { g, pal, n } = l
         swell(g, pal, -0.5, n - 0.5, 0.42, l.clock * -1.9 + 1, 0.1, pal.sea)
-        for (const x of [-0.42, n - 0.62]) claws(g, pal, [[x - 0.06, 0.4], [x + 0.08, 0.36], [x + 0.18, 0.42]], 0.85)
+        // Foam at either end, that breaks on to the water.
+        for (const [x, d] of [[-0.5, 1], [n - 0.5, -1]]) frame(g, x, 0, 0, () => claws(g, pal, [[0.02, 0.43], [0.13, 0.38], [0.24, 0.43]], 0.85), d, 1)
       },
     }),
     litter,
@@ -603,19 +697,22 @@ export const ukiyo: Realm = {
         for (let i = 0; i < 9; i++) {
           const x = -0.35 + i * 0.0875
           const at = (((l.clock * (1.3 + (i % 3) * 0.3) + i * 0.37) % 1) + 1) % 1
-          line(g, i % 2 ? pal.foam : pal.deepsea, 0.045, [x, -0.48], [x, n - 0.6])
-          for (let y = at - 1; y < n; y += 1) line(g, i % 2 ? pal.pale : pal.sea, 0.05, [x, Math.max(-0.46, y - 0.5)], [x, Math.min(n - 0.6, Math.max(-0.46, y - 0.2))])
+          line(g, i % 2 ? pal.foam : pal.deepsea, 0.045, [x, -0.48], [x, n - 0.53])
+          for (let y = at - 1; y < n; y += 1) line(g, i % 2 ? pal.pale : pal.sea, 0.05, [x, Math.max(-0.46, y - 0.5)], [x, Math.min(n - 0.53, Math.max(-0.46, y - 0.2))])
         }
         for (const d of [-1, 1]) {
-          curve(g, [[d * 0.36, -0.5], [d * 0.46, 0], [d * 0.38, n / 2 - 0.4], [d * 0.48, n - 1], [d * 0.44, n - 0.5], [d * 0.52, n - 0.5], [d * 0.52, -0.5]], true)
+          curve(g, [[d * 0.38, -0.5], [d * 0.36, -0.2], [d * 0.39, 0.1], [d * 0.34, n / 2 - 0.4], [d * 0.39, n - 1], [d * 0.36, n - 0.5], [d * 0.52, n - 0.5], [d * 0.54, 0], [d * 0.52, -0.5]], true)
           paint(g, pal.green, pal.ink, 0.028)
         }
+        tuck(l, 'in', Math.PI / 2)
+        tuck(l, 'out', Math.PI / 2)
       },
       over(l, s) {
         const { g, pal, n } = l
-        for (const x of [-0.26, 0.02, 0.27]) line(g, pal.foam, 0.03, [x, -0.48], [x, n - 0.7])
+        // Two threads come down in front, one to either side of the ball.
+        for (const x of [-0.315, 0.315]) line(g, pal.foam, 0.03, [x, -0.4], [x, n - 0.56])
         const k = kick(l.since(s.out), 0.08, 0.6)
-        claws(g, pal, [[-0.38, n - 0.58], [-0.22, n - 0.64], [-0.04, n - 0.6], [0.14, n - 0.65], [0.28, n - 0.58]], 1 + k * 0.35)
+        claws(g, pal, [[-0.36, n - 0.5], [-0.21, n - 0.55], [-0.05, n - 0.5], [0.11, n - 0.55], [0.26, n - 0.5]], 1 + k * 0.35)
       },
     }),
     umbrella,
@@ -631,23 +728,25 @@ export const ukiyo: Realm = {
       },
       draw(l) {
         const { g, pal, n } = l
-        rect(g, -0.42, 0.5 - n, 0.84, n, pal.deepsea, pal.ink, 0.03)
+        rect(g, -0.42, 0.5 - n, 0.84, n - 0.06, pal.deepsea, pal.ink, 0.03)
         for (let i = 0; i < 8; i++) {
           const x = -0.35 + i * 0.1
           const at = (((l.clock * (1.1 + (i % 3) * 0.25) + i * 0.31) % 1) + 1) % 1
           for (let y = at - 1; y < n; y += 1) {
-            const a = Math.max(0, Math.min(n, y))
-            const b = Math.max(0, Math.min(n, y + 0.55))
+            const a = Math.max(0.03, Math.min(n - 0.09, y))
+            const b = Math.max(0.03, Math.min(n - 0.09, y + 0.55))
             if (b > a) line(g, i % 2 ? pal.pale : pal.sea, 0.04, [x, 0.5 - n + a], [x, 0.5 - n + b])
           }
         }
         // In from under the one foam and out under the other.
         g.save()
         g.beginPath()
-        g.rect(-0.7, 0.42 - n, 1.4, n + 0.1)
+        g.rect(-0.7, 0.47 - n, 1.4, n + 0.06)
         g.clip()
-        l.near(0.3, 0.8, ([x, y], age) => frame(g, x, y + 0.2, Math.sin(age * 4) * 0.12, () => koi(g, pal, age)))
+        l.near(0.5, 1.0, ([x, y], age) => frame(g, x, y + 0.2, Math.sin(age * 4) * 0.12, () => koi(g, pal, age)))
         g.restore()
+        tuck(l, 'in', -Math.PI / 2)
+        tuck(l, 'out', -Math.PI / 2)
       },
       over(l) {
         const { g, pal, n } = l
@@ -663,17 +762,20 @@ export const ukiyo: Realm = {
         const p = new Path(0, 0.5)
         p.to(0, 0.16)
         const a = p.t
-        p.in(0, 1.04 - n, 0.42 * n + 0.2, 'out')
+        p.in(0, 1.04 - n, Math.min(1.02, 0.42 * n + 0.2), 'out')
         const b = p.t
         p.to(0, 0.5 - n)
         return { path: p, s: { a, b } }
       },
       draw(l, s) {
         const { g, pal, n } = l
+        const d = s.b - s.a
         const k = l.since(s.a)
-        const up = k < s.b - s.a
-        const f = shuttle(l, s.a, s.b)
-        const y = 0.16 + (0.88 - n) * (up ? 1 - (1 - f) ** 2 : f) + BALL * 0.96
+        const left = l.until(s.a)
+        // Up under the ball, down again into its husks before the next is there, and then close behind that one.
+        const top = 0.16 + BALL * 0.96
+        const down = 1 - smooth(ramp01(k, d, l.T - 0.21))
+        const y = k < d ? top + (0.88 - n) * (1 - (1 - k / d) ** 2) : left < 0.2 ? top + left * 1.7 : 0.46 + (top + 0.88 - n - 0.46) * down
         const sway = (q: number) => Math.sin(l.clock * 1.6 + q) * 0.012 * (0.44 - q)
         // It is said that one can hear it grow.
         g.save()
@@ -725,25 +827,27 @@ export const ukiyo: Realm = {
         const ex = l.at(1e9).x
         const k = l.since(s.in)
         const d = s.out - s.in
-        const a = k < d ? UPRIGHT + (OVER - UPRIGHT) * smooth(k / d) : UPRIGHT + (OVER - UPRIGHT) * (1 - ramp01(k, d + 0.08, d + 0.42) ** 2) - wobble(Math.max(0, k - d - 0.42), 0.4, 2) * 0.05
+        const a = tipped(k, d)
         const cane = (x0: number, x1: number, y: number) => { line(g, pal.ink, 0.1, [x0, y], [x1, y]); line(g, pal.green, 0.062, [x0, y], [x1, y]) }
-        if (s.cx) cane(-0.5, s.cx - 0.36, 0.25)
-        if (ex > s.cx + 0.6) cane(s.cx + 0.42, ex, 1.25)
+        if (s.cx) { cane(-0.5, s.cx - 0.36, 0.25); tuck(l, 'in') }
+        if (ex > s.cx + 0.6) { cane(s.cx + 0.42, ex, 1.25); tuck(l, 'out') }
         frame(g, s.cx, 0, 0, () => {
           // The stone it knocks on, and a little water that has nowhere to be.
-          curve(g, [[-0.52, 1.46], [-0.5, 1.22], [-0.32, 1.12], [-0.14, 1.24], [-0.1, 1.46]], true)
+          curve(g, [[-0.52, 1.46], [-0.5, 1.18], [-0.32, 1.05], [-0.14, 1.17], [-0.1, 1.46]], true)
           paint(g, pal.pale, pal.ink, 0.03)
           curve(g, [[-0.02, 1.47], [0.1, 1.4], [0.34, 1.4], [0.46, 1.47]], true)
           paint(g, pal.sea, pal.ink, 0.02)
-          for (const x of [-0.12, 0.08]) { line(g, pal.ink, 0.07, [x, 1.46], [x, 0.5]); line(g, pal.green, 0.036, [x, 1.46], [x, 0.5]) }
+          // One post beyond it and one on this side, and a pin through from the one to the other.
+          const post = (x: number, y: number) => { line(g, pal.ink, 0.07, [x, 1.44], [x, y]); line(g, pal.green, 0.036, [x, 1.44], [x, y]) }
+          post(SPOUT[0] + 0.1, SPOUT[1] - 0.06)
           frame(g, ...SPOUT, a, () => {
-            round(g, -0.56, -0.17, 1.02, 0.34, 0.03)
-            paint(g, pal.green, pal.ink, 0.03)
-            for (const x of [-0.3, 0.1]) { line(g, pal.ink, 0.022, [x, -0.17], [x, 0.17]); line(g, pal.pale, 0.02, [x + 0.03, -0.15], [x + 0.03, 0.15]) }
-            line(g, pal.pale, 0.03, [-0.5, -0.09], [0.36, -0.09])
-            // Cut on the slant, so it can be filled.
-            curve(g, [[0.44, 0.17], [0.32, 0.0], [0.4, -0.17], [0.54, -0.04]], true)
-            paint(g, pal.ink)
+            // Cut on the slant, so it can be filled: dark inside, and a pale edge.
+            frame(g, ...SLANT, () => {
+              oval(g, 0, 0, 0.198, 0.085)
+              paint(g, pal.pale, pal.ink, 0.03)
+              oval(g, -0.004, 0.004, 0.15, 0.05)
+              paint(g, pal.ink)
+            })
           })
         })
       },
@@ -751,10 +855,29 @@ export const ukiyo: Realm = {
         const { g, pal } = l
         const k = l.since(s.in)
         const d = s.out - s.in
-        if (k > d) return
-        frame(g, s.cx + SPOUT[0], SPOUT[1], UPRIGHT + (OVER - UPRIGHT) * smooth(k / d), () => {
-          curve(g, [[0.2, 0.17], [0.28, 0.02], [0.44, 0.06], [0.45, 0.17]], true)
-          paint(g, pal.green, pal.ink, 0.024)
+        const a = tipped(k, d)
+        frame(g, s.cx, 0, 0, () => {
+          // The near side of the cane, that whatever is in it is behind.
+          frame(g, ...SPOUT, a, () => {
+            const side = () => {
+              g.beginPath()
+              g.moveTo(-0.46, 0.17)
+              g.lineTo(-0.46, -0.17)
+              g.lineTo(SLANT[0] - Math.cos(SLANT[2]) * 0.198, -0.17)
+              g.ellipse(SLANT[0], SLANT[1], 0.198, 0.085, SLANT[2], Math.PI, 0, true)
+              g.closePath()
+            }
+            side()
+            paint(g, pal.green)
+            for (const x of [-0.26, 0.06]) { line(g, pal.ink, 0.022, [x, -0.17], [x, 0.17]); line(g, pal.pale, 0.02, [x + 0.03, -0.15], [x + 0.03, 0.15]) }
+            line(g, pal.pale, 0.03, [-0.4, -0.09], [0.2, -0.09])
+            side()
+            paint(g, null, pal.ink, 0.03)
+          })
+          line(g, pal.ink, 0.07, [SPOUT[0], 1.44], [SPOUT[0], SPOUT[1] - 0.06])
+          line(g, pal.green, 0.036, [SPOUT[0], 1.44], [SPOUT[0], SPOUT[1] - 0.06])
+          disc(g, ...SPOUT, 0.034)
+          paint(g, pal.pale, pal.ink, 0.022)
         })
       },
     }),
@@ -766,11 +889,18 @@ export const ukiyo: Realm = {
       draw(g, pal) {
         disc(g, 0.72, 0.62, 0.36)
         paint(g, pal.red)
-        curve(g, [[0.1, 1.9], [0.8, 1.42], [1.24, 0.84], [1.5, 0.44], [1.66, 0.4], [1.84, 0.46], [2.14, 0.9], [2.5, 1.45], [2.95, 1.9]])
-        g.closePath()
-        paint(g, pal.sea, pal.ink, 0.03)
-        poly(g, [[1.27, 0.8], [1.5, 0.44], [1.66, 0.4], [1.84, 0.46], [2.08, 0.8], [1.96, 0.96], [1.86, 0.82], [1.74, 1.06], [1.62, 0.84], [1.48, 1.0], [1.4, 0.82]])
+        const slopes = () => { curve(g, [[0.1, 1.9], [0.8, 1.42], [1.24, 0.84], [1.5, 0.44], [1.66, 0.4], [1.84, 0.46], [2.14, 0.9], [2.5, 1.45], [2.95, 1.9]]); g.closePath() }
+        slopes()
+        paint(g, pal.sea)
+        // The snow is on the mountain, and goes no wider than it does.
+        g.save()
+        slopes()
+        g.clip()
+        poly(g, [[1.1, 0.8], [1.3, 0.2], [2.1, 0.2], [2.3, 0.86], [2.08, 0.82], [1.96, 0.96], [1.86, 0.82], [1.74, 1.06], [1.62, 0.84], [1.48, 1.0], [1.4, 0.82], [1.26, 0.88]])
         paint(g, pal.foam, pal.ink, 0.022)
+        g.restore()
+        slopes()
+        paint(g, null, pal.ink, 0.03)
         for (const [x, y, w] of [[0.05, 1.5, 1.2], [1.9, 1.62, 1.1], [0.8, 1.8, 1.4]] as const) { round(g, x, y, w, 0.12, 0.06); paint(g, pal.ground, pal.ink, 0.018) }
       },
     },
@@ -790,11 +920,9 @@ export const ukiyo: Realm = {
       w: 2, h: 2, max: 1,
       draw(g, pal) {
         // A pine that has had wind all its life.
-        curve(g, [[0.4, 1.95], [0.62, 1.5], [0.5, 1.12], [0.86, 0.8], [1.3, 0.7]])
-        paint(g, null, pal.ink, 0.16)
-        paint(g, null, '#7a5a3c', 0.1)
-        curve(g, [[0.52, 1.2], [0.3, 0.98], [0.26, 0.86]])
-        paint(g, null, pal.ink, 0.08)
+        const wood: [number, Pt[]][] = [[0.1, [[0.42, 1.88], [0.62, 1.5], [0.5, 1.12], [0.86, 0.8], [1.3, 0.7]]], [0.05, [[0.52, 1.2], [0.36, 0.98], [0.32, 0.72]]], [0.05, [[0.82, 0.83], [0.9, 0.66], [0.86, 0.5]]], [0.05, [[1.12, 0.74], [1.24, 0.82], [1.22, 0.96]]], [0.05, [[0.54, 1.3], [0.66, 1.2], [0.74, 1.06]]], [0.05, [[1.2, 0.73], [1.36, 0.68], [1.42, 0.6]]]]
+        for (const [w, pts] of wood) { curve(g, pts); paint(g, null, pal.ink, w + 0.05) }
+        for (const [w, pts] of wood) { curve(g, pts); paint(g, null, '#7a5a3c', w) }
         for (const [x, y, r] of [[0.32, 0.72, 0.3], [0.86, 0.5, 0.38], [1.42, 0.62, 0.42], [1.2, 1.0, 0.3], [0.74, 1.08, 0.2]] as const) {
           g.beginPath()
           g.ellipse(x, y, r, r * 0.52, 0, Math.PI, TAU)
@@ -819,8 +947,13 @@ export const ukiyo: Realm = {
     {
       w: 1, h: 1, max: 1,
       draw(g, pal) {
-        for (const x of [0.28, 0.72]) line(g, pal.red, 0.09, [x, 0.92], [x, 0.24])
-        line(g, pal.red, 0.09, [0.2, 0.44], [0.8, 0.44])
+        g.lineCap = 'butt'
+        for (const [ink, q] of [[pal.ink, 0.02], [pal.red, 0]] as const) {
+          for (const x of [0.28, 0.72]) line(g, ink, 0.09 + q * 2, [x, 0.92 + q], [x, 0.2])
+          line(g, ink, 0.09 + q * 2, [0.18 - q, 0.44], [0.82 + q, 0.44])
+        }
+        for (const x of [0.28, 0.72]) rect(g, x - 0.075, 0.87, 0.15, 0.07, pal.ink)
+        g.lineCap = 'round'
         curve(g, [[0.08, 0.14], [0.5, 0.22], [0.92, 0.14]])
         paint(g, null, pal.ink, 0.13)
         paint(g, null, pal.red, 0.09)
@@ -882,15 +1015,20 @@ export const ukiyo: Realm = {
         // Geese, and the moon, and nobody to see it but you.
         disc(g, 1, 1, 0.84)
         paint(g, pal.foam, pal.ink, 0.028)
-        for (const [x, y, s] of [[0.46, 0.78, 0.8], [1.0, 1.0, 1], [1.5, 1.42, 0.86]] as const) frame(g, x, y, 0.32, () => {
-          curve(g, [[0.12, -0.05], [0.18, -0.3], [0.08, -0.56], [0.0, -0.3], [-0.04, -0.03]], true)
-          paint(g, pal.pale, pal.ink, 0.022)
-          curve(g, [[0.44, 0.02], [0.24, -0.04], [0.05, -0.08], [-0.2, -0.04], [-0.34, 0.0], [-0.3, 0.06], [-0.12, 0.09], [0.08, 0.08], [0.26, 0.03]], true)
-          paint(g, pal.sea, pal.ink, 0.022)
-          curve(g, [[0.08, -0.05], [0.02, -0.3], [-0.2, -0.6], [-0.18, -0.3], [-0.14, -0.03]], true)
-          paint(g, pal.deepsea, pal.ink, 0.022)
-          for (let i = 0; i < 3; i++) line(g, pal.pale, 0.014, [-0.03 - i * 0.03, -0.1], [-0.1 - i * 0.02, -0.34 + i * 0.05])
-          disc(g, 0.37, -0.005, 0.014)
+        for (const [x, y, s] of [[1.0, 0.54, 0.58], [0.54, 1.02, 0.58], [1.28, 1.22, 0.66]] as const) frame(g, x, y, 0.32, () => {
+          // Up from the shoulder, and back from the wrist; the near one shows the feathers at the edge of it.
+          const wing = (d: number, fill: string) => { curve(g, [[0.12 + d, -0.03], [0.2 + d, -0.24], [0.1 + d, -0.4], [-0.16 + d, -0.56], [-0.42 + d, -0.6], [-0.26 + d, -0.42], [-0.13 + d, -0.24], [-0.12 + d, -0.01]], true); paint(g, fill, pal.ink, 0.022 / s) }
+          wing(0.12, pal.pale)
+          poly(g, [[-0.28, 0.0], [-0.46, -0.03], [-0.44, 0.07], [-0.28, 0.06]])
+          paint(g, pal.foam, pal.ink, 0.02 / s)
+          // Body, neck and head all in one, and a bill.
+          poly(g, [[0.5, -0.055], [0.62, -0.02], [0.5, 0.015]])
+          paint(g, pal.red, pal.ink, 0.018)
+          curve(g, [[-0.32, 0.03], [-0.14, -0.07], [0.08, -0.08], [0.22, -0.04], [0.38, -0.055], [0.47, -0.08], [0.54, -0.03], [0.48, 0.02], [0.38, 0.01], [0.24, 0.05], [0.08, 0.1], [-0.14, 0.09]], true)
+          paint(g, pal.sea, pal.ink, 0.022 / s)
+          wing(0, pal.deepsea)
+          for (let i = 0; i < 3; i++) line(g, pal.pale, 0.014, [-0.05 + i * 0.05, -0.16 - i * 0.03], [-0.2 + i * 0.07, -0.42 + i * 0.02])
+          disc(g, 0.47, -0.035, 0.014)
           paint(g, pal.ink)
         }, s)
         for (const [x, y, w] of [[0.1, 1.5, 0.8], [1.1, 1.68, 0.76]] as const) { round(g, x, y, w, 0.12, 0.06); paint(g, pal.ground, pal.ink, 0.02) }
@@ -905,18 +1043,22 @@ export const ukiyo: Realm = {
         paint(g, pal.foam, pal.ink, 0.024)
         rect(g, 0.115, 1.3, 1.77, 0.3, pal.green, pal.ink, 0.02)
         for (let i = 0; i < 5; i++) { const x = 0.36 + i * 0.09; curve(g, [[x, 0.4 + (i % 2) * 0.09], [x + 0.04, 0.44 + (i % 2) * 0.09], [x + 0.09, 0.39 + (i % 2) * 0.09]]); paint(g, null, pal.ink, 0.016) }
-        for (let i = 1; i < 6; i++) line(g, pal.ink, 0.034, [0.1 + i * 0.3, 0.1], [0.1 + i * 0.3, 1.58])
+        for (let i = 1; i < 6; i++) line(g, pal.ink, 0.034, [0.1 + i * 0.3, 0.115], [0.1 + i * 0.3, 1.58])
         for (const y of [0.52, 1.06]) line(g, pal.ink, 0.028, [0.1, y], [1.9, y])
         rect(g, 0.06, 1.56, 1.88, 0.34, pal.sea, pal.ink, 0.03)
+        // The tail comes out of the back of it, and thins to the end.
+        const tail = even([[1.34, 1.5], [1.54, 1.56], [1.7, 1.5], [1.73, 1.36], [1.63, 1.27]])
+        taper(g, tail, (f) => 0.15 - 0.085 * f, 20, true)
+        paint(g, pal.foam, pal.ink, 0.032)
         curve(g, [[0.98, 1.62], [0.86, 1.3], [0.94, 1.04], [1.14, 0.94], [1.34, 1.04], [1.46, 1.34], [1.44, 1.62]], true)
         paint(g, pal.foam, pal.ink, 0.032)
+        taper(g, (f) => tail(f * 0.4), (f) => 0.118 - 0.034 * f, 10)
+        paint(g, pal.foam)
         poly(g, [[0.96, 0.96], [0.94, 0.7], [1.06, 0.8], [1.2, 0.8], [1.32, 0.7], [1.3, 0.96], [1.2, 1.08], [1.06, 1.08]])
         paint(g, pal.foam, pal.ink, 0.032)
         curve(g, [[0.99, 1.06], [1.13, 1.14], [1.28, 1.06]])
         paint(g, null, pal.red, 0.05)
-        curve(g, [[1.42, 1.56], [1.66, 1.52], [1.72, 1.36], [1.6, 1.3]])
-        paint(g, null, pal.ink, 0.1)
-        paint(g, null, pal.foam, 0.055)
+
         curve(g, [[1.28, 1.16], [1.4, 1.26], [1.43, 1.5], [1.3, 1.52], [1.22, 1.34]], true)
         paint(g, pal.ink)
         poly(g, [[0.96, 0.92], [0.955, 0.74], [1.05, 0.815], [1.1, 0.82], [1.06, 0.94]])
@@ -933,6 +1075,8 @@ export const ukiyo: Realm = {
           for (let i = 0; i < l * 13; i++) {
             const y = 0.3 + i * 0.078
             const w = 0.1 * (1 - i / (l * 13 + 1.5))
+            // Each on a stalk of its own, for as long as they are far enough out to want one.
+            line(g, pal.green, 0.016, [x - w * 0.8, y], [x, y - 0.035], [x + w * 0.8, y])
             for (const d of [-1, 1]) { oval(g, x + d * w * 0.8 + rng.range(-0.012, 0.012), y, 0.042, 0.032, d * 0.5); paint(g, (i + (d > 0 ? 1 : 0)) % 3 ? pal.sky : pal.foam, pal.ink, 0.011) }
           }
           for (const d of [-1, 1]) { oval(g, x + d * 0.08, 0.18, 0.09, 0.035, d * 0.5); paint(g, pal.green, pal.ink, 0.014) }
@@ -957,8 +1101,9 @@ export const ukiyo: Realm = {
         paint(g, pal.red, pal.ink, 0.035)
         for (let i = 0; i < 9; i++) { const y = 0.42 + i * 0.13; const w = 0.42 * Math.sqrt(1 - ((y - 0.94) / 0.78) ** 2); curve(g, [[0.5 - w, y], [0.5, y + 0.035], [0.5 + w, y]]); paint(g, null, pal.ink, 0.014) }
         say(g, '玉', 0.5, 0.95, 0.52, mincho, pal.ink, 1, pal.foam, 0.05)
+
+        for (let i = 0; i < 5; i++) line(g, pal.red, 0.024, [0.42 + i * 0.04, 1.62], [0.41 + i * 0.045, 1.94])
         rect(g, 0.3, 1.55, 0.4, 0.11, pal.ink)
-        for (let i = 0; i < 5; i++) line(g, pal.red, 0.024, [0.42 + i * 0.04, 1.68], [0.41 + i * 0.045, 1.94])
       },
     },
     {
@@ -983,7 +1128,7 @@ export const ukiyo: Realm = {
       w: 1, h: 2, max: 1,
       draw(g, pal) {
         // Irises, by the plank bridge.
-        for (const [x, a, h] of [[0.2, -0.16, 1.1], [0.36, -0.05, 1.3], [0.52, 0.06, 1.2], [0.66, 0.12, 1.36], [0.82, 0.2, 1.05]] as const) { curve(g, [[x - 0.05, 1.9], [x + a * 0.5 - 0.03, 1.9 - h * 0.6], [x + a * 1.2, 1.9 - h], [x + a * 0.5 + 0.04, 1.9 - h * 0.55], [x + 0.05, 1.9]], true); paint(g, pal.green, pal.ink, 0.02) }
+        for (const [x, a, h] of [[0.2, -0.16, 1.1], [0.36, -0.05, 1.3], [0.52, 0.06, 1.2], [0.66, 0.12, 1.36], [0.82, 0.2, 1.05]] as const) { curve(g, [[x - 0.05, 1.84], [x + a * 0.5 - 0.03, 1.9 - h * 0.6], [x + a * 1.2, 1.9 - h], [x + a * 0.5 + 0.04, 1.9 - h * 0.55], [x + 0.05, 1.84]], true); paint(g, pal.green, pal.ink, 0.02) }
         for (const [x, y] of [[0.3, 0.62], [0.72, 0.36]] as const) {
           line(g, pal.ink, 0.045, [x, y], [x + 0.02, 1.86])
           line(g, pal.green, 0.02, [x, y], [x + 0.02, 1.86])
