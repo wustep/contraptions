@@ -185,7 +185,7 @@ const handcar = contraption<{ on: number; off: number }>({
       line(g, p.c, 0.055, [-arm * Math.cos(a), pivot - arm * Math.sin(a)], [arm * Math.cos(a), pivot + arm * Math.sin(a)])
       dot(g, 0, pivot, 0.05, p.ink)
       rect(g, -0.68, 0.2, 1.36, 0.1, p.a, p.ink, 0.03)
-      for (const s of [-1, 1]) frame(g, s * 0.42, 0.33, 0, () => wheel(g, p, x / 0.115), 0.8)
+      for (const s of [-1, 1]) frame(g, s * 0.42, 0.33, 0, () => wheel(g, p, x / 0.092), 0.8)
     })
   },
 })

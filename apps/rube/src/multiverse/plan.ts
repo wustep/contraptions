@@ -1,7 +1,7 @@
 import { makeRng, type Rng } from '../../../../src/core/rng'
 import { laneAt, type LanePoint, type Pt, type Seg } from '../parts'
 import { BEAT, DX, DY, H, PH, PW, W, back, dealOf, hash, turnOf, type Atlas, type Dir, type Door, type RealmId } from './atlas'
-import { BALL, V, bend, cellsOf, timeOf, type Contraption, type Pal, type Realm, type Run } from './kit'
+import { BALL, TAU, V, bend, cellsOf, timeOf, type Contraption, type Pal, type Realm, type Run } from './kit'
 import { over } from './fringe'
 import { REALMS } from './realms'
 
@@ -51,7 +51,7 @@ export interface Placed {
 }
 
 /** A thing on a track: when a ball comes to it and how long it is there, by the clock, and how long it would like to be. */
-type Item = { start: number; dur: number; lane: number; roll?: number; hand?: number } & ({ placed: Placed; cell?: undefined } | { cell: TrackCell; placed?: undefined })
+type Item = { start: number; dur: number; lane: number; roll?: number; turn?: number; rolled?: number[] } & ({ placed: Placed; cell?: undefined } | { cell: TrackCell; placed?: undefined })
 
 /** Where a track begins or ends: at a door, or at the wormhole. */
 export type End = { side: Dir; door: Door } | null
@@ -854,14 +854,25 @@ export function makeUniverse(atlas: Atlas, i: number, j: number): Universe {
       return item
     })
     // Which way it rolls, and how far round it has got by the start of each.
-    let roll = 0
     let hand = 0
     for (const x of laid) {
       const c = x.cell
       hand = x.placed ? x.placed.flip : c!.out === 0 || c!.in === 0 ? 1 : c!.out === 2 || c!.in === 2 ? -1 : hand || 1
+      if (x.placed) x.rolled = rolling(x.placed, x.dur)
+      x.turn = hand / BALL
+    }
+    const far = (x: Item) => rolledAt(x, x.dur)
+    // It comes out at so many whole turns, where the next universe starts from. On a rail it only ever rolls as far as it
+    // goes, so what there is to make up is made up in the contraptions, if there are any.
+    const round = laid.reduce((sum, x) => sum + far(x) * x.turn!, 0)
+    const some = on.length > 0
+    const over = laid.filter((x) => !!x.placed === some)
+    const more = (Math.round(round / TAU) * TAU - round) / over.reduce((sum, x) => sum + far(x), 0)
+    for (const x of over) x.turn! += more
+    let roll = 0
+    for (const x of laid) {
       x.roll = roll
-      x.hand = hand
-      roll += (hand * x.dur * V) / BALL
+      roll += far(x) * x.turn!
     }
     const cells = way.items.flatMap((x) => (isStand(x) ? ownCells(x) : [x]))
     const track = { from, to, cells, items: laid, phase: p0, dur, rate, beats }
@@ -892,10 +903,38 @@ function itemAt(track: Track, want: number): Item {
   }
   return items[lo]
 }
+/** How far it has rolled in a contraption, in cells, at every fiftieth of a second or so: no way at all while it is held still, and no faster than along a rail when it is thrown. */
+function rolling(p: Placed, dur: number): number[] {
+  const n = Math.max(1, Math.ceil(dur * 50))
+  const at = (i: number) => laneAt({ segs: p.segs, fire: 0 }, (i / n) * dur * p.rate)
+  const out = [0]
+  let was = at(0)
+  for (let i = 1; i <= n; i++) {
+    const is = at(i)
+    out.push(out[i - 1] + Math.min(Math.hypot(is.x - was.x, is.y - was.y), (V * dur) / n))
+    was = is
+  }
+  return out
+}
+/** How far it has rolled `t` seconds after it got to a thing. Off either end of it, it rolls on. */
+function rolledAt({ dur, rolled }: Item, t: number): number {
+  if (!rolled) return t * V
+  const n = rolled.length - 1
+  const f = Math.max(0, Math.min(1, t / dur)) * n
+  const i = Math.min(n - 1, Math.floor(f))
+  return rolled[i] + (rolled[i + 1] - rolled[i]) * (f - i) + (t - (f / n) * dur) * V
+}
 /** How far round a ball has rolled, in radians. */
 export function rollAt(track: Track, age: number): number {
   const item = itemAt(track, age)
-  return item.roll! + (item.hand! * (age - item.start) * V) / BALL
+  return item.roll! + rolledAt(item, age - item.start) * item.turn!
+}
+/** The same, for one that is past an end of its track: it is on the next one by then, or not off the last one yet, and goes round as it does there. */
+export function rollPast(u: Universe, track: Track, age: number, known: (i: number, j: number) => Universe | undefined): number {
+  const [end, on] = age < 0 ? [track.from, 'to' as const] : [track.to, 'from' as const]
+  const there = end && known(u.i + DX[end.side], u.j + DY[end.side])
+  const other = there?.tracks.find((t) => t[on]?.side === back(end!.side))
+  return other ? rollAt(other, age < 0 ? other.dur + age : age - track.dur) : rollAt(track, age)
 }
 export function trackAt(track: Track, age: number): Spot {
   const want = Math.max(0, Math.min(track.dur, age))

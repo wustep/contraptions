@@ -4,7 +4,7 @@ import { BEAT, DX, DY, H, W, type Atlas, type Dir } from './atlas'
 import { SIZES, bake, hung } from './bake'
 import BakeWorker from './bake.worker?worker&inline'
 import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
-import { HOLE, ballsOn, beatOf, makeUniverse, palOf, rollAt, trackAt, type Placed, type Rider, type Universe } from './plan'
+import { HOLE, ballsOn, beatOf, makeUniverse, palOf, rollAt, rollPast, trackAt, type Placed, type Rider, type Universe } from './plan'
 
 /**
  * The stage: whatever part of the plane the camera is over, drawn from the clock.
@@ -594,7 +594,7 @@ export class Stage {
         if (scale <= 0.03) continue
         // A ball in the mouth of a wormhole being gone through is let fade: it would otherwise fill the screen.
         const mouth = dive && u.hole && dive.i === u.i && dive.j === u.j && Math.hypot(p.x - u.hole.x, p.y - u.hole.y) < HOLE + 0.5
-        const look = { x: p.x, y: p.y, r: BALL * scale, spin: rollAt(track, b.age), stretch: 1, angle: p.angle }
+        const look = { x: p.x, y: p.y, r: BALL * scale, spin: past ? rollPast(u, track, b.age, (i, j) => this.made.get(key(i, j))) : rollAt(track, b.age), stretch: 1, angle: p.angle }
         const mine = !!rider && !depth && rider.i === u.i && rider.j === u.j && rider.track === n && rider.n === b.n && !past
         if (mine) this.on = { x: L + (look.x + 0.5) * k, y: Tp + (look.y + 0.5) * k, r: look.r * k }
         const door = !!((track.from && b.age < 0.4) || (track.to && track.dur - b.age < 0.4))

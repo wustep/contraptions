@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { makeRng } from '../../../../../src/core/rng'
-import { bell, BLUE, contraption, ctxOf, curve, disc, elbow, even, exitOf, frame, inBall, kick, makeCanvas, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { bell, BLUE, contraption, ctxOf, curve, disc, elbow, even, exitOf, frame, inBall, kick, makeCanvas, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, smooth, TAU, turned, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
 import { about, posed, shuttle, stride, taper } from '../figures'
 import { swing } from '../works'
 
@@ -588,6 +588,12 @@ function hold(l: { since(at: number): number; T: number; n: number }, s: { take:
 /** How low the gentleman bows. */
 const BOW = 0.72
 
+/** The sliver in the ball, in points: along a line from rim to rim, and thicker in the middle of it. */
+const SLIVER = Array.from({ length: 13 }, (_, i): [number, number, number, string] => {
+  const f = i / 12
+  return [0.84 * (2 * f - 1), 0.37 - 0.45 * (2 * f - 1) ** 2 + (i % 2 ? 0.045 : -0.035), 0.055 + 0.05 * Math.sin(f * Math.PI), ['#8facfb', '#7395f4', '#a5bcff'][i % 3]]
+})
+
 export const seurat: Realm = {
   id: 'seurat',
   school: 'Points of colour, seen from a distance',
@@ -600,8 +606,12 @@ export const seurat: Realm = {
   ring: { fill: '#e6bb52', ink: '#5a3f3a', lw: 0.035, bead: '#cf4a34', n: 22 },
   ball: (g, b) => {
     inBall(g, b, BLUE, (h, r) => {
-      disc(h, 0, 0, r)
-      fill(h, dab(h, BLUE, ['#2f5cea', '#1d49d2', '#4a74f0', '#1a41c0', '#2a56e6'], 1400, 0.022))
+      // The dabs go round with it, and so do the paler ones, which are the sliver there is in every ball. The light stays.
+      turned(h, b, () => {
+        disc(h, 0, 0, r)
+        fill(h, dab(h, BLUE, ['#2f5cea', '#1d49d2', '#4a74f0', '#1a41c0', '#2a56e6'], 1400, 0.022))
+        for (const [x, y, q, hue] of SLIVER) { disc(h, x * r, y * r, q * r); paint(h, hue) }
+      })
       h.globalAlpha *= 0.42
       disc(h, r * 0.42, r * 0.5, r * 0.85)
       fill(h, dab(h, '#183aae', ['#1a3fc4', '#25349c', '#1a38a8'], 1400, 0.022))

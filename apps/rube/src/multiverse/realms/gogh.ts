@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { makeRng } from '../../../../../src/core/rng'
-import { bell, BLUE, contraption, curve, disc, elbow, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, row, runMarks, runOf, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { bell, BLUE, contraption, curve, disc, elbow, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, row, runMarks, runOf, smooth, TAU, turned, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
 
 import { WR, WX, WY, bucketWheel, vortex } from '../works'
 
@@ -428,9 +428,11 @@ export const gogh: Realm = {
     inBall(g, b, BLUE, (h, r) => {
       for (let i = 0; i < 9; i++) {
         const q = r * (0.3 + (i % 3) * 0.28)
-        const a = (i / 9) * TAU + b.spin * 0.5
+        const a = (i / 9) * TAU + b.spin
         stroke(h, Math.cos(a) * q, Math.sin(a) * q, a + Math.PI / 2, r * 0.6, r * 0.18, ['#1b45cc', '#3a67ea', '#1a3fbe'][i % 3], 0.2)
       }
+      // The sliver there is in every ball, in three of them.
+      turned(h, b, () => { for (const i of [-1, 0, 1]) stroke(h, i * r * 0.46, r * (0.36 - 0.17 * i * i), -i * 0.55, r * 0.46, r * 0.12, i ? '#6f92f3' : '#86a5fa', 0.12) })
       stroke(h, -r * 0.34, -r * 0.42, -0.7, r * 0.36, r * 0.13, '#a9c2ff', 0.1)
     })
     rim(g, b, '#0b1c60', 0.02)
