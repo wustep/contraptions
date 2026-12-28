@@ -341,8 +341,6 @@ export const haring: Realm = {
     { ground: '#7ddb8a', ink: '#12100d', worm: '#57bd6c', a: '#ff4f3d', b: '#ffe23d', c: '#ffffff', d: '#ff8ac4', deep: '#ff4f3d', glow: '#ffffff' },
   ],
   ring: { fill: '#ffffff', ink: '#12100d', lw: 0.065 },
-  glaze: 'plaster',
-  glazeAlpha: 0.35,
   // Pleased to be here.
   // One fat line round it and one short one on it.
   ball: (g, b, pal) => flat(g, b, pal.ink, 0.046, (h, r) => {
@@ -542,7 +540,7 @@ export const haring: Realm = {
         }
       },
     }),
-    contraption<{ on: number; off: number; x0: number; x1: number }>({
+    contraption<{ off: number }>({
       name: 'the dog',
       weight: 1.6,
       on: ['RRR', 'RRRR'],
@@ -551,13 +549,13 @@ export const haring: Realm = {
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
-        p.to(-0.1, 0.12, 1.5)
-        const on_ = p.t
-        p.to(0.62, 0.12, 1.5)
-        p.hop(0.95, -0.12, 0.2, 0.08)
+        p.to(-0.14, 0.25, 1.5)
+        // Along its back as far as its ears, and over them.
+        p.to(0.36, 0.25, 1.5)
+        p.hop(0.95, -0.12, 0.28, 0.2)
         const off = p.t
         p.hop(n - 0.5, 0, 0.3 + (n - 1.5) * 0.3, 0.3)
-        return { path: p, s: { on: on_, off, x0: -0.1, x1: 0.62 } }
+        return { path: p, s: { off } }
       },
       draw(l, s) {
         const { g, pal } = l

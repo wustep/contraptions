@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BLUE, clouds, contraption, curve, disc, ends, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { BALL, BLUE, clouds, contraption, curve, disc, ends, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, say, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
 
 import { shuttle, star } from '../figures'
 import { dragon } from '../great/middle'
@@ -74,7 +74,6 @@ function tilter(g: G, pal: Pal, x: number, push: number, up: number, coat: strin
     paint(g, coat, pal.ink, 0.03)
     for (const [q, y] of [[-0.3, 0.46], [-0.06, 0.38], [0.2, 0.48]] as const) { disc(g, q, y, 0.04); paint(g, pal.gold, pal.ink, 0.014) }
     hare(g, pal, -0.08, 0.3 - Math.abs(up) * 0.1, 1.28, 0.1 + Math.sin(t * 2) * 0.05 + dizzy * 0.5)
-    if (dizzy > 0.02) for (let i = 0; i < 4; i++) { const a = t * 7 + (i / 4) * TAU; frame(g, Math.cos(a) * 0.36, -0.86 + Math.sin(a) * 0.1, 0, () => { star(g, 0, 0, 0.03 * dizzy, 0.08 * dizzy, 5); paint(g, pal.gold, pal.ink, 0.014) }) }
   })
 }
 function lance(g: G, pal: Pal, x: number, push: number, a: number, ink: string): void {
@@ -126,7 +125,6 @@ const joust = contraption<{ clash: number; dong: number }>({
     frame(g, 4, 0, 0, () => tilter(g, pal, 0.62, push - hit * 0.12, dizzy, pal.green, pal.pink, l.clock + 0.7, dizzy), -1, 1)
     frame(g, 4, 0, 0, () => lance(g, pal, 0.62, push - hit * 0.12, 0.02 + hit * 0.3, pal.green), -1, 1)
     lance(g, pal, 0.62, push, 0.0 + hit * 0.34, pal.red)
-    if (k < 0.3) for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; const r = 0.16 + k * 1.1; line(g, pal.red, 0.04 * (1 - k / 0.3), [2.0 + Math.cos(a) * r, 0.12 + Math.sin(a) * r], [2.0 + Math.cos(a) * (r + 0.14), 0.12 + Math.sin(a) * (r + 0.14)]) }
   },
 })
 /** The same stem as the track, brought to where it is wanted. */
@@ -165,17 +163,6 @@ const organ = contraption<{ at: number }>({
       const sound = 1 - ramp01(k, 0, 0.5)
       const top = y - kick(k, 0.05, 0.3) * 0.05
       const fat = 0.18 - Math.abs(i - 3) * 0.006
-      // A note, let out.
-      if (k < 1.1) {
-        const f = k / 1.1
-        g.save()
-        g.globalAlpha *= 1 - f * f
-        const [nx, ny] = [x + (i - 3) * 0.1 * f + 0.02, y - 0.62 - f * 0.5]
-        rect(g, nx - 0.055, ny - 0.055, 0.11, 0.11, pal.ink)
-        if (i % 2) rect(g, nx + 0.055, ny + 0.02, 0.11, 0.11, pal.ink)
-        else line(g, pal.ink, 0.022, [nx + 0.05, ny], [nx + 0.05, ny + 0.2])
-        g.restore()
-      }
       for (const q of [-1, 0, 1]) if (sound > 0) line(g, pal.ink, 0.024 * sound, [x + q * 0.08, top - 0.05], [x + q * 0.13, top - 0.1 - 0.12 * sound])
       poly(g, [[x - fat, top], [x + fat, top], [x + fat, 0.62], [x + 0.05, 0.9], [x - 0.05, 0.9], [x - fat, 0.62]])
       paint(g, i % 2 ? pal.gold : pal.white, pal.ink, 0.032)
@@ -233,7 +220,6 @@ export const codex: Realm = {
     { ground: '#f4e8ca', ink: '#3b2416', red: '#c4472d', green: '#3f7a5c', gold: '#e0b24c', pink: '#e2a18c', white: '#fffdf6', brown: '#94642f', deep: '#4a2350', glow: '#ffd36e' },
   ],
   ring: { fill: '#dba83c', ink: '#38220f', lw: 0.03, bead: '#ba3527', n: 14 },
-  glaze: 'paper',
   // A blue bead, with a line of shell gold laid round it.
   ball: (g, b, pal) => glass(g, b, pal.gold, 0.03),
   ground(g, pal, rng, { free }) {
@@ -365,9 +351,13 @@ export const codex: Realm = {
         rect(g, 0.1, 0.42, 1.02, 0.08, pal.brown, pal.ink, 0.026)
         for (const x of [0.25, 0.96]) { disc(g, x, 0.48, 0.09); paint(g, pal.gold, pal.ink, 0.026) }
         frame(g, px, py, a, () => {
-          line(g, pal.ink, 0.1, [-0.34, 0], [0.7, 0])
-          line(g, pal.gold, 0.055, [-0.34, 0], [0.7, 0])
-          line(g, pal.ink, 0.022, [0.7, 0], [0.86, 0.06])
+          // A beam, and a cup on the end of it that the ball sits in and is thrown out of.
+          for (const [ink, lw] of [[pal.ink, 0.1], [pal.gold, 0.055]] as const) {
+            line(g, ink, lw, [-0.34, 0], [0.54, -0.04])
+            g.beginPath()
+            g.arc(0.78, 0, BALL + 0.05, Math.PI * 1.08, Math.PI * 1.86)
+            paint(g, null, ink, lw)
+          }
         })
         frame(g, px - Math.cos(a) * 0.34, py - Math.sin(a) * 0.34, wobble(k, 1.2, 2) * 0.6, () => {
           poly(g, [[-0.13, 0.05], [0.13, 0.05], [0.17, 0.3], [-0.17, 0.3]])
@@ -413,7 +403,7 @@ export const codex: Realm = {
           const k = kick(l.since(at - 0.04), 0.06, 0.45)
           const y = s.y[i]
           // The leaf it lands in: it cups, and lets go.
-          leaf(g, d * -0.1, y + 0.24, (d > 0 ? 0 : Math.PI) + d * (0.12 + k * 0.34), 1.35, k > 0.2 ? pal.gold : pal.green, pal.ink)
+          leaf(g, d * -0.1, y + 0.24, (d > 0 ? 0 : Math.PI) + d * (0.12 + k * 0.34), 1.35, pal.green, pal.ink)
           leaf(g, d * 0.06, y - 0.05, d > 0 ? Math.PI + 0.4 : -0.4, 0.9, pal.green, pal.ink)
           if (i % 2) flower(g, pal, -d * 0.36, y + 0.2, 0.09, 1 + k * 0.4)
         })
@@ -504,8 +494,6 @@ export const codex: Realm = {
             paint(g, pal.gold, pal.ink, 0.026)
             line(g, pal.red, 0.02, [-0.1, 0.2], [0.1, 0.2])
           })
-          const k = l.since(at)
-          if (k < 0.35) for (const e of [-0.4, 0, 0.4]) line(g, pal.red, 0.02, [d * (0.32 - Math.cos(e) * (0.2 + k * 0.3)), y + Math.sin(e) * (0.2 + k * 0.3)], [d * (0.32 - Math.cos(e) * (0.28 + k * 0.4)), y + Math.sin(e) * (0.28 + k * 0.4)])
         })
       },
     }),

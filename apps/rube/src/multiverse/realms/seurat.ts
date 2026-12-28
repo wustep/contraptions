@@ -1,7 +1,7 @@
 import { H, W } from '../atlas'
 import { makeRng } from '../../../../../src/core/rng'
 import { bell, BLUE, contraption, ctxOf, curve, disc, elbow, exitOf, frame, inBall, kick, makeCanvas, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, smooth, TAU, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
-import { shuttle, stride } from '../figures'
+import { about, facing, shuttle, stride } from '../figures'
 import { swing } from '../works'
 
 /** Sunday, by the river, in dots. No line in it: a shape is where the dots change. */
@@ -515,8 +515,6 @@ export const seurat: Realm = {
     { ground: '#7fa07a', ink: '#33304a', sun: '#b6c98a', lawn: '#7ea57c', shade: '#47706a', water: '#c6cfd0', far: '#82a39a', path: '#e4d8c0', deep: '#cf4a34', glow: '#efe6da' },
   ],
   ring: { fill: '#e6bb52', ink: '#5a3f3a', lw: 0.035, bead: '#cf4a34', n: 22 },
-  glaze: 'canvas',
-  glazeAlpha: 0.7,
   ball: (g, b) => {
     inBall(g, b, BLUE, (h, r) => {
       disc(h, 0, 0, r)
@@ -644,14 +642,12 @@ export const seurat: Realm = {
       },
       draw(l, s) {
         const { g, n } = l
-        const k = l.since(s.a)
-        const d = s.b - s.a
         const run = n - 1.08
         const f = shuttle(l, s.a, s.b)
         const x = -0.36 + run * f
         // The way it takes, and the way it takes back.
         runDots(g, n)
-        frame(g, x, 0.44, 0, () => terrier(g, 0, 0, l.clock * 2.6), k < d ? 1 : -1, 1)
+        frame(g, x, 0.44, 0, () => terrier(g, 0, 0, l.clock * 2.6), facing(about(l, s.a, s.b)), 1)
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -665,7 +661,7 @@ export const seurat: Realm = {
         const a = p.t
         p.along((f) => [Math.sin(f * Math.PI * 2) * 0.07, 0.24 + (0.96 - n) * (0.5 - Math.cos(f * Math.PI) / 2)], 0.46 * n + 0.1)
         const b = p.t
-        p.to(0, 0.5 - n)
+        p.in(0, 0.5 - n, 0.6, 'in')
         return { path: p, s: { a, b } }
       },
       draw() {},
@@ -673,15 +669,15 @@ export const seurat: Realm = {
         const { g, n } = l
         const k = l.since(s.a)
         const d = s.b - s.a
-        if (k < d + 0.5) {
-          const f = Math.min(1, k / d)
-          const free = Math.max(0, k - d)
-          const x = Math.sin(f * Math.PI * 2) * 0.07 + free * 0.3
-          const y = 0.24 + (0.96 - n) * (0.5 - Math.cos(f * Math.PI) / 2) - free * 0.5
-          g.globalAlpha = 1 - free * 2
-          air(g, x, y)
-          g.globalAlpha = 1
-        }
+        l.near(0, 0.5, (_, age) => {
+          if (age < s.a) return
+          const f = Math.min(1, (age - s.a) / d)
+          // Let go of, it slips off to one side, and away: smaller and smaller, and gone.
+          const free = ramp01(age, s.b, s.b + 1.05)
+          const x = Math.sin(f * Math.PI * 2) * 0.07 + 0.62 * Math.sin((free * Math.PI) / 2)
+          const y = 0.24 + (0.96 - n) * (0.5 - Math.cos(f * Math.PI) / 2) - free * 0.55
+          if (free < 1) frame(g, x, y - 0.5, free * 0.3, () => air(g, 0, 0.5), 1 - free ** 2)
+        })
         // The next one, being blown up.
         const w = smooth(Math.max(0, (k - d) / (l.T - d)))
         if (w > 0.02) frame(g, 0, 0.4 - w * 0.16, 0, () => air(g, 0, 0), w)
@@ -707,26 +703,26 @@ export const seurat: Realm = {
       },
       draw(l, s) {
         const { g, n } = l
-        const k = l.since(s.a)
-        const d = s.b - s.a
-        const f = shuttle(l, s.a, s.b)
-        const x = 0.2 + (n - 0.94) * f
-        const face = k < d ? 1 : -1
+        const x = 0.2 + (n - 0.94) * shuttle(l, s.a, s.b)
+        // The path is just under the ball, which rolls along in the bottom of the hoop.
+        g.save()
+        g.translate(0, -0.21)
         runDots(g, n)
-        const [p, q] = stride(x - 0.42, 0.44, l.clock * 1.9, 0.3)
-        thick(g, wear.dark(g), 0.05, [x - 0.42, 0.18], p)
-        thick(g, wear.dark(g), 0.05, [x - 0.42, 0.18], q)
-        curve(g, [[x - 0.49, -0.14], [x - 0.35, -0.14], [x - 0.24, 0.24], [x - 0.6, 0.24]], true)
-        fill(g, wear.white(g))
-        disc(g, x - 0.41 + face * 0.02, -0.24, 0.09)
-        fill(g, wear.skin(g))
-        oval(g, x - 0.42, -0.31, 0.16, 0.05)
-        fill(g, wear.straw(g))
-        thick(g, wear.skin(g), 0.045, [x - 0.4, -0.06], [x - 0.24, 0.02])
+        frame(g, x - 0.42, 0.44, 0, () => {
+          for (const foot of stride(0, 0, l.clock * 1.9, 0.3)) thick(g, wear.dark(g), 0.05, [0, -0.26], foot)
+          curve(g, [[-0.07, -0.58], [0.07, -0.58], [0.18, -0.2], [-0.18, -0.2]], true)
+          fill(g, wear.white(g))
+          disc(g, 0.03, -0.67, 0.09)
+          fill(g, wear.skin(g))
+          oval(g, 0, -0.74, 0.16, 0.05)
+          fill(g, wear.straw(g))
+        }, 0.92 * facing(about(l, s.a, s.b)), 0.92)
+        thick(g, wear.skin(g), 0.045, [x - 0.4, -0.04], [x - 0.27, 0.02])
         disc(g, x, 0.12, 0.33)
         g.strokeStyle = wear.bark(g)
         g.lineWidth = 0.045
         g.stroke()
+        g.restore()
       },
     }),
     contraption<{ call: number[] }>({
@@ -757,17 +753,15 @@ export const seurat: Realm = {
         thick(g, wear.skin(g), 0.075, [-0.31, 0.12 + y], [-0.16, 0.15 + y], [-0.04 + hoo * 0.02, -0.03 + y])
         curve(g, [[-0.1, -0.06 + y], [0.0 + hoo * 0.02, -0.13 + y], [0.03 + hoo * 0.02, -0.04 + y], [-0.05, 0.02 + y]], true)
         fill(g, wear.skin(g))
-        // What he says, going out over the water in rings.
+        // What he says, going out over the water.
         const rng = makeRng('hoo')
-        for (const c of s.call) for (const late of [0, 0.16, 0.32]) {
-          const r = 0.14 + (l.since(c - 0.12) - late) * 2.1
+        for (const c of s.call) {
+          const r = 0.14 + l.since(c - 0.12) * 2.1
           if (r < 0.14 || r > n - 0.52) continue
           const m = Math.round(7 + r * 15)
           g.save()
           g.globalAlpha *= Math.min(1, 1.7 * (1 - r / (n - 0.46)) ** 0.7)
-          for (const [d, hues] of [[0.034, ['#e2683f', '#f0914c', '#cf4a34']], [0, ['#fff6d8', '#f4d470', '#ffffff']]] as const) {
-            for (let i = 0; i < m; i++) { const a = -0.72 + (1.2 * (i + 0.5)) / m; disc(g, Math.cos(a) * (r - d), -0.05 + y + (Math.sin(a) * (r - d) * 0.5) / (1 + r * 0.38), 0.024 + rng.next() * 0.013); paint(g, rng.pick([...hues])) }
-          }
+          for (let i = 0; i < m; i++) { const a = -0.72 + (1.2 * (i + 0.5)) / m; disc(g, Math.cos(a) * r, -0.05 + y + (Math.sin(a) * r * 0.5) / (1 + r * 0.38), 0.024 + rng.next() * 0.013); paint(g, rng.pick(['#fff6d8', '#f3ead6', '#ffffff'])) }
           g.restore()
         }
       },

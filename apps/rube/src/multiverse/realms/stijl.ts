@@ -106,8 +106,6 @@ export const stijl: Realm = {
     { ground: '#f6f3e8', ink: '#2a2620', line: '#efc11d', red: '#c9271d', yellow: '#efc11d', grey: '#d3d4d2', white: '#fbf9f2', dark: '#c9271d', deep: '#efc11d', glow: '#c9271d', jazz: '1' },
   ],
   ring: { fill: '#f4f1e6', ink: '#161512', lw: 0.055, shape: 'square' },
-  glaze: 'canvas',
-  glazeAlpha: 0.55,
   // The one round thing they would have had to argue about. The line across it is straight.
   ball: (g, b) => flat(g, b, undefined, 0, (h, r) => { h.fillStyle = '#6a8ff0'; h.fillRect(-r, r * 0.3, r * 2, r * 0.17) }),
   ground(g, pal, rng, { free }) {

@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { clouds, contraption, crack, curve, curveOn, disc, ends, even, exitOf, flat, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type G, type Live, type Pt, type Realm } from '../kit'
-import { facing, person, shuttle, star, stride } from '../figures'
+import { about, facing, person, shuttle, star, stride } from '../figures'
 import { horse } from '../great/old'
 import { ixion } from '../great/second'
 import { crooks } from '../small/old'
@@ -254,7 +254,6 @@ export const attic: Realm = {
     { ground: '#b9522a', ink: '#140e0d', red: '#6d1c14', cream: '#e8bf90', deep: '#140e0d', glow: '#dd8a55' },
   ],
   ring: { fill: '#17110e', ink: '#7b2417', lw: 0.03, bead: '#efcf9f', n: 16 },
-  glaze: 'plaster',
   // A black line round it, and the sliver left in reserve.
   ball: (g, b) => flat(g, b, '#17110e', 0.032, sliver('#86a6f6', 0.13)),
   ground(g, pal, rng, { free }) {
@@ -322,35 +321,30 @@ export const attic: Realm = {
             paint(g, null, pal.ground, 0.022)
           }
         })
-        // He goes up behind it, and is down again by the time the next is there.
+        // He goes up behind it, straightens, and is down again by the time the next is there.
         const f = shuttle(l, s.a, s.b)
         const up = l.since(s.a) < s.b - s.a
+        const turn = facing(about(l, s.a, s.b, 0.3))
+        const bent = up ? 1 : Math.max(1 - smooth(ramp01(l.since(s.b), 0, 0.22)), 1 - smooth(ramp01(l.until(s.a), 0, 0.22)))
+        const mix = (p: number, q: number) => p + (q - p) * bent
         const x = x0 + (x1 - x0) * f
         const y = y0 + (y1 - y0) * f
         const back = 0.42
         const fx = x - Math.cos(slope) * back
         const fy = y - Math.sin(slope) * back + off
         frame(g, fx, fy, 0, () => {
-          const w = (l.clock * (up ? 1.5 : 3.2)) % 1
-          const feet = stride(-0.12, 0, w, up ? 0.42 : 0.5).map(([a, b]) => [a, b + a * Math.tan(slope)]) as [Pt, Pt]
+          // Three paces up and three down, whatever the hill.
+          const feet = stride(-0.12, 0, up ? f * 3 : (1 - f) * 3, 0.44).map(([a, b]) => [a, b + a * turn * Math.tan(slope)]) as [Pt, Pt]
           const hip: Pt = [-0.12, -0.46]
-          const hands: [Pt, Pt] = up ? [[0.24, -0.3], [0.26, -0.16]] : [[-0.3, -0.5], [0.12, -0.55]]
-          person(g, { ...blackFigure, h: 0.98 }, { hip, lean: up ? 0.62 : -0.15, hands, feet, face: up ? 1 : -1 }, (neck, head, r) => {
+          const hands: [Pt, Pt] = [[mix(0.06, 0.24), mix(-0.52, -0.3)], [mix(-0.3, 0.26), mix(-0.54, -0.16)]]
+          person(g, { ...blackFigure, h: 0.98 }, { hip, lean: mix(0.12, 0.62), hands, feet, face: 1 }, (neck, head, r) => {
             poly(g, [[hip[0] - 0.13, hip[1] - 0.06], [hip[0] + 0.13, hip[1] - 0.06], [hip[0] + 0.16, hip[1] + 0.17], [hip[0] - 0.16, hip[1] + 0.17]])
             paint(g, pal.red, pal.ink, 0.02)
-            const d = up ? 1 : -1
-            line(g, pal.ink, 0.07, [head[0], head[1] + r], [head[0] + d * 0.08, head[1] + r * 1.4])
+            line(g, pal.ink, 0.07, [head[0], head[1] + r], [head[0] + 0.08, head[1] + r * 1.4])
             line(g, pal.cream, 0.018, [head[0] - r, head[1] - r * 0.4], [head[0] + r, head[1] - r * 0.4])
             line(g, pal.cream, 0.014, [neck[0] - 0.04, neck[1] + 0.12], [neck[0] + 0.05, neck[1] + 0.16])
           })
-        })
-        if (x1 - x0 > 1.2 && l.since(s.b) < 0.9) {
-          const k = l.since(s.b)
-          g.save()
-          g.globalAlpha *= 1 - smooth(Math.min(1, k / 0.9))
-          say(g, 'ΑΥΘΙΣ', x1 - 0.75, y1 - 0.5 - k * 0.15, 0.2, serif, pal.ink, l.flip)
-          g.restore()
-        }
+        }, turn, 1)
       },
     }),
     contraption<{ grab: number; go: number; land: number }>({
@@ -414,7 +408,8 @@ export const attic: Realm = {
         const { g, pal, n } = l
         const y = n / 2 - 0.45
         for (const x of [-0.36, 0.36]) line(g, pal.ink, 0.05, [x, y + 0.75], [x * 1.1, n - 0.5])
-        line(g, pal.ink, 0.06, [-0.46, y + 0.75], [0.46, y + 0.75])
+        // Open in the middle, for what comes out.
+        for (const d of [-1, 1]) line(g, pal.ink, 0.06, [d * 0.46, y + 0.75], [d * 0.24, y + 0.75])
       },
       over(l, s) {
         const { g, pal, n } = l
@@ -435,8 +430,6 @@ export const attic: Realm = {
           rect(g, -0.6, -0.27, 1.2, 0.02, pal.cream)
           g.restore()
         })
-        const o = l.since(s.out)
-        if (o < 0.35) for (const d of [-1, 0, 1]) line(g, pal.ink, 0.03, [d * 0.16, y + 0.85 + o * 0.3], [d * 0.24, y + 1 + o * 0.5])
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -578,7 +571,6 @@ export const attic: Realm = {
             paint(g, pal.ink, pal.ink, 0.03)
             for (let i = 0; i < 6; i++) { disc(g, -0.25 + i * 0.1, 0.024, 0.016); paint(g, pal.ground) }
           })
-          if (hit < 0.45) for (const [r, d] of [[0.5, 0], [0.62, 0.1]] as const) { const q = r + hit * 0.4; g.save(); g.globalAlpha *= Math.max(0, 1 - (hit + d) / 0.45); for (const a of [Math.PI * 0.94, Math.PI * 0.02]) { g.beginPath(); g.arc(-0.04, 1.2, q, a, a + 0.36); paint(g, null, pal.red, 0.035) } g.restore() }
           frame(g, -0.04, 0.28, tip, () => {
             curve(g, [[-0.27, -0.03], [-0.12, 0.03], [0.12, 0.03], [0.27, -0.03]])
             paint(g, null, pal.ink, 0.075)
@@ -631,8 +623,8 @@ export const attic: Realm = {
         // The next is on his mark, with his hands coming up.
         else man(-0.24, 0, 1, smooth(ready), hues[1])
         const v = k < d ? (k + l.T - d) / l.T : (k - d) / l.T
-        const about = v < 0.08 ? Math.cos((v / 0.08) * Math.PI) : v > 0.92 ? -Math.cos(((v - 0.92) / 0.08) * Math.PI) : -1
-        man(-0.24 + far * (1 - ramp01(v, 0.04, 0.96)), ramp01(v, 0.04, 0.96) * Math.round(n * 1.8), about, 1 - ramp01(v, 0, 0.1), k < d ? hues[1] : hues[0])
+        const round = v < 0.13 ? Math.cos((v / 0.13) * Math.PI) : v > 0.87 ? -Math.cos(((v - 0.87) / 0.13) * Math.PI) : -1
+        man(-0.24 + far * (1 - ramp01(v, 0.04, 0.96)), ramp01(v, 0.04, 0.96) * Math.round(n * 1.8), round, 1 - ramp01(v, 0, 0.1), k < d ? hues[1] : hues[0])
       },
     }),
     contraption<{ on: number; v: number }>({

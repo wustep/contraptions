@@ -420,7 +420,6 @@ export const vinci: Realm = {
     { ground: '#ecdab2', ink: '#6b3e1c', wood: '#dcb87e', dark: '#4a2a12', wash: '#c0955a', red: '#ad5230', deep: '#56320f', glow: '#f5dfb0' },
   ],
   ring: { fill: '#d3ad72', ink: '#5a3418', lw: 0.028, bead: '#5a3418', n: 10 },
-  glaze: 'paper',
   // A globe, being studied.
   // A wash, and the shade hatched in with the left hand.
   ball: (g, b, pal) => {
@@ -649,7 +648,6 @@ export const vinci: Realm = {
           paint(g, null, pal.wood, 0.045)
           line(g, pal.ink, 0.018, tip, nock)
         }
-        if (k < 0.3) for (const d of [-0.12, 0, 0.12]) line(g, pal.ink, 0.016, [s.x + 0.1 + k * 3, d], [s.x + 0.4 + k * 3.6, d])
       },
     }),
     contraption<{ a: number; b: number; x0: number; x1: number }>({

@@ -69,6 +69,14 @@ export function shuttle(l: Live, a: number, b: number): number {
   return s < d ? s / d : 1 - smooth(Math.min(1, (s - d) / Math.max(0.05, l.T - d)))
 }
 
+/** Which way somebody faces who takes a ball from `a` to `b` and goes back for the next: 1 on the way there and -1 on the way back, coming about in the `q` seconds after the one and before the other. */
+export function about(l: Live, a: number, b: number, q = 0.24): number {
+  const over = l.since(a) - (b - a)
+  if (over < 0) return 1
+  const left = l.until(a)
+  return left < q ? Math.cos((left / q) * Math.PI) : Math.cos(ramp01(over, 0, q) * Math.PI)
+}
+
 /** Numbers that are known at some moments, each given as the moment and then the numbers: what they are at `t`, eased from one to the next. */
 export function posed(t: number, keys: readonly (readonly number[])[]): number[] {
   let i = 0

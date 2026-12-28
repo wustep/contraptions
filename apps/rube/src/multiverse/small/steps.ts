@@ -235,7 +235,7 @@ export const initial = contraption<{ on: number; hit: number; out: number }>({
     if (ex > 1) { curve(g, [[0.44, 1.24], [0.8, 1.27], [1.1, 1.22], [ex, 1.24]]); paint(g, null, pal.ink, 0.085); paint(g, null, pal.green, 0.05) }
     // Something growing about it, that opens as it is gone by.
     for (const [i, [a, b, x, y, r]] of ([[-0.2, 0.96, -0.34, 0.84, 0.85], [-0.06, 1.22, -0.33, 1.2, 1], [-0.06, 0.74, 0.12, 0.44, 0.75], [0.3, 1.2, 0.38, 0.92, 0.7]] as const).entries()) {
-      const open = Math.max(kick(l.since(s.on + 0.1 + y * 0.34), 0.1, 1.1), 0.25)
+      const open = Math.max(kick(l.since(s.on + y * 0.34), 0.35, 1.5), 0.25)
       curve(g, [[a, b], [(a + x) / 2 + (i % 2 ? 0 : 0.03), (b + y) / 2 + 0.05], [x, y]])
       paint(g, null, pal.green, 0.028)
       for (let q = 0; q < 5; q++) { const u = (q / 5) * TAU + i; oval(g, x + Math.cos(u) * 0.05 * r * (0.5 + open), y + Math.sin(u) * 0.05 * r * (0.5 + open), 0.042 * r * (0.5 + open * 0.6), 0.03 * r, u); paint(g, i % 2 ? pal.pink : pal.white, pal.ink, 0.012) }
@@ -343,7 +343,6 @@ function pounding(l: Live, s: { hit: number; cx: number }): void {
     curve(g, [[-0.74, -0.14], [-0.68, -0.05], [-0.54, -0.03], [-0.4, -0.05], [-0.34, -0.14]])
     paint(g, null, pal.ink, 0.05)
   })
-  if (k < 0.3) for (let i = 0; i < 5; i++) { const a = -2.6 + i * 0.5; const r = 0.2 + k * 0.5; line(g, pal.red, 0.024, [0.7 + Math.cos(a) * r, 0.26 + Math.sin(a) * r * 0.6], [0.7 + Math.cos(a) * (r + 0.09), 0.26 + Math.sin(a) * (r + 0.09) * 0.6]) }
 }
 
 /* ------------------------------------------------------------------ the print */
@@ -373,7 +372,7 @@ export const wrestler = contraption<{ on: number; hit: number; cx: number }>({
     plank(s.cx + 0.3, ex - 0.04, -0.75)
     // Up, a good look round, and down.
     const up = u < 0.62 ? smooth(1 - Math.max(0, u - 0.07) / 0.55) * (u < 0.07 ? (u / 0.07) ** 0.6 : 1) : 0
-    const thud = kick(k, 0.03, 0.4)
+    const thud = kick(k, 0.06, 0.4)
     frame(g, s.cx, 0, 0, () => {
       // The drum, on its trestle; it jumps as well.
       const y = -thud * 0.07
@@ -421,8 +420,6 @@ export const wrestler = contraption<{ on: number; hit: number; cx: number }>({
         line(g, pal.ink, 0.022, [-0.035 - strain * 0.015, -0.34], [0.035 + strain * 0.015, -0.34])
         for (const e of [-1, 1]) { oval(g, e * 0.09, -0.38, 0.026, 0.018); paint(g, pal.sky) }
       })
-      // The floor has something to say about it.
-      if (k < 0.5) for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const q = k / 0.5; disc(g, 0.6 + e * (0.14 + q * (0.16 + i * 0.08)), 1.42 - q * i * 0.06, 0.055 * (1 - q)); paint(g, pal.foam, pal.ink, 0.018) }
     })
   },
 })

@@ -92,8 +92,6 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
       disc(g, FUNNEL[0] - 0.1 - f * 2.5, FUNNEL[1] - 0.34 - Math.sin(f * 2.4) * 0.62, r * (1 - Math.max(0, f - 0.82) * 5))
       paint(g, i & 1 ? paper : pal.mid, pal.ink, 0.045)
     }
-    const puff = l.since(s.out)
-    if (puff < 0.6) for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.34; const r = 0.3 + puff * 0.9; frame(g, FUNNEL[0] + Math.cos(a) * r, FUNNEL[1] - 0.06 + Math.sin(a) * r, a, () => rect(g, 0, -0.03, 0.3 * (1 - puff / 0.6), 0.06, red)) }
     // Boiler, funnel, dome, cab.
     poly(g, [[FUNNEL[0] - 0.15, -0.6], [FUNNEL[0] - 0.24, FUNNEL[1]], [FUNNEL[0] + 0.24, FUNNEL[1]], [FUNNEL[0] + 0.15, -0.6]])
     paint(g, pal.ink, paper, 0.035)
@@ -383,7 +381,6 @@ export const agit: Realm = {
     { ground: '#dcd3bf', ink: '#23211f', red: '#d9431f', paper: '#ebe3d0', mid: '#a9a393', deep: '#23211f', glow: '#d9431f' },
   ],
   ring: { fill: '#c9281f', ink: '#1a1817', lw: 0.06 },
-  glaze: 'paper',
   // Printed flat, a second pass of the same ink.
   ball: (g, b) => flat(g, b, undefined, 0, sliver('#6a8ff0')),
   ground(g, pal, rng) {
@@ -505,12 +502,6 @@ export const agit: Realm = {
           for (const q of [[-0.68, -0.12], [-0.6, 0.11]]) { disc(g, q[0], q[1], 0.035); paint(g, pal.ink) }
         })
         if (k < 0.5) {
-          for (let i = 0; i < 7; i++) {
-            const t = -2.9 + i * 0.52
-            if (i === 1 || i === 2) continue
-            const r = 0.26 + k * 0.5
-            frame(g, 0.46, -0.02, t, () => { poly(g, [[r, -0.02], [r + 0.3 * (1 - k * 1.6), 0], [r, 0.03]]); paint(g, pal.ink) })
-          }
           frame(g, l.flip < 0 ? n - 1.02 : n - 0.98, -0.8, -0.2 * l.flip, () => { rect(g, -0.7, -0.25, 1.4, 0.5, pal.ink); say(g, 'УДАР!', 0, 0.02, fit(g, 'УДАР!', type, 1.2, 0.46), type, pal.paper, l.flip) }, said(k, 0.5))
         }
       },
@@ -608,7 +599,7 @@ export const agit: Realm = {
           paint(g, null, pal.ink, 0.045)
         }
         g.globalAlpha = 1
-        if (k < 0.8) say(g, 'ШАР!', l.flip < 0 ? n - 0.98 : n - 0.98, -0.3, 0.3 * said(k, 0.8), type, pal.red, l.flip, pal.red === pal.paper ? pal.ink : pal.paper, 0.06)
+        if (k < 0.8) say(g, 'ШАР!', n - 0.98, -0.42, 0.24 * said(k, 0.8), type, pal.red, l.flip, pal.red === pal.paper ? pal.ink : pal.paper, 0.06)
         rect(g, 0.3, 0.24, n - 0.8, 0.06, pal.ink)
       },
       over(l, s) {
@@ -664,7 +655,6 @@ export const agit: Realm = {
             rect(g, e > 0 ? x : x - 0.08, s.y[i] - 0.21, 0.08, 0.42, i % 2 ? pal.ink : pal.red)
             rect(g, e * 0.46 - 0.06, s.y[i] - 0.17, 0.12, 0.34, i % 2 ? pal.red : pal.paper, pal.ink, 0.035)
           }
-          if (u < 0.16) for (const e of [-1, 1]) for (const q of [-0.3, 0.3]) line(g, pal.ink, 0.03, [e * 0.24, s.y[i] + q], [e * 0.36, s.y[i] + q * 1.35])
         })
       },
     }),
@@ -822,7 +812,6 @@ export const agit: Realm = {
           line(g, pal.ink, 0.05, ...zig)
           rect(g, -0.36, 1.42, 0.72, 0.06, pal.ink)
           rect(g, -0.31, y, 0.62, 0.075, red, pal.ink, 0.03)
-          if (k > d && k < d + 0.3) { const f = 1 - ramp01(k, d + 0.14, d + 0.3) ** 2; star(g, 0, 1.02, (0.36 + (k - d) * 0.6) * f, (0.6 + (k - d) * 1.1) * f, 11, 0.2); paint(g, pal.paper, pal.ink, 0.035 * f) }
           // Enough of an arm to see whose it is.
           frame(g, 0, -0.22 - windup + fist * 1.0, 0, () => {
             rect(g, -0.17, -0.98 - fist * 0.1, 0.34, 0.62 + fist * 0.1, red, pal.ink, 0.035)
@@ -833,7 +822,6 @@ export const agit: Realm = {
             poly(g, [[-0.34, -0.34], [0.05, -0.27], [0.08, -0.18], [-0.02, -0.12], [-0.34, -0.17]])
             paint(g, red, pal.ink, 0.032)
           })
-          if (k < d) for (const x of [-0.24, 0, 0.24]) line(g, pal.ink, 0.03, [x, -1.0 + fist], [x, -1.26 + fist])
         })
       },
     }),
@@ -850,7 +838,6 @@ export const agit: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        const alarm = pal.red === pal.paper ? pal.mid : pal.red
         const word = n > 2 ? 'КИНОКИ' : 'КИНО'
         rect(g, -0.5, -0.5, n, 1, pal.ink, pal.paper, 0.03)
         // It runs: eight holes to a ball.
@@ -863,14 +850,13 @@ export const agit: Realm = {
         g.restore()
         s.at.forEach((at, i) => {
           const k = l.since(at)
-          const lit = k < 0.34 || l.until(at) < 0.1
           const x = -0.25 + i * 0.5
-          rect(g, x - 0.225, -0.32, 0.45, 0.64, lit ? alarm : pal.paper)
+          rect(g, x - 0.225, -0.32, 0.45, 0.64, pal.paper)
           poly(g, [[x - 0.225, 0.32], [x + 0.225, 0.32], [x + 0.225, 0.1 - (i % 2) * 0.2], [x - 0.225, 0.2 - ((i + 1) % 2) * 0.2]])
-          paint(g, lit ? pal.ink : pal.mid)
+          paint(g, pal.mid)
           const jump = kick(k, 0.05, 0.4)
           const c = word[l.flip < 0 ? word.length - 1 - i : i]
-          frame(g, x, 0.02 - jump * 0.03, jump * (i % 2 ? 0.14 : -0.14), () => say(g, c, 0, 0, 0.52 + jump * 0.08, type, lit ? (alarm === pal.paper ? pal.ink : pal.paper) : pal.ink, l.flip))
+          frame(g, x, 0.02 - jump * 0.03, jump * (i % 2 ? 0.14 : -0.14), () => say(g, c, 0, 0, 0.52 + jump * 0.08, type, pal.ink, l.flip))
         })
       },
     }),

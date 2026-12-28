@@ -113,10 +113,6 @@ export const longcase: Contraption = contraption<{ first: number; out: number }>
         paint(g, p.a, p.ink, w * 0.75)
       })
     }
-    g.save()
-    g.globalAlpha *= 0.5
-    for (const x of [0.6, 0.76]) line(g, '#ffffff', w * 1.2, [x + 0.22, 0.0], [x - 0.06, 0.62])
-    g.restore()
   },
 })
 
@@ -445,7 +441,8 @@ export const whale: Contraption = contraption<{ in: number; up: number; top: num
     // It dances on the water a while.
     p.along((f) => [SPOUT[0] + Math.sin(f * TAU * 1.5) * 0.05, -2.12 + (1 - Math.cos(f * TAU * 2)) * 0.05], 0.92, 16)
     const off = p.t
-    p.hop(3.98, -0.72, 0.62, 0.1)
+    // Off the side of it, and down: level to begin with, as anything is that rolls off something.
+    p.hop(3.98, -0.72, 0.62, 0.35)
     const flip = p.t
     p.hop(4.26, 0, 0.36, 0.42).to(4.5, 0)
     return { path: p, s: { in: at, up, top, off, flip } }
@@ -798,12 +795,11 @@ export const dipper: Contraption = contraption<{ on: number; top: number }>({
       disc(g, x, y, 0.035)
       paint(g, p.c)
     }
-    // Lamps round the loop, running with it.
+    // Lamps round the loop.
     for (let i = 0; i < 20; i++) {
       const a = (i / 20) * TAU
-      const on = (((i + Math.floor(l.clock * 10)) % 5) + 5) % 5 < 2
-      disc(g, LOOP[0] + Math.cos(a) * 1.18, LOOP[1] + Math.sin(a) * 1.18, on ? 0.055 : 0.04)
-      if (Math.sin(a) * 1.18 + LOOP[1] < feet - 0.05) paint(g, on ? [p.c, p.b, p.d][i % 3] : p.e, p.ink, w * 0.4)
+      disc(g, LOOP[0] + Math.cos(a) * 1.18, LOOP[1] + Math.sin(a) * 1.18, 0.045)
+      if (Math.sin(a) * 1.18 + LOOP[1] < feet - 0.05) paint(g, [p.c, p.b, p.d][i % 3], p.ink, w * 0.4)
     }
     // And a flag at the top.
     line(g, p.ink, w, [1.7, -1.96], [1.7, -2.42])

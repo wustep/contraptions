@@ -198,17 +198,15 @@ export const boogie: Contraption = contraption<{ at: { p: Pt; t: number; d: Pt }
     const { g, pal } = l
     const taxi = pal.yellow
     const block = (x: number, y: number, w: number, h: number, fill: string) => rect(g, x - 0.5, y - 0.5, w, h, fill)
-    // The blocks between the avenues, that change when the light does.
-    // On the beat, but eased over: a city of it going off at once is hard to look at. `n` beats to a change.
-    const turned = (n: number, off: number): [number, number] => { const b = l.clock * 2 + off; return [Math.floor(b / n), smooth(ramp01((b % n) / 2, 0, 0.3))] }
-    const fade = (n: number, off: number, was: (i: number) => void) => { const [i, f] = turned(n, off); was(i + 1); if (f < 1) { g.save(); g.globalAlpha *= 1 - f; was(i); g.restore() } }
-    const slide = (n: number, off: number, a: number, b: number) => { const [i, f] = turned(n, off); return i % 2 ? b + (a - b) * f : a + (b - a) * f }
-    fade(4, 0, (i) => block(2, 0, 1, 2, i % 2 ? pal.red : taxi))
+    // The blocks between the avenues: they keep their colours, and what is in them slides over on the beat, `n` half seconds to a move.
+    const slide = (n: number, off: number, a: number, b: number) => { const t = l.clock * 2 + off; const f = smooth(ramp01((t % n) / 2, 0, 0.3)); return Math.floor(t / n) % 2 ? b + (a - b) * f : a + (b - a) * f }
+    block(2, 0, 1, 2, pal.red)
     block(2, slide(2, 0.5, 0, 1), 1, 1, pal.white)
     rect(g, 1.72, -0.22 + slide(2, 0.5, 0, 1), 0.56, 0.44, pal.line === taxi ? pal.red : pal.dark)
-    fade(4, 1.5, (i) => { block(0, 1, 1, 2, i % 2 ? pal.red : pal.grey); rect(g, -0.28, 0.9, 0.56, 1.2, i % 2 ? taxi : pal.white) })
-    fade(8, 3, (i) => { block(4, 1, 1, 2, i % 2 ? pal.grey : taxi) })
-    fade(8, 3, (i) => rect(g, 3.72, slide(2, 1, 1.2, 1.6), 0.56, 0.4, i % 2 ? pal.red : pal.white))
+    block(0, 1, 1, 2, pal.grey)
+    rect(g, -0.28, 0.9, 0.56, 1.2, pal.white)
+    block(4, 1, 1, 2, taxi)
+    rect(g, 3.72, slide(2, 1, 1.2, 1.6), 0.56, 0.4, pal.red)
     g.lineCap = 'butt'
     const square = (x: number, y: number, fill: string) => rect(g, x - LINE / 2, y - LINE / 2, LINE, LINE, fill)
     for (const [a, b] of STREETS) {
@@ -233,7 +231,7 @@ export const boogie: Contraption = contraption<{ at: { p: Pt; t: number; d: Pt }
       const at = 0.36 - out * 0.42 - near
       const [w, h] = d[0] ? [0.16, 0.6] : [0.6, 0.16]
       line(g, pal.line, 0.06, [p[0] - d[0] * 0.46, p[1] - d[1] * 0.46], [p[0] - d[0] * at, p[1] - d[1] * at])
-      rect(g, p[0] - d[0] * at - w / 2, p[1] - d[1] * at - h / 2, w, h, out > 0.05 ? pal.red : pal.dark)
+      rect(g, p[0] - d[0] * at - w / 2, p[1] - d[1] * at - h / 2, w, h, pal.dark)
     }
   },
 })
@@ -282,14 +280,5 @@ export const rings: Contraption = contraption<{ in: number; out: number }>({
     paint(g, pal.paper)
     disc(g, ...c, 0.1)
     paint(g, pal.ink)
-    // A dial round it. The marks swell where a ball has just been.
-    const hot: number[] = []
-    l.each((p) => { if (Math.hypot(p.x - c[0], p.y - c[1]) < RR + 0.1) hot.push(Math.atan2(p.y - c[1], p.x - c[0])) })
-    for (let i = 0; i < 48; i++) {
-      const a = (i / 48) * TAU
-      const near = Math.max(0, ...hot.map((h) => { const d = (((h - a) % TAU) + TAU) % TAU; return d < 1.1 ? 1 - d / 1.1 : 0 }))
-      const r0 = RR + BALL + 0.03
-      line(g, near ? pal.red : pal.ink, 0.02 + near * 0.035, [c[0] + Math.cos(a) * r0, c[1] + Math.sin(a) * r0], [c[0] + Math.cos(a) * (r0 + (i % 6 ? 0.06 : 0.13) + near * 0.16), c[1] + Math.sin(a) * (r0 + (i % 6 ? 0.06 : 0.13) + near * 0.16)])
-    }
   },
 })

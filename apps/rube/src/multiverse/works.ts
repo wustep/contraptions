@@ -1,4 +1,4 @@
-import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, said, say, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt } from './kit'
+import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, ramp01, rect, round, row, said, say, smooth, TAU, wobble, type Contraption, type G, type Live, type Pal, type Pt } from './kit'
 
 /**
  * Machines that never stop.
@@ -234,6 +234,14 @@ export const cannon = (hand: HandOf, as: As & { word?: string }): Contraption =>
       round(g, 4.12 + dent, -0.88, 0.12, 0.92, 0.05)
       solid(g, h, h.c)
       const smoke = l.since(s.bang)
+      // What it says, behind what it says it about.
+      if (as.word && smoke < 0.7) {
+        const f = said(smoke, 0.7)
+        frame(g, MOUTH[0] + 0.75, MOUTH[1] - 0.72 - smoke * 0.16, -0.16 * l.flip, () => {
+          say(g, as.word!, 0.04 * l.flip, 0.045, 0.66 * f, SHOUT, h.ink, l.flip, h.ink, 0.12)
+          say(g, as.word!, 0, 0, 0.66 * f, SHOUT, h.a, l.flip, h.ink, 0.08)
+        })
+      }
       for (let i = 0; i < 5; i++) {
         const age = smoke - i * 0.05
         const f = age / (1.1 + i * 0.12)
@@ -288,26 +296,6 @@ export const cannon = (hand: HandOf, as: As & { word?: string }): Contraption =>
         })
       })
       line(g, h.ink, h.lw * 1.6, [-0.5, 0.42], [0.8, 0.42])
-      if (since < 0.16) {
-        const f = since / 0.16
-        frame(g, MOUTH[0] + 0.1, MOUTH[1] - 0.06, a, () => {
-          const pts: Pt[] = []
-          for (let i = 0; i < 14; i++) {
-            const b = (i / 14) * TAU
-            const r = (i % 2 ? 0.2 : 0.5) * (0.5 + f * 0.6)
-            pts.push([0.2 + Math.cos(b) * r, Math.sin(b) * r * 0.8])
-          }
-          poly(g, pts)
-          solid(g, h, h.c)
-        })
-      }
-      if (as.word && since < 0.7) {
-        const f = said(since, 0.7)
-        frame(g, MOUTH[0] + 0.75, MOUTH[1] - 0.72 - since * 0.16, -0.16 * l.flip, () => {
-          say(g, as.word!, 0.04 * l.flip, 0.045, 0.66 * f, SHOUT, h.ink, l.flip, h.ink, 0.12)
-          say(g, as.word!, 0, 0, 0.66 * f, SHOUT, h.a, l.flip, h.ink, 0.08)
-        })
-      }
     },
   })
 

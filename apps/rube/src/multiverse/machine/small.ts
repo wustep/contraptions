@@ -37,7 +37,6 @@ export const bellows: Contraption = contraption<{ blow: number; top: number }>({
     round(g, -0.27, 0.62 - n, 0.54, n - 0.32, 0.06)
     paint(g, pal.e, pal.ink, w)
     line(g, pal.ink, w * 0.7, [0.15, 0.86 - n], [0.15, 1.24 - n])
-    if (k < 0.5) for (let i = 0; i < 3; i++) { const f = k / 0.5; g.save(); g.globalAlpha *= 1 - f; line(g, pal.ink, w * 0.8, [-0.12 + i * 0.12, 0.16 - f * 0.5], [-0.12 + i * 0.12, 0.02 - f * 0.9]); g.restore() }
     // The nozzle, and a gauge that believes in itself.
     poly(g, [[0.26, 0.12], [0.62, 0.04], [0.62, 0.24], [0.26, 0.18]])
     paint(g, pal.a, pal.ink, w)
@@ -221,14 +220,6 @@ export const dandelion: Contraption = contraption<{ on: number; off: number }>({
     }
     disc(g, -0.3 + sway, 0.1, 0.05)
     paint(g, pal.b, pal.ink, w * 0.7)
-    // Others, that nobody is holding on to.
-    for (let i = 0; i < n + 1; i++) {
-      const f = (l.clock * 0.2 + i * 0.37) % 1
-      g.save()
-      g.globalAlpha *= Math.min(1, f * 6, (1 - f) * 5)
-      seed(g, pal, (i % 2 ? 0.34 : -0.36) + Math.sin(f * 7 + i) * 0.06, -0.1 - f * (n - 0.75), Math.sin(l.clock * 1.4 + i) * 0.3, 0.42, w)
-      g.restore()
-    }
     l.near(0, 0.42, ([x, y], age) => {
       const k = age - s.on
       if (k < -0.02) return
@@ -350,7 +341,6 @@ export const striker: Contraption = contraption<{ hit: number; ding: number }>({
       const lit = k < 0.9 && 1 - (1 - rise) ** 2 > i / m ? Math.min(1, (0.9 - k) / 0.4) : 0
       const c = [pal.d, pal.b, pal.c, pal.a][Math.min(3, Math.floor((i / m) * 4))]
       for (const x of [-0.25, 0.25]) {
-        if (lit) { g.save(); g.globalAlpha *= 0.3 * lit; disc(g, x, y, 0.1); paint(g, c); g.restore() }
         g.save()
         g.globalAlpha *= 0.35 + lit * 0.65
         disc(g, x, y, 0.04)
@@ -363,7 +353,6 @@ export const striker: Contraption = contraption<{ hit: number; ding: number }>({
     frame(g, 0.0, 0.56 - n, wobble(ring, 0.8, 5) * 0.2, () => {
       for (const d of [-1, 1]) { g.beginPath(); g.arc(d * 0.38, 0.06, 0.15, Math.PI, TAU); g.lineTo(d * 0.38 + 0.19, 0.12); g.lineTo(d * 0.38 - 0.19, 0.12); g.closePath(); paint(g, pal.c, pal.ink, w) }
     })
-    if (ring < 0.34) for (const a of [-2.6, -2.1, -1.0, -0.5]) { const r = 0.62 + ring * 0.4; line(g, pal.c, w * 1.1, [Math.cos(a) * r, 0.6 - n + Math.sin(a) * r * 0.5], [Math.cos(a) * (r + 0.13), 0.6 - n + Math.sin(a) * (r + 0.13) * 0.5]) }
     // The pad, and a mallet nobody is holding.
     const press = k < 0.12 ? 0.07 * (1 - k / 0.12) : 0
     rect(g, -0.64, 0.4, 0.3, 0.09, pal.ink)
@@ -376,7 +365,6 @@ export const striker: Contraption = contraption<{ hit: number; ding: number }>({
       line(g, pal.c, 0.085 - w * 1.4, [0, 0], [0.76, -0.13])
       frame(g, 0.78, -0.13, -0.08, () => { round(g, -0.12, -0.19, 0.24, 0.37, 0.05); paint(g, pal.a, pal.ink, w); for (const y of [-0.12, 0.11]) line(g, pal.ink, w * 0.8, [-0.12, y], [0.12, y]) })
     })
-    if (k < 0.2) for (const q of [-2.5, -0.6]) line(g, pal.ink, w, [-0.5 + Math.cos(q) * (0.3 + k), 0.24 + Math.sin(q) * (0.2 + k)], [-0.5 + Math.cos(q) * (0.4 + k), 0.24 + Math.sin(q) * (0.3 + k)])
   },
 })
 
@@ -413,9 +401,8 @@ export const plinko: Contraption = contraption<{ at: number[]; p: Pt[] }>({
       const y = PIN0 + i * pinGap(n)
       for (const x of i % 2 ? [-0.32, 0.32] : [-0.44, 0, 0.44]) {
         const hit = Math.abs(x - s.p[i][0]) < 0.01 ? Math.max(0, 1 - l.since(s.at[i]) / 0.7) : 0
-        if (hit) { g.save(); g.globalAlpha *= hit * 0.45; disc(g, x, y, 0.1 + (1 - hit) * 0.2); paint(g, hue[i % 4]); g.restore(); star(g, x, y, 0.09, 0.09 + hit * 0.09, 8, l.clock); paint(g, hue[i % 4]) }
-        disc(g, x, y, 0.048 + hit * 0.02)
-        paint(g, hit ? pal.ink : hue[i % 4], pal.ink, w * 0.7)
+        disc(g, x, y, 0.048 + hit * 0.026)
+        paint(g, hue[i % 4], pal.ink, w * 0.7)
       }
     })
   },
@@ -481,8 +468,7 @@ export const bandit: Contraption = contraption<{ pull: number; pay: number; out:
     for (let i = 0; i < 9; i++) {
       const a = Math.PI + ((i + 0.5) / 9) * Math.PI
       const [x, y] = [0.45 + Math.cos(a) * 0.53, 0.06 + Math.sin(a) * 0.42]
-      const lit = won < 0.7 ? Math.floor(won * 10) % 2 === 0 : (i + Math.floor(l.clock * 6)) % 3 === 0
-      if (lit) { g.save(); g.globalAlpha *= 0.3; disc(g, x, y, 0.1); paint(g, pal.c); g.restore() }
+      const lit = won < 0.7 || (i + Math.floor(l.clock * 3)) % 3 === 0
       disc(g, x, y, 0.045)
       paint(g, lit ? pal.c : pal.e, pal.ink, w * 0.6)
     }

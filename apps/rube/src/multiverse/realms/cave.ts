@@ -233,7 +233,6 @@ export const cave: Realm = {
     { ground: '#cfa96c', ink: '#2b170b', dark: '#6d3f1a', red: '#9c4420', ochre: '#c47a25', white: '#f3deb0', deep: '#2b170b', glow: '#ffb85c' },
   ],
   ring: { fill: '#8f3a1b', ink: '#24130c', lw: 0.045, bead: '#ecd3a0', n: 11 },
-  glaze: 'rock',
   ball: (g, b) => {
     // Powder blue, rubbed on with a thumb.
     g.globalAlpha *= 0.94
@@ -569,7 +568,6 @@ export const cave: Realm = {
         curve(g, [[s.x - 0.46, 0.25], [s.x - 0.2, 0.3 + sag + near], [s.x, 0.33 + (sag + near) * 1.2], [s.x + 0.2, 0.3 + sag + near], [s.x + 0.46, 0.25]])
         paint(g, null, pal.ink, 0.11)
         paint(g, null, pal.ochre, 0.06)
-        if (k < 0.3) for (const d of [-0.3, -0.15, 0.15, 0.3]) line(g, pal.ink, 0.025, [s.x + d, 0.12 - k * 0.6], [s.x + d * 1.3, 0.02 - k * 0.8])
       },
     }),
     contraption<{ y: number; at: number }>({
@@ -587,11 +585,6 @@ export const cave: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const flare = 1 + 0.55 * kick(l.since(s.at), 0.12, 0.8)
-        const glow = g.createRadialGradient(0, s.y, 0.05, 0, s.y, 0.95 * flare)
-        glow.addColorStop(0, 'rgba(255,190,80,0.75)')
-        glow.addColorStop(1, 'rgba(255,140,30,0)')
-        g.fillStyle = glow
-        disc(g, 0, s.y, 0.95 * flare).fill()
         flames(g, pal, l.clock, s.y, flare, [pal.red, '#d8621a', '#f3a531'])
       },
       over(l, s) {
@@ -601,12 +594,6 @@ export const cave: Realm = {
         flames(g, pal, l.clock + 3, s.y + 0.08, flare * 0.62, ['#f3a531', '#ffd98a'])
         g.globalAlpha = 1
         for (const d of [-0.32, -0.12, 0.1, 0.3]) line(g, pal.ink, 0.075, [d - 0.14, s.y + 0.34], [d + 0.16, s.y + 0.27])
-        const k = l.since(s.at)
-        if (k < 0.7) for (let i = 0; i < 7; i++) {
-          const a = -Math.PI / 2 + (i - 3) * 0.32
-          disc(g, Math.cos(a) * k * 0.9, s.y - 0.1 + Math.sin(a) * k * 1.1, 0.03 * (1 - k / 0.7))
-          paint(g, '#ffd98a')
-        }
       },
     }),
     contraption<{ at: number[]; x: number[] }>({

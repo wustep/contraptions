@@ -310,7 +310,6 @@ export const quintain = contraption<{ c: number; hit: number; whack: number }>({
     round(g, s.c - 0.09, arm - 0.075, 0.18, 0.11, 0.03)
     paint(g, pal.red, pal.ink, 0.026)
     far(1)
-    if (l.since(s.whack) < 0.24) for (let i = 0; i < 5; i++) { const a = -2.4 + i * 0.5; const r = 0.12 + l.since(s.whack) * 0.8; line(g, pal.red, 0.026, [s.c + 0.12 + Math.cos(a) * r, -0.06 + Math.sin(a) * r], [s.c + 0.12 + Math.cos(a) * (r + 0.08), -0.06 + Math.sin(a) * (r + 0.08)]) }
   },
 })
 

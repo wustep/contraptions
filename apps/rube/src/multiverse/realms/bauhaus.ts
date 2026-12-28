@@ -126,9 +126,15 @@ leans: () => [[4, 3]],
     paint(g, pal.paper)
     g.save()
     g.clip()
-    const face = Math.sin(a)
-    rect(g, x + (Math.cos(a) > 0 ? -0.3 : face * 0.1), -1.2, 0.3 + (Math.cos(a) > 0 ? face * 0.1 : 0.3), 0.6, pal.ink)
-    if (Math.cos(a) > -0.2) { disc(g, x + face * 0.2 + 0.08, -0.95, 0.03); paint(g, pal.ink); disc(g, x + face * 0.2 - 0.08, -0.95, 0.03); paint(g, pal.paper); rect(g, x + face * 0.2 - 0.05, -0.83, 0.1, 0.03, pal.red) }
+    // The dark half of it goes round with the rest of her: its own side of the head, and as far over as it has come.
+    const dark = Math.cos(a) > 0 ? -1 : 1
+    g.beginPath()
+    g.ellipse(x, -0.92, 0.24, 0.24, 0, -Math.PI / 2, Math.PI / 2, dark < 0)
+    g.ellipse(x, -0.92, Math.abs(Math.sin(a)) * 0.24, 0.24, 0, Math.PI / 2, -Math.PI / 2, dark * Math.sin(a) < 0)
+    g.closePath()
+    paint(g, pal.ink)
+    for (const [e, ink] of [[0.37, pal.ink], [-0.37, pal.paper]] as const) if (Math.cos(a + e) > 0) { oval(g, x + Math.sin(a + e) * 0.22, -0.95, 0.03 * Math.cos(a + e) ** 0.5, 0.03); paint(g, ink) }
+    if (Math.cos(a) > 0) rect(g, x + Math.sin(a) * 0.22 - 0.05 * Math.cos(a), -0.83, 0.1 * Math.cos(a), 0.03, pal.red)
     g.restore()
     disc(g, x, -0.92, 0.23)
     paint(g, null, pal.ink, 0.03)
@@ -211,7 +217,6 @@ export const bauhaus: Realm = {
     { ground: '#efe2c4', ink: '#201c18', paper: '#f7efd9', red: '#b22f2a', ochre: '#cf8f2a', grey: '#b0a793', blush: '#e8c08c', sand: '#dfcf9f', deep: '#201c18', glow: '#cf8f2a' },
   ],
   ring: { fill: '#f4eee0', ink: '#1d1b1a', lw: 0.07 },
-  glaze: 'paper',
   ball: (g, b) => flat(g, b, undefined, 0, sliver('#1a41c0', 0.34)),
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
@@ -311,7 +316,6 @@ export const bauhaus: Realm = {
         line(g, pal.ink, 0.05, [px, -1.4], [px, py])
         disc(g, px, py, 0.055)
         paint(g, pal.paper, pal.ink, 0.032)
-        if (k < 0.3) for (const r of [0, 1, 2]) line(g, pal.ink, 0.026, [0.66 + k + r * 0.02, -0.26 + r * 0.05 - 0.1], [0.84 + k * 1.4, -0.4 + r * 0.14])
       },
     }),
     contraption<{ at: number[]; p: Pt[] }>({

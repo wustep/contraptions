@@ -27,6 +27,7 @@ import { flowerBloom } from '../../pieces/garden/bloom'
 import { footbridge } from '../../pieces/garden/footbridge'
 import { fountain } from '../../pieces/garden/fountain'
 import { gate } from '../../pieces/garden/gate'
+import { waterHue } from '../../pieces/garden/green'
 import { hammock } from '../../pieces/garden/hammock'
 import { hose } from '../../pieces/garden/hose'
 import { pond } from '../../pieces/garden/pond'
@@ -406,7 +407,7 @@ const garden: Realm = {
       [bamboo, { exit: [-1, 1], dir: -1, from: 0.2, leans: [[1, -1]] }],
       [pumpkin, { exit: [1, 1], wide: 3, weight: 6 }],
       [slide, { exit: [1, 1], wide: 3, weight: 5 }],
-      [wateringcan, { exit: [1, 0], from: 0.2, rate: 1.2, room: [[0, -1]] }],
+      [wateringcan, { exit: [1, 0], from: 0.2, rate: 1.2, room: [[0, -1]], hue: waterHue }],
     ]),
   ],
   ground: allotment,

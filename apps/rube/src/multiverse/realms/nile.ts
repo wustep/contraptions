@@ -315,7 +315,6 @@ export const nile: Realm = {
     { ground: '#f0e0bd', ink: '#2c1c18', red: '#c2553a', green: '#1f7a7a', gold: '#e2b04a', skin: '#a3502c', pale: '#e0ad6c', white: '#fffaea', deep: '#123f3f', glow: '#ffd98a' },
   ],
   ring: { fill: '#dca53a', ink: '#2a1a12', lw: 0.035, bead: '#2c8270', n: 18 },
-  glaze: 'plaster',
   // Lapis, with gold in it.
   // Blue faience, with one stroke of gold.
   ball: (g, b, pal) => flat(g, b, pal.ink, 0.028, sliver(pal.gold, 0.1)),
@@ -578,8 +577,6 @@ export const nile: Realm = {
           })
         }
         rect(g, -0.4, 1.2, l.at(1e9).x + 0.4, 0.08, pal.red, pal.ink, 0.03)
-        const b = l.since(s.land)
-        if (b < 0.3) for (const e of [-1, 1]) line(g, pal.ink, 0.03, [e * 0.24, 1.14], [e * (0.32 + b * 0.4), 1.04 - b * 0.3])
       },
     }),
     contraption<{ at: number[]; p: Pt[] }>({

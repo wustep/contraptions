@@ -76,7 +76,6 @@ export const mousetrap: Contraption = contraption<{ snap: number; cx: number }>(
         mouse(g, pal, x, x < 0.62 ? 0.19 : lerp(0.35, 0.19, smooth(ramp01(x, 0.86, 0.62))), back ? 1 : -1, l.clock * 26, w)
         g.restore()
       }
-      if (k < 0.16) { star(g, 0.36, 0.08, 0.1 + k * 0.6, 0.24 + k * 1.1, 9, 0.2); g.lineJoin = 'round'; g.save(); g.globalAlpha *= 1 - k / 0.16; paint(g, '#f2c14e', pal.ink, w); g.restore() }
     })
   },
 })
@@ -147,8 +146,6 @@ export const ruler: Contraption = contraption<{ on: number; off: number; cx: num
         for (let i = 0; i <= 12; i++) { const { p: [x, y], a } = ruled(Math.max(0.001, i / 12), b); up.push([x + Math.sin(a) * 0.035, y - Math.cos(a) * 0.035]); low.unshift([x - Math.sin(a) * 0.075, y + Math.cos(a) * 0.075]) }
         poly(g, [...up, ...low])
       }
-      // It goes on for some time, and so did the lesson.
-      if (free > 0 && free < 0.7) for (const e of [-1, -0.5, 0.5, 1]) { strip(e * 1.2 * Math.exp(-free * 4.2)); g.save(); g.globalAlpha *= 0.2; paint(g, pal.a, pal.ink, w * 0.5); g.restore() }
       strip(bent)
       g.lineJoin = 'round'
       paint(g, pal.a, pal.ink, w * 0.9)
@@ -421,14 +418,13 @@ export const clown: Contraption = contraption<{ in: number; out: number; cx: num
     if (s.cx) shelf(g, pal, -0.5, s.cx - 0.36)
     if (ex > s.cx + 0.6) shelf(g, pal, s.cx + 0.44, ex, 1)
     const k = l.since(s.in)
-    const d = s.out - s.in
     // Left, and right, and left, and right; and in front of you exactly when it matters.
     const turn = Math.sin(((k + 0.08) / l.T) * TAU) * Math.min(1, Math.abs(k + 0.08 - (k > l.T / 2 ? l.T : 0)) * 4)
     const gulp = kick(k, 0.05, 0.3)
     frame(g, s.cx, 0, 0, () => {
       // Where it all ends up: a slot, some lamps, and a number that is never yours.
       rect(g, -0.42, 1.18, 0.84, 0.28, pal.a, pal.ink, w)
-      for (let i = 0; i < 4; i++) { const lit = k > d && k < d + 0.8 ? Math.floor(k * 14) % 4 === i : Math.floor(l.clock * 2) % 4 === i; disc(g, -0.27 + i * 0.18, 1.32, 0.05); g.save(); g.globalAlpha *= lit ? 1 : 0.4; paint(g, pal.c); g.restore(); paint(g, null, pal.ink, w * 0.6) }
+      for (let i = 0; i < 4; i++) { const lit = Math.floor(l.clock * 2) % 4 === i; disc(g, -0.27 + i * 0.18, 1.32, 0.05); g.save(); g.globalAlpha *= lit ? 1 : 0.4; paint(g, pal.c); g.restore(); paint(g, null, pal.ink, w * 0.6) }
       poly(g, [[-0.17, 0.92], [0.17, 0.92], [0.24, 1.18], [-0.24, 1.18]])
       paint(g, pal.b, pal.ink, w)
       round(g, 0.12, 0.8, 0.32, 0.42, 0.06)
@@ -500,15 +496,13 @@ export const dodgems: Contraption = contraption<{ go: number; hit: number; end: 
     const xb = kb < 0.24 ? b[0] + kick(kb, 0.05, 0.3) * 0.08 : kb < db ? lerp(b[0] + 0.06, b[1], smooth((kb - 0.24) / (db - 0.24))) : lerp(b[1], b[0], smooth(ramp01(kb, db + 0.14, db + 0.95)))
     dodgem(l, xb, pal.b, 7, kick(kb, 0.04, 0.35) * 0.12, w, 1)
     dodgem(l, xa, pal.a, 3, kick(ka - da, 0.04, 0.35) * 0.14, w, 1)
-    if (kb < 0.26) for (let i = 0; i < 7; i++) { const q = -2.6 + i * 0.35; const r = 0.1 + kb * 0.7; line(g, pal.c, w, [(n - 1) / 2 + Math.cos(q) * r, 0.24 + Math.sin(q) * r], [(n - 1) / 2 + Math.cos(q) * (r + 0.08), 0.24 + Math.sin(q) * (r + 0.08)]) }
   },
 })
 function dodgem(l: Live, x: number, hue: string, number: number, jolt: number, w: number, back: 1 | -1): void {
   const { g, pal } = l
-  // A pole from the back of it, with a brush on, and that spark.
+  // A pole from the back of it, with a brush on.
   const top: Pt = [x - back * 0.24, -0.45]
   line(g, pal.ink, w, [x - back * 0.24, 0.16], top)
-  if (Math.sin(l.clock * 23 + number) > 0.72) { star(g, top[0], top[1] + 0.01, 0.03, 0.085, 6, l.clock * 9); paint(g, pal.c) }
   frame(g, x, 0.4, -jolt, () => {
     round(g, -0.29, -0.07, 0.6, 0.11, 0.055)
     paint(g, pal.ink)
@@ -650,7 +644,6 @@ export const seal: Contraption = contraption<{ on: number; off: number; cx: numb
         for (const e of [-1, 1]) for (const q of [0, 1]) line(g, pal.ink, w * 0.4, [n[0] + e * 0.05, n[1] + 0.08 + q * 0.03], [n[0] + e * 0.17, n[1] + 0.06 + q * 0.07])
         if (proud > 0.5) line(g, pal.ink, w * 0.7, [n[0] + 0.04, n[1] + 0.225], [n[0] + 0.09, n[1] + 0.215])
         else { disc(g, n[0] + 0.06, n[1] + 0.21, 0.028); paint(g, pal.ink); disc(g, n[0] + 0.052, n[1] + 0.2, 0.009); paint(g, pal.e) }
-        if (proud > 0.5) for (const [x, y, a] of [[-0.22, 0.24, 3.5], [-0.24, 0.36, 3.1], [-0.2, 0.47, 2.7]] as const) line(g, pal.ink, w * 0.8, [n[0] + x, n[1] + y - 0.1], [n[0] + x + Math.cos(a) * 0.09, n[1] + y - 0.1 + Math.sin(a) * 0.09])
       })
     })
   },

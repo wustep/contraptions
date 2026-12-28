@@ -385,8 +385,6 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
     const root: Pt = [1.78, -1.3]
     taper(g, cubic(root, [root[0] - 0.26, root[1] - 0.62], [(root[0] + x) / 2 - 0.1, Math.min(y, root[1]) - 0.62], [x, y - 0.06]), (q) => 0.085 * (1 - q) + 0.022, 20, true)
     paint(g, pal.rust, pal.ink, 0.018)
-    const beam = 0.85 + Math.sin(l.clock * 5.1) * 0.1
-    for (const [r, a] of [[0.62, 0.07], [0.42, 0.1], [0.26, 0.2]] as const) { disc(g, x, y, r * beam); wash(g, pal.glow, a) }
     for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.55; line(g, pal.ink, 0.018, [x, y], [x + Math.cos(a) * 0.17, y + Math.sin(a) * 0.17]) }
     disc(g, x, y, 0.09)
     paint(g, pal.glow, pal.ink, 0.02)
@@ -821,8 +819,6 @@ export const deep: Realm = {
           round(g, -0.16, -0.05, 0.32, 0.11, 0.05)
           paint(g, pal.rust, pal.ink, LW)
         })
-        const b = l.since(s.out)
-        for (let i = 0; i < 4; i++) { const f = (b - i * 0.07) / 0.8; if (f > 0 && f < 1) { disc(g, (n - 1) / 2 - 0.12 + i * 0.09 + Math.sin(f * 8 + i) * 0.03, 0 - f * 0.46, 0.024 + (i % 2) * 0.014); g.save(); g.globalAlpha *= 1 - f; paint(g, null, pal.ink, 0.014); g.restore() } }
       },
     }),
     contraption<{ on: number; off: number }>({
@@ -904,8 +900,6 @@ export const deep: Realm = {
           g.arc(b.x, b.y, 0.255 * f, -2.6, -1.9)
           paint(g, null, pal.ink, 0.04)
         })
-        const k = l.since(s.pop)
-        if (k < 0.26) { const [x, y] = [0, 0.16 - (l.n - 0.66)]; for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2; const r = 0.3 + k * 0.7; g.save(); g.globalAlpha *= 1 - k / 0.26; line(g, pal.ink, 0.026, [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + 0.09), y + Math.sin(a) * (r + 0.09)]); g.restore() } }
       },
     }),
     contraption<{ at: number[]; y: number[]; step: number }>({

@@ -405,7 +405,6 @@ export const matisse: Realm = {
     { ground: '#f1e6d0', ink: '#11150f', pink: '#d8431f', orange: '#e89a18', green: '#0f7a55', yellow: '#efc22a', white: '#f9f1df', violet: '#a64a86', deep: '#efc22a', glow: '#fbf4e4' },
   ],
   ring: { fill: '#17150f', ink: '#fbf4e4', lw: 0.06 },
-  glaze: 'paper',
   ball: (g, b) => {
     // Cut out by hand, so it is not quite round, and that is how it is seen to turn.
     const cut = (x: number, y: number) => {
@@ -525,7 +524,7 @@ export const matisse: Realm = {
           cut(g, pal.yellow, () => { g.beginPath(); g.rect(-0.23, 0.39, 0.46, 0.065) })
           // Hung by the knees, and holding on.
           const trail = speed * -0.16
-          acrobat(g, pal.ink, -0.86, [0, 0.52], 0, [[-0.13, 1.24], [0.13, 1.24]], [[-0.16 + trail, 0.4], [0.17 + trail, 0.38]], [0.12, -0.12, 0.2, 0.2])
+          acrobat(g, pal.ink, -0.86, [0, 0.52], 0, [[-0.2, 1.4], [0.2, 1.4]], [[-0.16 + trail, 0.4], [0.17 + trail, 0.38]], [0.12, -0.12, 0.2, 0.2])
         })
         cut(g, pal.ink, () => { g.beginPath(); g.rect(n / 2 - 0.85, -1.44, 0.7, 0.07) })
       },
@@ -568,27 +567,23 @@ export const matisse: Realm = {
         const d = s.b - s.a
         const f = k < d ? k / d : 1
         const x = -0.3 + (n - 0.32) * f
-        // A sheet, cut as the ball goes through it, and a new one laid once it has gone.
-        const fresh = k < d ? 1 : smooth(ramp01(k, d + 0.12, l.T - 0.06))
-        const gone = k < d ? 0 : smooth(ramp01(k, d, d + 0.3))
         const cx = Math.min(n - 0.5, x + 0.36)
-        const sheet = (from: number, to: number, open: number, alpha: number, dy: number) => {
+        const sheet = (from: number, to: number, open: number, apart = 0) => {
           if (to - from < 0.02) return
-          g.globalAlpha = alpha
-          for (const e of [-1, 1]) cut(g, pal.yellow, () => curveSheet(g, from, to, open, e, dy))
-          g.globalAlpha = 1
-        }
-        if (k < d) {
-          sheet(cx, n - 0.5, 0, 1, 0)
-          sheet(-0.5, cx, 1, 1, 0)
-        } else {
-          if (gone < 1) sheet(-0.5, n - 0.5, 1 + gone, 1 - gone, gone * 0.3)
-          sheet(-0.5, n - 0.5, 0, fresh, 0)
+          for (const e of [-1, 1]) cut(g, pal.yellow, () => curveSheet(g, from, to, open, e, e * apart))
         }
         g.save()
         g.beginPath()
         g.rect(-0.5, -0.5, n, 1)
         g.clip()
+        if (k < d) {
+          sheet(cx, n - 0.5, 0)
+          sheet(-0.5, cx, 1)
+        } else {
+          // Cut, the halves of it draw apart, and the next sheet is run in from the far end.
+          sheet(-0.5, n - 0.5, 1, 0.36 * smooth(ramp01(k, d, d + (l.T - d) * 0.5)))
+          sheet(n - 0.5 - n * smooth(ramp01(k, d + (l.T - d) * 0.2, l.T - 0.04)), n - 0.5, 0)
+        }
         l.near(0.5, 0.4, ([x], age) => {
           const jaw = 0.1 + 0.26 * Math.abs(Math.sin((age - s.a) * 7))
           for (const e of [-1, 1]) frame(g, x + 0.3, 0, e * jaw, () => {
@@ -630,7 +625,12 @@ export const matisse: Realm = {
           const d = i % 2 ? 1 : -1
           const k = l.since(at)
           const a = -d * (0.44 + kick(k, 0.08, 0.4) * 0.22 + wobble(Math.max(0, k - 0.3), 0.8, 2) * 0.1)
-          frame(g, d * 0.24, s.y[i] + 0.32, a, () => cut(g, pal[HUES[(i + 1) % HUES.length]], () => poly(g, [[-0.31, -0.08], [0.29, -0.11], [0.32, 0.1], [-0.28, 0.13]])))
+          frame(g, d * 0.24, s.y[i] + 0.32, a, () => {
+            // Edged in white, for the one that comes down on its own colour.
+            cut(g, pal.white, () => poly(g, [[-0.35, -0.12], [0.33, -0.15], [0.36, 0.14], [-0.32, 0.17]]))
+            poly(g, [[-0.31, -0.08], [0.29, -0.11], [0.32, 0.1], [-0.28, 0.13]])
+            paint(g, pal[HUES[(i + 1) % HUES.length]])
+          })
         })
       },
     }),
@@ -652,14 +652,14 @@ export const matisse: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        cut(g, pal.green, () => cutLimb(g, Array.from({ length: 7 }, (_, i) => [Math.sin(i + l.clock) * 0.03, 0.5 - (n * i) / 6] as Pt), [0.07, 0.06, 0.06, 0.055, 0.05, 0.045, 0.03]))
+        cut(g, pal.ink, () => cutLimb(g, Array.from({ length: 7 }, (_, i) => [Math.sin(i + l.clock) * 0.03, 0.5 - (n * i) / 6] as Pt), [0.07, 0.06, 0.06, 0.055, 0.05, 0.045, 0.03]))
         const m = s.at.length
         s.at.forEach((at, i) => {
           const d = i % 2 ? 1 : -1
           const y = 0.5 - ((i + 0.6) * n) / m
           // Each tosses to the next.
           const a = kick(l.since(at), 0.1, 0.7) * 0.5
-          frame(g, 0, y + 0.3, -d * a, () => cut(g, i % 3 ? pal.green : pal.pink, () => cutLimb(g, [[0, 0.02], [d * 0.22, 0.04], [d * 0.36, -0.06], [d * 0.41, -0.24]], [0.05, 0.065, 0.075, 0.05])))
+          frame(g, 0, y + 0.3, -d * a, () => cut(g, pal.ink, () => cutLimb(g, [[0, 0.02], [d * 0.22, 0.04], [d * 0.36, -0.06], [d * 0.41, -0.24]], [0.05, 0.065, 0.075, 0.05])))
         })
       },
     }),
@@ -853,7 +853,7 @@ export const matisse: Realm = {
         if (ex > s.cx + 1) cut(g, pal.ink, () => poly(g, [[s.cx + 0.5, 1.22], [ex, 1.22], [ex, 1.29], [s.cx + 0.5, 1.29]]))
         frame(g, s.cx, 0, 0, () => {
           cut(g, pal.ink, () => cutLimb(g, [[-0.36, 1.46], [-0.42, 0.9], [-0.44, 0.26]], [0.06, 0.05, 0.04]))
-          frond(g, pal.green, leaf(f), 0.27, 5, 0.7)
+          frond(g, pal.ink, leaf(f), 0.27, 5, 0.7)
           frond(g, pal.pink, [[-0.42, 1.0], [-0.26, 0.94], [-0.12, 1.0], [0.0, 1.14]], 0.12, 3, 0.7)
         })
       },

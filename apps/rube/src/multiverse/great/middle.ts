@@ -33,11 +33,12 @@ export const dragon: Contraption = contraption<{ fire: number }>({
     }, k)
     wing(3.0, -0.75, -0.35 + Math.sin(l.clock * 3) * 0.14, 0.95)
     // The tail, out along the page, and round, and under itself.
-    const R = CR + BALL + 0.17
-    const body: Pt[] = [[-0.5, 0.24], [0, 0.26], [0.6, 0.34], [CX - 0.2, 0.36]]
-    for (let i = 1; i <= 22; i++) { const a = (i / 22) * TAU; body.push([CX + Math.sin(a) * R, -CR + Math.cos(a) * R]) }
+    const fat = (i: number) => 0.07 + 0.25 * smooth(ramp01(i, 0, 14)) - 0.06 * smooth(ramp01(i, 24, 33))
+    // However thick it has got, its back is just under the ball.
+    const under = (i: number) => BALL + fat(i) / 2 + 0.035
+    const body: Pt[] = [[-0.5, 0.24], ...[0, 0.6, CX - 0.2].map((x, i): Pt => [x, under(i + 1)])]
+    for (let i = 1; i <= 22; i++) { const a = (i / 22) * TAU; const r = CR + under(i + 3); body.push([CX + Math.sin(a) * r, -CR + Math.cos(a) * r]) }
     body.push([2.3, 0.38], [2.8, 0.36], [3.14, 0.1], [3.16, -0.4], [3.06, -0.86], [3.24, -1.24], [3.5, -1.34])
-    const fat = (i: number) => 0.07 + 0.25 * smooth(ramp01(i, 0, 14)) - 0.06 * smooth(ramp01(i, body.length - 9, body.length))
     for (const pass of [0, 1, 2]) {
       for (let i = 0; i < body.length - 1; i++) {
         const q = body.slice(Math.max(0, i - 1), i + 3)
