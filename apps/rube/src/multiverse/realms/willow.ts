@@ -1,15 +1,14 @@
 import { H, W } from '../atlas'
-import { clouds, curve, frame, glass, line, oval, paint, poly, rect, sliver, type G, type Pal, type Realm } from '../kit'
-import { around, bank, course, dot, ferry, hand, rollers, rowOf, shaft, slalom, step, stripe, track, type Pen } from '../rides'
+import { Path, clouds, contraption, curve, even, frame, glass, kick, line, oval, paint, ramp01, rect, sliver, smooth, wobble, type G, type Pal, type Realm } from '../kit'
+import { around, bank, course, dot, ferry, hand, rail, rollers, rowOf, shaft, slalom, stage, step, stripe, track, type Pen } from '../rides'
 import { bucketWheel } from '../works'
 
 // Underglaze. Bleeding cobalt, reserved whites and the bands of decoration round the foot of a bowl.
 const brush: Pen = (g, p) => {
-  stripe(g, p.a + '55', 0.59)
-  stripe(g, p.ink, 0.53)
-  stripe(g, p.pale, 0.47)
-  stripe(g, p.a, 0.41, 0.018, 0.065)
-  stripe(g, p.pale, 0.3)
+  stripe(g, p.ink, 0.42)
+  stripe(g, p.pale, 0.376)
+  stripe(g, p.a, 0.3, 0.026, 0.12)
+  stripe(g, p.pale, 0.215)
 }
 function blossom(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   frame(g, x, y, a, () => {
@@ -42,6 +41,10 @@ function pagoda(g: G, p: Pal, n: number): void {
   }, 1 - i * 0.1, 1)
 }
 
+// Tilt around the centre of the belly. The spout turns with the ball until it clears the lip.
+const tilt = (t: number) => 0.43 * smooth(ramp01(t, 0, 0.88)) * (1 - smooth(ramp01(t, 1.04, 1.71)))
+const spout = even([[0, 0.4], [0.74, 0.14], [1.41, -0.95], [1.72, -1.08]])
+
 export const willow: Realm = {
   id: 'willow', school: 'Blue and white porcelain',
   names: [['Willow', 'Plum', 'Cloud', 'Heron', 'Peony'], ['Pavilion', 'Bridge', 'Porcelain', 'Bower', 'Kiln']],
@@ -56,7 +59,7 @@ export const willow: Realm = {
   ground(g, p, rng) {
     rect(g, 0, 0, W, H, p.ground)
     clouds(g, rng, W, H, p.c, p.pale, 0.14)
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < 22; i++) {
       const x = rng.next() * W
       const y = rng.next() * H
       for (let j = 0; j < 4; j++) {
@@ -70,22 +73,57 @@ export const willow: Realm = {
     }
   },
   kit: [
-    course(brush, { name: 'the pouring pot', on: 'RRDRRRR', top: -2, bottom: 1,
-      via: [[0.22, 0], [1.35, 0.23], [2, -0.04], [3.1, -1.28], [3.78, -1.18], [3.91, 0.83]],
-      behind({ g, pal: p, clock }) {
-        oval(g, 0.48, -0.48, 0.8, 0.77)
-        stripe(g, p.a, 0.22)
-        stripe(g, p.pale, 0.12)
-        poly(g, [[1.83, 0.53], [3.47, -1.32], [2.96, -1.65], [1.79, -0.61]])
-        paint(g, p.a, p.ink)
-        oval(g, 1.34, -0.34, 1.31, 1.19)
-        paint(g, p.pale, p.ink, 0.05)
-        around(g, 1.34, -0.34, 14, 0, () => { oval(g, 0.89, 0, 0.21, 0.083); paint(g, p.a) })
-        blossom(g, p, 1.34, -0.57, 0.56, clock * 0.4)
-        oval(g, 1.34, -1.51 + 0.04 * Math.sin(clock * 6), 0.84, 0.23)
-        paint(g, p.b, p.ink)
-        dot(g, 1.34, -1.83, 0.13, p.a)
-        bowl(g, p, 3.94, 1, 0.53)
+    contraption({
+      name: 'the pouring pot', on: ['RRDRRRR'], big: true, firm: true,
+      clear: (on) => stage(on, -2, 1),
+      make() {
+        const path = new Path().to(1.18, 0, 2)
+        const tip = path.t
+        path.along((f) => {
+          const [x, y] = spout(f)
+          const a = tilt(f * 0.88)
+          return [1.18 + x * Math.cos(a) - y * Math.sin(a), -0.4 + x * Math.sin(a) + y * Math.cos(a)]
+        }, 0.88, 36)
+        const pour = path.t
+        path.hop(3.96, 1, 0.61, 0.57)
+        const catchAt = path.t
+        path.hop(4.26, 1, 0.23, 0.1).to(4.5, 1)
+        return { path, s: { tip, pour, catchAt } }
+      },
+      draw(l, { tip, pour, catchAt }) {
+        const { g, pal: p } = l
+        const t = l.since(tip)
+        frame(g, 1.18, -0.4, tilt(t), () => {
+          oval(g, -1.02, -0.03, 0.52, 0.63)
+          stripe(g, p.a, 0.2)
+          stripe(g, p.pale, 0.105)
+          curve(g, [[0.74, 0.14], [1.41, -0.95], [1.72, -1.08]])
+          g.lineCap = 'butt'
+          stripe(g, p.ink, 0.51)
+          stripe(g, p.pale, 0.44)
+          oval(g, 1.72, -1.08, 0.07, 0.27, -0.37)
+          paint(g, p.b, p.ink)
+          oval(g, 0, 0, 1.12, 1.04)
+          paint(g, p.pale, p.ink, 0.05)
+          around(g, 0, 0, 12, 0, () => { oval(g, 0.84, 0, 0.146, 0.058); paint(g, p.a) })
+          blossom(g, p, 0, -0.15, 0.49, 0)
+          const lid = -1.04 - 0.11 * kick(t, 0.74, 1.25)
+          oval(g, 0, lid, 0.76, 0.18)
+          paint(g, p.b, p.ink)
+          dot(g, 0, lid - 0.21, 0.117, p.a)
+        })
+        rail(l, brush, [-0.5, 0], [0.28, 0])
+        // A brush stroke leads into the pot. Beyond the lip there is only falling water.
+        curve(g, [[0.23, 0.16], [0.82, 0.25], [1.37, 0.18]])
+        stripe(g, p.b, 0.042)
+        for (let i = 1; i <= 5; i++) {
+          const age = l.since(pour) - i * 0.062
+          if (age < 0 || age > 0.61) continue
+          const { x, y } = l.at(pour + age)
+          dot(g, x, y, 0.084 - i * 0.009, p.b, p.a, 0.017)
+        }
+        rail(l, brush, [4.25, 1], [4.5, 1])
+        frame(g, 3.96, 1, wobble(l.since(catchAt), 0.72, 1.7) * 0.32, () => bowl(g, p, 0, 0, 0.55))
       },
     }),
     bucketWheel(hand(0.037), { name: 'the porcelain wheel', hub(g, _h, _r, _t, l) {
@@ -95,13 +133,20 @@ export const willow: Realm = {
     }, cup(g, _h, l) { bowl(g, l.pal, 0, 0, 0.31) } }),
     course(brush, { name: 'the bridge of birds', on: 'RRRRRR', top: -2, bottom: 0,
       via: [[0, 0], [0.85, -1.23], [2, -1.57], [3.15, -1.23], [4, 0]],
-      behind({ g, pal: p, clock }) {
+      behind(l) {
+        const { g, pal: p } = l
         for (let i = 0; i < 3; i++) {
           g.beginPath()
           g.arc(0.6 + i * 1.4, 0.44, 0.7, Math.PI, Math.PI * 2)
           stripe(g, p.a, 0.16)
           stripe(g, p.pale, 0.088)
-          frame(g, 0.51 + i * 1.46, -1.94, 0, () => blossom(g, p, 0, 0, 0.29, clock))
+          let lift = 0
+          l.each(({ x }) => { lift = Math.max(lift, 1 - Math.abs(x - 0.6 - 1.4 * i)) })
+          const wing = -0.13 * Math.cos(3 * Math.PI * lift)
+          frame(g, 0.6 + 1.4 * i, -1.91 - 0.29 * lift, 0, () => {
+            curve(g, [[-0.34, wing], [-0.13, -0.06], [0, 0.04], [0.13, -0.06], [0.34, wing]])
+            stripe(g, p.ink, 0.044)
+          })
         }
       },
     }),
@@ -109,8 +154,8 @@ export const willow: Realm = {
       draw({ g, pal: p }, { x, y }) { frame(g, 1.5, 0.33, 0, () => pagoda(g, p, 4)); bowl(g, p, x, y, 0.34) },
     }),
     rollers('the plum rollers', ({ g, pal }) => blossom(g, pal, 0, 0, 0.13, 0)),
-    rowOf(brush, 'the cup shelf', ({ g, pal: p, n, clock }) => {
-      for (let i = 0; i < n; i++) frame(g, i, -0.76, Math.sin(clock * 3 + i) * 0.28, () => bowl(g, p, 0, 0, 0.42))
+    rowOf(brush, 'the cup shelf', (l, at) => {
+      for (let i = 0; i < l.n; i++) frame(l.g, i, -0.76, wobble(l.since(at(i)), 1.32, 2) * 0.55, () => bowl(l.g, l.pal, 0, 0, 0.42))
     }, true),
     rowOf(brush, 'the leaf scroll', ({ g, pal: p, n, clock }) => {
       for (let i = 0; i < 4 * n; i++) { oval(g, i / 4 - 0.36, 0.34, 0.13, 0.052, Math.sin(clock * 2 + i)); paint(g, p.a) }

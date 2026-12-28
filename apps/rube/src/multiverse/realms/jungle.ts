@@ -2,8 +2,8 @@ import { bamboo } from '../../pieces/garden/bamboo'
 import { flowerBloom } from '../../pieces/garden/bloom'
 import { hammock } from '../../pieces/garden/hammock'
 import { H, W } from '../atlas'
-import { curve, frame, glass, line, oval, paint, sliver, type G, type Pal, type Realm } from '../kit'
-import { around, bank, course, dot, ferry, hand, loan, rowOf, shaft, shape, slalom, step, stripe, track, wash, type Pen } from '../rides'
+import { Path, contraption, curve, frame, glass, kick, line, oval, paint, ramp01, sliver, smooth, wobble, type G, type Pal, type Realm } from '../kit'
+import { around, bank, course, dot, ferry, hand, loan, rail, rowOf, shaft, shape, slalom, stage, step, stripe, track, wash, type Pen } from '../rides'
 import { swing } from '../works'
 
 // Everything that lives here has something else growing on it.
@@ -13,10 +13,9 @@ const canopy = [
   { ground: '#20404f', ink: '#121a34', a: '#fa5893', b: '#069490', c: '#ffa642', pale: '#a2ecbe' },
 ]
 const vine: Pen = (g, p) => {
-  stripe(g, p.ink, 0.5)
-  stripe(g, p.b, 0.41)
-  stripe(g, p.pale, 0.19)
-  stripe(g, p.b, 0.08, 0.11, 0.12)
+  stripe(g, p.ink, 0.32)
+  stripe(g, p.b, 0.255)
+  stripe(g, p.pale, 0.064)
 }
 function leaf(g: G, p: Pal, x: number, y: number, a: number, h: number, fill: string): void {
   frame(g, x, y, a, () => {
@@ -42,6 +41,10 @@ function eye(g: G, p: Pal, x: number, y: number, angle: number): void {
   dot(g, x - 0.01, y - 0.07, 0.041, '#fff')
 }
 
+// The lower mandible catches the ball, then tips it towards the far leaf.
+const bill = (t: number) => -0.15 + 0.24 * smooth(ramp01(t, 0.2, 0.57)) + 0.16 * smooth(ramp01(t, 0.72, 1.16)) - 0.4 * smooth(ramp01(t, 1.32, 1.87))
+const onBill = (x: number, t: number) => -1.36 + (x - 1.79) * Math.tan(bill(t)) - 0.2 / Math.cos(bill(t))
+
 export const jungle: Realm = {
   id: 'jungle', school: 'Tropical screen prints',
   names: [['Orchid', 'Emerald', 'Cocoa', 'Mango', 'Kapok'], ['Canopy', 'Grove', 'Falls', 'Thicket', 'River']],
@@ -52,8 +55,11 @@ export const jungle: Realm = {
   ground(g, p, rng) {
     g.fillStyle = wash(g, 0, 7, p.b, p.ground, p.ink)
     g.fillRect(0, 0, W, H)
-    for (let i = 0; i < 38; i++) leaf(g, p, rng.range(0, W), rng.range(1, H + 1), rng.range(-1.1, 1.1), rng.range(1.1, 3.42), rng.pick([p.ground, p.ink, p.b + '66']))
-    for (let i = 0; i < 22; i++) {
+    g.save()
+    g.globalAlpha = 0.46
+    for (let i = 0; i < 26; i++) leaf(g, p, rng.range(0, W), rng.range(1, H + 1), rng.range(-1.1, 1.1), rng.range(1.1, 3.42), rng.pick([p.ground, p.ink, p.b + '66']))
+    g.restore()
+    for (let i = 0; i < 18; i++) {
       const x = rng.range(0, W)
       const d = rng.sign()
       leaf(g, p, x, d > 0 ? 7.18 : -0.2, (d < 0 ? Math.PI : 0) + rng.range(-0.88, 0.88), rng.range(0.7, 1.96), p.b)
@@ -63,32 +69,55 @@ export const jungle: Realm = {
     for (let i = 0; i < 25; i++) dot(g, rng.range(0, W) + Math.sin(i + t) * 0.09, rng.range(0, H) + Math.cos(t + i) * 0.16, 0.029 * (1 + Math.sin(t * 2 + i)), p.c)
   },
   kit: [
-    ferry(vine, { name: 'the toucan', on: 'RRRRRR', top: -3, bottom: 0, from: 0.18, to: 3.82,
-      via: [[0.73, -0.6], [1.74, -0.67], [3.07, -0.74]],
-      draw({ g, pal: p, clock }, { x, y }) {
+    contraption({
+      name: 'the toucan', on: ['RRRRRR'], big: true, firm: true,
+      clear: (on) => stage(on, -3, 0),
+      make() {
+        const path = new Path().to(0.11, 0)
+        const toss = path.t
+        path.hop(2.53, onBill(2.53, 0.67), 0.67, 0.72)
+          .along((f) => {
+            const x = 2.53 + 1.24 * f * (0.5 + f * 0.5)
+            return [x, onBill(x, 0.67 + f * 0.58)]
+          }, 0.58)
+          .hop(4.25, 0, 0.4, 0.19).to(4.5, 0)
+        return { path, s: toss }
+      },
+      draw(l, toss) {
+        const { g, pal: p } = l
+        const t = l.since(toss)
+        const { x, y } = l.at(toss + Math.min(1.65, t) * (1 - smooth(ramp01(t, 1.65, 2))))
+        const gape = smooth(ramp01(t, 0.07, 0.49)) - smooth(ramp01(t, 1.32, 1.85))
         oval(g, 1, -0.97, 0.98, 1.34, 0.28)
         paint(g, p.ink)
         oval(g, 1.43, -1.51, 0.62, 0.88)
         paint(g, p.pale)
         dot(g, 1.18, -2.18, 1, p.ink)
         dot(g, 1.4, -2.11, 0.67, p.pale)
-        eye(g, p, 1.39, -2.26, Math.atan2(y + 2.26, x - 1.39))
-        // The two halves of the bill open as the fruit rolls in.
-        frame(g, 1.79, -1.63, -0.12 * Math.sin(clock * Math.PI), () => {
+        frame(g, 1.79, -1.36, bill(t), () => {
+          g.beginPath()
+          g.moveTo(-0.08, 0)
+          g.lineTo(2.04, 0)
+          g.bezierCurveTo(1.87, 0.28, 0.52, 0.53, -0.08, 0)
+          g.closePath()
+          paint(g, p.a, p.ink, 0.051)
+        })
+        frame(g, 1.79, -1.49 - 0.4 * gape, -0.24 * gape, () => {
           curve(g, [[0, -0.95], [0.82, -1.21], [2.06, -1.05], [2.43, -0.54], [2.34, 0.16], [1.99, -0.19], [0, -0.04]], true)
           paint(g, p.c, p.ink, 0.057)
           curve(g, [[1.47, -1.12], [2.26, -0.91], [2.42, -0.27], [1.99, -0.19]], true)
           paint(g, p.a)
           for (let i = 0; i < 4; i++) line(g, p.a, 0.039, [0.27 + 0.17 * i, -0.26], [0.42 + 0.17 * i, -0.84])
         })
-        for (let i = 0; i < 5; i++) leaf(g, p, 0.47 + i * 0.18, -1.27, -2.64 - i * 0.17, 1.32, p.b)
-        curve(g, [[0.07, 0.21], [0.79, -0.39], [2.9, -0.49], [3.64, -0.27], [3.92, 0.19]])
-        stripe(g, p.a, 0.12)
-        oval(g, x, y + 0.17, 0.32, 0.114)
-        paint(g, p.c, p.ink)
+        eye(g, p, 1.29, -2.26, Math.atan2(y + 2.26, x - 1.29))
+        for (let i = 0; i < 5; i++) leaf(g, p, 0.47 + i * 0.18, -1.27, -2.64 - i * 0.17 + 0.24 * kick(t, 0.28, 0.94), 1.32, p.b)
+        rail(l, vine, [-0.5, 0], [0.11, 0])
+        rail(l, vine, [4.18, 0], [4.5, 0])
+        leaf(g, p, -0.42, 0.29, 1.54 - 0.91 * kick(t, 0.14, 0.59), 0.92, p.pale)
+        leaf(g, p, 4.45, 0.29, -1.43 - 0.24 * wobble(l.since(toss + 1.65), 0.64, 1.6), 0.72, p.pale)
       },
     }),
-    course(vine, { name: 'the emerald boa', on: 'RRDRRR', top: -2, bottom: 1,
+    course(vine, { name: 'the emerald boa', firm: true, on: 'RRDRRR', top: -2, bottom: 1,
       via: [[0, 0], [0.09, -1.73], [1.42, -1.62], [1.32, 0.84], [2.73, 0.86], [2.81, -1.4], [2.19, -0.45], [3.11, 0.88]],
       beside({ g, pal: p, clock }) {
         oval(g, 2.34, -1.92, 0.66, 0.43, -0.19)
@@ -128,7 +157,29 @@ export const jungle: Realm = {
     step(vine, 'the raft', 1, ({ g, pal: p }, x, y) => leaf(g, p, x - 0.38, y + 0.26, Math.PI / 2, 0.8, p.pale)),
     shaft(vine, 'the hibiscus', -1, ({ g, pal, clock }) => flower(g, pal, 0, 0, clock, 0.46)),
     slalom(vine, 'the tendril', -1, ({ g, pal, clock }, x, y) => flower(g, pal, x, y, -clock, 0.19)),
-    slalom(vine, 'the cascade', 1, ({ g, pal, clock }, x, y) => leaf(g, pal, x, y, Math.sin(clock + y) * 0.25, 0.41, pal.c)),
+    contraption({
+      name: 'the cascade', on: ['DDD', 'DDDD', 'DDDDD'],
+      make(_rng, on) {
+        const n = on.length - 1
+        const path = new Path(0, -0.5)
+        const hits = []
+        for (let i = 0; i < n; i++) {
+          path.hop(i % 2 ? 0.17 : -0.17, i, i ? 0.43 : 0.29, i ? 0.27 : 0.125)
+          hits.push(path.t)
+          path.wait(0.093)
+        }
+        path.hop(0, n - 0.5, 0.29, 0.125)
+        return { path, s: hits }
+      },
+      draw(l, hits) {
+        for (const [i, at] of hits.entries()) {
+          const d = i % 2 ? -1 : 1
+          const bend = kick(l.since(at + 0.035), 0.21, 0.87)
+          const swing = i + 1 === hits.length ? 0.23 : 0.77
+          leaf(l.g, l.pal, -d * 0.46, i + 0.26, d * (1.64 + swing * bend), 0.67, i % 2 ? l.pal.b : l.pal.c)
+        }
+      },
+    }),
   ],
   props: [
     { w: 2, h: 1, max: 1, draw() {}, live(g, p, t) {

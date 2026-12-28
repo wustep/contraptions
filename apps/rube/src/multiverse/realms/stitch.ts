@@ -1,11 +1,11 @@
 import { H, W } from '../atlas'
-import { curve, flat, frame, kick, line, oval, paint, rect, round, type G, type Pal, type Realm } from '../kit'
-import { around, bank, course, dot, ferry, rollers, rowOf, shaft, slalom, step, stripe, track, type Pen } from '../rides'
+import { Path, TAU, contraption, curve, flat, frame, kick, line, oval, paint, ramp01, rect, round, smooth, type G, type Pal, type Realm } from '../kit'
+import { around, bank, course, dot, ferry, rail, rollers, rowOf, slalom, stage, step, stripe, track, type Pen } from '../rides'
 
 const seam: Pen = (g, p) => {
-  stripe(g, p.ink, 0.49)
-  stripe(g, p.pale, 0.42)
-  stripe(g, p.a, 0.17)
+  stripe(g, p.ink, 0.39)
+  stripe(g, p.pale, 0.335)
+  stripe(g, p.a, 0.15)
   stripe(g, p.pale, 0.055, 0.1, 0.1)
 }
 function button(g: G, p: Pal, x: number, y: number, r: number, a: number, fill = p.a): void {
@@ -49,51 +49,84 @@ export const stitch: Realm = {
     for (let y = 0; y < H; y += 0.052) rect(g, 0, y, W, 0.018, p.ink + '29')
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
       if (rng.bool(0.31)) rect(g, i, j, 1, 1, p.b + '18')
-      for (const d of [-1, 1]) cross(g, i + 0.5 + d * 0.08, j + 0.5, p.ink + '48', 0.048)
     }
     for (const y of [0.26, H - 0.26]) for (let i = 0; i < 50; i++) cross(g, i * 0.18, y, i % 3 ? p.a : p.b)
   },
   kit: [
     ferry(seam, { name: 'the flying shuttle', on: 'RRRRR', top: -1, bottom: 1, from: 0.22, to: 2.78,
-      draw({ g, pal: p }, { x, f }) {
-        for (const y of [-1.31, 1.14]) rect(g, -0.38, y, 3.76, 0.18, p.c, p.ink)
+      draw(l, { x, back, f }) {
+        const { g, pal: p } = l
+        const pass = l.count(0.36)
+        const thread = pass % 2 ? p.a : p.b
+        const feed = back ? smooth(1 - f) : 0
+        // One new row on the way across. The cloth advances on the empty return.
         for (let i = 0; i < 21; i++) {
           const u = i * 0.17 - 0.2
-          line(g, i % 2 ? p.a : p.b, 0.049, [u, -1.2], [u + Math.sin(f * 6.28 + i * Math.PI) * 0.06, 0], [u, 1.2])
-          for (let j = 0; j < 5; j++) rect(g, u - 0.09, 0.51 + j * 0.12, 0.17, 0.1, (i + j) % 2 ? p.a : p.pale)
+          const pull = Math.max(0, 1 - Math.abs(x - u)) * (i % 2 ? 1 : -1)
+          line(g, i % 2 ? p.a : p.b, 0.04, [u, -1.16], [u + pull * 0.059, 0], [u, 0.47], [u, 1.16])
+          for (let j = 0; j < 6; j++) {
+            if (j === 0 && !back && u > x) continue
+            const colour = (pass - j) % 2 ? p.a : p.b
+            rect(g, u - 0.086, 0.46 + (j + feed) * 0.12, 0.172, 0.109, (i + j + pass) % 2 ? colour : p.pale)
+          }
         }
+        if (!back) line(g, thread, 0.043, [x - 0.45, 0.1], [x, 0.49])
+        for (const y of [-1.31, 1.14]) rect(g, -0.38, y, 3.76, 0.18, p.c, p.ink)
         curve(g, [[x - 0.69, 0], [x, -0.32], [x + 0.69, 0], [x, 0.32]], true)
         paint(g, p.c, p.ink, 0.046)
         dot(g, x, 0, 0.24, p.pale, p.ink)
       },
     }),
-    course(seam, { name: 'the skein', on: 'RRRRRR', top: -2, bottom: 0,
-      via: [[0, 0], [1.24, -1.64], [0.36, -1.74], [0.47, -0.57], [2.16, -0.06], [3.45, -1.86], [2.36, -1.82], [2.64, -0.52], [4, 0]],
-      behind({ g, pal: p, clock }) { for (const x of [0.78, 2.91]) button(g, p, x, -1.2, 1.03, clock * 0.64, x > 1 ? p.b : p.c) },
+    contraption({
+      name: 'the skein', on: ['RRRRRR'], big: true, firm: true,
+      clear: (on) => stage(on, -2, 0),
+      make() {
+        // A turn takes a beat and a half. The ball winding off misses the next one winding on.
+        const path = new Path()
+        const spindles = [0.85, 3.15]
+        const speed = TAU * 0.9 / 3
+        for (const x of spindles) path.to(x, 0, speed).round(x, -0.9, 0.9, Math.PI / 2, -3 * Math.PI / 2, 3)
+        return { path: path.to(4.5, 0, speed), s: spindles }
+      },
+      draw(l, spindles) {
+        const { g, pal: p, clock } = l
+        rail(l, seam, [-0.5, 0], [4.5, 0])
+        for (const x of spindles) {
+          oval(g, x, -0.9, 0.9, 0.9)
+          stripe(g, p.ink, 0.2)
+          stripe(g, p.pale, 0.15)
+          stripe(g, p.a, 0.068)
+          button(g, p, x, -0.9, 0.74, -clock * TAU / 3, x > 1 ? p.b : p.c)
+        }
+      },
     }),
     course(seam, { name: 'the sewing machine', on: 'RRRRR', top: -2, bottom: 0,
-      behind({ g, pal: p, clock }) {
+      behind(l) {
+        const { g, pal: p } = l
+        const turn = TAU * 4 * l.since(0.56 / 2.1) / l.T
+        const tip = -0.45 - Math.cos(turn) * 0.24
         round(g, 1.88, -1.83, 1.1, 2.15, 0.23)
         paint(g, p.b, p.ink, 0.07)
         round(g, -0.26, -1.98, 3.32, 0.92, 0.35)
         paint(g, p.b, p.ink, 0.07)
         for (let i = 0; i < 8; i++) cross(g, 0.5 + i * 0.18, -1.5, p.c)
-        button(g, p, 2.6, -1.48, 0.72, clock * 7)
-        rect(g, 0, -1.22, 0.12, 0.81 + Math.sin(clock * 14) * 0.23, p.ink)
-        line(g, p.a, 0.025, [0.15, -1.57], [-0.08, -0.36 + Math.sin(clock * 14) * 0.23], [0, 0])
+        button(g, p, 2.6, -1.48, 0.72, turn)
+        rect(g, 0, -1.22, 0.12, tip + 1.22, p.ink)
+        line(g, p.a, 0.025, [0.15, -1.57], [0.06, tip - 0.05], [0.23, 0])
       },
     }),
     ferry(seam, { name: 'the shears', on: 'RRURR', top: -1, bottom: 0,
       draw({ g, pal: p }, { x, y }) {
         // One blade is the rail. The other opens for the button and snips the thread behind it.
         const a = Math.atan2(-1, 2)
-        for (const angle of [a, a + 0.42 * Math.sin(x * Math.PI / 2)]) frame(g, 0.62, -0.11, angle, () => {
+        const open = smooth(ramp01(x, 0, 0.8)) * (1 - smooth(ramp01(x, 1.72, 2)))
+        for (const angle of [a, a + 0.07 + 0.35 * open]) frame(g, 0.62, -0.07, angle, () => {
           oval(g, -0.68, 0, 0.34, 0.16)
           paint(g, null, p.a, 0.1)
           line(g, p.ink, 0.095, [-0.34, 0], [1.89, 0])
           line(g, p.pale, 0.034, [0, -0.025], [1.89, -0.025])
         })
-        button(g, p, 0.62, -0.11, 0.13, a)
+        button(g, p, 0.62, -0.07, 0.13, a)
         button(g, p, x, y, 0.29, x * 4, p.c)
       },
     }),
@@ -113,7 +146,33 @@ export const stitch: Realm = {
     step(seam, 'the loose button', 1, ({ g, pal }, x, y, f) => button(g, pal, x, y, 0.41, f * 3.14)),
     bank(seam, 'the thimble', 1, ({ g, pal, clock }, x, y) => button(g, pal, x - 0.23, y + 0.32, 0.23, clock)),
     bank(seam, 'the winder', -1, ({ g, pal, clock }, x, y) => button(g, pal, x + 0.22, y + 0.28, 0.24, -clock * 3, pal.b)),
-    shaft(seam, 'the needle eye', -1, ({ g, pal: p }) => { oval(g, 0, 0, 0.27, 0.43); paint(g, p.pale, p.ink, 0.046) }),
+    contraption({
+      name: 'the needle eye', on: ['UU', 'UUU', 'UUUU'],
+      make(_rng, on) {
+        const n = on.length - 1
+        const path = new Path(0, 0.5)
+        const holes = []
+        for (let i = 0; i < n; i++) {
+          path.to(0, -i, 2, 'out')
+          holes.push(path.t)
+          path.wait(0.12).to(0, -i - 0.5, 2, 'in')
+        }
+        return { path, s: holes }
+      },
+      draw(l, holes) {
+        const { g, pal: p } = l
+        for (const [i, at] of holes.entries()) {
+          const d = i % 2 ? 1 : -1
+          const reach = kick(l.since(at - 0.16), 0.2, 0.52)
+          const x = d * (0.38 - 0.38 * reach)
+          line(g, p.a, 0.035, [0, 0.5 - i], [x, -i], [0, -0.5 - i])
+          cross(g, d * 0.38, -i, p.b, 0.07)
+          oval(g, x - d * 0.17, -i, 0.25, 0.076)
+          paint(g, p.pale, p.ink, 0.022)
+          dot(g, x, -i, 0.042, p.ink)
+        }
+      },
+    }),
     slalom(seam, 'the backstitch', -1, ({ g, pal, clock }, x, y) => button(g, pal, x, y, 0.18, clock)),
     slalom(seam, 'the cross stitch', 1, ({ g, pal, clock }, x, y) => frame(g, x, y, clock, () => cross(g, 0, 0, pal.a, 0.11))),
   ],

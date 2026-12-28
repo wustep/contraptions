@@ -2,8 +2,8 @@ import { bell } from '../../pieces/workshop/bell'
 import { plunger } from '../../pieces/workshop/plunger'
 import { H, W } from '../atlas'
 import { star } from '../figures'
-import { curve, disc, frame, glass, kick, line, oval, paint, rect, round, say, sliver, TAU, type G, type Pal, type Pt, type Realm } from '../kit'
-import { bank, course, dot, ferry, hand, loan, rowOf, shaft, shape, slalom, step, stripe, track, type Pen } from '../rides'
+import { Path, contraption, curve, disc, frame, glass, kick, line, oval, paint, ramp01, rect, round, say, sliver, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { bank, course, dot, ferry, hand, loan, rail, rowOf, shaft, shape, slalom, stage, step, stripe, track, type Pen } from '../rides'
 import { cableway } from '../works'
 
 const charts = [
@@ -12,9 +12,9 @@ const charts = [
   { ground: '#bad1df', ink: '#2f3555', a: '#d4565c', b: '#374f83', c: '#e7a552', pale: '#fff4d3' },
 ]
 const route: Pen = (g, p) => {
-  stripe(g, p.ink, 0.49)
-  stripe(g, p.pale, 0.435)
-  stripe(g, p.a, 0.054, 0.16, 0.15)
+  stripe(g, p.ink, 0.34)
+  stripe(g, p.pale, 0.298)
+  stripe(g, p.a, 0.04, 0.14, 0.13)
 }
 function letter(g: G, p: Pal, x: number, y: number, a: number): void {
   frame(g, x, y, a, () => {
@@ -63,16 +63,16 @@ export const post: Realm = {
         const h = rng.range(0.82, 1.24) + 0.31 * Math.sin(5 * a)
         return [h * Math.cos(a), h * Math.sin(a)]
       })
-      for (const k of [1.08, 1.04, 1, 0.76, 0.59, 0.44]) frame(g, x, y, 0, () => {
+      for (const k of [1.055, 1, 0.71, 0.46]) frame(g, x, y, 0, () => {
         curve(g, shore, true)
         paint(g, k === 1 ? p.pale : null, k === 1 ? p.b : p.b + '59', (k === 1 ? 0.016 : 0.009) / r)
       }, r * k, r * k * 0.76)
     }
-    for (let i = 0; i <= 9; i++) {
+    for (let i = 0; i <= 9; i += 2) {
       line(g, p.b + '54', 0.014, [i, 0], [i, H])
       line(g, p.b + '54', 0.014, [0, i], [W, i])
     }
-    for (let i = 0; i < 19; i++) {
+    for (let i = 0; i < 11; i++) {
       const x = rng.next() * W
       const y = rng.next() * H
       dot(g, x, y, 0.037, p.a)
@@ -80,10 +80,39 @@ export const post: Realm = {
     }
   },
   kit: [
-    ferry(route, { name: 'the mail plane', on: 'RRRRRR', top: -2, bottom: 1, from: 1.06, to: 3.26,
-      via: [[1.5, -1.03], [2.56, -1.36]],
-      draw({ g, pal: p, clock }, { x, y, f }) {
-        frame(g, x, y, -Math.cos(f * Math.PI) * 0.25, () => {
+    contraption({
+      name: 'the mail plane', on: ['RRRRRR'], big: true, firm: true,
+      clear: (on) => stage(on, -2, 1),
+      make() {
+        const path = new Path().to(0.84, 0, 2)
+        const pickup = path.t
+        path.along((f) => [0.84 + 2.19 * f * f * (2 - f), -1.08 * smooth(f)], 1, 36)
+        path.hop(3.95, 0, 0.46, 0.27).to(4.5, 0)
+        return { path, s: pickup }
+      },
+      draw(l, pickup) {
+        const { g, pal: p, clock } = l
+        rail(l, route, [-0.5, 0], [0.84, 0])
+        rail(l, route, [3.95, 0], [4.5, 0])
+        const t = l.since(pickup)
+        // The envelope carries on under its own momentum as the plane banks away.
+        const cargo = l.at(pickup + Math.min(t, 1.46))
+        const back = ramp01(t, 1, 2)
+        const x = back ? 3.03 - 2.19 * smooth(back) + 0.35 * Math.sin(TAU * back) * (1 - back ** 4) : cargo.x
+        const y = back ? -1.08 * (1 - smooth(back)) : cargo.y
+        const face = Math.cos(Math.PI * (smooth(ramp01(t, 1.03, 1.29)) + smooth(ramp01(t, 1.69, 1.96))))
+        const length = 0.57 - 0.46 * Math.sin(Math.PI * back)
+        line(g, p.ink, 0.028, [x, y - 0.65], [x, y - 0.81 + length])
+        // The wings come broadside through the turn, even when the fuselage is end on.
+        frame(g, x, y - 0.82, -0.22 * Math.sin(Math.PI * t) * face, () => {
+          const spread = 1 - face * face
+          if (spread > 0) for (const d of [-1, 1]) {
+            round(g, -1.05 * spread, d * 0.42 - 0.14, 2.1 * spread, 0.136, 0.064)
+            paint(g, p.c, p.ink)
+          }
+          g.save()
+          g.scale(face, 1)
+          g.translate(0.23, 0)
           shape(g, p.a, [-1.34, 0], [-1.32, -0.59], [-1.01, -0.56], [-0.76, 0])
           line(g, p.pale, 0.07, [-1.28, -0.26], [-1.03, -0.26])
           curve(g, [[-1.38, 0.01], [0.59, -0.3], [0.88, -0.18], [0.81, 0.21], [0.13, 0.31]], true)
@@ -97,9 +126,37 @@ export const post: Realm = {
           rect(g, 0.71, -0.25, 0.21, 0.49, p.b, p.ink)
           oval(g, 0.98, 0, 0.062, 0.12 + 0.56 * Math.abs(Math.cos(clock * 15)))
           paint(g, p.ink)
-          letter(g, p, -0.72, 0.73, Math.sin(clock * 4) * 0.09)
-          line(g, p.ink, 0.027, [-0.72, 0.44], [-0.72, 0.24])
-        })
+          g.restore()
+          if (spread > 0) {
+            dot(g, 0.97 * face, 0, spread * 0.27, p.a, p.ink)
+            frame(g, 0.97 * face, 0, clock * 15, () => {
+              oval(g, 0, 0, 0.067, 0.68)
+              paint(g, p.ink)
+              dot(g, 0, 0, 0.089, p.c)
+            }, spread)
+          }
+        }, 0.86)
+        if (t < 1.46) letter(g, p, cargo.x, cargo.y, 0.19 * Math.sin(TAU * t))
+        // Feed the next envelope along the approach with its own ball.
+        if (t > l.T - pickup) {
+          const age = pickup + t - l.T
+          const pos = l.at(age)
+          frame(g, pos.x, 0, 0, () => letter(g, p, 0, 0, 0.19 * wobble(age, pickup, 1.2)), smooth(ramp01(age, 0, 0.27)))
+        }
+        const hit = l.since(pickup + 1.46)
+        round(g, 3.47, 0.16, 0.96, 1.15, 0.13)
+        paint(g, p.a, p.ink, 0.034)
+        rect(g, 3.56, 0.33, 0.78, 0.126, p.ink)
+        frame(g, 3.95, 0.86, -0.12, () => letter(g, p, 0, 0, 0), 0.62)
+        if (hit < 0.31) {
+          g.save()
+          g.beginPath()
+          g.rect(3.51, -0.29, 0.88, 0.71)
+          g.clip()
+          letter(g, p, 3.95, 0.7 * smooth(hit / 0.31), 0)
+          g.restore()
+        }
+        frame(g, 3.49, 0.22, -0.31 * kick(hit, 0.09, 0.45), () => rect(g, 0, -0.042, 0.92, 0.082, p.b, p.ink))
       },
     }),
     ferry(route, { name: 'the balloon post', on: 'RRRRR', top: -3, bottom: 0, from: 0.34, to: 2.66, via: [[1.56, -0.97]],
@@ -115,7 +172,12 @@ export const post: Realm = {
           rect(g, i - 0.17, -2.06, 0.34, y + 2.06, p.a, p.ink)
           rect(g, i - 0.43, y - 0.17, 0.86, 0.18, p.ink)
           dot(g, i, -2.04, 0.24, p.a, p.ink)
-          if (t > 0.19) postmark(g, p, i, -0.47, l.flip)
+          if (t >= 0.2) {
+            g.save()
+            g.globalAlpha *= 1 - smooth(ramp01(t, 0.71, 1.28))
+            postmark(g, p, i, -0.47, l.flip)
+            g.restore()
+          }
         }
       },
     }),
@@ -136,7 +198,7 @@ export const post: Realm = {
     slalom(route, 'the wind vanes', -1, ({ g, pal: p, clock }, x, y) => frame(g, x, y, clock, () => shape(g, p.a, [-0.13, 0.1], [0, -0.18], [0.13, 0.1]))),
   ],
   props: [
-    { w: 1, h: 2, max: 1, draw(g, p) {
+    { w: 1, h: 2, max: 1, of: 'mail plane', draw(g, p) {
       rect(g, 0.42, 0.8, 0.16, 1, p.ink)
       round(g, 0.08, 0.39, 0.84, 0.79, 0.17)
       paint(g, p.a, p.ink)

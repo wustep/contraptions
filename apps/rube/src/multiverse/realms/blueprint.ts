@@ -1,8 +1,8 @@
 import { paddle } from '../../pieces/workshop/paddle'
 import { stairs } from '../../pieces/workshop/stairs'
 import { H, W } from '../atlas'
-import { contraption, disc, flat, frame, line, paint, Path, rect, row, say, TAU, type G, type Pal, type Realm } from '../kit'
-import { around, bank, dot, ferry, hand, loan, rail, rowOf, shaft, shape, slalom, step, stripe, track, type Pen } from '../rides'
+import { contraption, disc, elbow, flat, frame, line, paint, Path, ramp01, rect, row, say, smooth, TAU, type G, type Pal, type Pt, type Realm } from '../kit'
+import { around, bank, dot, ferry, hand, loan, rail, rowOf, shaft, shape, slalom, step, stripe, track, trip, type Pen } from '../rides'
 import { belt, screwLift } from '../works'
 
 // A drawing that can be measured. Extension lines, witness marks, section hatches and one yellow pencil.
@@ -12,8 +12,8 @@ const sheets = [
   { ground: '#3d4779', ink: '#fffaeb', a: '#fba681', b: '#acbbe9', c: '#ffdf89', pale: '#30345f' },
 ]
 const rule: Pen = (g, p) => {
-  stripe(g, p.ink, 0.53)
-  stripe(g, p.pale, 0.49)
+  stripe(g, p.ink, 0.37)
+  stripe(g, p.pale, 0.334)
   stripe(g, p.b, 0.024, 0.21, 0.05, 0.03, 0.05)
 }
 function measure(g: G, p: Pal, w: number, flip: 1 | -1 = 1): void {
@@ -23,12 +23,23 @@ function measure(g: G, p: Pal, w: number, flip: 1 | -1 = 1): void {
 }
 function gear(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   frame(g, x, y, a, () => {
-    dot(g, 0, 0, 0.84, p.ground, p.ink, 0.05)
-    around(g, 0, 0, 12, 0, () => rect(g, 0.82, -0.11, 0.17, 0.22, p.ground, p.ink, 0.044))
+    // The root and the teeth are one outline, including where two wheels mesh.
+    g.beginPath()
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12
+      g.arc(0, 0, 0.81, a - 0.36, a - 0.16)
+      for (const d of [-1, 1]) g.lineTo(Math.cos(a + d * 0.079), Math.sin(a + d * 0.079))
+      g.lineTo(0.81 * Math.cos(a + 0.16), 0.81 * Math.sin(a + 0.16))
+    }
+    g.closePath()
+    paint(g, p.ground, p.ink, 0.041)
     around(g, 0, 0, 6, 0, () => dot(g, 0.51, 0, 0.175, p.pale, p.b, 0.035))
     dot(g, 0, 0, 0.22, p.ground, p.a, 0.059)
   }, r)
 }
+
+const sweep = (f: number) => Math.PI * (1.5 - 0.5 * Math.cos(Math.PI * f))
+const drawTime = 1.17
 
 export const blueprint: Realm = {
   id: 'blueprint', school: 'Engineering drawings',
@@ -54,7 +65,7 @@ export const blueprint: Realm = {
       make() {
         const path = new Path().to(0.13, 0)
         const start = path.t
-        path.round(2, 0, 1.87, Math.PI, TAU, 1.42).to(4.5, 0)
+        path.along((f) => [2 + 1.87 * Math.cos(sweep(f)), 1.87 * Math.sin(sweep(f))], drawTime, 54).to(4.5, 0)
         return { path, s: start }
       },
       draw(l, start) {
@@ -62,29 +73,33 @@ export const blueprint: Realm = {
         rail(l, rule, [-0.5, 0], [0.13, 0])
         rail(l, rule, [3.87, 0], [4.5, 0])
         frame(g, 0.13, -2.12, 0, () => measure(g, p, 3.74, l.flip))
-        const f = l.since(start)
-        const a = Math.PI * (1 + (f < 1.42 ? f / 1.42 : (2 - f) / 0.58))
-        for (let i = 0; i <= 36; i++) frame(g, 2, 0, Math.PI + i * Math.PI / 36, () => line(g, p.ink, 0.022, [1.87, 0], [i % 3 ? 1.99 : 2.1, 0]))
+        const a = sweep(trip(l, start, drawTime))
+        for (let i = 1; i < 36; i++) frame(g, 2, 0, Math.PI + i * Math.PI / 36, () => {
+          line(g, p.ink, 0.017, [1.91, 0], [i % 3 ? 1.98 : 2.055, 0])
+        })
         g.beginPath()
         g.arc(2, 0, 1.87, Math.PI, a)
         stripe(g, p.a, 0.054)
+        for (const d of [-1, 1]) gear(g, p, 2 + d * 0.89, 0, 0.48, Math.PI / 12 - a)
         frame(g, 2, 0, a, () => {
           rect(g, 0, -0.104, 1.87, 0.208, p.a, p.ink, 0.024)
           for (let i = 0; i < 12; i++) line(g, p.pale, 0.021, [0.35 + i * 0.102, -0.1], [0.35 + i * 0.102, i % 5 ? -0.04 : 0.04])
           dot(g, 1.87, 0, 0.24, p.pale, p.ink)
         })
         gear(g, p, 2, 0, 0.48, a)
-        for (const d of [-1, 1]) gear(g, p, 2 + d * 0.89, 0, 0.48, Math.PI / 12 - a)
+        const angle = Math.round((a - Math.PI) * 180 / Math.PI)
+        dot(g, 2, 0, 0.31, p.pale, p.a, 0.022)
+        say(g, angle + '°', 2, 0, 0.19, '$ monospace', p.a, l.flip)
       },
     }),
     screwLift(hand(0.027), { name: 'the sectioned screw' }),
     ferry(rule, { name: 'the pantograph', on: 'RRURRR', top: -2, bottom: 0,
       draw({ g, pal: p }, { x, y }) {
-        for (const d of [-1, 1]) {
-          const u = (x + 1.5) / 2 + 0.76 * d
-          const v = (y - 2) / 2
-          line(g, p.ink, 0.088, [1.5, -2], [u, v], [x, y])
-          dot(g, u, v, 0.134, p.a, p.ink, 0.02)
+        const fixed: Pt = [1.5, -2]
+        for (const side of [-1, 1] as const) {
+          const joint = elbow(fixed, [x, y], 1.28, 1.28, side)
+          line(g, p.ink, 0.072, fixed, joint, [x, y])
+          dot(g, ...joint, 0.116, p.a, p.ink, 0.02)
         }
         dot(g, 1.5, -2, 0.24, p.pale, p.ink)
         dot(g, x, y, 0.3, p.ground, p.a, 0.07)
@@ -101,14 +116,47 @@ export const blueprint: Realm = {
     loan(sheets[0], paddle, { exit: [1, 0], leans: [[0, -1]] }),
     loan(sheets[0], stairs, { exit: [1, 1], wide: 3 }),
     belt(hand(0.032), { name: 'the incline' }),
-    rowOf(rule, 'the vernier', (l) => {
-      frame(l.g, -0.37, -0.88, 0, () => measure(l.g, l.pal, l.n - 0.26, l.flip))
-      l.each(({ x }) => line(l.g, l.pal.a, 0.033, [x, -0.96], [x, 0.34]))
-    }, true),
+    contraption({
+      name: 'the vernier', on: ['RRR', 'RRRR'],
+      clear: (on) => row(on.length - 1, -1),
+      make(_rng, on) {
+        const width = on.length - 1
+        const mid = (width - 1) / 2
+        const path = new Path().to(mid, 0, 2, 'out')
+        const stop = path.t
+        path.wait(0.54).to(width - 0.5, 0, 2, 'in')
+        return { path, s: { mid, stop } }
+      },
+      draw(l, { mid, stop }) {
+        const { g, pal: p } = l
+        rail(l, rule, [-0.5, 0], [l.n - 0.5, 0])
+        // Lower the jaws, take the diameter, then lift clear before letting go.
+        const t = l.since(stop)
+        const down = smooth(ramp01(t, 0, 0.15)) * smooth(ramp01(t, 0.54, 0.39))
+        const close = smooth(ramp01(t, 0.11, 0.22)) * smooth(ramp01(t, 0.43, 0.32))
+        const gap = 0.54 - 0.34 * close
+        frame(g, mid - gap, -1.04, 0, () => measure(g, p, 2 * gap, l.flip))
+        for (const d of [-1, 1]) frame(g, mid + d * gap, 0, 0, () => {
+          rect(g, 0, -0.83, 0.09, 0.47 + 0.43 * down, p.a)
+          rect(g, -0.04, -0.88, 0.24, 0.13, p.pale, p.ink, 0.022)
+        }, d, 1)
+      },
+    }),
     rowOf(rule, 'the bearings', ({ g, pal, n, clock }) => { for (let i = 0; i < n; i++) gear(g, pal, i, 0, 0.44, clock * (i % 2 ? 2 : -2)) }),
-    step(rule, 'the piston', -1, ({ g, pal }, x, y) => { rect(g, x - 0.092, y, 0.184, 0.39 - y, pal.pale, pal.ink); rect(g, x - 0.36, y + 0.19, 0.72, 0.09, pal.a) }),
-    bank(rule, 'the cam', 1, ({ g, pal, clock }, x, y) => gear(g, pal, x - 0.2, y + 0.28, 0.28, clock)),
-    bank(rule, 'the clutch', -1, ({ g, pal, clock }, x, y) => gear(g, pal, x + 0.2, y + 0.28, 0.28, -clock)),
+    step(rule, 'the piston', -1, ({ g, pal: p }, x, y) => {
+      // Opposed links fold flat into the base as the piston returns.
+      const top = y + 0.21
+      const h = (0.43 - top) / 2
+      const w = Math.sqrt(0.73 ** 2 - h ** 2) / 2
+      for (let i = 0; i < 2; i++) {
+        for (const d of [-1, 1]) line(g, p.ink, 0.037, [x + d * w, top + h * i], [x - d * w, top + h * (i + 1)])
+        dot(g, x, top + h * (i + 0.5), 0.044, p.a)
+      }
+      rect(g, x - 0.42, 0.41, 0.84, 0.056, p.b)
+      rect(g, x - 0.42, top - 0.02, 0.84, 0.065, p.a)
+    }),
+    bank(rule, 'the cam', 1, ({ g, pal, clock }, x, y) => gear(g, pal, x - 0.26, y + 0.37, 0.22, clock)),
+    bank(rule, 'the clutch', -1, ({ g, pal, clock }, x, y) => gear(g, pal, x + 0.26, y + 0.37, 0.22, -clock)),
     shaft(rule, 'the calipers', -1, ({ g, pal: p }) => { for (const d of [-1, 1]) rect(g, -0.34, d * 0.24 - 0.04, 0.68, 0.08, p.a) }),
     slalom(rule, 'the gear train', -1, ({ g, pal, clock }, x, y, i) => gear(g, pal, x, y, 0.2, clock * (i % 2 ? 3 : -3))),
     shaft(rule, 'the plumb bob', 1, ({ g, pal: p }) => shape(g, p.a, [-0.34, -0.21], [0.34, -0.21], [0, 0.42])),
