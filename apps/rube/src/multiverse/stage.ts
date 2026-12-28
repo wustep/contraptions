@@ -658,7 +658,7 @@ export class Stage {
    * This universe's half of a door: the whole ring in its own hand, which the edge of the panel cuts. The eye is the
    * colour of the place beyond, turning.
    */
-  private door(g: G, u: Universe, side: Dir, t: number): void {
+  door(g: G, u: Universe, side: Dir, t: number): void {
     const door = this.atlas.doors(u.i, u.j)[side]
     const wall = side === 0 || side === 2
     const x = side === 0 ? W - 0.5 : side === 2 ? -0.5 : door.at
@@ -793,7 +793,7 @@ const TURNS = 16
 const ROOM = 0.42
 
 /** The ring of a door or a wormhole, in a realm's own hand: outside radii and inside radii. */
-function hoop(g: G, ring: Realm['ring'], ax: number, ay: number, bx: number, by: number): void {
+export function hoop(g: G, ring: Realm['ring'], ax: number, ay: number, bx: number, by: number): void {
   if (ring.shape) {
     g.beginPath()
     if (ring.shape === 'square') g.rect(-ax, -ay, ax * 2, ay * 2)

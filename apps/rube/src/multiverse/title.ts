@@ -13,7 +13,7 @@ const arc = (cx: number, cy: number, rx: number, ry: number, a0: number, a1: num
   Array.from({ length: n + 1 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / n; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry] as Pt })
 const Q = Math.PI / 2
 /** The bones of the letters, in a panel one across. */
-const BONES: Record<string, Pt[][]> = {
+export const BONES: Record<string, Pt[][]> = {
   B: [[[0.31, 0.82], [0.31, 0.18], [0.48, 0.18], ...arc(0.49, 0.335, 0.17, 0.155, -Q, Q), [0.31, 0.49]], [[0.49, 0.49], ...arc(0.51, 0.655, 0.2, 0.165, -Q, Q), [0.31, 0.82]]],
   L: [[[0.33, 0.18], [0.33, 0.82], [0.72, 0.82]]],
   U: [[[0.27, 0.18], [0.27, 0.58], ...arc(0.5, 0.59, 0.23, 0.23, Math.PI, 0), [0.73, 0.18]]],
@@ -27,7 +27,7 @@ const BONES: Record<string, Pt[][]> = {
   S: [[...arc(0.5, 0.345, 0.2, 0.165, -0.35, -Q * 3, 18), ...arc(0.5, 0.655, 0.21, 0.165, -Q, Q * 1.75, 18)]],
 }
 /** Points along the bones, `step` apart, with the way they go. */
-function walk(bones: Pt[][], step: number, fn: (x: number, y: number, a: number, n: number) => void): void {
+export function walk(bones: Pt[][], step: number, fn: (x: number, y: number, a: number, n: number) => void): void {
   let n = 0
   for (const b of bones) {
     let left = 0
@@ -41,7 +41,7 @@ function walk(bones: Pt[][], step: number, fn: (x: number, y: number, a: number,
     }
   }
 }
-function ink(g: G, bones: Pt[][], c: string, w: number, join: CanvasLineJoin = 'round', cap: CanvasLineCap = 'round'): void {
+export function ink(g: G, bones: Pt[][], c: string, w: number, join: CanvasLineJoin = 'round', cap: CanvasLineCap = 'round'): void {
   g.lineJoin = join
   g.lineCap = cap
   for (const b of bones) line(g, c, w, ...b)
@@ -49,7 +49,7 @@ function ink(g: G, bones: Pt[][], c: string, w: number, join: CanvasLineJoin = '
 const shifted = (g: G, x: number, y: number, fn: () => void) => { g.save(); g.translate(x, y); fn(); g.restore() }
 
 /** How each hand writes. The ground is there already. */
-const HANDS: Partial<Record<RealmId, (g: G, b: Pt[][], p: Pal, rng: Rng) => void>> = {
+export const HANDS: Partial<Record<RealmId, (g: G, b: Pt[][], p: Pal, rng: Rng) => void>> = {
   cave(g, b, p, rng) {
     for (let i = 0; i < 3; i++) walk(b, 0.02, (x, y) => { disc(g, x + rng.range(-0.05, 0.05), y + rng.range(-0.05, 0.05), rng.range(0.02, 0.05)); paint(g, rng.pick([p.red, p.dark, p.red])) })
   },
