@@ -22,7 +22,7 @@ canvas { display: block; }
 
 /* The name: over the wall with the lights down, and then gone. */
 .title { margin: 0; padding: 5px; border-radius: 7px; pointer-events: none; }
-.title canvas { width: 100%; aspect-ratio: 5.14; }
+.title canvas { width: 100%; aspect-ratio: 10.63; }
 .opening .title { width: min(88vw, 940px); padding: clamp(6px, 1.2vw, 14px); border-radius: 14px; left: 50%; top: 46%; translate: -50% -50%; }
 .opening #plane { filter: brightness(0.42) saturate(0.8); }
 
