@@ -5,17 +5,17 @@ import { Atlas, EVERY, H, PH, PW, W, type RealmId } from './atlas'
 import { ctxOf } from './kit'
 import { HOLE, boarded, ballsOn, next, trackAt, type Rider } from './plan'
 import { CALLED, REALMS } from './realms'
+import { Opening, type Left } from './opening'
 import { Sound, type Heard } from './sound'
 import { Stage, type Camera, type Dive } from './stage'
-import { Title } from './title'
 
 /**
  * Blue Ball Multiverse: a plane of universes with no edge, and one blue ball after another going through them.
  *
- * It opens on its name over the picture it began as, then goes in after a ball. Drag, scroll or the arrow keys go any
- * way you like, for as long as you like; a ball clicked is ridden; a wormhole clicked is gone through; a world picked
- * from the panel is flown to. Leave it alone and there is nothing on the screen but the wall. The seed and the place are
- * in the URL, so anywhere is a link.
+ * It opens on its name (`opening.ts`), which ends on a ball. Drag, scroll or the arrow keys go any way you like, for as
+ * long as you like; a ball clicked is ridden; a wormhole clicked is gone through; a world picked from the panel is flown
+ * to. Leave it alone and there is nothing on the screen but the wall. The seed and the place are in the URL, so anywhere
+ * is a link; but refresh the page and it opens on its name again.
  *
  *   ?seed=<seed>  the plane      ?at=<x>,<y>,<k>  where the camera is, in cells, and how near
  *   ?realm=<id>   every universe of one realm, to look at its set   ?bare=1  no chrome
@@ -254,16 +254,16 @@ function zoom(by: number, x = size().w / 2, y = size().h / 2): void {
   cam.y += was.y - now.y
 }
 
-/** Any touch of the controls ends the opening, and a drag ends a ride or a flight. */
-let opening = !params.has('at') && !pinned
-const wake = () => {
-  opening = false
-  settle()
+/** The opening, while it is on; whether there is to be one is settled in the page's head, before anything is painted. */
+let opening = document.documentElement.classList.contains('opening') && !pinned ? new Opening(stage, rideNear, calm) : null
+/** The opening and a dive are not to be steered. A hand on the controls has the opening come to its end, which is a ride. */
+const busy = () => {
+  opening?.hurry()
+  return !!opening || !!dive
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (dive) return
-  wake()
+  if (busy()) return
   flight = null
   canvas.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
@@ -358,8 +358,9 @@ canvas.addEventListener('dblclick', (e) => {
 })
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault()
-  if (dive) return
-  wake()
+  // One that is still running on from the page before is no hand on it.
+  if (opening && opening.s < 1) return
+  if (busy()) return
   flight = null
   const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? size().h : 1
   if (e.ctrlKey || e.metaKey) {
@@ -380,10 +381,10 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down'> = {
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  if (opening) return opening.hurry()
   const way = KEYS[e.key]
   if (way) {
     e.preventDefault()
-    wake()
     flight = null
     if (rider) ride(null)
     down.add(way)
@@ -392,7 +393,6 @@ addEventListener('keydown', (e) => {
   const does = COMMANDS[e.key.toLowerCase()]
   if (!does || (e.key === ' ' && e.target instanceof HTMLButtonElement)) return
   e.preventDefault()
-  wake()
   does()
 })
 addEventListener('keyup', (e) => {
@@ -468,33 +468,11 @@ const COMMANDS: Record<string, () => void> = {
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-key]')) {
   b.addEventListener('click', (e) => {
-    wake()
+    if (opening) return opening.hurry()
     COMMANDS[b.dataset.key!]()
     // A mouse is done with it; a keyboard is still there.
     if (e.detail) b.blur()
   })
-}
-
-/* ------------------------------------------------------------------ the name */
-
-const title = new Title(document.querySelector<HTMLCanvasElement>('#title')!)
-const plate = document.querySelector<HTMLElement>('.title')!
-let settled = false
-/** How long the name takes to go, in milliseconds. */
-const LEAVING = 800
-/** The name goes, where it stands, and does not come back. */
-function settle(now = false): void {
-  if (settled) return
-  settled = true
-  document.body.classList.add('awake')
-  const gone = () => {
-    document.body.classList.remove('opening')
-    plate.hidden = true
-  }
-  if (now || calm || !plate.animate) return gone()
-  // It stays in the middle while it goes: `opening` is only taken off once it is gone.
-  const going = plate.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LEAVING, easing: 'ease-in' })
-  going.onfinish = gone
 }
 
 /* ------------------------------------------------------------------ the bar */
@@ -567,7 +545,6 @@ const tiles = EVERY.map((id) => {
   b.append(picture)
   b.setAttribute('aria-label', CALLED[id])
   b.addEventListener('click', () => {
-    wake()
     open(false)
     visit(id)
   })
@@ -665,31 +642,41 @@ function address(): void {
 
 /* ------------------------------------------------------------------ go */
 
-document.body.classList.toggle('opening', opening)
-if (!opening) settle(true)
 const asked = params.get('at')?.split(',').map(Number)
 if (asked?.length === 3 && asked.every(Number.isFinite)) Object.assign(cam, { x: asked[0], y: asked[1], k: clamp(asked[2], LEAST(), MOST) })
 else if (pinned) Object.assign(cam, { x: W * 1.5, y: H * 1.5, k: Math.min(size().w / (W * 3), size().h / (H * 3)) })
 if (bare) document.body.classList.add('bare')
 
 let last = performance.now()
-let since = 0
 /** Set by whoever is taking stills: the clock is theirs. */
 let held = false
 
+/** The opening is over. It has been riding a ball for some time, so there is nothing to catch up with. */
+function opened(left?: Left): void {
+  if (!opening) return
+  opening = stage.act = null
+  document.documentElement.classList.remove('opening')
+  // Where nothing moves, or it was cut short, the set does not go out of view by itself.
+  if (!left || calm) stage.strike()
+  if (!left) return
+  t = clock = left.t
+  stir()
+  greeting = clock + 6.5
+  if (calm) return
+  ride(left.rider)
+  Object.assign(cam, left.cam)
+  boarding = 4
+  goal = null
+}
+
 function step(dt: number): void {
+  if (opening) {
+    const left = opening.step(dt, size())
+    if (left) opened(left)
+    return
+  }
   if (!paused) t += dt * speed
   clock += dt
-  if (opening) {
-    since += dt
-    cam.k = fitHome()
-    // The name, long enough for a ball to go through it, then in after a ball near the middle of the picture.
-    if (since > 4.2) {
-      wake()
-      greeting = clock + 6.5
-      if (!calm) ride(ballNear(cam.x, cam.y, 9, true))
-    }
-  }
   move(dt)
   stage.draw(cam, t, clock, dive, rider)
   tell()
@@ -701,12 +688,11 @@ const icon = $<HTMLCanvasElement>('#ball')
 function chrome(): void {
   if (bare) return
   // Not while there is a hand on it, or a panel open; and for whoever would rather things kept still, never.
-  if (!calm && !opening && panel.hidden && clock - stirred > LEFT && clock > greeting && !document.querySelector('.bar:hover')) document.body.classList.add('idle')
+  if (!calm && panel.hidden && clock - stirred > LEFT && clock > greeting && !document.querySelector('.bar:hover')) document.body.classList.add('idle')
   // The ball is drawn even while the bar is away: a bar that is still up because something in it has the focus would
   // otherwise show an empty circle, and a canvas that was never painted stays empty until the bar comes back.
   ballOn(icon, atlas.realm(...here()), t * 2.4)
   if (document.body.classList.contains('idle')) return
-  title.draw(calm ? null : clock - 40)
   if (!panel.hidden) portraits()
 }
 /** The ball as the world you are in has it. */
@@ -738,6 +724,8 @@ function loop(now: number): void {
   requestAnimationFrame(loop)
 }
 sync()
+// The first of it now, and not on the next frame: until then the canvas is black.
+if (opening) step(0)
 requestAnimationFrame(loop)
 
 /** For the console, and for whoever takes the stills. */
@@ -747,7 +735,8 @@ Object.assign(window, {
     where: (r: Rider) => where(r, t),
     hold: (on: boolean) => { stage.exact = held = on },
     step,
-    look: (x: number, y: number, k: number) => { wake(); settle(true); goal = null; Object.assign(cam, { x, y, k }) },
+    look: (x: number, y: number, k: number) => { opened(); goal = null; Object.assign(cam, { x, y, k }) },
+    get opening() { return opening },
     set t(v: number) { t = v },
     get t() { return t },
     get rider() { return rider },
