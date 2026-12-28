@@ -1,4 +1,5 @@
 import { BALL, Path, TAU, contraption, curve, disc, elbow, even, frame, kick, line, oval, paint, poly, ramp01, rect, round, row, smooth, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
+import { mixHex } from '../../parts'
 import { facing, star } from '../figures'
 
 /**
@@ -8,6 +9,8 @@ import { facing, star } from '../figures'
 
 /** How thick Machine's line is. */
 export const LW = (p: Pal): number => 0.055 * Number(p.lw ?? 1)
+/** Whether that line is a light one on a dark ground, as in a blueprint. */
+export const night = (p: Pal): boolean => parseInt(p.ground.slice(3, 5), 16) < 110
 const lerp = (a: number, b: number, f: number): number => a + (b - a) * f
 /** The outline of a creature that is turning round, from facing left at 1 to facing right at -1, by way of how it looks from in front: the same points of it, and the same either side of the middle. */
 export const turned = (a: number, side: Pt[], front: Pt[]): Pt[] => side.map(([x, y], i) => [(a < 0 ? -1 : 1) * lerp(front[i][0], x, Math.abs(a)), lerp(front[i][1], y, Math.abs(a))])
@@ -69,10 +72,10 @@ export const longcase: Contraption = contraption<{ first: number; out: number }>
     round(g, 0.42, -0.12, 1.16, 2.58, 0.1)
     paint(g, p.e, p.ink, w * 0.8)
     // The foot of it is open at the side they go out by.
-    rect(g, 0.34, 2.66, 1.32, 0.54, p.e)
-    rect(g, 1.6, 2.79, 0.245 + w * 0.5, 0.41, p.e)
+    rect(g, 0.34, 2.66, 1.32, 0.54, p.ground)
+    rect(g, 1.6, 2.79, 0.245 + w, 0.41, p.ground)
     line(g, p.ink, w * 0.8, [1.84 + w * 0.1, 2.79], [1.66, 2.79], [1.66, 2.66], [0.34, 2.66], [0.34, 3.2])
-    shelf(g, p, 0.34, 1.86, 3)
+    shelf(g, p, 0.34, 1.9, 3)
     rect(g, 0.1, 2.44, 1.8, 0.14, p.b, p.ink, w)
     // The last of them goes out past what held it.
     tooth(l, s.first, TICKS - 1)
@@ -107,7 +110,7 @@ export const longcase: Contraption = contraption<{ first: number; out: number }>
     const hand = (a: number, r: number, lw: number, ink: string) => line(g, ink, lw, [1, -0.76], [1 + l.flip * Math.sin(a) * r, -0.76 - Math.cos(a) * r])
     hand((l.clock / 60 / 12) * TAU, 0.2, w * 1.7, p.ink)
     hand((l.clock / 60) * TAU * 0.2, 0.3, w * 1.2, p.ink)
-    hand((tick / 60) * TAU, 0.36, w * 0.8, p.b)
+    hand((tick / 60) * TAU, 0.36, w * 0.8, night(p) ? p.c : p.b)
     disc(g, 1, -0.76, 0.045)
     paint(g, p.ink)
     // The bell on the top is struck as each ball is let go.
@@ -164,7 +167,9 @@ export const beamEngine: Contraption = contraption<{ in: number }>({
     const { pin, tail, cup, a } = beam(f)
     shelf(g, p, -0.5, -0.16)
     shelf(g, p, 0.36, 3.5, -2)
-    line(g, p.ink, w, [3.1, -1.78], [3.1, 1.42])
+    // What carries the rail, and what the wheel turns on.
+    line(g, p.ink, w, [PIVOT[0], -1.78], PIVOT)
+    line(g, p.ink, w * 1.5, CRANK, [CRANK[0], 1.42])
     rect(g, -0.1, 1.36, 3.84, 0.12, p.a, p.ink, w)
     // The flywheel.
     g.beginPath()
@@ -179,15 +184,6 @@ export const beamEngine: Contraption = contraption<{ in: number }>({
     // The cylinder, and the rod that goes in and out of it.
     const k = 1 / FAR_ARM
     const joint: Pt = [PIVOT[0] - (tail[0] - PIVOT[0]) * k, PIVOT[1] - (tail[1] - PIVOT[1]) * k]
-    for (const q of [0, 1]) {
-      const puff = l.since(s.in + q)
-      for (let i = 0; i < 3; i++) {
-        const age = (puff - i * 0.08) / 0.7
-        if (age <= 0 || age >= 1) continue
-        disc(g, 1.12 + age * 0.34, 0.62 - age * 0.52, 0.17 * Math.sin(Math.sqrt(age) * Math.PI))
-        paint(g, p.e, p.ink, w * 0.6)
-      }
-    }
     line(g, p.ink, w * 1.5, joint, [0.8, 0.62])
     round(g, 0.56, 0.58, 0.5, 0.8, 0.06)
     paint(g, p.b, p.ink, w)
@@ -195,7 +191,7 @@ export const beamEngine: Contraption = contraption<{ in: number }>({
     // What it rocks on.
     poly(g, [[PIVOT[0] - 0.12, PIVOT[1]], [PIVOT[0] + 0.12, PIVOT[1]], [PIVOT[0] + 0.42, 1.36], [PIVOT[0] - 0.42, 1.36]])
     paint(g, p.e, p.ink, w)
-    for (const [y0, y1, r] of [[-0.3, 0.4, 0.2], [0.4, 1.1, 0.3]] as const) { line(g, p.ink, w * 0.7, [PIVOT[0] - r, y0 + 0.1], [PIVOT[0] + r + 0.04, y1]); line(g, p.ink, w * 0.7, [PIVOT[0] + r, y0 + 0.1], [PIVOT[0] - r - 0.04, y1]) }
+    for (const [y0, y1, r] of [[-0.3, 0.4, 0.2], [0.4, 1.1, 0.3]] as const) { line(g, p.ink, w * 0.7, [PIVOT[0] - r, y0 + 0.1], [PIVOT[0] + r + 0.09, y1]); line(g, p.ink, w * 0.7, [PIVOT[0] + r, y0 + 0.1], [PIVOT[0] - r - 0.09, y1]) }
     // The rod down to the crank, and the beam.
     line(g, p.ink, w * 3, tail, pin)
     line(g, p.a, w * 1.4, tail, pin)
@@ -259,27 +255,33 @@ export const moles: Contraption = contraption<{ up: [number, number]; top: [numb
     const { g, pal: p } = l
     const w = LW(p)
     const soil = p.soil ?? p.b
+    shelf(g, p, -0.5, -0.3)
+    shelf(g, p, 4.3, 4.5)
+    for (const [x, q] of [[-0.3, 0.1], [-0.06, 0.13], [4.1, 0.12], [4.3, 0.09]]) {
+      line(g, p.a, w, [x - 0.05, 0.2 - q], [x, 0.21], [x + 0.02, 0.18 - q * 1.3])
+      line(g, p.a, w, [x, 0.21], [x + 0.08, 0.2 - q * 0.8])
+    }
     // The ground, cut through.
-    curve(g, [[-0.46, 0.24], [0.02, 0.2], [0.36, 0.16], [0.72, 0.21], [1.1, 0.21], [1.56, 0.13], [2.02, 0.21], [2.4, 0.21], [2.78, 0.15], [3.2, 0.21], [3.74, 0.13], [4.1, 0.21], [4.46, 0.22], [4.42, 1.0], [4.1, 1.42], [3.3, 1.4], [2.4, 1.46], [1.4, 1.42], [0.3, 1.38], [-0.36, 1.1]], true)
+    curve(g, [[-0.46, 0.6], [-0.46, 0.38], [-0.41, 0.26], [-0.3, 0.21], [-0.1, 0.21], [1, 0.21], [2, 0.21], [3, 0.21], [4.1, 0.21], [4.3, 0.21], [4.41, 0.26], [4.46, 0.38], [4.46, 0.6], [4.42, 1.0], [4.1, 1.42], [3.3, 1.4], [2.4, 1.46], [1.4, 1.42], [0.3, 1.38], [-0.36, 1.1]], true)
     paint(g, soil, p.ink, w)
     const dark = p.hollow ?? '#3b2417'
     // Down one shaft, along and up the other; and in the floor under that, the hole that somebody lives in.
     for (const [x0, x1] of [[MOUTHS[0], MOUTHS[1]], [MOUTHS[2], MOUTHS[3]]]) {
       const way = (on: boolean) => {
         g.beginPath()
-        g.moveTo(x0 - 0.25, 0.14)
+        g.moveTo(x0 - 0.25, 0.21)
         g.lineTo(x0 - 0.25, 0.86)
         g.quadraticCurveTo(x0 - 0.25, FLOOR, x0 + 0.1, FLOOR)
         g.lineTo(x1 + 0.25, FLOOR)
-        g.lineTo(x1 + 0.25, 0.14)
-        on ? g.lineTo(x1 - 0.25, 0.14) : g.moveTo(x1 - 0.25, 0.14)
+        g.lineTo(x1 + 0.25, 0.21)
+        on ? g.lineTo(x1 - 0.25, 0.21) : g.moveTo(x1 - 0.25, 0.21)
         g.lineTo(x1 - 0.25, 0.72)
         g.lineTo(x0 + 0.31, 0.72)
         g.quadraticCurveTo(x0 + 0.25, 0.72, x0 + 0.25, 0.66)
-        g.lineTo(x0 + 0.25, 0.14)
+        g.lineTo(x0 + 0.25, 0.21)
       }
       // The ground's own line is let go of over the mouths.
-      for (const x of [x0, x1]) rect(g, x - 0.25, 0.09, 0.5, 0.1, dark)
+      for (const x of [x0, x1]) rect(g, x - 0.23, 0.21 - w / 2, 0.46, w, dark)
       g.lineJoin = 'round'
       way(true)
       paint(g, dark)
@@ -288,6 +290,17 @@ export const moles: Contraption = contraption<{ up: [number, number]; top: [numb
       oval(g, x1, FLOOR, 0.24, 0.07)
       paint(g, dark, p.ink, w * 0.8)
     }
+    // What has come up out of the holes is heaped between them.
+    for (const [i, y] of [0.07, 0.04, 0.1].entries()) {
+      const [a, b] = [MOUTHS[i] + 0.25, MOUTHS[i + 1] - 0.25]
+      g.beginPath()
+      g.moveTo(a, 0.3)
+      g.lineTo(a, 0.21)
+      g.bezierCurveTo(lerp(a, b, 0.28), 0.18, lerp(a, b, 0.3), y, lerp(a, b, 0.5), y)
+      g.bezierCurveTo(lerp(a, b, 0.7), y, lerp(a, b, 0.72), 0.18, b, 0.21)
+      g.lineTo(b, 0.3)
+      paint(g, soil, p.ink, w * 0.8)
+    }
     // Stones, and a worm that keeps out of the way.
     for (const [x, y, r] of [[-0.1, 0.8, 0.07], [2.18, 1.16, 0.08], [2.1, 0.56, 0.05], [4.2, 0.74, 0.07], [0.9, 0.48, 0.05]]) { oval(g, x, y, r * 1.4, r); paint(g, p.e, p.ink, w * 0.6) }
     const wig = Math.sin(l.clock * 3) * 0.03
@@ -295,35 +308,20 @@ export const moles: Contraption = contraption<{ up: [number, number]; top: [numb
     paint(g, null, p.ink, 0.1)
     curve(g, [[2.2, 0.8 + wig], [2.29, 0.84 - wig], [2.38, 0.8 + wig], [2.47, 0.85 - wig]])
     paint(g, null, p.d, 0.055)
-    for (let i = 0; i < 17; i++) {
-      const x = -0.36 + i * 0.29
-      if (MOUTHS.some((m) => Math.abs(m - x) < 0.3)) continue
-      const q = 0.08 + ((i * 7) % 5) * 0.018
-      line(g, p.a, w, [x - 0.05, 0.2 - q], [x, 0.21], [x + 0.02, 0.18 - q * 1.3])
-      line(g, p.a, w, [x, 0.21], [x + 0.08, 0.2 - q * 0.8])
-    }
     g.save()
     g.beginPath()
     g.rect(-0.6, -1.6, 5.4, 1.6 + FLOOR)
     for (const x of [MOUTHS[1], MOUTHS[3]]) { g.moveTo(x + 0.24, FLOOR); g.ellipse(x, FLOOR, 0.24, 0.07, 0, 0, Math.PI) }
     g.clip()
     for (const [k, x] of [MOUTHS[1], MOUTHS[3]].entries()) {
-      // Up under the ball, a throw, and down again for the next.
-      const t = l.since(s.up[k])
+      // Up under the ball, a throw, and down again for the next. He ducks as it comes, until it is over him.
+      const [t, soon] = [l.since(s.up[k]), l.until(s.up[k])]
       const rise = s.top[k] - s.up[k]
       const high = k ? -0.4 : -0.52
-      const y = t < rise ? lerp(0.82, high, smooth(t / rise)) : lerp(high, 0.82, smooth(ramp01(t, rise + 0.28, rise + 0.95)))
-      mole(g, p, x, y + BALL, w, t < rise + 0.3)
+      const y = t < rise ? lerp(0.82, high, smooth(t / rise)) : lerp(high, 0.82, smooth(ramp01(t, rise + 0.1, rise + 0.77))) + 0.1 * (smooth(ramp01(soon, 0, 0.1)) - smooth(ramp01(soon, 0.2, 0.4)))
+      mole(g, p, x, y + BALL + 0.05, w, t < rise + 0.3)
     }
     g.restore()
-    // The heaps round the holes stand in front of what comes out of them.
-    for (const [i, x] of MOUTHS.entries()) for (const q of [-1, 1]) {
-      // Half way to the next one along, where that is near.
-      const f = (Math.min(0.6, Math.abs((MOUTHS[i + q] ?? 9) - x) / 2) - 0.24) / 0.36
-      const at = (o: number, y: number): Pt => [x + q * (0.24 + (o - 0.24) * f), y]
-      curve(g, [at(0.24, 0.12), at(0.34, 0.06), at(0.5, 0.14), at(0.6, 0.26), at(0.4, 0.3), at(0.24, 0.26)], true)
-      paint(g, soil, p.ink, w * 0.8)
-    }
   },
 })
 /** A mole, from its nose down. */
@@ -353,7 +351,7 @@ function mole(g: G, p: Pal, x: number, y: number, w: number, awake: boolean): vo
     }
     // A hat with a lamp on it, for the work.
     g.beginPath()
-    g.arc(0, 0.12, 0.2, Math.PI, 0)
+    g.ellipse(0, 0.12, 0.2, 0.15, 0, Math.PI, 0)
     g.closePath()
     paint(g, p.c, p.ink, w * 0.8)
     line(g, p.ink, w * 0.9, [-0.25, 0.12], [0.25, 0.12])
@@ -366,7 +364,10 @@ const OUT = even([[0.3, -0.02], [0.42, -0.42], [0.95, -0.74], [1.75, -0.62], [2.
 const BACK = even([[3.86, -0.02], [4.1, -0.6], [3.8, -1.3], [3.0, -1.7], [2.2, -2.02], [1.2, -1.9], [0.4, -1.3], [0.1, -0.6], [0.3, -0.02]])
 const [LIFT, FLY, SET, RETURN] = [0.3, 3.3, 0.3, 2.1]
 const ROUND = LIFT + FLY + SET + RETURN
-const along = (f: number): Pt => OUT(smooth(f) * 0.35 + f * 0.65)
+const gone = (f: number): number => smooth(f) * 0.35 + f * 0.65
+const along = (f: number): Pt => OUT(gone(f))
+/** How many dots there are along all of it. */
+const DOTS = 53
 /** When it is half way through turning round: where it stops going the one way and starts going the other. */
 const ABOUT = (() => {
   const at = Array.from({ length: 200 }, (_, i) => i / 200).filter((f) => f > 0.05 && f < 0.95 && (along(f)[0] - along(f - 0.005)[0]) * (along(f + 0.005)[0] - along(f)[0]) <= 0)
@@ -393,9 +394,9 @@ export const bees: Contraption = contraption<{ on: number }>({
     // Two flowers: one to go from and one to come to.
     for (const [x, c, lean] of [[0.3, p.b, -0.08], [3.86, p.d, 0.08]] as const) {
       const nod = kick(l.since(s.on + (x < 1 ? LIFT : LIFT + FLY)), 0.12, 0.9) * 0.05
-      curve(g, [[x + lean * 2, 1.44], [x + lean, 0.9], [x, 0.34 + nod]])
+      curve(g, [[x + lean * 2, 1.4], [x + lean, 0.9], [x, 0.34 + nod]])
       paint(g, null, p.ink, 0.13)
-      curve(g, [[x + lean * 2, 1.44], [x + lean, 0.9], [x, 0.34 + nod]])
+      curve(g, [[x + lean * 2, 1.4], [x + lean, 0.9], [x, 0.34 + nod]])
       paint(g, null, p.a, 0.13 - w * 1.5)
       curve(g, [[x + lean * 2 - 0.3, 1.47], [x + lean * 2 - 0.16, 1.37], [x + lean * 2 + 0.05, 1.34], [x + lean * 2 + 0.2, 1.39], [x + lean * 2 + 0.3, 1.47]])
       g.closePath()
@@ -408,7 +409,7 @@ export const bees: Contraption = contraption<{ on: number }>({
         g.quadraticCurveTo(x + q * 0.24, 1.08, x + lean, 1.0)
         paint(g, p.a, p.ink, w * 0.9)
       }
-      for (let i = 0; i < 7; i++) {
+      for (const i of [0, 6, 1, 5, 2, 4, 3]) {
         const a = (i / 6) * Math.PI
         oval(g, x - Math.cos(a) * 0.34, 0.33 + nod + Math.sin(a) * 0.06, 0.17, 0.1, Math.cos(a) * 0.5)
         paint(g, c, p.ink, w * 0.9)
@@ -418,21 +419,15 @@ export const bees: Contraption = contraption<{ on: number }>({
     }
     const out = Array.from({ length: Math.ceil(ROUND / l.T) }, (_, i) => l.since(s.on) + i * l.T)
     for (const t of out) {
-      // Behind it, the way it has come.
-      const go = t - LIFT
-      if (go > 0 && go < FLY + 0.5) {
-        g.save()
-        g.setLineDash([0.01, 0.13])
-        g.globalAlpha *= 0.55
-        g.beginPath()
-        for (let n = 0; n <= 18; n++) {
-          const q = Math.max(0, Math.min(FLY, go - 0.95 + (n / 18) * 0.8)) / FLY
-          const [x, y] = along(q)
-          n ? g.lineTo(x, y) : g.moveTo(x, y)
-        }
-        paint(g, null, p.ink, w * 1.1)
-        g.restore()
+      // Behind it, the way it has come: each dot stays where it is until it goes out.
+      const [a, b] = [0.95, 0.15].map((ago) => gone(ramp01(t - LIFT - ago, 0, FLY)) * DOTS)
+      g.save()
+      g.globalAlpha *= 0.55
+      for (let i = 1; i < DOTS; i++) {
+        const r = Math.min(1, i - a, b - i)
+        if (r > 0) { disc(g, ...OUT(i / DOTS), w * 0.55 * r); paint(g, p.ink) }
       }
+      g.restore()
     }
     for (const t of out) bee(l, w, t)
   },
@@ -461,60 +456,93 @@ function bee(l: Live, w: number, t: number): void {
     curve(g, [hip, [(hip[0] + toe[0]) / 2 + q * 0.5 * face, (hip[1] + toe[1]) / 2 - 0.02], toe])
     paint(g, null, p.ink, w * 0.7)
   }
-  frame(g, x, top, lean, () => {
-    g.scale(face, 1)
-    for (const s of [0, 1]) {
-      const flap = Math.sin(l.clock * 47 + s) * 0.35
-      g.save()
-      g.globalAlpha *= 0.85
-      oval(g, -0.06 + s * 0.08, -0.23, 0.1, 0.22, -0.35 + s * 0.5 + flap)
-      paint(g, p.e, p.ink, w * 0.6)
-      g.restore()
-    }
-    oval(g, 0, 0, 0.29, 0.18)
+  frame(g, x, top, lean, () => bumble(g, p, w, l.clock), face, 1)
+}
+/** All of it but the legs, facing right. */
+export function bumble(g: G, p: Pal, w: number, clock: number): void {
+  for (const s of [0, 1]) {
+    const flap = Math.sin(clock * 47 + s) * 0.35
     g.save()
-    g.fillStyle = p.c
-    g.fill()
-    g.clip()
-    for (const q of [-0.16, -0.02]) rect(g, q - 0.035, -0.3, 0.075, 0.6, p.ink)
+    g.globalAlpha *= 0.85
+    oval(g, -0.06 + s * 0.08, -0.23, 0.1, 0.22, -0.35 + s * 0.5 + flap)
+    paint(g, p.e, p.ink, w * 0.6)
     g.restore()
-    oval(g, 0, 0, 0.29, 0.18)
-    paint(g, null, p.ink, w)
-    poly(g, [[-0.28, -0.03], [-0.38, 0.0], [-0.28, 0.04]])
-    paint(g, p.ink)
-    disc(g, 0.18, -0.05, 0.035)
-    paint(g, p.ink)
-    for (const q of [0, 0.07]) { curve(g, [[0.2 + q * 0.5, -0.14], [0.26 + q, -0.26], [0.33 + q, -0.27]]); paint(g, null, p.ink, w * 0.6) }
-  })
+  }
+  oval(g, 0, 0, 0.29, 0.18)
+  g.save()
+  g.fillStyle = p.c
+  g.fill()
+  g.clip()
+  for (const q of [-0.16, -0.02]) rect(g, q - 0.035, -0.3, 0.075, 0.6, p.ink)
+  g.restore()
+  oval(g, 0, 0, 0.29, 0.18)
+  paint(g, null, p.ink, w)
+  poly(g, [[-0.28, -0.03], [-0.38, 0.0], [-0.28, 0.04]])
+  paint(g, p.ink)
+  disc(g, 0.18, -0.05, 0.035)
+  paint(g, p.ink)
+  for (const q of [0, 0.07]) { curve(g, [[0.2 + q * 0.5, -0.14], [0.26 + q, -0.26], [0.33 + q, -0.27]]); paint(g, null, p.ink, w * 0.6) }
 }
 
 /* ------------------------------------------------------------------ the harbour: a whale */
 
 const SPOUT: Pt = [1.52, -0.86]
-/** A lip, from in front of its face to the corner of its smile: so much further up or down the nearer it is to the front. */
-const lip = (open: number): Pt[] => Array.from({ length: 13 }, (_, i): Pt => [-0.06 + i * 0.09, 0.11 + 0.115 * Math.sin(i * 0.19635) + open * (1 - i / 12)])
-const mouth = (gape: number): Pt[] => [...lip(gape * -0.42), ...lip(gape * 0.26).reverse()]
+/** It in one line: its face and its back, up its tail and round the flukes of that, and home along its belly. */
+const SKIN: Pt[] = [
+  [0.15, -0.1], [0.32, -0.5], [0.8, -0.78], [1.52, -0.88], [2.3, -0.74], [2.83, -0.45],
+  [3.16, -0.36], [3.42, -0.5], [3.46, -0.71], [3.16, -0.97], [3.06, -1.15], [3.4, -1.15], [3.68, -0.93], [3.96, -1.15], [4.28, -1.13], [4.19, -0.95], [3.89, -0.72], [3.88, -0.4], [3.55, 0.18],
+  [3, 0.64], [2.2, 0.9], [1.2, 0.92], [0.5, 0.74], [0.18, 0.36], [0.14, 0.13],
+]
+/** Where a point of it is when its tail is turned so far: that bends from the root. */
+const bent = ([x, y]: Pt, turn: number): Pt => {
+  const a = turn * smooth(ramp01((x - 3.1) * 0.75 - (y - 0.06) * 0.66, 0.15, 0.72))
+  return [3.1 + (x - 3.1) * Math.cos(a) - (y - 0.06) * Math.sin(a), 0.06 + (x - 3.1) * Math.sin(a) + (y - 0.06) * Math.cos(a)]
+}
+/** How far its tail is turned, so long after a ball came down on it: it gives, heaves the ball up, and sinks again. */
+const beat = (u: number): number => lerp(0.04 * smooth(ramp01(u, 0, 0.09)), -0.31, smooth(ramp01(u, 0.09, 0.38))) * (1 - smooth(ramp01(u, 0.55, 1.35)))
+/** The way of a ball's middle over the far fluke, from where it sits between the two to the end of it. */
+const fluke = even([[3.68, -1.17], [3.83, -1.31], [4.05, -1.365], [4.28, -1.345]])
+/** A lip, from the front of its face to the corner of its smile: so much further up or down the nearer it is to the front. */
+const lip = (open: number): Pt[] => {
+  const x = 0.14 + open * open * (open < 0 ? 0.17 : 0.68)
+  return Array.from({ length: 13 }, (_, i): Pt => [lerp(x, 1.02, i / 12), 0.11 + 0.115 * Math.sin(0.436 + i * 0.16) + open * 0.815 * (1 - i / 12)])
+}
+const lips = (gape: number): [Pt[], Pt[]] => [lip(gape * -0.42), lip(gape * 0.26)]
+/** What of its face is not there when its mouth is open. */
+const mouth = (gape: number): Pt[] => {
+  const [up, low] = lips(gape)
+  return [[-0.2, low[0][1]], [-0.2, up[0][1]], ...up, ...low.reverse()]
+}
 /** Open while a ball is on its way in. */
 const gapes = (l: Live, at: number): number => Math.max(smooth(1 - ramp01(l.until(at), 0.6, 0.95)), 1 - smooth(ramp01(l.since(at), 0, 0.28)))
-/** All of it but the tail. */
-function whaleBody({ g, pal: p, clock }: Live, w: number, gape: number): void {
-  const skin = () => curve(g, [[0.16, -0.1], [0.32, -0.5], [0.8, -0.78], [1.52, -0.88], [2.3, -0.74], [3.0, -0.36], [3.3, 0.1], [3.0, 0.6], [2.2, 0.9], [1.2, 0.92], [0.5, 0.74], [0.18, 0.36]], true)
-  skin()
-  paint(g, p.a, p.ink, w)
-  // Its throat, in pleats.
-  curve(g, [[0.22, 0.42], [0.7, 0.4], [1.3, 0.38], [2.0, 0.46], [2.7, 0.7], [2.2, 0.9], [1.2, 0.92], [0.5, 0.74]], true)
-  paint(g, p.e, p.ink, w * 0.9)
-  for (const y of [0.52, 0.64, 0.76]) { curve(g, [[0.44 + (y - 0.5), y], [1.2, y - 0.02], [2.1 - (y - 0.5), y + 0.05]]); paint(g, null, p.ink, w * 0.55) }
+function whaleBody({ g, pal: p, clock }: Live, w: number, gape: number, turn: number): void {
+  const [up, low] = lips(gape)
   // Its mouth opens in the front of its face, and shuts to a smile.
+  g.beginPath()
+  g.moveTo(...up[0])
+  for (const q of [...up, ...low.reverse()]) g.lineTo(...q)
+  g.quadraticCurveTo(0.34, 0.12, ...up[0])
+  paint(g, p.gum ?? p.b)
   g.save()
-  skin()
-  g.clip()
   poly(g, mouth(gape))
-  paint(g, p.gum ?? p.b, p.ink, w)
+  g.rect(-1, -3, 7, 5)
+  g.clip('evenodd')
+  const skin = () => curve(g, SKIN.map((q) => bent(q, turn)), true)
+  skin()
+  paint(g, p.a)
+  // Its throat, and a pleat in it.
+  g.save()
+  g.clip()
+  curve(g, [[-0.2, 0.5], [0.2, 0.47], [0.7, 0.42], [1.3, 0.4], [2, 0.47], [2.6, 0.68], [2.9, 1], [1.4, 1.3], [-0.2, 1.1]], true)
+  paint(g, p.e, p.ink, w * 0.9)
+  curve(g, [[0.44, 0.54], [1.2, 0.51], [1.7, 0.56]])
+  paint(g, null, p.ink, w * 0.55)
   g.restore()
   skin()
   paint(g, null, p.ink, w)
-  curve(g, [[0.93, 0.2], [1.02, 0.19], [1.1, 0.13], [1.14, 0.06]])
+  g.restore()
+  for (const at of lips(gape)) line(g, p.ink, w, ...at)
+  curve(g, [[1.02, 0.19], [1.1, 0.13], [1.14, 0.06]])
   paint(g, null, p.ink, w)
   const wink = Math.sin(clock * 0.9) > 0.985
   if (wink) line(g, p.ink, w, [1.16, -0.12], [1.32, -0.12])
@@ -527,6 +555,7 @@ function whaleBody({ g, pal: p, clock }: Live, w: number, gape: number): void {
 }
 export const whale: Contraption = contraption<{ in: number; up: number; top: number; off: number; flip: number }>({
   name: 'the whale',
+  kind: 'whale',
   big: true,
   firm: true,
   on: ['RRRRRR'],
@@ -539,97 +568,72 @@ export const whale: Contraption = contraption<{ in: number; up: number; top: num
     p.in(SPOUT[0], -2.12, 0.34, 'out')
     const top = p.t
     // It dances on the water a while.
-    p.along((f) => [SPOUT[0] + Math.sin(f * TAU * 1.5) * 0.05, -2.12 + (1 - Math.cos(f * TAU * 2)) * 0.05], 0.92, 16)
+    p.along((f) => [SPOUT[0] + Math.sin(f * TAU * 1.5) * 0.05, -2.12 + (1 - Math.cos(f * TAU * 2)) * 0.05], 0.82, 16)
     const off = p.t
-    // Off the side of it, and down: level to begin with, as anything is that rolls off something.
-    p.hop(3.98, -0.72, 0.62, 0.35)
+    // Off the side of it and down between the flukes: level to begin with, as anything is that rolls off something.
+    p.hop(3.68, -1.17, 0.46, 0.2375)
     const flip = p.t
-    p.hop(4.26, 0, 0.36, 0.42).to(4.5, 0)
+    // The tail gives, and throws it up and off over the end of the far one.
+    p.along((f) => bent(fluke(f), beat(f * 0.21)), 0.21, 10)
+    p.hop(4.26, 0, 0.41, 0.54).to(4.5, 0)
     return { path: p, s: { in: at, up, top, off, flip } }
   },
   draw(l, s) {
     const { g, pal: p } = l
     const w = LW(p)
     shelf(g, p, -0.5, 0.06)
-    shelf(g, p, 4.2, 4.5)
+    shelf(g, p, 4.04, 4.5)
     const bob = Math.sin(l.clock * Math.PI) * 0.025
     g.save()
     g.translate(0, bob)
-    // The water it sends up, as high as the ball is on it.
+    // The water it sends up, under the ball for as long as that is on it. It runs over all round the top.
     const t = l.since(s.up)
-    const rise = s.top - s.up
     const stay = s.off - s.up
-    const high = t < rise ? 1.26 * (1 - (1 - t / rise) ** 2) : t < stay ? 1.26 : 1.26 * (1 - smooth(ramp01(t, stay, stay + 0.4)))
-    if (high > 0.06) {
-      const y = SPOUT[1] - high + 0.24
-      const wide = 0.1 + Math.sin(l.clock * 22) * 0.012
-      const jet = () => {
-        g.beginPath()
-        g.moveTo(SPOUT[0] - wide, SPOUT[1])
-        g.lineTo(SPOUT[0] - wide * 0.8, y)
-        g.bezierCurveTo(SPOUT[0] - 0.16, y - 0.22, SPOUT[0] - 0.62, y - 0.18, SPOUT[0] - 0.6, y + 0.2)
-        g.bezierCurveTo(SPOUT[0] - 0.42, y + 0.0, SPOUT[0] - 0.3, y + 0.04, SPOUT[0], y + 0.16)
-        g.bezierCurveTo(SPOUT[0] + 0.3, y + 0.04, SPOUT[0] + 0.42, y + 0.0, SPOUT[0] + 0.6, y + 0.2)
-        g.bezierCurveTo(SPOUT[0] + 0.62, y - 0.18, SPOUT[0] + 0.16, y - 0.22, SPOUT[0] + wide * 0.8, y)
-        g.lineTo(SPOUT[0] + wide, SPOUT[1])
-        g.closePath()
-      }
-      jet()
-      paint(g, p.foam ?? p.e, p.ink, w)
-      for (let i = 0; i < 6; i++) {
-        const f = (l.clock * 1.6 + i / 6) % 1
-        const q = i & 1 ? 1 : -1
-        disc(g, SPOUT[0] + q * (0.62 + f * 0.16 + (i % 3) * 0.06), y + 0.1 + f * f * 0.9, 0.035 * (1 - f * 0.5))
-        paint(g, p.foam ?? p.e, p.ink, w * 0.5)
-      }
+    const b = l.at(s.up + Math.min(t, stay))
+    const high = (SPOUT[1] - b.y - BALL) * (1 - ramp01(t, stay, stay + 0.34) ** 2)
+    if (high > 0.15) {
+      const c = Math.min(1, high / 0.8)
+      const side = (q: number) => [[0.15, -0.06], [0.32, -0.05], [0.46, 0.08], [0.51, 0.32], [0.41, 0.2], [0.3, 0.18], [0.2, 0.32], [0.12, 0.64]].map(([x, y]): Pt => [b.x + q * x * (0.15 + 0.85 * c), SPOUT[1] - high + y * c])
+      curve(g, [[b.x, SPOUT[1] - high], ...side(1), [SPOUT[0] + 0.075, SPOUT[1] + 0.1], [SPOUT[0] - 0.075, SPOUT[1] + 0.1], ...side(-1).reverse()], true)
+      paint(g, p.shoal ?? mixHex(p.a, p.ground, 0.45), p.ink, w)
     }
-    // The tail goes down to take the ball, and up with it, and throws it off over the end. It bends from the root.
-    const u = l.since(s.flip - 0.3) - 0.3
-    const beat = u < 0 ? 0.14 * smooth(ramp01(u, -0.3, -0.04)) : u < 0.22 ? 0.14 - 0.6 * smooth(u / 0.22) : -0.46 * (1 - smooth(ramp01(u, 0.26, 1.05)))
-    const tail = ([[-0.5, -0.5], [0.2, -0.32], [0.62, -0.42], [0.66, -0.62], [0.3, -0.86], [0.24, -1.02], [0.62, -1.0], [0.9, -0.76], [1.2, -0.96], [1.56, -0.9], [1.44, -0.7], [1.06, -0.52], [0.98, -0.2], [0.6, 0.2], [-0.1, 0.56], [-0.6, 0.6]] as Pt[]).map(([x, y]): Pt => {
-      const a = beat * smooth(ramp01(x - y * 0.4, 0, 0.8))
-      return [3.1 + x * Math.cos(a) - y * Math.sin(a), 0.06 + x * Math.sin(a) + y * Math.cos(a)]
-    })
-    curve(g, tail, true)
-    paint(g, p.a, p.ink, w)
-    whaleBody(l, w, gapes(l, s.in))
+    whaleBody(l, w, gapes(l, s.in), beat(l.since(s.flip)))
     g.restore()
   },
   over(l, s) {
     const { g, pal: p } = l
     const w = LW(p)
-    // A ball in its mouth is behind its cheek: the whale again, but for the mouth.
+    // A ball in its mouth is behind its cheek, and one that it blows out comes from behind its back: the whale again, but for the mouth.
     if (s) l.each((b, age) => {
-      if (b.hidden || age > s.in || b.x < -0.2) return
+      const blown = age > s.up && age < s.top && b.y > SPOUT[1] - 0.25
+      if (b.hidden || b.x < -0.2 || (age > s.in && !blown)) return
       const gape = gapes(l, s.in)
       g.save()
       g.translate(0, Math.sin(l.clock * Math.PI) * 0.025)
       g.save()
-      only(g, 0, -0.6, 1.16, 0.4)
+      if (blown) only(g, 1.2, -1, 1.84, -0.4)
+      else only(g, 0, -0.6, 1.16, 0.4)
       poly(g, mouth(gape))
       g.rect(-1, -2, 4, 4)
       g.clip('evenodd')
-      whaleBody(l, w, gape)
+      whaleBody(l, w, gape, 0)
       g.restore()
-      for (const at of [lip(gape * -0.42), lip(gape * 0.26)]) line(g, p.ink, w, ...at.slice(3))
+      if (!blown) for (const at of lips(gape)) line(g, p.ink, w, ...at)
       g.restore()
     })
     // The sea, in front of it.
-    for (const [k, y, alpha] of [[0, 0.86, 0.92], [1, 1.1, 1]] as const) {
+    for (const [k, y] of [[0, s ? 0.66 : 0.86], [1, 1.1]] as const) {
       const pts: Pt[] = []
-      for (let i = 0; i <= 20; i++) pts.push([-0.4 + (i / 20) * 4.8, y + Math.sin(i * 1.25 + l.clock * (k ? 1.5 : -1.2) + k) * 0.045])
-      g.save()
-      g.globalAlpha *= alpha
+      for (let i = 0; i <= 60; i++) pts.push([-0.4 + (i / 60) * 4.8, y + Math.sin(i * 0.4167 + l.clock * (k ? 1.5 : -1.2) + k) * 0.045])
       g.beginPath()
       pts.forEach(([x, q], i) => (i ? g.lineTo(x, q) : g.moveTo(x, q)))
-      g.lineTo(4.4, 1.2)
-      g.quadraticCurveTo(4.38, 1.44, 4.1, 1.44)
-      g.lineTo(-0.1, 1.44)
-      g.quadraticCurveTo(-0.38, 1.44, -0.4, 1.2)
+      g.lineTo(4.4, 1.14)
+      g.quadraticCurveTo(4.38, 1.36, 4.1, 1.36)
+      g.lineTo(-0.1, 1.36)
+      g.quadraticCurveTo(-0.38, 1.36, -0.4, 1.14)
       g.closePath()
       paint(g, k ? p.sea ?? p.a : p.shoal ?? p.d, k ? p.ink : null, w * 0.9)
-      g.restore()
-      if (!k) line(g, p.ink, w * 0.9, [-0.4, 1.2], ...pts, [4.4, 1.2])
+      if (!k) line(g, p.ink, w * 0.9, [-0.4, 1.14], ...pts, [4.4, 1.14])
     }
   },
 })
@@ -654,6 +658,7 @@ export const greatLight: Contraption = contraption<{ on: number; off: number }>(
   clear: () => [[0, -1], [0, -2], [0, -3], [2, 0], [2, -1], [2, -2], [1, -4]],
   // What the lamp throws goes across these.
   leans: () => [[0, -4], [2, -4]],
+  spills: () => [[0, 1]],
   make() {
     const s0 = stair(0)
     const p = new Path().to(s0.x, s0.y)
@@ -677,7 +682,7 @@ export const greatLight: Contraption = contraption<{ on: number; off: number }>(
       g.save()
       g.globalAlpha *= 0.4
       poly(g, [[TOWER, -3.34], [TOWER + reach, -3.34 - 0.3 * Math.abs(c) - 0.04], [TOWER + reach, -3.34 + 0.3 * Math.abs(c) + 0.04]])
-      paint(g, p.c)
+      paint(g, p.glow)
       g.restore()
     }
     // The stair where it goes round the back, then the tower, then the stair where it comes round the front.
@@ -687,7 +692,7 @@ export const greatLight: Contraption = contraption<{ on: number; off: number }>(
     // It brightens for each one that gets to it.
     const lit = kick(l.since(s.off - 0.15), 0.12, 0.8)
     round(g, 0.68, -3.62, 0.64, 0.6, 0.05)
-    paint(g, p.c, p.ink, w)
+    paint(g, p.glow, p.ink, w)
     disc(g, TOWER, -3.34, 0.13 + lit * 0.1)
     paint(g, '#ffffff')
     for (const x of [0.88, 1.12]) line(g, p.ink, w * 0.7, [x, -3.62], [x, -3.02])
@@ -720,7 +725,7 @@ function ledge(g: G, p: Pal, w: number, from: number, front: boolean): void {
     const f = from + n / 40 / TURNS / 2
     if (f > 1.0001) break
     const q = stair(f)
-    top.push([TOWER + (q.x - TOWER) * 1.16, q.y + BALL + 0.02])
+    top.push([TOWER + (q.x - TOWER) * 1.16, q.y + BALL + 0.09])
   }
   if (top.length < 2) return
   line(g, p.ink, w * 3.4, ...top)
@@ -736,7 +741,7 @@ function tower(g: G, p: Pal, w: number): void {
   for (let k = 0; k < 7; k++) rect(g, 0, 0.5 - 0.58 * (k + 1), 2, 0.58, k & 1 ? p.e : p.b)
   for (let k = 1; k < 6; k++) line(g, p.ink, w * 0.7, [0, 0.5 - 0.58 * k], [2, 0.5 - 0.58 * k])
   g.restore()
-  for (const [x, y] of [[0.94, -2.1], [1.08, -0.94], [0.94, 0.19]]) { round(g, x - 0.08, y - 0.13, 0.16, 0.26, 0.08); paint(g, p.ink) }
+  for (const [x, y] of [[0.94, -2.1], [1.08, -0.94]]) { round(g, x - 0.08, y - 0.13, 0.16, 0.26, 0.08); paint(g, p.ink) }
   poly(g, [at(-2.94, -1), at(-2.94, 1), at(0.5, 1), at(0.5, -1)])
   paint(g, null, p.ink, w)
   for (let k = 0; k < TURNS * 2; k += 2) ledge(g, p, w, k / TURNS / 2, true)
@@ -781,7 +786,7 @@ export const swell: Contraption = contraption<{ on: number }>({
     const w = LW(p)
     shelf(g, p, -0.5, 0.1)
     shelf(g, p, 3.98, 4.5)
-    for (const x of [-0.16, 4.28]) { line(g, p.ink, w * 2.4, [x, 0.24], [x, 1.3]); line(g, p.c, w, [x, 0.26], [x, 1.3]) }
+    for (const x of [-0.16, 4.28]) { line(g, p.ink, w * 2.4, [x, 0.24], [x, 1.2]); line(g, p.c, w, [x, 0.26], [x, 1.2]) }
     const t = l.since(s.on)
     frame(g, KEEL[0], heave(t), pitch(t), () => {
       // The mast, with everything they have to say on it.
@@ -797,8 +802,10 @@ export const swell: Contraption = contraption<{ on: number }>({
       // The house and the funnel, smoking.
       for (let i = 0; i < 4; i++) {
         const f = (l.clock * 0.55 + i / 4) % 1
-        disc(g, -0.95 - f * 0.5, -2.02 - f * 0.6, 0.19 * Math.sin(Math.sqrt(f) * Math.PI))
-        paint(g, p.e, p.ink, w * 0.6)
+        const r = 0.19 * Math.sin(Math.sqrt(f) * Math.PI)
+        if (r < 0.02) continue
+        disc(g, -0.95 - f * 0.5, -2.02 - f * 0.6, r)
+        paint(g, p.e, p.ink, w * Math.min(0.6, r * 8))
       }
       poly(g, [[-1.17, DECK], [-1.06, -1.96], [-0.76, -1.96], [-0.65, DECK]])
       paint(g, p.b, p.ink, w)
@@ -812,9 +819,9 @@ export const swell: Contraption = contraption<{ on: number }>({
       g.beginPath()
       g.moveTo(-1.86, DECK)
       g.lineTo(1.98, DECK)
-      g.quadraticCurveTo(1.74, 0.16, 1.2, 0.3)
-      g.lineTo(-1.3, 0.3)
-      g.quadraticCurveTo(-1.76, 0.1, -1.86, DECK)
+      g.quadraticCurveTo(1.74, 0.12, 1.2, 0.22)
+      g.lineTo(-1.3, 0.22)
+      g.quadraticCurveTo(-1.76, 0.06, -1.86, DECK)
       g.closePath()
       paint(g, p.a, p.ink, w)
       line(g, p.e, w * 1.6, [-1.74, -0.42], [1.8, -0.42])
@@ -861,16 +868,12 @@ export const dipper: Contraption = contraption<{ on: number; top: number }>({
     let rail: Pt[] = [...under(way).filter(([x]) => x < 2.68), [2.8, low - 0.02], [LOOP[0], low]]
     // It takes the top in an easy curve.
     for (let i = 0; i < 4; i++) rail = rail.map(([x, y], j): Pt => { const [a, b] = [rail[j - 1], rail[j + 1]]; return a && b ? [(a[0] + 2 * x + b[0]) / 4, (a[1] + 2 * y + b[1]) / 4] : [x, y] })
-    // The trestle: a post every so often, and rungs between each and the next.
+    // The trestle: a post every so often.
     const feet = 0.42
-    const posts: Pt[] = []
-    for (let x = 0.1; x < 2.7; x += 0.5) posts.push(rail.reduce((m, q) => (Math.abs(q[0] - x) < Math.abs(m[0] - x) ? q : m)))
-    posts.forEach(([x, y], i) => {
+    for (let q = 0.1; q < 2.7; q += 0.5) {
+      const [x, y] = rail.reduce((m, r) => (Math.abs(r[0] - q) < Math.abs(m[0] - q) ? r : m))
       line(g, p.ink, w * 0.7, [x, y], [x, feet])
-      const after = posts[i + 1]
-      if (!after) return
-      for (let q = feet - 0.5; q > Math.max(y, after[1]) + 0.1; q -= 0.5) line(g, p.e, w * 0.7, [x, q], [after[0], q])
-    })
+    }
     line(g, p.ink, w, [-0.3, feet], [4.3, feet])
     const ring = (r: number) => { g.beginPath(); g.arc(LOOP[0], LOOP[1], r, 0, TAU) }
     for (const q of [-1, 1]) line(g, p.ink, w, [LOOP[0] + q * 0.96, LOOP[1] + 0.36], [LOOP[0] + q * 1.16, feet])
@@ -891,9 +894,9 @@ export const dipper: Contraption = contraption<{ on: number; top: number }>({
     hill(p.ink, w * 3)
     hill(p.a, w * 1.3)
     g.restore()
-    // The chain, up the hill.
+    // The chain, up the hill, as fast as what it pulls.
     for (let i = 0; i < 9; i++) {
-      const f = ((i + l.since(s.on) * 1.5) % 9) / 9
+      const f = ((i + l.since(s.on) * 5.5) % 9) / 9
       const [x, y] = under([HILL(f * 0.86), HILL(f * 0.86 + 0.02)])[0]
       disc(g, x, y, 0.035)
       paint(g, p.c)
@@ -912,6 +915,8 @@ const HORSES = 6
 const MERRY: Pt = [2, 0.12]
 const [MRX, MRY] = [1.62, 0.3]
 const gallop = (a: number, t: number): number => Math.sin(a * 3 + t * Math.PI * 2) * 0.09
+/** How far round all the rest of it is: it goes with the horses. */
+const turnOf = (l: Live): number => -l.clock * (TAU / HORSES / 2)
 export const merryGoRound: Contraption = contraption<{ on: number; ride: number }>({
   name: 'the merry-go-round',
   big: true,
@@ -937,7 +942,7 @@ export const merryGoRound: Contraption = contraption<{ on: number; ride: number 
     const horses = Array.from({ length: HORSES }, (_, i) => {
       const t = l.since(s.on) + i * l.T
       const a = Math.PI - (t / (HORSES * l.T)) * TAU
-      return { a, z: Math.sin(a), t, c: [p.b, p.e, p.c, p.d, p.e, p.a][(((i - l.count(s.on)) % HORSES) + HORSES) % HORSES] }
+      return { a, z: Math.sin(a), t, c: [p.b, p.e, p.c, p.d, p.e, p.c][(((i - l.count(s.on)) % HORSES) + HORSES) % HORSES] }
     }).sort((x, y) => x.z - y.z)
     // The floor, the back half of the horses, the drum in the middle, and the front half.
     oval(g, MERRY[0], 0.74, 2.02, 0.46)
@@ -958,28 +963,43 @@ export const merryGoRound: Contraption = contraption<{ on: number; ride: number 
       frame(g, x, y, 0, () => pony(g, p, c, w / size, q, away), size, size)
     }
     for (const h of horses) if (h.z < -0.02) horse(h)
-    rect(g, MERRY[0] - 0.42, -1.4, 0.84, 1.96, p.c, p.ink, w)
-    for (let i = 0; i < 4; i++) {
-      const x = MERRY[0] - 0.42 + ((((i / 4 + l.clock * 0.09) % 1) + 1) % 1) * 0.84
-      rect(g, x - 0.01, -1.4, Math.min(0.1, MERRY[0] + 0.42 - x), 1.96, p.b)
+    const drum = () => {
+      g.beginPath()
+      g.moveTo(MERRY[0] + 0.42, -1.4)
+      g.ellipse(MERRY[0], 0.62, 0.42, 0.095, 0, 0, Math.PI)
+      g.lineTo(MERRY[0] - 0.42, -1.4)
+      g.closePath()
     }
-    rect(g, MERRY[0] - 0.42, -1.4, 0.84, 1.96, null, p.ink, w)
+    drum()
+    paint(g, p.c)
+    g.save()
+    g.clip()
+    const wide = TAU / 24
+    for (let i = 0; i < 12; i++) {
+      const a = ((((turnOf(l) + i * wide * 2 + wide) % TAU) + TAU) % TAU) - wide
+      if (a > Math.PI) continue
+      const [x0, x1] = [Math.min(Math.PI, a + wide), Math.max(0, a)].map((q) => MERRY[0] + Math.cos(q) * 0.42)
+      rect(g, x0, -1.4, x1 - x0, 2.2, p.b)
+    }
+    g.restore()
+    drum()
+    paint(g, null, p.ink, w)
     for (const h of horses) if (h.z >= -0.02) horse(h)
   },
   over(l) {
     const { g, pal: p } = l
     const w = LW(p)
     // The top of it, going round: stripes that come up over one side and go down the other.
-    const [cx, brim, tip] = [MERRY[0], -1.5, -2.42]
+    const [cx, brim, tip] = [MERRY[0], -1.5, -2.22]
     const edge = (a: number): Pt => [cx + Math.cos(a) * 2.06, brim + Math.sin(a) * 0.2]
     const N = 14
-    const turn = -l.clock * (TAU / HORSES / 2)
+    const turn = turnOf(l)
     const roof = () => {
       g.beginPath()
       g.moveTo(cx, tip)
-      g.quadraticCurveTo(cx - 0.7, -1.86, cx - 2.06, brim)
+      g.quadraticCurveTo(cx - 0.7, -1.78, cx - 2.06, brim)
       g.ellipse(cx, brim, 2.06, 0.2, 0, Math.PI, 0, true)
-      g.quadraticCurveTo(cx + 0.7, -1.86, cx, tip)
+      g.quadraticCurveTo(cx + 0.7, -1.78, cx, tip)
       g.closePath()
     }
     roof()
@@ -994,24 +1014,27 @@ export const merryGoRound: Contraption = contraption<{ on: number; ride: number 
       const [x1, y1] = edge(a + TAU / N / 2)
       g.beginPath()
       g.moveTo(cx, tip)
-      g.quadraticCurveTo(lerp(cx, x0, 0.34), -1.86, x0, y0 + 0.02)
+      g.quadraticCurveTo(lerp(cx, x0, 0.34), -1.78, x0, y0 + 0.02)
       g.lineTo(x1, y1 + 0.02)
-      g.quadraticCurveTo(lerp(cx, x1, 0.34), -1.86, cx, tip)
+      g.quadraticCurveTo(lerp(cx, x1, 0.34), -1.78, cx, tip)
       g.fillStyle = p.b
       g.fill()
     }
     g.restore()
     roof()
     paint(g, null, p.ink, w)
-    // Scallops round the brim, and a lamp on every one.
-    for (let i = 0; i <= 16; i++) {
-      const a = Math.PI - (i / 16) * Math.PI
+    // Scallops round the brim, narrower to either side, and a lamp on every one.
+    for (let i = 0; i < 36; i++) {
+      const a = turn + (i / 36) * TAU
+      const wide = Math.sin(a)
+      if (wide < 0.03) continue
+      const near = Math.min(1, wide * 4)
       const [x, y] = edge(a)
       g.beginPath()
-      g.arc(x, y + 0.03, 0.14, 0, Math.PI)
+      g.ellipse(x, y + 0.03 * near, 0.14 * wide, 0.14 * near, 0, 0, Math.PI)
       paint(g, i & 1 ? p.a : p.c, p.ink, w * 0.7)
       const on = (i + Math.floor(l.clock * 6)) % 3 === 0
-      disc(g, x, y + 0.02, on ? 0.05 : 0.034)
+      disc(g, x, y + 0.02, (on ? 0.05 : 0.034) * near)
       paint(g, on ? '#ffffff' : p.e, p.ink, w * 0.4)
     }
     line(g, p.ink, w, [cx, tip], [cx, tip - 0.1])
@@ -1033,8 +1056,8 @@ function pony(g: G, p: Pal, coat: string, w: number, q: number, away: boolean): 
   const tail = () => { curve(g, is([[-0.34, -0.08], [-0.52, -0.1], [-0.56, 0.12], [-0.48, 0.2]], [[0, -0.08], [0, 0], [0, 0.1], [0, 0.2]])); paint(g, null, p.ink, 0.09) }
   if (!away) tail()
   curve(g, is(
-    [[-0.34, -0.12], [0.0, -0.13], [0.2, -0.16], [0.36, -0.46], [0.46, -0.52], [0.66, -0.34], [0.62, -0.26], [0.48, -0.3], [0.4, 0.02], [0.2, 0.14], [-0.16, 0.14], [-0.36, 0.08]],
-    [[-0.16, -0.06], [-0.11, -0.18], [-0.08, -0.32], [-0.08, -0.46], [0, -0.53], [0.08, -0.46], [0.08, -0.32], [0.11, -0.18], [0.16, -0.06], [0.14, 0.12], [0, 0.15], [-0.14, 0.12]],
+    [[-0.34, -0.12], [0.0, -0.13], [0.2, -0.16], [0.35, -0.44], [0.4, -0.62], [0.47, -0.5], [0.55, -0.45], [0.65, -0.37], [0.66, -0.25], [0.5, -0.24], [0.4, 0.02], [0.2, 0.14], [-0.16, 0.14], [-0.36, 0.08]],
+    [[-0.16, -0.06], [-0.11, -0.18], [-0.08, -0.32], [-0.08, -0.46], [-0.07, -0.61], [0, -0.51], [0.07, -0.61], [0.08, -0.46], [0.08, -0.32], [0.11, -0.18], [0.16, -0.06], [0.14, 0.12], [0, 0.15], [-0.14, 0.12]],
   ), true)
   paint(g, coat, p.ink, w)
   for (const e of [-1, 1]) for (const at of is([[0.48, -0.4]], [[away ? 0 : e * 0.045, -0.42]])) { disc(g, ...at, 0.024); paint(g, '#11141f') }

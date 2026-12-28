@@ -1,4 +1,5 @@
 import { BALL, Path, TAU, contraption, curve, disc, frame, kick, line, oval, paint, poly, ramp01, rect, round, row, smooth, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
+import { mixHex } from '../../parts'
 import { waterHue } from '../../pieces/garden/green'
 import { themeOf } from './borrow'
 import { LW, turned } from './great'
@@ -40,6 +41,7 @@ export const crankshaft: Contraption = contraption<{ on: number }>({
   firm: true,
   on: ['RRRRRR'],
   clear: () => [...row(5, 1)],
+  leans: () => row(5, -1),
   make() {
     const p = new Path().to(FROM, 0)
     const on = p.t
@@ -54,7 +56,7 @@ export const crankshaft: Contraption = contraption<{ on: number }>({
     shelf(g, p, -0.5, FROM - 0.17)
     shelf(g, p, 4.14, 4.5)
     // What it stands on, and the two bearings.
-    rect(g, -0.42, 1.45, 4.84, 0.08, p.b, p.ink, w)
+    line(g, p.ink, w * 1.4, [-0.46, 1.46], [4.46, 1.46])
     for (const x of [-0.26, 4.26]) {
       poly(g, [[x - 0.1, GUIDE], [x + 0.1, GUIDE], [x + 0.16, 1.45], [x - 0.16, 1.45]])
       paint(g, p.b, p.ink, w)
@@ -127,7 +129,7 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
     // The pond, cut through, with the banks it is between.
     const bank = (x0: number, x1: number, dir: number) => {
       curve(g, [[x0, 0.62], [lerp(x0, x1, 0.5), 0.66], [x1, 0.9], [x1 + dir * 0.06, 1.2], [x1 + dir * 0.34, 1.47], [x0, 1.47]], true)
-      paint(g, p.b, p.ink, w)
+      paint(g, p.soil ?? p.b, p.ink, w)
       for (const [i, y] of [0.6, 0.62, 0.66, 0.74].entries()) { const x = lerp(x0, x1, 0.1 + i * 0.2); line(g, p.a, w, [x - 0.05, y - 0.14], [x, y], [x + 0.02, y - 0.18]); line(g, p.a, w, [x, y], [x + 0.08, y - 0.12]) }
     }
     g.beginPath()
@@ -301,21 +303,18 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
   draw(l, s) {
     const { g, pal: p } = l
     const w = LW(p)
-    shelf(g, p, -0.5, 0.08)
-    shelf(g, p, 3.94, 4.5)
     // The case: glass, a floor full of prizes, and a hole to drop things down.
     rect(g, 0.06, -2.06, 3.88, 2.94, p.e, p.ink, w)
     g.save()
     g.beginPath()
     g.rect(0.06, -2.06, 3.88, 2.94)
     g.clip()
-    for (let i = 0; i < 9; i++) { const x = 0.3 + i * 0.46; disc(g, x, -0.42 - ((i * 5) % 3) * 0.44, 0.016); paint(g, p.ink) }
     // Behind, what nobody has ever won.
-    plush(g, p, 'bear', 1.3, 0.62, 0.82, p.d, w)
-    plush(g, p, 'star', 0.3, 0.46, 0.7, p.c, w)
-    plush(g, p, 'duck', 2.62, 0.62, 0.8, p.c, w)
-    plush(g, p, 'bun', 0.98, 0.72, 0.56, p.b, w)
-    plush(g, p, 'star', 2.36, 0.74, 0.5, p.a, w)
+    plush(g, p, 'bear', 1.3, 0.93, 0.82, p.d, w)
+    plush(g, p, 'star', 0.33, 0.88, 0.7, p.c, w)
+    plush(g, p, 'duck', 2.52, 0.88, 0.8, p.c, w)
+    plush(g, p, 'bun', 0.98, 0.93, 0.56, p.b, w)
+    plush(g, p, 'star', 2.36, 0.88, 0.5, p.a, w)
     g.restore()
     // The two that the balls come down on, who get used to it.
     LAP.forEach(([x, y], i) => {
@@ -343,6 +342,13 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
     // The rail they run on, and the lamps along the top.
     line(g, p.ink, w * 2.6, [0.1, RAIL], [3.9, RAIL])
     line(g, p.e, w * 0.9, [0.1, RAIL], [3.9, RAIL])
+    // The way in and the way out are through the frame: the balls go over the lower half of it, and under the upper.
+    for (const x of [0.02, 3.98]) {
+      rect(g, x - 0.075, -0.26, 0.15, 0.46, p.e)
+      rect(g, x - 0.06, 0.2, 0.12, 0.66, p.b, p.ink, w)
+    }
+    shelf(g, p, -0.5, 0.11)
+    shelf(g, p, 3.89, 4.5)
   },
   over(l, s) {
     const { g, pal: p } = l
@@ -372,9 +378,7 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
       disc(g, 0.17 + i * 0.305, -2.21, on ? 0.075 : 0.055)
       paint(g, on ? '#ffffff' : [p.a, p.c, p.d][i % 3], p.ink, w * 0.6)
     }
-    for (const x of [0.02, 3.98]) rect(g, x - 0.06, -2.02, 0.12, 2.88, p.b, p.ink, w)
-    // The way in and the way out are through the frame.
-    for (const x of [0.02, 3.98]) { rect(g, x - 0.075, -0.26, 0.15, 0.5, p.e); for (const y of [-0.26, 0.24]) line(g, p.ink, w, [x - 0.09, y], [x + 0.09, y]) }
+    for (const x of [0.02, 3.98]) { rect(g, x - 0.06, -2.02, 0.12, 1.76, p.b, p.ink, w); line(g, p.ink, w, [x - 0.09, -0.26], [x + 0.09, -0.26]) }
   },
 })
 type Rig = (typeof CLAWS)[number]
@@ -510,7 +514,7 @@ export const locks: Contraption = contraption<{ in: number[] }>({
         g.save()
         mouth()
         g.clip()
-        rect(g, x - 0.2, y + 0.2 - 0.3 * runs, 0.4, 0.32, p.d)
+        rect(g, x - 0.2, y + 0.2 - 0.3 * runs, 0.4, 0.32, wet(p))
         for (let i = 0; i < 3; i++) { const f = (l.clock * 2.4 + i / 3) % 1; line(g, p.e, w * 0.7, [x - 0.2 + f * 0.4, y + 0.16 - 0.2 * runs * (i / 3)], [x - 0.08 + f * 0.4, y + 0.16 - 0.2 * runs * (i / 3)]) }
         g.restore()
       }
@@ -519,19 +523,23 @@ export const locks: Contraption = contraption<{ in: number[] }>({
       g.arc(x, y, 0.31, Math.PI, 0)
       paint(g, null, p.ink, w * 0.7)
     }
-    // Water, behind the balls.
-    water(l, s, 1)
+    // What the gates run in, and the water in front of that.
+    const heads = Array.from({ length: CHAMBERS + 1 }, (_, k) => floor(k) - gate(l, s, k)[1] - (k === 1 ? 0 : 0.2))
+    heads.forEach((head, k) => {
+      line(g, p.ink, w * 2.6, [k, floor(k) - w * 0.9], [k, head])
+      line(g, p.e, w * 0.9, [k, floor(k) - w * 0.9], [k, head])
+    })
+    water(l, s)
+    paint(g, wet(p))
+    for (let k = -1; k <= CHAMBERS; k++) { g.beginPath(); surface(l, s, k); paint(g, null, p.ink, w * 0.8) }
     // The outline over it: steps, and the coping along every one.
-    line(g, p.ink, w, [-0.46, DEEP], [0.94, floor(0)], [0.94, floor(1)], [1.94, floor(1)], [1.94, floor(2)], [2.94, floor(2)], [2.94, floor(3)], [3.46, floor(3)])
-    line(g, p.ink, w, [-0.46, DEEP], [-0.46, 1.44], [3.46, 1.44], [3.46, floor(3)])
+    line(g, p.ink, w, [-0.46, FLOAT + 0.014], [-0.46, DEEP], [0.94, floor(0)], [0.94, floor(1)], [1.94, floor(1)], [1.94, floor(2)], [2.94, floor(2)], [2.94, floor(3)], [3.46, floor(3)])
+    line(g, p.ink, w, [-0.46, DEEP], [-0.46, 1.44], [3.46, 1.44], [3.46, floor(3) - DEEP + FLOAT + 0.014])
     shelf(g, p, -0.5, -0.47)
-    // The gates, what they run in, and the wheels that lift them.
+    // The gates, and the wheels that lift them.
     for (let k = 0; k <= CHAMBERS; k++) {
       const [up, deep] = gate(l, s, k)
-      const y = floor(k)
-      const head = y - deep - (k === 1 ? 0 : 0.2)
-      line(g, p.ink, w * 2.6, [k, y - w * 0.9], [k, head])
-      line(g, p.e, w * 0.9, [k, y - w * 0.9], [k, head])
+      const [y, head] = [floor(k), heads[k]]
       rect(g, k - 0.075, y - deep - up * UP, 0.15, deep, p.b, p.ink, w)
       for (let q = 0.14; q < deep - 0.06; q += 0.2) line(g, p.ink, w * 0.6, [k - 0.075, y - q - up * UP], [k + 0.075, y - q - up * UP])
       if (k === 1) { gull(g, p, k, y - deep - up * UP, w, l.clock, kick(l.since(s.in[1] + 1.44), 0.14, 0.62)); continue }
@@ -544,45 +552,59 @@ export const locks: Contraption = contraption<{ in: number[] }>({
     }
   },
   over(l, s) {
-    const { g } = l
-    g.save()
-    g.globalAlpha *= 0.62
-    water(l, s, 0)
-    g.restore()
+    const { g, pal: p } = l
+    // As much of a ball as is under water.
+    l.near(0.2, 0.2, (b) => {
+      g.save()
+      disc(g, ...b, BALL + 0.017)
+      g.clip()
+      water(l, s)
+      g.globalAlpha *= 0.62
+      paint(g, wet(p))
+      g.restore()
+    })
   },
 })
 /** How far up the gate before the `k`th chamber is, and how much of it there is. */
 function gate(l: Live, s: { in: number[] }, k: number): [number, number] {
   return [lifted(k < CHAMBERS ? l.since(s.in[k]) : l.since(s.in[k - 1] + STEP_UP)), k < CHAMBERS ? RISE + DEEP + 0.03 : DEEP + 0.03]
 }
-function water(l: Live, s: { in: number[] }, back: 0 | 1): void {
-  const { g, pal: p } = l
-  const w = LW(p)
-  const lap = (x: number) => Math.sin(x * 9 + l.clock * 2.6 + back * 1.4) * 0.014
-  const pound = (x0: number, x1: number, level: number, floor: number) => {
-    g.beginPath()
-    g.moveTo(x0, floor)
-    for (let i = 0; i <= 8; i++) { const x = lerp(x0, x1, i / 8); g.lineTo(x, level + lap(x)) }
-    g.lineTo(x1, floor)
+const wet = (p: Pal): string => mixHex(p.shoal ?? p.a, p.d, 0.62)
+const sill = (k: number): number => DEEP - Math.max(0, Math.min(CHAMBERS, k)) * RISE
+/** The top of the water in the `k`th chamber, and whether it is over the sill of the next. There is a little before the first and after the last. */
+function surface({ g, clock, since }: Live, s: { in: number[] }, k: number): boolean {
+  const y = FLOAT - RISE * (k < 0 ? 0 : k < CHAMBERS ? k + fill(since(s.in[k])) : CHAMBERS)
+  const over = y < sill(k + 1)
+  const [x0, x1] = [Math.max(-0.46, k - 0.02), Math.min(3.46, over ? k + 1.02 : k + 0.94)]
+  for (let i = 0; i <= 14; i++) { const x = lerp(x0, x1, i / 14); g.lineTo(x, y + Math.sin(x * 9 + clock * 2.6) * 0.014) }
+  return over
+}
+/** All of it at once, so that it is one water where a gate is up. */
+function water(l: Live, s: { in: number[] }): void {
+  const { g } = l
+  g.beginPath()
+  for (let k = -1; k <= CHAMBERS; k++) {
+    g.moveTo(Math.max(-0.46, k - 0.02), sill(k))
+    if (surface(l, s, k)) for (const x of [1.02, 0.94]) g.lineTo(Math.min(3.46, k + x), sill(k + 1))
+    g.lineTo(Math.min(3.46, k + 0.94), sill(k))
     g.closePath()
-    paint(g, back ? (p.shoal ?? p.a) : p.d, back ? p.ink : null, w * 0.8)
   }
-  pound(-0.46, -0.03, FLOAT, DEEP)
-  for (let k = 0; k < CHAMBERS; k++) pound(k + 0.03, k + 0.94, FLOAT - (k + fill(l.since(s.in[k]))) * RISE, DEEP - k * RISE)
-  pound(3.03, 3.46, FLOAT - CHAMBERS * RISE, DEEP - CHAMBERS * RISE)
 }
 /** It has the best seat in the place, and has to put its wings out whenever that goes up or down. It looks the other way first, and then turns. */
 function gull(g: G, p: Pal, x: number, y: number, w: number, clock: number, out: number): void {
   const about = (t: number) => Math.max(-1, Math.min(1, (0.3 - Math.sin(t * 0.7)) / 0.14))
   const [a, look] = [about(clock), about(clock + 0.22)]
+  const near = a < 0 ? -1 : 1
+  const spread: Pt[] = [[0.34, -0.5], [0.24, -0.26], [0.05, -0.18], [0.1, -0.34]]
   const wing = (s: 1 | -1) => {
-    // Shut, along its back; out, up and away from it.
+    // Shut, along its back. Out, to either side of it when it faces us, and one behind the other from the side.
     const shut = turned(a, [[0.3, -0.17], [0.12, -0.12], [0.0, -0.17], [0.08, -0.24]], [[0.12, -0.12], [0.07, -0.11], [0.05, -0.2], [0.09, -0.24]]).map(([u, v]): Pt => [s < 0 ? u * (1 - 2 * (1 - Math.abs(a))) : u, v])
-    const open: Pt[] = [[s * 0.34, -0.5], [s * 0.24, -0.26], [s * 0.05, -0.18], [s * 0.1, -0.34]]
-    curve(g, shut.map(([u, v], i): Pt => [lerp(u, open[i][0], out), lerp(v, open[i][1], out)]), true)
+    const open = s === near ? turned(a, spread, spread) : turned(a, [[0.2, -0.52], [0.1, -0.3], [-0.02, -0.2], [0, -0.36]], spread.map(([u, v]): Pt => [-u, v]))
+    // The far one is shut while it goes round from the one place to the other.
+    const f = s === near ? out : out * smooth(Math.min(1, Math.abs(Math.abs(a) - 0.6) / 0.4))
+    curve(g, shut.map(([u, v], i): Pt => [lerp(u, open[i][0], f), lerp(v, open[i][1], f)]), true)
     paint(g, p.d, p.ink, w * 0.7)
   }
-  const near = a < 0 ? -1 : 1
   frame(g, x, y, 0, () => {
     for (const q of [-0.035, 0.035]) line(g, p.c, w * 0.8, [q, -0.1], [q, 0])
     wing(near < 0 ? 1 : -1)

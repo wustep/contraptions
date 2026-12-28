@@ -110,7 +110,11 @@ export class Pen {
     else g.roundRect(x - w / 2, y - h / 2, w, h, b === undefined ? r(a) : [r(a), r(b), r(c), r(d)])
     this.ink()
   }
-  circle(x: number, y: number, d: number): void { this.ellipse(x, y, d, d) }
+  circle(x: number, y: number, d: number): void {
+    // A ring that is on its way to nothing would be left hanging in the air here, as big as a ball: it is not drawn.
+    if (!this.s.fill && this.s.stroke?.startsWith('rgba')) return
+    this.ellipse(x, y, d, d)
+  }
   ellipse(x: number, y: number, w: number, h = w): void {
     const g = this.drawingContext
     g.beginPath()

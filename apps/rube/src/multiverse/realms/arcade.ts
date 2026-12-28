@@ -9,6 +9,8 @@ import { barrels } from '../great/second'
 const Q = 1 / 20
 const snap = (v: number) => Math.round(v / Q) * Q
 const px = (g: G, x: number, y: number, w: number, h: number, fill: string) => rect(g, snap(x), snap(y), snap(w), snap(h), fill)
+/** Whether it is one of the dark screens. */
+const night = (pal: Pal) => pal.ground < '#8'
 
 function sprite(g: G, rows: string[], inks: Record<string, string>, x: number, y: number, flip = false, q = Q): void {
   x = snap(x)
@@ -32,14 +34,14 @@ function sprite(g: G, rows: string[], inks: Record<string, string>, x: number, y
 }
 
 const FONT: Record<string, string> = {
-  A: '757755', B: '656566', C: '744447', D: '655556', E: '746447', F: '746444', G: '745557', H: '557555', I: '722227', K: '556655', L: '444447', M: '577555', N: '655555', O: '755557', P: '757444', R: '757655', S: '747117', T: '722222', U: '555557', V: '555552', W: '555775', X: '552255', Y: '557222',
+  A: '757755', B: '656556', C: '744447', D: '655556', E: '746447', F: '746444', G: '745557', H: '557555', I: '722227', K: '556655', L: '444447', M: '577555', N: '655555', O: '755557', P: '757444', R: '757655', S: '747117', T: '722222', U: '555557', V: '555552', W: '555775', X: '552255', Y: '557222',
   0: '755557', 1: '262227', 2: '717447', 3: '717117', 4: '557111', 5: '747117', 6: '747557', 7: '711222', 8: '757557', 9: '757117', '!': '222202', '+': '027200', ' ': '000000', '.': '000002', '?': '717202',
 }
 function letters(g: G, text: string, x: number, y: number, q: number, ink: string, flip: 1 | -1 = 1): void {
   g.save()
   g.translate(snap(x), snap(y))
   g.scale(flip, 1)
-  g.translate((-text.length * 4 * q) / 2, 0)
+  g.translate(-snap(((text.length * 4 - 1) * q) / 2), 0)
   g.fillStyle = ink
   g.beginPath()
   ;[...text].forEach((c, i) => {
@@ -51,7 +53,7 @@ function letters(g: G, text: string, x: number, y: number, q: number, ink: strin
 }
 
 const BALL_ROWS = ['..BBBB..', '.BBBBBB.', 'BBWWBBBB', 'BBWBBBBB', 'BBBBBBBD', 'BBBBBBDD', '.BBBBDD.', '..DDDD..']
-const HERO = ['.S......S.', 'SS......SS', 'S..WWWW..S', 'S..WWWW..S', 'S..WKWK..S', 'SSSSSSSSSS', '...RRRR...', '...RRRR...', '...RRRR...']
+const HERO = ['.S......S.', 'SS......SS', 'S.SSSSSS.S', 'S.SKSSKS.S', 'S..SSSS..S', 'SSSRRRRSSS', '...RRRR...', '...RRRR...', '...RRRR...']
 const INVADER = ['..X.....X..', '...X...X...', '..XXXXXXX..', '.XX.XXX.XX.', 'XXXXXXXXXXX', 'X.XXXXXXX.X', 'X.X.....X.X', '...XX.XX...']
 const GHOST = ['...XXXX...', '.XXXXXXXX.', '.XXXXXXXX.', 'XXWWXXWWXX', 'XXWKXXWKXX', 'XXXXXXXXXX', 'XXXXXXXXXX', 'XXXXXXXXXX', 'XX.XXXX.XX', 'X...XX...X']
 const COIN = [['..YY..', '.YYYY.', '.YWYY.', '.YWYY.', '.YYYY.', '..YY..'], ['..YY..', '..YY..', '..WY..', '..WY..', '..YY..', '..YY..'], ['...Y..', '...Y..', '...Y..', '...Y..', '...Y..', '...Y..']]
@@ -145,7 +147,7 @@ const bricks = contraption<{ up: number; hits: number[]; bat: number }>({
     const inks = [pal.yellow, pal.orange, pal.pink]
     for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
       const at = r === 0 ? BRICKS.indexOf(i) : -1
-      const [x, y] = [0.27 + i * 0.5, -1.45 - r * 0.25]
+      const [x, y] = [0.27 + i * 0.5, -1.35 - r * 0.25]
       if (at >= 0) {
         const k = l.since(s.hits[at])
         if (k < 0.5) for (const [dx, dy] of [[-0.6, -1], [0.5, -1.4], [-0.9, 0], [0.9, 0.2]]) px(g, x + 0.2 + dx * k, y + 0.1 + dy * k + k * k * 4, 0.1, 0.1, k < 0.1 ? pal.white : inks[r])
@@ -195,10 +197,10 @@ const blocks = contraption<{ on: number }>({
     const t = l.since(s.on)
     // The well.
     px(g, -0.35, -1.45, 2.7, 4.8, pal.dark)
-    for (let i = 1; i < 5; i++) px(g, -0.25 + i * U - Q, -1.35, Q, 4.6, pal.brick)
+    for (let i = 1; i < 5; i++) px(g, -0.25 + i * U - Q, -1.35, Q, 4.6, night(pal) ? pal.brick : pal.pink)
     for (const [x, y, w, h] of [[-0.35, -1.45, 0.1, 1.15], [-0.35, 0.3, 0.1, 3.05], [2.25, -1.45, 0.1, 3.15], [2.25, 2.3, 0.1, 1.05], [-0.35, 3.25, 2.7, 0.1]]) px(g, x, y, w, h, pal.lit)
-    px(g, -0.5, 0.2, 1.2, 0.1, pal.green)
-    px(g, -0.5, 0.2, 1.2, Q, pal.leaf)
+    px(g, -0.5, 0.2, 0.75, 0.1, pal.green)
+    px(g, -0.5, 0.2, 0.75, Q, pal.leaf)
     px(g, 2.25, 2.2, 0.25, 0.1, pal.green)
     px(g, 2.25, 2.2, 0.25, Q, pal.leaf)
     // Rows that come up from under the floor, wanting one more piece.
@@ -231,10 +233,11 @@ export const arcade: Realm = {
   school: 'Arcade cabinet, 1983, one credit left',
   names: [['World 1-1:', 'Bonus Stage:', 'Level 840:', 'Warp Zone:'], ['Ladder Climb', 'The Pipe Works', 'Coin Alley', 'No Continues', 'Conveyor Run', 'Insert Ball']],
   // Words are in `say` and what catches the light on a sprite is `glint`: one of these screens has no white to speak of.
+  // What is yellow and on the wall itself is `gold`, which on that screen is the darkest it has.
   pals: [
-    { ground: '#140b26', dark: '#0a0516', ink: '#0a0516', pink: '#e8388f', lit: '#ff9ad0', yellow: '#ffd23f', green: '#38c45c', leaf: '#8df07c', white: '#f8f4ff', skin: '#ffb884', brick: '#2a1a4a', orange: '#f7862b', deep: '#38c45c', glow: '#f8f4ff', say: '#f8f4ff', glint: '#f8f4ff' },
-    { ground: '#cadc9f', dark: '#0f380f', ink: '#0f380f', pink: '#306230', lit: '#8bac0f', yellow: '#0f380f', green: '#306230', leaf: '#8bac0f', white: '#e6f2c4', skin: '#8bac0f', brick: '#b7cc86', orange: '#0f380f', deep: '#0f380f', glow: '#cadc9f', say: '#306230', glint: '#8bac0f' },
-    { ground: '#2b1233', dark: '#170820', ink: '#170820', pink: '#f7862b', lit: '#ffd08a', yellow: '#ffe45e', green: '#d43d5c', leaf: '#ff8fa0', white: '#fff4e0', skin: '#ffcf9f', brick: '#48204f', orange: '#e8388f', deep: '#d43d5c', glow: '#ffe45e', say: '#fff4e0', glint: '#fff4e0' },
+    { ground: '#140b26', dark: '#0a0516', ink: '#0a0516', pink: '#e8388f', lit: '#ff9ad0', yellow: '#ffd23f', gold: '#ffd23f', green: '#38c45c', leaf: '#8df07c', white: '#f8f4ff', skin: '#ffb884', brick: '#2a1a4a', orange: '#f7862b', deep: '#38c45c', glow: '#f8f4ff', say: '#f8f4ff', glint: '#f8f4ff' },
+    { ground: '#cadc9f', dark: '#0f380f', ink: '#0f380f', pink: '#306230', lit: '#8bac0f', yellow: '#8bac0f', gold: '#0f380f', green: '#306230', leaf: '#8bac0f', white: '#e6f2c4', skin: '#8bac0f', brick: '#b7cc86', orange: '#306230', deep: '#0f380f', glow: '#cadc9f', say: '#306230', glint: '#e6f2c4' },
+    { ground: '#2b1233', dark: '#170820', ink: '#170820', pink: '#f7862b', lit: '#ffd08a', yellow: '#ffe45e', gold: '#ffe45e', green: '#d43d5c', leaf: '#ff8fa0', white: '#fff4e0', skin: '#ffcf9f', brick: '#48204f', orange: '#e8388f', deep: '#d43d5c', glow: '#ffe45e', say: '#fff4e0', glint: '#fff4e0' },
   ],
   ring: { fill: '#38c45c', ink: '#0a0516', lw: 0.05, shape: 'pixel' },
   ball: (g, b) => {
@@ -246,34 +249,25 @@ export const arcade: Realm = {
       g.fillStyle = '#6a8ff0'
       const x = Math.round((Math.cos(a) * 0.1) / Q) * Q * s
       const y = Math.round((Math.sin(a) * 0.1) / Q) * Q * s
-      g.fillRect(x - Q * s, y - Q * s, Q * 2 * s, Q * 2 * s)
+      g.fillRect(x - Q * s, y - Q * s, Q * 2 * s + 0.008, Q * 2 * s + 0.008)
     })
   },
-  ground(g, pal, rng, { free }) {
+  ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
-    // Bricks far back, and a few lit ones.
+    // Bricks far back.
     for (let y = 0; y < H * 4; y++) for (let x = -1; x < W * 2; x++) {
       if (rng.bool(0.3)) continue
       px(g, x * 0.5 + (y % 2) * 0.25, y * 0.25, 0.45, 0.2, pal.brick)
-    }
-    for (let i = 0; i < 40; i++) {
-      const x = rng.int(0, W)
-      const y = rng.int(0, H)
-      if (free(x, y)) px(g, x + rng.next() * 0.9, y + rng.next() * 0.9, 0.05, 0.05, rng.pick([pal.white, pal.yellow, pal.pink]))
-    }
-    for (let x = 0; x < W; x++) if (free(x, H - 1)) {
-      for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) px(g, x + i * 0.25, H - 0.3 + r * 0.15, 0.2, 0.1, pal.pink)
-      px(g, x, H - 0.35, 1, 0.05, pal.lit)
     }
   },
   track(g, pal, run) {
     // A maze's walls, and what there is to eat between them.
     const walls = [-0.375, 0.375].flatMap((d) => wall(run, d))
-    const glow = [-0.425, 0.425].flatMap((d) => wall(run, d, true))
+    const glow = [-0.425, -0.4, 0.4, 0.425].flatMap((d) => wall(run, d, true))
     const on = new Set(walls.map(String))
     fill(g, glow.filter((p) => !on.has(String(p))), pal.lit, 0.35)
     fill(g, walls, pal.pink)
-    runMarks(run, 0.25, (x, y) => px(g, x - 0.025, y - 0.025, 0.05, 0.05, pal.yellow))
+    runMarks(run, 0.25, (x, y) => px(g, x - 0.025, y - 0.025, 0.05, 0.05, pal.gold))
     ends(run, (x, y, a) => {
       const [c, s] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))]
       for (const d of [-0.4, 0.4]) px(g, x - s * d - c * 0.1 - 0.1, y + c * d - s * 0.1 - 0.1, 0.2, 0.2, pal.lit)
@@ -296,7 +290,7 @@ export const arcade: Realm = {
       },
       draw(l) {
         const { g, pal, n } = l
-        for (const x of [-0.35, 0.3]) px(g, x, 0.5 - n, 0.05, n, pal.yellow)
+        for (const x of [-0.35, 0.3]) px(g, x, 0.5 - n, 0.05, n, pal.gold)
         for (let y = 0.5 - n + 0.1; y < 0.5; y += 0.2) px(g, -0.3, y, 0.6, 0.05, pal.orange)
         g.save()
         g.beginPath()
@@ -304,7 +298,7 @@ export const arcade: Realm = {
         g.clip()
         l.near(0.3, 0.8, ([, y]) => {
           const top = snap(y + 0.1)
-          sprite(g, HERO, { S: pal.skin, W: pal.white, R: pal.pink, K: pal.dark }, -0.25, top)
+          sprite(g, HERO, { S: pal.skin, R: pal.pink, K: pal.dark }, -0.25, top)
           // A foot stays on its rung while he goes up by one, and then goes up two.
           const hip = top + 0.45
           for (const side of [-1, 1]) {
@@ -317,7 +311,7 @@ export const arcade: Realm = {
             px(g, x, hip, 0.05, knee - hip, pal.pink)
             px(g, x + (bent ? side * 0.05 : 0), knee - 0.05, 0.05, 0.05, pal.pink)
             px(g, x + (bent ? side * 0.05 : 0), knee, 0.05, foot - 0.05 - knee, pal.pink)
-            px(g, x + (side < 0 ? -0.05 : 0) + (bent ? side * 0.05 : 0), foot - 0.05, 0.1, 0.05, pal.dark)
+            px(g, x + (side < 0 ? -0.05 : 0) + (bent ? side * 0.05 : 0), foot - 0.05, 0.1, 0.05, pal.gold)
           }
         })
         g.restore()
@@ -338,7 +332,6 @@ export const arcade: Realm = {
         const { g, pal, n } = l
         // Arrows go along the belt, as fast as what is on it, and rivets come back underneath.
         const go = snap(((l.clock * l.T) / 2 * 1.45) % 0.5)
-        for (const x of [-0.25, n - 0.85]) { px(g, x, 0.4, 0.1, 0.3, pal.pink); px(g, x - 0.05, 0.65, 0.2, Q, pal.lit) }
         px(g, -0.45, 0.2, n - 0.1, 0.25, pal.dark)
         px(g, -0.45, 0.2, n - 0.1, Q, pal.leaf)
         px(g, -0.45, 0.4, n - 0.1, Q, pal.green)
@@ -381,7 +374,7 @@ export const arcade: Realm = {
         if (s.ex > 0) { girder(g, pal, -0.5, 0.2, s.ex + 0.15); px(g, s.ex - 0.4, 0.35, 0.05, 0.15, pal.green) }
         const from = s.ex > 0 ? s.ex - 0.4 : -0.5
         px(g, from, 0.45, s.ex + 0.25 - from, 0.05, pal.green)
-        for (let i = 0; i < Math.round(h / Q); i++) px(g, s.ex + (i % 4 === 1 ? 0.1 : -0.15), 0.4 - i * Q, i % 2 ? 0.05 : 0.3, 0.05, pal.white)
+        for (let i = 0; i < Math.round(h / Q); i++) px(g, s.ex + (i % 4 === 1 ? 0.1 : -0.15), 0.4 - i * Q, i % 2 ? 0.05 : 0.3, 0.05, pal.say)
         px(g, s.ex - 0.25, 0.4 - h, 0.5, 0.05, pal.orange)
       },
     }),
@@ -414,14 +407,16 @@ export const arcade: Realm = {
           // Whoever is down there gets one at the end of every row, a little late.
           const left = ((s.steps + 1 + late) % all) - k / DRILL - 0.45
           const f = left < 0 ? left + l.T / DRILL : left
-          if (f < 2.6) px(g, gun, 0.64 + (f / 2.6) * 0.46, 0.05, 0.15, pal.white)
+          if (f < 2.6) px(g, gun, 0.54 + (f / 2.6) * 0.56, 0.05, 0.15, pal.say)
           const q = (((t - late) % all) + all) % all
           const x = -0.25 + q * 0.2
-          if (q <= s.steps) sprite(g, MARCH[t % 2], { X: pal.leaf }, x - 0.275, 0.2)
+          if (q <= s.steps) sprite(g, MARCH[t % 2], { X: pal.leaf }, x - 0.275, 0.1)
           // It comes together out of dots, a step before it is wanted.
-          else if (q >= all - 2) sprite(g, MARCH[t % 2].map((r, y) => [...r].map((c, i) => ((i + y) % 2 || (q === all - 2 && y % 2) ? '.' : c)).join('')), { X: pal.leaf }, -0.525, 0.2)
-          else if (q === s.steps + 1) sprite(g, BURST, { X: pal.leaf }, end - 0.275, 0.18)
+          else if (q >= all - 2) sprite(g, MARCH[t % 2].map((r, y) => [...r].map((c, i) => ((i + y) % 2 || (q === all - 2 && y % 2) ? '.' : c)).join('')), { X: pal.leaf }, -0.525, 0.1)
+          else if (q === s.steps + 1) sprite(g, BURST, { X: pal.leaf }, end - 0.275, 0.08)
         }
+        // From the last of them it goes on by itself.
+        girder(g, pal, end + 0.3, 0.2, n - 0.8 - end)
         px(g, gun - 0.2, 1.35, 0.45, 0.1, pal.green)
         px(g, gun - 0.05, 1.25, 0.15, 0.1, pal.green)
         px(g, gun, 1.2, 0.05, 0.05, pal.green)
@@ -440,20 +435,21 @@ export const arcade: Realm = {
         const p = new Path().to(0, 0)
         const up = p.t
         p.hop(1.12, 0, 0.64, 0.56).to(n - 0.5, 0)
-        return { path: p, s: { up, far: n - 0.85 } }
+        return { path: p, s: { up, far: Math.min(1.65, n - 0.85) } }
       },
       draw(l, s) {
         const { g, pal, n, T } = l
         girder(g, pal, -0.5, 0.2, n)
-        // It misses, goes after it as far as it is let, and is back for the next, eating what the last one dropped.
+        // It misses, goes after it at the ball's own pace as far as it is let, and is back for the next, eating what the last one dropped.
         const k = l.since(s.up + 0.3)
-        const [turn, stop, back] = [0.1 * T, 0.5 * T, 0.96 * T]
-        const x = k < turn ? 0.56 : k < stop ? 0.56 + (s.far - 0.56) * ramp01(k, turn, stop) : s.far + (0.56 - s.far) * ramp01(k, stop, back)
+        const [turn, back] = [0.34, 0.96 * T]
+        const stop = turn + (s.far - 0.56) / 1.7
+        const x = k < stop ? 0.56 + Math.max(0, k - turn) * 1.7 : s.far + (0.56 - s.far) * ramp01(k, stop, back)
         for (let i = 0; i < n * 4; i++) {
-          const at = -0.35 + i * 0.25
+          const at = -0.4 + i * 0.25
           // Every ball lays them down again as it goes over.
           if (at > 0.4 && at < s.far - 0.1 && (k < (at < 1.12 ? at * 0.57 : 0.64 + (at - 1.12) / 1.7) - 0.3 || (k > stop && at > x))) continue
-          px(g, at, 0.0, 0.05, 0.05, pal.yellow)
+          px(g, at, 0.0, 0.05, 0.05, pal.gold)
         }
         const face = k < turn ? 'up' : k < stop ? 1 : -1
         const wide = k < turn ? 2 : Math.floor(l.clock * 9) % 3
@@ -494,17 +490,19 @@ export const arcade: Realm = {
       name: 'coin blocks',
       on: ['RRR', 'RRRR'],
       weight: 1.2,
+      tips: (on) => row(runOf(on), -1),
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
         const at: number[] = []
         const x: number[] = []
         for (let i = 0; i < n; i++) {
-          p.in(i, 0.05, 0.24)
-          p.in(i, 0.0, 0.05)
+          p.in(i, 0, 0.24)
+          p.in(i, -0.05, 0.05)
           at.push(p.t)
           x.push(i)
-          p.in(i + 0.5, 0, 0.24)
+          p.in(i + 0.1, 0, 0.048)
+          p.in(i + 0.5, 0, 0.192)
         }
         return { path: p, s: { at, x } }
       },
@@ -516,10 +514,10 @@ export const arcade: Realm = {
           const up = kick(k, 0.06, 0.2) * 0.1
           const x = s.x[i] - 0.15
           // Up out of the top of it, once over, and back in.
-          if (k < 0.45) sprite(g, COIN[Math.floor(k * 14) % 3], { Y: pal.yellow, W: pal.glint }, x + 0.05, -0.43 - up - Math.sin((k / 0.45) * Math.PI) * 0.24, false, Q * 0.7)
-          px(g, x, -0.5 - up + 0.05, 0.3, 0.25, k < 0.7 ? pal.orange : pal.yellow)
-          px(g, x, -0.5 - up + 0.05, 0.3, 0.05, pal.lit)
-          if (k >= 0.7) letters(g, '?', x + 0.17, -0.4 - up, Q * 0.6, pal.dark, l.flip)
+          if (k < 0.45) sprite(g, COIN[Math.floor(k * 14) % 3], { Y: pal.gold, W: pal.glint }, x + 0.05, -0.48 - up - Math.sin((k / 0.45) * Math.PI) * 0.24, false, Q * 0.7)
+          px(g, x, -0.5 - up, 0.3, 0.25, k < 0.7 ? pal.orange : pal.yellow)
+          px(g, x, -0.5 - up, 0.3, 0.05, pal.lit)
+          if (k >= 0.7) letters(g, '?', x + 0.17, -0.45 - up, Q * 0.6, pal.dark, l.flip)
         })
       },
     }),
@@ -546,12 +544,16 @@ export const arcade: Realm = {
           const k = l.since(s.at[i])
           const u = l.until(s.at[i])
           const w = i === 3 ? 0.3 : 0.4
-          if (i === 3) { px(g, x - 0.15, y + 0.2, ex - x + 0.15, 0.15, pal.orange); px(g, x - 0.15, y + 0.2, ex - x + 0.15, Q, pal.yellow); return }
+          if (i === 3) {
+            if (ex - x < 0.2) return
+            px(g, x - 0.05, y + 0.2, ex - x + 0.05, 0.15, pal.orange)
+            px(g, x - 0.05, y + 0.2, ex - x + 0.05, Q, pal.yellow)
+            return
+          }
           const there = k < 0.34 || u < 0.16
           if (!there) {
             // Where one was, if you were counting.
             if (k < 0.5 && Math.floor(k * 24) % 2) px(g, x - w / 2, y + 0.2, w, 0.2, pal.brick)
-            for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]]) px(g, x - w / 2 + a * (w - Q), y + 0.2 + c * (0.2 - Q), Q, Q, pal.brick)
             return
           }
           const new_ = u < 0.16 && u > 0.08
@@ -599,7 +601,6 @@ export const arcade: Realm = {
         px(g, -0.25, h + 0.2, Q, Q, pal.dark)
         for (const [x, w] of [[-0.2, 0.05], [-0.1, 0.05]]) px(g, x, 0.4 + b, w, h - 0.3 - b, pal.leaf)
         px(g, 0.15, 0.4 + b, Q, h - 0.7 - b, pal.dark)
-        px(g, 0.15, h - 0.2, 0.15, Q, pal.leaf)
         for (const [x, y, w, k] of [[-0.35 - b / 2, 0.1 + b, 0.7 + b, 0.25]]) {
           px(g, x - Q, y - Q, w + Q * 2, k + Q * 2, pal.dark)
           px(g, x, y, w, k, pal.green)
@@ -656,14 +657,14 @@ export const arcade: Realm = {
         letters(g, String(rng.int(100, 999)), 2.2, 0.25, 0.085, pal.say)
       },
     },
-    { w: 3, h: 1, max: 1, draw() {}, live(g, pal, clock) { if (clock % 1 < 0.62) letters(g, 'INSERT BALL', 1.5, 0.32, 0.058, pal.yellow) } },
+    { w: 3, h: 1, max: 1, draw() {}, live(g, pal, clock) { if (clock % 1 < 0.62) letters(g, 'INSERT BALL', 1.5, 0.32, 0.058, pal.gold) } },
     {
       w: 3, h: 2, max: 1,
       draw(g, pal, rng) {
-        letters(g, 'HI SCORE', 1.5, 0.25, 0.062, pal.say)
+        letters(g, 'HI SCORE', 1.6, 0.25, 0.062, pal.say)
         for (const [i, who] of ['ALB', 'SIS', 'YOU'].entries()) {
-          letters(g, who, 0.8, 0.8 + i * 0.36, 0.045, [pal.yellow, pal.pink, pal.leaf][i])
-          letters(g, String(rng.int(1, 9) * 10 ** (5 - i)), 2.1, 0.8 + i * 0.36, 0.045, [pal.yellow, pal.pink, pal.leaf][i])
+          letters(g, who, 0.8, 0.8 + i * 0.36, 0.045, [pal.gold, pal.pink, pal.leaf][i])
+          letters(g, String(rng.int(1, 9) * 10 ** (5 - i)).padStart(6), 2.1, 0.8 + i * 0.36, 0.045, [pal.gold, pal.pink, pal.leaf][i])
         }
       },
     },
@@ -674,12 +675,20 @@ export const arcade: Realm = {
         // Down the wall they come, and never get here.
         const n = Math.floor(clock * 2) % 8
         const dx = (n < 4 ? n : 8 - n) * 0.05 - 0.1
-        for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) sprite(g, INVADER, { X: [pal.leaf, pal.pink, pal.yellow][j] }, 0.14 + i * 0.6 + dx, 0.3 + j * 0.5 + (n % 2) * 0.05, n % 2 === 1, 0.045)
+        for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) sprite(g, INVADER, { X: [pal.leaf, pal.pink, pal.gold][j] }, 0.14 + i * 0.6 + dx, 0.3 + j * 0.5 + (n % 2) * 0.05, n % 2 === 1, 0.045)
       },
     },
-    { w: 1, h: 1, max: 2, draw() {}, live: (g, pal, clock, rng) => sprite(g, GHOST, { X: rng.pick([pal.pink, pal.orange, pal.green]), W: pal.white, K: pal.dark }, 0.2 + Math.sin(clock * 0.9 + rng.next() * 6) * 0.16, 0.2 + Math.sin(clock * 2 + rng.next() * 6) * 0.06, Math.cos(clock * 0.9) < 0, 0.06) },
+    {
+      w: 1, h: 1, max: 2,
+      draw() {},
+      live(g, pal, clock, rng) {
+        const ink = rng.pick([pal.pink, pal.orange, pal.green])
+        const a = clock * 0.9 + rng.next() * 6
+        sprite(g, GHOST, { X: ink, W: pal.white, K: pal.dark }, 0.2 + Math.sin(a) * 0.16, 0.2 + Math.sin(clock * 2 + rng.next() * 6) * 0.06, Math.cos(a) < 0, 0.06)
+      },
+    },
     { w: 1, h: 1, max: 1, draw: (g, pal) => sprite(g, HEART, { X: pal.pink, W: pal.white }, 0.25, 0.3, false, 0.07) },
-    { w: 2, h: 1, max: 1, draw() {}, live(g, pal, clock) { for (let i = 0; i < 4; i++) sprite(g, COIN[[0, 1, 2, 1][Math.floor(clock * 7 + i) % 4]], { Y: pal.yellow, W: pal.glint }, 0.12 + i * 0.46, 0.34, false, 0.055) } },
+    { w: 2, h: 1, max: 1, draw() {}, live(g, pal, clock) { for (let i = 0; i < 4; i++) sprite(g, COIN[[0, 1, 2, 1][Math.floor(clock * 7 + i) % 4]], { Y: pal.gold, W: pal.glint }, 0.12 + i * 0.46, 0.34, false, 0.055) } },
     {
       w: 1, h: 2, max: 1,
       draw(g, pal) {
@@ -694,7 +703,7 @@ export const arcade: Realm = {
         // Somebody has to.
         const o = rng.next() * 8
         const x = 0.27 + Math.sin(clock * 0.8 + o) * 0.2
-        for (let i = 0; i < 3; i++) { const f = ((clock * 0.9 + o + i / 3) % 1); if (f > 0.04) px(g, x + 0.2, 1.36 - f * 1.3, 0.05, 0.15, i % 2 ? pal.yellow : pal.lit) }
+        for (let i = 0; i < 3; i++) { const f = ((clock * 0.9 + o + i / 3) % 1); if (f > 0.04) px(g, x + 0.2, 1.36 - f * 1.3, 0.05, 0.15, i % 2 ? pal.gold : pal.lit) }
         sprite(g, ['....W....', '....W....', '...WWW...', '.P.WGW.P.', '.P.WGW.P.', 'WP.WWW.PW', 'WWWWWWWWW', 'WWPWWWPWW', 'W..W.W..W'], { W: pal.say, P: pal.pink, G: pal.leaf }, x, 1.4)
         if (Math.floor(clock * 12) % 2) { px(g, x + 0.15, 1.85, 0.05, 0.1, pal.orange); px(g, x + 0.25, 1.85, 0.05, 0.1, pal.orange) }
       },
@@ -709,8 +718,8 @@ export const arcade: Realm = {
         // The castle. She is in another one.
         for (const [x, w, y] of [[0.1, 0.5, 0.7], [1.4, 0.5, 0.7], [0.6, 0.8, 1.1]] as const) {
           px(g, x, y, w, 1.9 - y, pal.green)
-          for (let i = 0; i < w / 0.2 - 0.01; i++) if (i % 2 === 0) px(g, x + i * 0.2, y - 0.1, 0.1, 0.1, pal.green)
-          for (let j = 0; j < (1.9 - y) / 0.1 - 1; j++) for (let i = j % 2; i < w / 0.1; i += 4) px(g, x + i * 0.1, y + 0.1 + j * 0.1, 0.1, 0.05, pal.leaf)
+          if (w < 0.6) for (const i of [0, 0.4]) px(g, x + i, y - 0.1, 0.1, 0.1, pal.green)
+          for (let j = 0; j < (1.9 - y) / 0.1 - 1; j++) for (let i = (j % 2) + (w < 0.6 ? 0 : 1); i < w / 0.1; i += 4) px(g, x + i * 0.1, y + 0.1 + j * 0.1, 0.1, 0.05, pal.leaf)
         }
         px(g, 0.7, 0.4, 0.6, 0.7, pal.green)
         for (let i = 0; i < 3; i++) px(g, 0.7 + i * 0.25, 0.3, 0.1, 0.1, pal.green)
@@ -737,17 +746,20 @@ export const arcade: Realm = {
       },
       live(g, pal, clock) {
         // Sixty miles to somewhere, and it always will be.
-        for (let j = 0; j < 20; j++) {
+        const rows = Array.from({ length: 20 }, (_, j) => {
           const z = (j + 0.5) / 20
-          const y = 0.85 + z * 1.0
-          const n = Math.floor(3 / (z + 0.12) + clock * 5)
-          const row1 = (x: number, w: number, fill: string) => rect(g, snap(x), snap(y - 0.025), snap(w), Q + (j < 19 ? 0.008 : 0), fill)
-          row1(0.15, 1.7, n % 2 ? pal.green : pal.leaf)
-          const w = 0.12 + z * 1.3
-          row1(1 - w / 2 - 0.05, w + 0.1, n % 2 ? pal.pink : pal.white)
-          row1(1 - w / 2, w, pal.brick)
-          if (n % 2 && y < 1.4) px(g, 1 - 0.025 - z * 0.02, y - 0.025, 0.05 + z * 0.05, 0.05, pal.white)
+          return { z, y: 0.85 + j * Q, h: Q + (j < 19 ? 0.008 : 0), x: snap(1 - 0.06 - z * 0.65), odd: Math.floor(3 / (z + 0.12) + clock * 5) % 2 }
+        })
+        for (const { y, h, x, odd } of rows) {
+          rect(g, 0.15, snap(y), 1.7, h, odd ? pal.green : pal.leaf)
+          rect(g, x - Q, snap(y), 2 - (x - Q) * 2, h, odd ? pal.pink : pal.white)
         }
+        // The road all at once, or there would be a hairline of the kerb between one row of it and the next.
+        g.fillStyle = pal.brick
+        g.beginPath()
+        for (const { y, h, x } of rows) g.rect(x, snap(y), 2 - x * 2, h)
+        g.fill()
+        for (const { z, y, odd } of rows) if (odd && y < 1.375) px(g, 1 - 0.025 - z * 0.02, y, 0.05 + z * 0.05, 0.05, pal.white)
         const car = ['..WWWWWWW..', '.WWLLLLLWW.', 'OOOOOOOOOOO', 'OYOOOOOOOYO', 'OOOWWWWWOOO', 'KK.......KK']
         const at = 0.72 + Math.sin(clock * 0.9) * 0.18
         for (const [dx, dy] of [[-Q, 0], [Q, 0], [0, -Q]]) sprite(g, car, { W: pal.ink, L: pal.ink, O: pal.ink, Y: pal.ink, K: pal.ink }, snap(at) + dx, 1.5 + dy)
@@ -763,7 +775,7 @@ export const arcade: Realm = {
         for (let i = 0; i < 3; i++) px(g, 0.3, 0.75 + i * 0.4, 0.4, 0.3, pal.brick)
         px(g, 0.65, 1.25, 0.05, 0.1, pal.yellow)
       },
-      live(g, pal, clock) { px(g, 0.15, 0.1, 0.7, 0.3, pal.green); letters(g, 'EXIT', 0.53, 0.13, 0.04, Math.floor(clock * 1.5) % 4 ? pal.white : pal.leaf) },
+      live(g, pal, clock) { px(g, 0.15, 0.1, 0.7, 0.35, pal.green); letters(g, 'EXIT', 0.5, 0.15, 0.04, Math.floor(clock * 1.5) % 4 ? pal.white : pal.leaf) },
     },
     {
       w: 1, h: 1, max: 1,
@@ -771,14 +783,14 @@ export const arcade: Realm = {
       live(g, pal, clock, rng) {
         // It is not really an enemy. It just lives here.
         const n = Math.floor(clock * 3 + rng.next() * 4) % 2
-        const x = 0.24 + Math.sin(clock * 0.4 + rng.next() * 6) * 0.16
-        sprite(g, n ? ['...GGGG...', '..GLLGGG..', '.GLGGGGGG.', '.GWKGGWKG.', 'GGWKGGWKGG', 'GGGGGGGGGG', 'GGGGGGGGGG'] : ['..........', '...GGGG...', '..GLLGGGG.', '.GWKGGWKGG', 'GGWKGGWKGG', 'GGGGGGGGGG', 'GGGGGGGGGG'], { G: pal.green, L: pal.leaf, W: pal.white, K: pal.dark }, x, 0.5, Math.cos(clock * 0.4) < 0)
-        px(g, 0.05, 0.85, 0.9, 0.05, pal.brick)
+        const a = clock * 0.4 + rng.next() * 6
+        sprite(g, n ? ['...GGGG...', '..GLLGGG..', '.GLGGGGGG.', '.GWKGGWKG.', 'GGWKGGWKGG', 'GGGGGGGGGG', 'GGGGGGGGGG'] : ['..........', '...GGGG...', '..GLLGGGG.', '.GWKGGWKGG', 'GGWKGGWKGG', 'GGGGGGGGGG', 'GGGGGGGGGG'], { G: pal.green, L: pal.leaf, W: pal.white, K: pal.dark }, 0.24 + Math.sin(a) * 0.16, 0.5, Math.cos(a) < 0)
+        px(g, 0.05, 0.85, 0.9, 0.05, pal.lit)
       },
     },
     {
       w: 1, h: 1, max: 1,
-      draw: (g, pal) => sprite(g, ['.YYYYYYYYY.', 'YOOOOOOOOOY', 'YOOOOOOOOOY', 'YYYYYYYYYYY', 'YDDDYWYDDDY', 'YDDDYYYDDDY', 'YDDDDDDDDDY', 'YDDDDDDDDDY', 'YYYYYYYYYYY'], { Y: pal.yellow, O: pal.orange, D: pal.brick, W: pal.white }, 0.17, 0.24, false, 0.06),
+      draw: (g, pal) => sprite(g, ['.YYYYYYYYY.', 'YOOOOOOOOOY', 'YOOOOOOOOOY', 'YYYYYYYYYYY', 'YDDDYWYDDDY', 'YDDDYYYDDDY', 'YDDDDDDDDDY', 'YDDDDDDDDDY', 'YYYYYYYYYYY'], { Y: pal.gold, O: pal.orange, D: pal.brick, W: pal.white }, 0.17, 0.24, false, 0.06),
     },
   ],
 }

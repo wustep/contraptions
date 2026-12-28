@@ -16,14 +16,15 @@ const vine: Pen = (g, p) => {
   stripe(g, p.pale, 0.064)
   edge(g, p.ink, 0.32, 0.034)
 }
-function leaf(g: G, p: Pal, x: number, y: number, a: number, h: number, fill: string, lw = 0.014): void {
+function leaf(g: G, p: Pal, x: number, y: number, a: number, h: number, fill: string, lw = 0.014, stem = 0.05, veins = 5): void {
   frame(g, x, y, a, () => {
     curve(g, [[0, 0], [-0.19, -0.21], [-0.22, -0.59], [0, -1], [0.22, -0.49], [0.13, -0.15]], true)
     paint(g, fill, p.ink, lw)
-    line(g, p.ink, Math.max(lw, 0.018), [0, 0.05], [0, -0.9])
-    for (let k = 0; k < 5; k++) for (const d of [-1, 1]) {
+    line(g, p.ink, Math.max(lw, 0.018), [0, stem], [0, -0.9])
+    for (let k = 0; k < veins; k++) for (const d of [-1, 1]) {
       const b = -0.15 - k * 0.13
-      line(g, p.ink, 0.023, [0, b], [d * (0.19 - k * k * 0.005), b - 0.17])
+      // There is less of a leaf to the right of its middle.
+      line(g, p.ink, 0.023, [0, b], [d * (0.19 - k * k * 0.005) - (d > 0 ? 0.03 : 0), b - 0.17])
     }
   }, h)
 }
@@ -53,16 +54,21 @@ function whole(g: G, p: Pal, fill: string, lw: number, ...shapes: (() => unknown
   for (const draw of shapes) { draw(); paint(g, null, p.ink, lw * 2) }
   for (const draw of shapes) { draw(); paint(g, fill) }
 }
-/** A branch, from the one end of it to the other, and thinner towards both. */
-function bough(g: G, p: Pal, x0: number, x1: number, y: number): void {
-  line(g, p.ink, 0.13, [x0 + 0.065, y], [x1 - 0.065, y])
-  curve(g, [[x0 + 0.08, y - 0.063], [x0 + 0.3, y - 0.1], [x0 + 0.7, y - 0.12], [x1 - 0.7, y - 0.12], [x1 - 0.3, y - 0.1], [x1 - 0.08, y - 0.063]])
-  g.lineTo(x1 - 0.08, y + 0.063)
-  g.lineTo(x1 - 0.6, y + 0.11)
-  g.lineTo(x0 + 0.6, y + 0.11)
-  g.lineTo(x0 + 0.08, y + 0.063)
+/** A point so far to the left of a way, for somebody who goes along it. */
+function aside(at: (f: number) => Pt, f: number, by: number): Pt {
+  const [[ax, ay], [x, y], [bx, by2]] = [at(f - 0.005), at(f), at(f + 0.005)]
+  const d = Math.hypot(bx - ax, by2 - ay) || 1
+  return [x + (by * (by2 - ay)) / d, y - (by * (bx - ax)) / d]
+}
+/** A branch, from where it comes out of the vine to the end of it, and thinner all the way: the whole of it, or from so far along on. */
+function bough(g: G, p: Pal, way: Pt[], from = 0): void {
+  const at = even(way)
+  const fat = (f: number) => 0.23 - 0.1 * f ** 2
+  const on = (f: number, end = 1) => from + (end - from) * f
+  taper(g, (f) => at(on(f)), (f) => fat(on(f)), 60)
   paint(g, p.ink)
-  line(g, p.b, 0.045, [x0 + 0.3, y - 0.055], [x1 - 0.3, y - 0.055])
+  dot(g, ...way[way.length - 1], 0.065, p.ink)
+  line(g, p.b, 0.045, ...Array.from({ length: 41 }, (_, i) => { const f = on(i / 40, 0.92); return aside(at, f, 0.24 * fat(f)) }))
 }
 
 /* ------------------------------------------------------------------ the great ones */
@@ -90,11 +96,11 @@ const boa = contraption<{ on: number; out: number; long: number }>({
   },
   draw(l) {
     const { g, pal: p } = l
+    bough(g, p, BOUGH)
     rail(l, vine, [-0.5, 0], [-0.04, 0])
     rail(l, vine, [3.1, 1], [3.5, 1])
-    bough(g, p, -0.45, 3.45, -1.56)
-    leaf(g, p, 0.05, -1.6, -0.5, 0.8, p.b)
-    leaf(g, p, 3.05, -1.5, 2.5, 0.8, p.b)
+    leaf(g, p, 0.3, -1.74, -0.5, 0.8, p.b)
+    leaf(g, p, 3, -1.57, 2.5, 0.8, p.b)
   },
   over(l, { on, out, long }) {
     const { g, pal: p } = l
@@ -102,11 +108,17 @@ const boa = contraption<{ on: number; out: number; long: number }>({
     for (let age = l.tau; age < out + 0.1; age += l.T) if (age > on - 0.1) inside.push((age - on) / (out - on))
     // The tail has a mind of its own once it is empty.
     const lash = 0.12 * wobble(l.since(out), 0.8, 2.5)
-    const spine = (f: number): Pt => { const [x, y] = COIL(f); const e = smooth(ramp01(f, 0.84, 1)); return [x, y + lash * e] }
     const fat = (f: number) => (0.36 + 0.08 * Math.sin(Math.PI * f)) * (1 - 0.84 * smooth(ramp01(f, 0.6, 1)))
     // It gives as one goes out of it, and is shut again behind it.
-    const tip = (f: number) => Math.sqrt(Math.min(1, ((1 - f) * long) / 0.22))
-    const width = (f: number) => inside.reduce((w, u) => Math.max(w, fat(f) + (0.54 - fat(f)) * tip(f) * Math.exp(-((((f - u) * long) / 0.27) ** 2))), fat(f))
+    const tip = (f: number) => Math.sqrt(Math.min(1, ((1 - f) * long) / 0.22)) * smooth(Math.min(1, (f * long) / 0.3))
+    // Where she turns into the tail there is less room for it, and it is longer and not so high.
+    const tight = (f: number) => 0.06 * smooth(ramp01(f, 0.55, 0.75))
+    const width = (f: number) => inside.reduce((w, u) => Math.max(w, fat(f) + (0.54 - tight(f) - fat(f)) * tip(f) * Math.exp(-((((f - u) * long) / (0.27 + 1.5 * tight(f))) ** 2))), fat(f))
+    // There is no give in the bough, and what she has in her goes over it on the outside.
+    const spine = (f: number): Pt => {
+      const [x, y] = aside(COIL, f, ((width(f) - fat(f)) / 2) * smooth(ramp01(-COIL(f)[1], 1.5, 2)))
+      return [x, y + lash * smooth(ramp01(f, 0.84, 1))]
+    }
     taper(g, spine, width, 180)
     paint(g, p.b, p.ink, 0.055)
     for (let i = 1; i < 19; i++) {
@@ -115,18 +127,17 @@ const boa = contraption<{ on: number; out: number; long: number }>({
       frame(g, ...spine(f), Math.atan2(by - ay, bx - ax), () => shape(g, p.pale, [-0.09, 0], [0, -width(f) * 0.27], [0.09, 0], [0, width(f) * 0.27]))
     }
     // Up this side of the bough and down the other.
-    rect(g, 1.7, -1.68, 0.9, 0.23, p.ink)
-    line(g, p.b, 0.045, [1.7, -1.615], [2.6, -1.615])
-    const wide = smooth(1 - ramp01(l.until(on), 0.12, 0.56)) * (l.until(on) < 0.6 ? 1 : 0) + (l.since(on) < 0.12 ? 1 - smooth(l.since(on) / 0.12) : 0)
-    const gape = 0.62 * Math.min(1, wide)
+    bough(g, p, BOUGH, 0.677)
+    // Shut by the time that it is swallowed, or it would be gone out of an open mouth.
+    const gape = 0.62 * smooth(1 - ramp01(l.until(on), 0.16, 0.58)) * smooth(ramp01(l.until(on), 0, 0.13))
     frame(g, 0.62, 0, 0, () => {
+      // Out from between the two of them, and in again before there is a ball in front of it.
+      const out = 0.34 * smooth(Math.max(0, Math.sin(l.clock * 2.4))) * smooth(ramp01(l.until(on), 0.68, 0.8)) * smooth(ramp01(l.since(on), 0.14, 0.3))
+      if (out > 0.01) { line(g, p.a, 0.035, [-0.3, 0.03], [-0.38 - out, 0.03]); for (const s of [-1, 1]) line(g, p.a, 0.026, [-0.38 - out, 0.03], [-0.46 - out, 0.03 + s * 0.05]) }
       frame(g, 0, 0, -gape * 0.7, () => {
         curve(g, [[0.1, 0.02], [-0.3, 0], [-0.54, 0.02], [-0.44, 0.15], [-0.12, 0.23], [0.1, 0.2]], true)
         paint(g, p.b, p.ink, 0.05)
       })
-      // Out from between the two of them, and in again before there is a ball in front of it.
-      const out = 0.34 * smooth(Math.max(0, Math.sin(l.clock * 2.4))) * smooth(ramp01(l.until(on), 0.68, 0.8)) * smooth(ramp01(l.since(on), 0.14, 0.3))
-      if (out > 0.01) { line(g, p.a, 0.035, [-0.3, 0.03], [-0.38 - out, 0.03]); for (const s of [-1, 1]) line(g, p.a, 0.026, [-0.38 - out, 0.03], [-0.46 - out, 0.03 + s * 0.05]) }
       frame(g, 0, 0, gape, () => {
         curve(g, [[0.12, 0.02], [-0.3, 0.03], [-0.56, 0.02], [-0.54, -0.1], [-0.34, -0.22], [-0.06, -0.29], [0.12, -0.2]], true)
         paint(g, p.b, p.ink, 0.05)
@@ -140,6 +151,7 @@ const boa = contraption<{ on: number; out: number; long: number }>({
 })
 const COIL = even([[0.52, 0], [0.92, -0.06], [1.16, -0.42], [1.21, -1], [1.23, -1.55], [1.37, -1.9], [1.69, -2.05], [2.01, -1.9], [2.14, -1.55], [2.14, -1], [2.06, -0.28], [1.98, 0.42], [2.2, 0.88], [2.64, 0.98], [3.06, 1]])
 const PACE = 2.627
+const BOUGH: Pt[] = [[-0.26, 0], [-0.36, -0.6], [-0.34, -1.2], [-0.08, -1.64], [0.5, -1.76], [1.7, -1.73], [3.38, -1.56]]
 
 /** It does not have to get up. */
 const chameleon = contraption<{ go: number; off: number }>({
@@ -217,10 +229,10 @@ const gibbon = contraption<number>({
   },
   draw(l, start) {
     const { g, pal: p } = l
-    rail(l, vine, [-0.5, 0], [0.12, 0])
-    rail(l, vine, [3.88, 0], [4.5, 0])
-    bough(g, p, 0.45, 3.55, -2.36)
-    for (const [x, a] of [[0.62, -1.9], [3.3, 2.1], [2.7, 0.9 + Math.PI / 2]]) leaf(g, p, x, -2.34, a, 0.62, p.b)
+    bough(g, p, [[-0.2, 0], [-0.32, -0.8], [-0.3, -1.7], [0, -2.24], [0.6, -2.38], [2, -2.36], [3.5, -2.3]])
+    rail(l, vine, [-0.5, 0], [0.3, 0])
+    rail(l, vine, [3.7, 0], [4.5, 0])
+    for (const [x, a] of [[0.9, -1.9], [3.3, 2.1], [2.7, 0.9 + Math.PI / 2]]) leaf(g, p, x, -2.3, a, 0.62, p.b)
     const t = l.since(start)
     const f = t < SWUNG ? (1 - Math.cos((Math.PI * t) / SWUNG)) / 2 : (1 + Math.cos(Math.PI * ramp01(t, SWUNG, l.T))) / 2
     const way = t < SWUNG ? Math.sin((Math.PI * t) / SWUNG) : -Math.sin(Math.PI * ramp01(t, SWUNG, l.T))
@@ -235,13 +247,19 @@ const gibbon = contraption<number>({
     // An arm: broad at the shoulder, bent softly at the elbow, and narrow at the wrist.
     const arm = (from: Pt, bent: Pt, to: Pt) => { taper(g, even([from, bent, to]), (q) => 0.2 - 0.075 * smooth(q), 22); paint(g, fur, p.ink, 0.045) }
     // The legs trail, and are drawn up.
-    for (const d of [-0.08, 0.1]) lank(g, p, fur, 0.13, [[seat[0] + d * 0.5, seat[1]], [seat[0] + 0.25 * side + d, seat[1] + 0.05 + d * 0.6], [seat[0] + 0.1 * side + d - 0.16 * way, seat[1] + 0.3 + d * 0.5]])
+    for (const d of [-0.08, 0.1]) {
+      const heel: Pt = [seat[0] + 0.1 * side + d - 0.16 * way, seat[1] + 0.3 + d * 0.5]
+      lank(g, p, fur, 0.13, [[seat[0] + d * 0.5, seat[1]], [seat[0] + 0.25 * side + d, seat[1] + 0.05 + d * 0.6], heel, [heel[0] - 0.12 * side, heel[1] + 0.05]])
+    }
     // The one he hangs by has nothing to do but be pulled straight.
     arm([s[0] - 0.02 * side, s[1] + 0.1], [(s[0] + hold[0]) / 2 + 0.05 * Math.cos(a), (s[1] + hold[1]) / 2 - 0.05 * Math.sin(a)], [hold[0], hold[1] + 0.06])
     curve(g, [[s[0] - 0.17, s[1] + 0.02], [s[0] + 0.03, s[1] - 0.1], [s[0] + 0.2, s[1] + 0.04], [(s[0] + seat[0]) / 2 + 0.2, (s[1] + seat[1]) / 2], [seat[0] + 0.19, seat[1] + 0.04], [seat[0], seat[1] + 0.15], [seat[0] - 0.19, seat[1] + 0.04], [(s[0] + seat[0]) / 2 - 0.19, (s[1] + seat[1]) / 2]], true)
     paint(g, fur, p.ink, 0.045)
     const grip: Pt = [bx + (s[0] - bx) * 0.14, by - 0.17]
-    const e = elbow(s, grip, 0.622, 0.622, 1)
+    // It goes over from the one side of him to the other as he does, and is kept off his chest on both.
+    const [e0, e1] = [elbow(s, grip, 0.622, 0.622, 1), elbow(s, grip, 0.622, 0.622, -1)]
+    const over = smooth(ramp01(f, 0.35, 0.65))
+    const e: Pt = [e0[0] + (e1[0] - e0[0]) * over, e0[1] + (e1[1] - e0[1]) * over]
     // Long fingers: round it while he has one, and hanging from the wrist when he has not.
     const has = smooth(1 - ramp01(l.until(start), 0.02, 0.14)) * (l.until(start) < 0.14 ? 1 : 0) + (t < SWUNG ? 1 : 1 - smooth(ramp01(t, SWUNG, SWUNG + 0.12)))
     const q = Math.atan2(grip[1] - by, grip[0] - bx)
@@ -254,7 +272,7 @@ const gibbon = contraption<number>({
     }
     arm([s[0] + 0.02 * side, s[1] + 0.06], e, grip)
     // The hand is one with the arm, and so is the shoulder with the chest.
-    dot(g, ...grip, 0.082, fur)
+    dot(g, ...grip, 0.04, fur)
     dot(g, s[0] + 0.02 * side, s[1] + 0.09, 0.088, fur)
     const face = 0.05 * way
     frame(g, s[0] + 0.05 * side + face, s[1] - 0.2, a * 0.3, () => {
@@ -288,10 +306,8 @@ const ants = contraption<null>({
   make: (_rng, on) => ({ path: new Path().to(-0.34, 0).to(runOf(on) - 0.66, 0, MARCH).to(...exitOf(on)), s: null }),
   draw(l) {
     const { g, pal: p, n } = l
-    rail(l, vine, [-0.5, 0], [-0.36, 0])
-    rail(l, vine, [n - 0.64, 0], [n - 0.5, 0])
-    const [x0, x1, y] = [-0.25, n - 0.75, 0.45]
-    for (const [ink, w] of [[p.ink, 0.15], [p.b, 0.08]] as const) line(g, ink, w, [x0 - 0.05, y + 0.17], [x1 + 0.05, y + 0.17])
+    const [x0, x1, y] = [-0.42, n - 0.58, 0.45]
+    for (const [ink, w] of [[p.ink, 0.15], [p.b, 0.08]] as const) line(g, ink, w, [x0 + 0.12, y + 0.17], [x1 - 0.12, y + 0.17])
     // Out from behind one leaf and in behind another. They keep their distance from the ball, and from each other.
     const m = Math.round((MARCH * l.T) / 0.6)
     const gap = (MARCH * l.T) / m
@@ -308,8 +324,11 @@ const ants = contraption<null>({
       frame(g, x, y, 0, () => ant(g, p, x * to, job === 0 || job === m - 1 ? gap / 2 : 0), to, 1)
     }
     g.restore()
-    leaf(g, p, -0.42, 0.17, 2.85, 1.2, p.b)
-    leaf(g, p, n - 0.58, 0.17, -2.85, 1.2, p.b)
+    // They are cut off at the stem of the leaf, where it has them covered below, and the track above.
+    rail(l, vine, [-0.5, 0], [-0.36, 0])
+    rail(l, vine, [n - 0.64, 0], [n - 0.5, 0])
+    leaf(g, p, x0, 0.17, 2.85, 1.2, p.b)
+    leaf(g, p, x1, 0.17, -2.85, 1.2, p.b)
   },
 })
 const MARCH = 1.2
@@ -357,7 +376,7 @@ const flytrap = contraption<{ on: number; off: number }>({
     // It grows on a loop that hangs from the one end to the other.
     lank(g, p, p.b, 0.07, [[-0.4, 0.06], [-0.3, 0.32], [0, 0.46], ...(n > 2 ? [[1, 0.5] as Pt] : []), [n - 1, 0.46], [n - 0.7, 0.32], [n - 0.6, 0.06]])
     rail(l, vine, [-0.5, 0], [-0.3, 0])
-    rail(l, vine, [n - 0.7, 0], [n - 0.5, 0])
+    rail(l, vine, [n - 0.85, 0], [n - 0.5, 0])
     for (const s of [-1, 1]) leaf(g, p, root[0], root[1] - 0.02, s * 1.32, 0.62, p.b)
     const neck: Pt = [x - 0.33 * Math.cos(a), y - 0.33 * Math.sin(a)]
     lank(g, p, p.b, 0.1, [root, [root[0] + (neck[0] - root[0]) * 0.25, (root[1] + neck[1]) / 2 - 0.06], neck])
@@ -408,7 +427,7 @@ function trap(l: Live, on: number, off: number): { x: number; y: number; a: numb
 
 /** They will take the weight of a small child, for a moment at a time. */
 const pads = contraption<number[]>({
-  name: 'the lily pads', on: ALONG, weight: 1.4,
+  name: 'the lily pads', scraps: 'both', on: ALONG, weight: 1.4,
   make(_rng, on) {
     const n = runOf(on)
     const path = new Path().to(-0.3, 0)
@@ -424,17 +443,18 @@ const pads = contraption<number[]>({
   draw(l, at) {
     const { g, pal: p, n } = l
     // The water is slung between the two ends of the track.
-    for (const x of [-0.46, n - 0.54]) lank(g, p, p.b, 0.07, [[x, 0.2], [x, 0.4]])
-    round(g, -0.53, 0.3, n + 0.06, 0.2, 0.09)
-    paint(g, p.ink)
-    g.save()
-    g.clip()
-    at.forEach((when, i) => {
-      // What it does to the water.
-      const spread = ramp01(l.since(when), 0.02, 0.7)
-      if (spread > 0 && spread < 1) for (const s of [-1, 1]) line(g, p.pale, 0.03 * (1 - spread), [i + s * (0.38 + 0.08 * spread), 0.4], [i + s * (0.42 + 0.12 * spread), 0.4])
-    })
-    g.restore()
+    const [x0, x1] = [-0.51, n - 0.49]
+    g.beginPath()
+    g.moveTo(x0, 0.1)
+    g.arcTo(x0, 0.49, x1, 0.49, 0.08)
+    g.arcTo(x1, 0.49, x1, 0.1, 0.08)
+    for (const [x, y] of [[x1, 0.1], [x1 - 0.1, 0.1], [x1 - 0.1, 0.32], [x0 + 0.1, 0.32], [x0 + 0.1, 0.1]]) g.lineTo(x, y)
+    g.closePath()
+    paint(g, p.b, p.ink, 0.045)
+    curve(g, Array.from({ length: 6 * n - 1 }, (_, i): Pt => [-0.36 + (i * (n - 0.28)) / (6 * n - 2), i % 2 ? 0.42 : 0.45]))
+    paint(g, null, p.pale, 0.03)
+    rail(l, vine, [-0.5, 0], [-0.4, 0])
+    rail(l, vine, [n - 0.6, 0], [n - 0.5, 0])
     at.forEach((when, i) => {
       const t = l.since(when)
       const down = t < 0.19 ? l.at(when + t).y - 0.03 : -0.05 * wobble(t - 0.19, 0.9, 2.5)
@@ -449,7 +469,7 @@ const pads = contraption<number[]>({
         g.lineTo(-0.2, -0.055)
         g.bezierCurveTo(-0.3, -0.055, -0.38, -0.06, -0.44, -0.12)
         g.closePath()
-        paint(g, i % 2 ? p.b : p.pale, p.ink, 0.04)
+        paint(g, p.pale, p.ink, 0.04)
         for (const x of [-0.2, 0, 0.2]) line(g, p.ink, 0.026, [x, 0.0], [x * 0.8, 0.055])
       })
     })
@@ -560,7 +580,7 @@ const elephant = contraption<{ x: number; on: number }>({
 
 /** Touch it and it goes off. */
 const balsam = contraption<{ x: number; on: number; off: number }>({
-  name: 'the touch-me-not', on: UP, weight: 1.6,
+  name: 'the touch-me-not', scraps: 'both', on: UP, weight: 1.6,
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
@@ -613,7 +633,7 @@ function valves(l: Live, x: number, on: number, off: number, sides: number[], fi
 
 /** It was his river. He goes down, and what was on his head is left floating. */
 const hippo = contraption<{ x: number; on: number; off: number }>({
-  name: 'the hippopotamus', on: DOWN, weight: 2,
+  name: 'the hippopotamus', scraps: 'both', on: DOWN, weight: 2,
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
@@ -627,9 +647,7 @@ const hippo = contraption<{ x: number; on: number; off: number }>({
   draw(l, { x, on, off }) {
     const { g, pal: p } = l
     rail(l, vine, [-0.5, 0], [x - 0.36, 0])
-    // The rim of the pool runs on under the end of the track.
-    lank(g, p, p.b, 0.05, [[x + 0.3, 1.215], [x + 0.62, 1.215]])
-    rail(l, vine, [x + 0.42, 1], [l.at(1e9).x, 1])
+    rail(l, vine, [x + 0.36, 1], [l.at(1e9).x, 1])
     const t = l.since(on)
     const d = off - on
     const y = t < 0.62 ? l.at(on + t).y : 1.1 - 1.1 * smooth(ramp01(t, d + 0.16, d + 0.48)) - 0.06 * wobble(Math.max(0, t - d - 0.42), 0.4, 1.5)
@@ -656,7 +674,8 @@ const hippo = contraption<{ x: number; on: number; off: number }>({
   over(l, { x, on, off }) {
     const { g, pal: p } = l
     const slop = 0.03 * wobble(l.since(on + 0.45), 1, 3) + 0.02 * wobble(l.since(off + 0.2), 0.6, 2)
-    curve(g, [[x - 0.5, 1.2], [x - 0.25, 1.2 + slop], [x, 1.2 - slop * 0.4], [x + 0.25, 1.2 + slop], [x + 0.5, 1.2]])
+    // It hangs by its rim from the track that goes on from it.
+    curve(g, [[x - 0.5, 1.18], [x - 0.25, 1.2 + slop], [x, 1.2 - slop * 0.4], [x + 0.25, 1.2 + slop], [x + 0.5, 1.18]])
     g.lineTo(x + 0.44, 1.36)
     g.lineTo(x + 0.3, 1.47)
     g.lineTo(x - 0.3, 1.47)
@@ -670,7 +689,7 @@ const hippo = contraption<{ x: number; on: number; off: number }>({
 
 /** The tallest trees here drop these. They are in no hurry to be anywhere either. */
 const seed = contraption<{ x: number; on: number; off: number }>({
-  name: 'the winged seed', on: DOWN, weight: 1.6,
+  name: 'the winged seed', scraps: 'both', on: DOWN, weight: 1.6,
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
@@ -683,7 +702,7 @@ const seed = contraption<{ x: number; on: number; off: number }>({
   },
   draw(l, { x, on, off }) {
     const { g, pal: p } = l
-    rail(l, vine, [-0.5, 0], [x - 0.3, 0])
+    rail(l, vine, [-0.5, 0], [x - 0.25, 0])
     rail(l, vine, [x + 0.34, 1], [l.at(1e9).x, 1])
     const t = l.since(on)
     const d = off - on
@@ -692,7 +711,8 @@ const seed = contraption<{ x: number; on: number; off: number }>({
     const [cx, cy] = [b.x + (x - b.x) * back, b.y * (1 - back)]
     // Whole turns to a ball, so that it is never caught out.
     const turn = (TAU * Math.round(l.T * 1.9) * l.tau) / l.T
-    const hold = t < d ? 1 : 1 - smooth(ramp01(t, d, d + 0.08)) + smooth(ramp01(t, l.T - 0.05, l.T))
+    // Its arms are round the place before the ball is off the vine, and it rolls in between them.
+    const hold = t < d ? 1 : 1 - smooth(ramp01(t, d, d + 0.08)) + smooth(1 - ramp01(l.until(on), 0.4, 0.66))
     frame(g, cx, cy, 0, () => {
       const blade = (o: number) => {
         const c = Math.cos(turn + o)
@@ -729,6 +749,8 @@ const sloths = contraption<number[]>({
   },
   draw(l, at) {
     const { g, pal: p, n } = l
+    const fur = mixHex(p.pale, p.ink, 0.35)
+    const claw = (...way: Pt[]) => { taper(g, even(way), (q) => 0.05 - 0.036 * q * q, 12); paint(g, null, p.ink, 0.06); paint(g, p.pale) }
     // Their post comes out of the one end of the track and goes in at the other.
     lank(g, p, p.b, 0.06, [[0.2, 0.52], [0.34, 0.5], [0.43, 0.38], ...Array.from({ length: 2 * n }, (_, i): Pt => [0.43, 0.2 - (i * (n - 0.6)) / (2 * n - 1)]), [0.43, 0.62 - n], [0.34, 0.5 - n], [0.2, 0.48 - n]])
     at.forEach((when, i) => {
@@ -736,28 +758,36 @@ const sloths = contraption<number[]>({
       const f = t < HEAVE ? smooth(t / HEAVE) : 1 - smooth(ramp01(t, HEAVE + 0.12, Math.min(l.T - 0.08, HEAVE + 1)))
       const [bx, by] = palm(i, f)
       frame(g, 0, -i, 0, () => {
-        lank(g, p, p.pale, 0.075, [[0.32, 0.34], [0.45, 0.32], [0.46, 0.4]])
+        // The one arm is up past its head, and has the post by two hooks.
+        for (const d of [0.08, 0]) claw([0.36, d - 0.37], [0.43, d - 0.4], [0.49, d - 0.38], [0.51, d - 0.32])
+        lank(g, p, fur, 0.07, [[0.34, 0.04], [0.37, -0.16], [0.355, -0.33]])
+        lank(g, p, fur, 0.075, [[0.32, 0.34], [0.45, 0.32], [0.46, 0.4]])
         oval(g, 0.31, 0.16, 0.14, 0.25, 0.1)
-        paint(g, p.pale, p.ink, 0.042)
-        // The one arm is round the post.
-        for (const d of [-0.045, 0, 0.045]) { curve(g, [[0.5 + d, 0.03], [0.525 + d, 0.11], [0.495 + d, 0.17]]); paint(g, null, p.ink, 0.024) }
-        lank(g, p, p.pale, 0.07, [[0.34, 0.06], [0.42, 0], [0.5, 0.03]])
-        // The other is long, with three hooks to it, which go in under a ball.
+        paint(g, fur, p.ink, 0.042)
+        // The other arm is long, and has another two, which go in under a ball.
         const s: Pt = [0.28, 0.04]
         const under = 0.6 + 0.75 * f
         const h: Pt = [bx + 0.245 * Math.cos(under), by + i + 0.245 * Math.sin(under)]
         const e = elbow(s, h, 0.24, 0.24, -1)
         const shut = (l.until(when) < 0.1 ? smooth(1 - l.until(when) / 0.1) : 0) + (t < HEAVE ? 1 : 1 - smooth(ramp01(t, HEAVE, HEAVE + 0.1)))
-        for (const d of [0, 1, 2]) {
-          const hook = (k: number): Pt => { const a = under + (0.2 + d * 0.16 + (0.35 + 0.2 * d) * shut) * k; const r = 0.24 + 0.1 * k * (1 - shut); return [bx + r * Math.cos(a), by + i + r * Math.sin(a)] }
-          curve(g, [h, hook(0.5), hook(1)])
-          paint(g, null, p.ink, 0.024)
+        // With nothing in them they are half open, and turned to where the ball is going to be.
+        const w = Math.PI + 0.4 * Math.atan2(e[1] - h[1], e[0] - h[0]) + 0.6 * under
+        for (const d of [1, 0]) {
+          const hook = (k: number): Pt => {
+            const [a, r] = [under + (0.75 + 0.35 * d) * k, 0.235 + 0.045 * d * k]
+            const b = w - 0.35 - 0.6 * d + 0.6 * k
+            const [x, y] = [h[0] + 0.18 * k * Math.cos(b), h[1] + 0.18 * k * Math.sin(b)]
+            return [x + (bx + r * Math.cos(a) - x) * shut, y + (by + i + r * Math.sin(a) - y) * shut]
+          }
+          claw(h, hook(0.5), hook(1))
         }
-        lank(g, p, p.pale, 0.08, [s, e, h])
+        lank(g, p, fur, 0.08, [s, e, h])
         frame(g, 0.3, -0.13, -0.12 + 0.24 * f, () => {
-          dot(g, 0, 0, 0.16, p.pale, p.ink, 0.04)
-          for (const d of [-1, 1]) { oval(g, -0.03 + d * 0.072, 0.01, 0.055, 0.036, d * 0.55); paint(g, p.ink) }
-          oval(g, -0.03, 0.05, 0.028, 0.02)
+          dot(g, 0, 0, 0.16, fur, p.ink, 0.04)
+          oval(g, -0.03, 0.01, 0.118, 0.108)
+          paint(g, p.pale)
+          for (const d of [-1, 1]) { oval(g, -0.03 + d * 0.062, 0, 0.046, 0.027, d * 0.6); paint(g, p.ink) }
+          oval(g, -0.03, 0.04, 0.024, 0.017)
           paint(g, p.ink)
         })
       })
@@ -843,7 +873,9 @@ export const jungle: Realm = {
   ball: (g, b, p) => glass(g, b, p.pale, 0.028, sliver('#a6e9fc')),
   track: track(vine),
   ground(g, p, rng) {
-    // Cut out of three greens, one behind another, and none of it with veins in but the nearest.
+    // Cut out of three greens, one behind another, and none of it with veins in but the nearest. All of it is further
+    // off than anything that a ball gets to, and has less of the green in it, and less of the ink.
+    const back = { ...p, ink: mixHex(p.ground, p.ink, 0.5) }
     rect(g, 0, 0, W, H, mixHex(p.ground, p.b, 0.34))
     for (const [n, size, tint] of [[9, 3, 0.16], [8, 2.2, -0.24]] as const) for (let i = 0; i < n; i++) {
       frame(g, ((i + rng.range(0.2, 0.8)) * W) / n, H + rng.range(0.1, 0.5), rng.range(-0.45, 0.45), () => {
@@ -854,7 +886,7 @@ export const jungle: Realm = {
     for (let i = 0; i < 12; i++) {
       const x = rng.range(0, W)
       const d = rng.sign()
-      leaf(g, p, x, d > 0 ? 7.18 : -0.2, (d < 0 ? Math.PI : 0) + rng.range(-0.88, 0.88), rng.range(0.7, 1.96), p.b)
+      leaf(g, back, x, d > 0 ? 7.18 : -0.2, (d < 0 ? Math.PI : 0) + rng.range(-0.88, 0.88), rng.range(0.7, 1.96), mixHex(p.ground, p.b, 0.55))
     }
   },
   kit: [
@@ -907,7 +939,7 @@ export const jungle: Realm = {
         for (let i = 0; i < 3; i++) leaf(g, p, 0.5 + i * 0.3, -1.27, -2.66 - i * 0.3 + 0.24 * kick(t, 0.28, 0.94), 1.36, p.b)
         rail(l, vine, [-0.5, 0], [0.11, 0])
         rail(l, vine, [4.18, 0], [4.5, 0])
-        leaf(g, p, -0.42, 0.17, 2.05 - 0.91 * kick(t, 0.14, 0.59), 0.8, p.pale)
+        leaf(g, p, -0.42, 0.17, 2.05 - 0.91 * kick(l.since(toss - 0.06), 0.14, 0.59), 0.8, p.pale)
         leaf(g, p, 4.45, 0.17, -1.95 - 0.24 * wobble(l.since(toss + 1.65), 0.64, 1.6), 0.72, p.pale)
       },
     }),
@@ -941,7 +973,8 @@ export const jungle: Realm = {
       for (const d of [-1, 1]) { curve(g, [[1, 0.17], [1 + d * 0.06, 0.07], [1 + d * 0.15, 0.03]]); paint(g, null, p.ink, 0.024); dot(g, 1 + d * 0.15, 0.03, 0.022, p.ink) }
     } },
     { w: 1, h: 1, max: 1, draw() {}, live(g, p, t) {
-      leaf(g, p, 0.19, 0.86, 0.71, 0.91, p.pale)
+      // No veins in it, or there is no telling which of them are legs.
+      leaf(g, p, 0.19, 0.86, 0.71, 0.91, p.pale, 0.014, 0.05, 0)
       // Up the middle of it, round, and down again.
       const q = (t / 5) % 2
       const go = smooth(ramp01(q % 1, 0, 0.7))
@@ -957,13 +990,16 @@ export const jungle: Realm = {
       }, 0.86)
     } },
     { w: 1, h: 2, max: 1, draw(g, p) {
-      for (let i = 0; i < 4; i++) leaf(g, p, 0.5, 0.8, (i - 1.5) * 0.34, 0.82, p.b)
+      for (let i = 0; i < 4; i++) leaf(g, p, 0.5, 0.8, (i - 1.5) * 0.34, 0.66, p.b)
       oval(g, 0.5, 1.25, 0.41, 0.66)
       paint(g, p.c, p.ink, 0.04)
       for (let i = 0; i < 5; i++) for (let j = -1; j <= 1; j++) dot(g, 0.48 + j * 0.19 + (i % 2) * 0.065, 0.89 + i * 0.18, 0.051, p.a)
     } },
-    { w: 2, h: 2, max: 1, draw(g, p) { for (let i = 0; i < 5; i++) leaf(g, p, 1, 1.9, (i - 2) * 0.32, 1.82 - Math.abs(i - 2) * 0.18, i % 2 ? p.b : p.pale) } },
-    { w: 1, h: 2, draw(g, p) { leaf(g, p, 0.5, 1.96, 0, 1.71, p.b) }, live(g, p, t) { flower(g, p, 0.5, 0.54, Math.sin(t) * 0.21, 0.47) } },
-    { w: 1, h: 1, draw(g, p) { flower(g, p, 0.5, 0.5, 0, 0.39) } },
+    { w: 2, h: 2, max: 1, draw(g, p) {
+      for (let i = 0; i < 5; i++) leaf(g, p, 1, 1.9, (i - 2) * 0.32, 1.82 - Math.abs(i - 2) * 0.18, i % 2 ? p.pale : p.b, 0.014, 0)
+      line(g, p.ink, 0.045, [1, 1.9], [1, 1.96])
+    } },
+    { w: 1, h: 2, max: 1, draw(g, p) { leaf(g, p, 0.5, 1.96, 0, 1.71, p.b) }, live(g, p, t) { flower(g, p, 0.5, 0.54, Math.sin(t) * 0.21, 0.47) } },
+    { w: 1, h: 1, max: 1, draw(g, p) { flower(g, p, 0.5, 0.5, 0, 0.39) } },
   ],
 }

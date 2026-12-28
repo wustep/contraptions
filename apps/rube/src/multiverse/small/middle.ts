@@ -43,10 +43,9 @@ export const litter = contraption<{ on: number; off: number }>({
     // A step of the track's own water at either end, to take it on from and put it off at.
     shelf(l, -0.5, -0.3)
     shelf(l, far + 0.3, n - 0.5)
-    // The road, with a mark on it at every few paces.
+    // The road.
     curve(g, [[-0.5, 0.47], [0, 0.455], [n / 2 - 0.5, 0.475], [n - 1, 0.455], [n - 0.5, 0.47]])
     paint(g, null, pal.ink, 0.035)
-    for (let i = 0; i < n * 3; i++) line(g, pal.ink, 0.02, [-0.38 + i * 0.33, 0.51], [-0.28 + i * 0.33, 0.505])
     // What hangs from the pole: a seat of split bamboo, and a bit of a roof.
     frame(g, x, -bob, 0, () => {
       for (const q of [-1, 1]) { curve(g, [[q * 0.13, -0.25], [q * 0.27, -0.06], [q * 0.25, 0.22]]); paint(g, null, pal.ink, 0.034) }
@@ -68,7 +67,7 @@ export const litter = contraption<{ on: number; off: number }>({
       const on = (q: Pt, stand: number): Pt => [stand + (q[0] - stand) * pace, 0.45 + (q[1] - 0.45) * pace]
       const feet: [Pt, Pt] = [on(step[0], -0.08), on(step[1], 0.09)]
       const lean = 0.06 + 0.14 * pace
-      const hold: Pt = [0.12, -0.29]
+      const hold: Pt = [0.14, -0.2]
       const pose = { hip: [-0.03, 0.075] as Pt, lean, hands: [hold, [-0.1, 0.02 + Math.sin(f * TAU) * 0.05 * pace]] as [Pt, Pt], feet, turn }
       // The line round him first, and then him.
       person(g, { h: 0.86, skin: pal.ink, limb: 0.094, trunk: 0.19, head: 0.085 }, pose)
@@ -76,7 +75,6 @@ export const litter = contraption<{ on: number; off: number }>({
         // A short coat, a knot of hair, and a cloth round the brow.
         poly(g, [[-0.14, 0.13], [0.08, 0.13], [neck[0] + 0.07, neck[1] + 0.02], [neck[0] - 0.07, neck[1] + 0.02]])
         paint(g, hue, pal.ink, 0.024)
-        line(g, pal.foam, 0.03, [neck[0], neck[1] + 0.03], [-0.03 + 0.03 * turn, 0.11])
         frame(g, head[0], head[1], 0, () => {
           curve(g, [[-0.9 - 0.2 * turn, -0.2 + 0.2 * turn], [-0.6 - 0.1 * turn, -1.05], [0.6 - 0.1 * turn, -1.05], [0.9 - 0.2 * turn, -0.2 - 0.2 * turn]].map(([u, v]): Pt => [u * r, v * r]))
           paint(g, pal.ink, pal.ink, 0.02)
@@ -84,11 +82,11 @@ export const litter = contraption<{ on: number; off: number }>({
           paint(g, pal.ink)
           line(g, pal.red, 0.03, [-r, r * (0.05 * turn - 0.3)], [r, r * (-0.05 * turn - 0.3)])
         })
-        // His half of the pole, over the near shoulder, and a hand up on top of it.
+        // His half of the pole, over the near shoulder, and a hand up to it.
         const [a, b] = [Math.sign(at) * -0.01 - at, Math.sign(at) * 0.61 - at]
         g.lineCap = 'butt'
         line(g, pal.ink, 0.085, [a, -0.25], [b + Math.sign(at) * 0.02, -0.25])
-        line(g, pal.sky, 0.045, [a, -0.25], [b, -0.25])
+        line(g, '#c98d5a', 0.045, [a - Math.sign(at) * 0.01, -0.25], [b, -0.25])
         g.lineCap = 'round'
         disc(g, -0.03 + (hold[0] + 0.03) * turn, hold[1], 0.054)
         paint(g, pal.ink)
@@ -119,7 +117,7 @@ function hen(g: G, pal: Pal, peck: number, pale: boolean, t: number): void {
     paint(g, coat, pal.umber, 0.036)
     body()
     paint(g, coat)
-    for (const [x, y, r] of [[-0.12, -0.03, 0.03], [-0.03, -0.06, 0.026], [0.06, -0.08, 0.026], [-0.06, 0.05, 0.028], [0.04, 0.03, 0.026], [0.12, -0.01, 0.022], [-0.16, 0.04, 0.02]] as const) { disc(g, x, y, r); paint(g, null, spot, 0.018) }
+    for (const [x, y, r] of [[-0.12, -0.03, 0.03], [-0.03, -0.06, 0.026], [-0.06, 0.05, 0.028], [0.04, 0.03, 0.026], [0.12, -0.01, 0.022], [-0.16, 0.04, 0.02]] as const) { disc(g, x, y, r); paint(g, null, spot, 0.018) }
     // The wing, that is a whorl, as everything is here.
     const w: Pt[] = []
     for (let i = 0; i <= 16; i++) { const a = i * 0.55; const r = 0.085 * (1 - i / 19); w.push([-0.03 + Math.cos(a) * r * 1.35, -0.01 + Math.sin(a) * r]) }
@@ -147,6 +145,7 @@ export const hens = contraption<{ at: number[]; x: number[] }>({
   name: 'the hens on the path',
   weight: 1.5,
   on: ['RRR', 'RRRR'],
+  spills: () => [[-1, 0]],
   make(_rng, on) {
     const n = runOf(on)
     const x = Array.from({ length: n }, (_, i) => -0.02 + i * 0.96)
@@ -214,22 +213,21 @@ export const jets = contraption<{ x: number[] }>({
         // Whichever are under it have hold of it, and the next ones are on their way.
         const d = Math.abs(bx - x)
         const up = (0.33 - by - Math.sqrt(0.04 - Math.min(0.15, d * 0.75) ** 2)) * (1 - smooth(clamp((d - 0.18) / 0.2)))
-        if (up > h) [h, lean] = [up, (bx - x) * 0.25]
+        if (up > h) [h, lean] = [up, (bx - x) * 0.25 * clamp((up - 0.1) / 0.2)]
       }
       const y = 0.33 - h
       const top: Pt = [x + lean, y]
-      curve(g, [[x, 0.36], [x + lean * 0.3, 0.34 - h * 0.5], top])
-      paint(g, null, pal.ink, 0.1)
-      paint(g, null, pal.white, 0.064)
-      paint(g, null, pal.green, 0.018)
-      // It opens at the top, like a lily.
-      const w = Math.min(0.17, h * 0.62)
-      for (const q of [-1, 1]) {
+      // It opens at the top, like a lily, once there is something of it.
+      const w = Math.min(0.17, h * 0.62) * smooth(clamp((h - 0.115) / 0.17))
+      if (w > 0) for (const q of [-1, 1]) {
         curve(g, [[top[0], y + 0.02], [top[0] + q * w * 0.55, y - 0.015], [top[0] + q * w, y + h * 0.34], [x + q * w * 1.12, 0.36]])
         paint(g, null, pal.ink, 0.058)
         paint(g, null, pal.white, 0.03)
       }
-      for (const q of [-1, 1]) if (h > 0.12) { const f = (l.clock * 2.6 + i * 0.37 + (q > 0 ? 0.5 : 0)) % 1; disc(g, x + q * w * 1.1, y + h * 0.6 + f * h * 0.4, 0.016); paint(g, pal.white) }
+      curve(g, [[x, 0.36], [x + lean * 0.3, 0.34 - h * 0.5], top])
+      paint(g, null, pal.ink, 0.1)
+      paint(g, null, pal.white, 0.064)
+      paint(g, null, pal.green, 0.018)
     }
     // The basin, and the row of tiles along it.
     poly(g, [[-0.46, 0.35], [n - 0.54, 0.35], [n - 0.62, 0.5], [-0.38, 0.5]])

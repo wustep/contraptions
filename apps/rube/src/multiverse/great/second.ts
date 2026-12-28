@@ -1,7 +1,7 @@
-import { BALL, TAU, curve, disc, even, frame, line, makeCanvas, ctxOf, oval, paint, poly, rect, say, smooth, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
+import { BALL, TAU, curve, disc, even, frame, line, makeCanvas, ctxOf, oval, paint, poly, rect, say, V, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
 import { taper } from '../figures'
 import { fingers } from './old'
-import { CUPS, WR, WX, WY, bucketWheel, cableway, cannon, screwLift, swing, vortex } from '../works'
+import { WX, bucketWheel, cableway, cannon, screwLift, swing, vortex } from '../works'
 import { shelf, stem } from './middle'
 
 /**
@@ -28,13 +28,9 @@ export const vine: Contraption<any> = swing((p) => ({ ink: p.ink, lw: 0.055, a: 
   name: 'the long swing',
   rail: (l, a, b) => fingers(l.g, l.pal, a[0], b[0], a[1] + 0.29),
   hub(g, h) {
-    g.save()
-    g.beginPath()
-    g.rect(-1, -4, 6, 4.5)
-    g.clip()
     for (const s of [-1, 1]) {
-      // One across the other at the top, and both cut off by the ground.
-      const trunk: Pt[] = [[2 + s * 1.74, 0.62], [2 + s * 1.5, -0.5], [2 + s * 1.02, -1.5], [2 + s * 0.2, -2.24], [2 - s * 0.12, -2.48]]
+      // One across the other at the top.
+      const trunk: Pt[] = [[2 + s * 1.72, 0.45], [2 + s * 1.5, -0.5], [2 + s * 1.02, -1.5], [2 + s * 0.2, -2.24], [2 - s * 0.12, -2.48]]
       const along = even(trunk)
       const thick = (f: number) => 0.22 - f * 0.09
       taper(g, along, thick, 26, true)
@@ -42,18 +38,17 @@ export const vine: Contraption<any> = swing((p) => ({ ink: p.ink, lw: 0.055, a: 
       // The grain of it, which comes together as the trunk does.
       for (const [o, w] of [[-0.2, 0.03], [0.16, 0.022]]) {
         poly(g, Array.from({ length: 21 }, (_, i) => {
-          const [f, d] = [i / 24, 0.01]
+          const [f, d] = [i / 21.3, 0.01]
           const [[ax, ay], [bx, by]] = [along(f), along(f + d)]
           const n = Math.hypot(bx - ax, by - ay)
           return [ax - ((by - ay) / n) * o * thick(f), ay + ((bx - ax) / n) * o * thick(f)] as Pt
         }), false)
         paint(g, null, h.ink, w)
       }
-      for (const [x, y, a] of [[1.5, -0.6, 0.5], [1.05, -1.42, 0.2]] as const) line(g, h.ink, 0.05, [2 + s * x, y], [2 + s * (x + 0.3), y - 0.2 - a * 0.3], [2 + s * (x + 0.36), y - 0.46 - a * 0.3])
+      line(g, h.ink, 0.05, [2 + s * 1.135, -1.49], [2 + s * 1.35, -1.68], [2 + s * 1.41, -1.94])
     }
-    g.restore()
     // Lashed where they cross.
-    for (let i = 0; i < 4; i++) { curve(g, [[1.87 - Math.abs(i - 1.5) * 0.01, -2.45 + i * 0.05], [2, -2.43 + i * 0.05], [2.13 + Math.abs(i - 1.5) * 0.01, -2.45 + i * 0.05]]); paint(g, null, i % 2 ? h.b : h.ink, 0.045) }
+    for (let i = 0; i < 4; i++) { curve(g, [[1.87 - Math.abs(i - 1.5) * 0.01, -2.45 + i * 0.05], [2, -2.43 + i * 0.05], [2.13 + Math.abs(i - 1.5) * 0.01, -2.45 + i * 0.05]]); paint(g, null, i % 2 ? h.b : h.ink, 0.052) }
   },
   seat(g, h, l) {
     for (const s of [-1, 1]) {
@@ -70,22 +65,21 @@ export const vine: Contraption<any> = swing((p) => ({ ink: p.ink, lw: 0.055, a: 
 
 /* ------------------------------------------------------------------ the tomb */
 
-/** They had these to lift the river: a screw in a painted barrel, and the water written the way water is written. */
+/** They had these to lift the river: a screw in a painted barrel. */
 export const riverScrew = dressed(
-  screwLift((p) => ({ ink: p.ink, lw: 0.045, a: p.gold, b: p.red, c: p.green, pale: p.white }), { name: 'the screw that lifts the river' }),
-  {
-    under(l) {
-      const { g, pal } = l
-      for (let r = 0; r < 3; r++) {
-        const pts: Pt[] = []
-        for (let i = 0; i <= 15; i++) pts.push([-0.42 + i * 0.13 + Math.sin(l.clock * 1.6 + r) * 0.03, 1.06 + r * 0.15 + (i % 2) * 0.09])
-        line(g, r % 2 ? pal.deep : pal.green, 0.045, ...pts)
-      }
+  screwLift((p) => ({ ink: p.ink, lw: 0.045, a: p.gold, b: p.red, c: p.green, pale: p.white }), {
+    name: 'the screw that lifts the river',
+    still: true,
+    rail(l, [a, y], [b]) {
+      const [x0, x1] = [Math.max(a - 0.05, -0.465), Math.min(b + 0.05, 3.465)]
+      rect(l.g, x0, y + 0.21, x1 - x0, 0.09, l.pal.gold, l.pal.ink, 0.03)
     },
+  }),
+  {
     on(l) {
       const { g, pal } = l
       frame(g, 0, 0, Math.atan2(-2, 3.1), () => {
-        for (let i = 0; i < 26; i++) for (const y of [-0.34, 0.24]) rect(g, -0.16 + i * 0.147, y, 0.1, 0.1, [pal.red, pal.gold, pal.green][i % 3])
+        for (let i = 0; i < 27; i++) for (const y of [-0.34, 0.24]) rect(g, -0.16 + i * 0.147, y, 0.1, 0.1, [pal.red, pal.gold, pal.green][i % 3])
       })
     },
   },
@@ -94,32 +88,39 @@ export const riverScrew = dressed(
 /* ------------------------------------------------------------------ the vase */
 
 /** He was tied to it for all time. It has been put to use. */
-export const ixion: Contraption<any> = bucketWheel((p) => ({ ink: p.ink, lw: 0.05, a: p.ink, b: p.ink, c: p.red, pale: p.cream }), {
+export const ixion: Contraption<any> = bucketWheel((p) => ({ ink: p.ink, lw: 0.034, a: p.ink, b: p.ink, c: p.red, pale: p.cream }), {
   name: 'Ixion’s wheel',
   rail: (l, [x, y], [end]) => rect(l.g, x, y + 0.21, end - x, 0.1, l.pal.ink),
-  hub(g, h) {
+  hub(g, h, _r, _turn, l) {
     // What the spokes go to.
     disc(g, 0, 0, 0.3)
     paint(g, null, h.ink, 0.075)
-    // Hand and foot to the rim, and tied there.
-    for (const [a, r, w] of [[-2.2, 1.2, 0.11], [-0.94, 1.2, 0.11], [2.35, 1.2, 0.15], [0.8, 1.2, 0.15]] as const) {
-      const from: Pt = a < 0 ? [Math.cos(a) * 0.2, -0.34] : [Math.cos(a) * 0.14, 0.24]
-      const to: Pt = [Math.cos(a) * r, Math.sin(a) * r]
-      const mid: Pt = [(from[0] + to[0]) / 2 + Math.sign(to[0]) * 0.07, (from[1] + to[1]) / 2 + 0.04]
-      curve(g, [from, mid, to])
-      paint(g, null, h.ink, w)
-      frame(g, ...to, Math.atan2(to[1] - mid[1], to[0] - mid[0]), () => {
-        const d = Math.sign(to[0])
-        if (a < 0) for (const q of [-0.5, -0.17, 0.17, 0.5]) line(g, h.ink, 0.034, [0.02, q * 0.07], [0.17 - Math.abs(q) * 0.05, q * 0.17])
-        if (a < 0) line(g, h.ink, 0.038, [0.0, d * -0.02], [0.07, d * -0.11])
-        else line(g, h.ink, w * 0.72, [0.02, 0], [0.05, d * -0.17])
-        // The cord goes round the rim too.
-        for (const q of [-0.115, -0.06]) line(g, h.c, 0.034, [q, -w * 0.5], [q + 0.01, w * 0.5])
-      })
-      line(g, h.pale, 0.022, [mid[0] - 0.05, mid[1] - 0.05], [mid[0] + 0.05, mid[1] + 0.05])
+    // Hand and foot to the rim, and tied there; and a line left round the whole of him, or he would be so many more spokes.
+    for (const [ink, more] of [[l.pal.ground, 0.05], [h.ink, 0]] as const) {
+      for (const [a, w] of [[-2.2, 0.11], [-0.94, 0.11], [2.35, 0.15], [0.8, 0.15]] as const) {
+        const from: Pt = a < 0 ? [Math.cos(a) * 0.2, -0.34] : [Math.cos(a) * 0.14, 0.24]
+        const to: Pt = [Math.cos(a) * 1.2, Math.sin(a) * 1.2]
+        const mid: Pt = [(from[0] + to[0]) / 2 + Math.sign(to[0]) * 0.07, (from[1] + to[1]) / 2 + 0.04]
+        curve(g, [from, mid, to])
+        paint(g, null, ink, w + more)
+        frame(g, ...to, Math.atan2(to[1] - mid[1], to[0] - mid[0]), () => {
+          const d = Math.sign(to[0])
+          if (a < 0) for (const q of [-0.5, -0.17, 0.17, 0.5]) line(g, ink, 0.034 + more, [0.02, q * 0.07], [0.17 - Math.abs(q) * 0.05, q * 0.17])
+          if (a < 0) line(g, ink, 0.038 + more, [0.0, d * -0.02], [0.07, d * -0.11])
+          else line(g, ink, w * 0.72 + more, [0.02, 0], [0.05, d * -0.17])
+          // The cord goes round the rim too.
+          if (!more) for (const q of [-0.115, -0.06]) line(g, h.c, 0.034, [q, -w * 0.5], [q + 0.01, w * 0.5])
+        })
+        if (!more) line(g, h.pale, 0.022, [mid[0] - 0.05, mid[1] - 0.05], [mid[0] + 0.05, mid[1] + 0.05])
+      }
+      line(g, ink, 0.15 + more, [0, -0.4], [0, -0.6])
+      disc(g, 0, -0.66, 0.19 + more / 2)
+      paint(g, ink)
+      poly(g, [[0.06, -0.62], [0.27, -0.56], [0.08, -0.48]])
+      paint(g, ink, more ? ink : null, more)
+      curve(g, [[-0.27, -0.42], [0.27, -0.42], [0.17, 0.02], [0.2, 0.3], [-0.2, 0.3], [-0.17, 0.02]], true)
+      paint(g, ink, more ? ink : null, more)
     }
-    curve(g, [[-0.27, -0.42], [0.27, -0.42], [0.17, 0.02], [0.2, 0.3], [-0.2, 0.3], [-0.17, 0.02]], true)
-    paint(g, h.ink)
     g.save()
     g.clip()
     rect(g, -0.3, 0.16, 0.6, 0.1, h.c)
@@ -128,13 +129,10 @@ export const ixion: Contraption<any> = bucketWheel((p) => ({ ink: p.ink, lw: 0.0
     paint(g, null, h.pale, 0.022)
     line(g, h.pale, 0.02, [0, -0.12], [0, 0.12])
     disc(g, 0, -0.66, 0.19)
-    paint(g, h.ink)
     g.save()
     g.clip()
     line(g, h.c, 0.045, [-0.25, -0.73], [0.25, -0.79])
     g.restore()
-    poly(g, [[0.06, -0.62], [0.27, -0.56], [0.08, -0.48]])
-    paint(g, h.ink)
     disc(g, 0.09, -0.69, 0.034)
     paint(g, h.pale)
   },
@@ -158,9 +156,9 @@ const FRAKTUR = '700 $ "UnifrakturCook", "Old English Text MT", "Luminari", Geor
 export const fortune = dressed(
   bucketWheel((p) => ({ ink: p.ink, lw: 0.045, a: p.gold, b: p.red, c: p.green, pale: p.white }), {
     name: 'the wheel of Fortune',
-    rail: ({ g, pal }, a, b) => stem(g, pal, [a[0], a[1] + 0.225], [b[0], b[1] + 0.225]),
+    rail: (l, a, b) => stem(l, [a[0], a[1] + 0.225], [b[0], b[1] + 0.225]),
     hub(g, h, _r, turn) {
-      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.39; curve(g, [[Math.cos(a) * 0.42, Math.sin(a) * 0.42], [Math.cos(a - 0.2) * 0.7, Math.sin(a - 0.2) * 0.7], [Math.cos(a) * 0.98, Math.sin(a) * 0.98], [Math.cos(a + 0.2) * 0.7, Math.sin(a + 0.2) * 0.7]], true); paint(g, i % 2 ? h.c : h.b, h.ink, 0.03) }
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + Math.PI / 12; curve(g, [[Math.cos(a) * 0.42, Math.sin(a) * 0.42], [Math.cos(a - 0.2) * 0.7, Math.sin(a - 0.2) * 0.7], [Math.cos(a) * 0.98, Math.sin(a) * 0.98], [Math.cos(a + 0.2) * 0.7, Math.sin(a + 0.2) * 0.7]], true); paint(g, i % 2 ? h.c : h.b, h.ink, 0.03) }
       frame(g, 0, 0, -turn, () => {
         disc(g, 0, 0, 0.5)
         paint(g, h.a, h.ink, 0.045)
@@ -182,24 +180,16 @@ export const fortune = dressed(
     on(l) {
       const { g, pal } = l
       const w = 1.12
-      curve(g, [[WX - w, 0.98], [WX - 0.5, 0.88], [WX, 0.92], [WX + 0.5, 0.96], [WX + w, 0.86], [WX + w, 1.16], [WX + 0.5, 1.26], [WX, 1.22], [WX - 0.5, 1.18], [WX - w, 1.28]], true)
+      curve(g, [[WX - w, 1.06], [WX - 0.5, 0.96], [WX, 1], [WX + 0.5, 1.04], [WX + w, 0.94], [WX + w, 1.2], [WX + 0.5, 1.3], [WX, 1.26], [WX - 0.5, 1.22], [WX - w, 1.32]], true)
       paint(g, pal.white, pal.ink, 0.035)
-      say(g, 'regnabo · regno · regnavi', WX, 1.08, 0.2, FRAKTUR, pal.red, l.flip)
+      say(g, 'regnabo · regno · regnavi', WX, 1.13, 0.2, FRAKTUR, pal.red, l.flip)
     },
   },
 )
 
 /* ------------------------------------------------------------------ the woodblock */
 
-/** The watermill at Onden: the wheel, the race under it, and what the buckets spill. */
-/** For how long a bucket pours, how long the water is in the air, and how fast it gathers way. */
-const [POURS, FALLS, PULL] = [1.3, 1.05, 4.4]
-/** The lip of the bucket that a ball rolled off the top in, `t` seconds after it did. */
-const lip = (t: number): Pt => {
-  const a = Math.PI * 1.5 + (TAU / CUPS) * (t / 2)
-  const tip = 0.5 * smooth(Math.max(0, Math.cos(a - Math.PI * 1.5) - 0.86) / 0.14)
-  return [WX + Math.cos(a) * WR + Math.cos(tip) * 0.27, WY + Math.sin(a) * WR + Math.sin(tip) * 0.27]
-}
+/** The watermill at Onden: the wheel, and the race under it. */
 export const onden = dressed(
   bucketWheel((p) => ({ ink: p.ink, lw: 0.045, a: p.pale, b: p.pale, c: p.red, pale: p.foam }), {
     name: 'the watermill at Onden',
@@ -219,26 +209,11 @@ export const onden = dressed(
     },
   }),
   {
-    under(l, s) {
-      const { g, pal } = l
-      // What comes over with them: out over the lip as each bucket tips, and down behind the wheel.
-      for (let t = l.since(s.in + s.ride); t < POURS + FALLS; t += l.T) for (let i = 0; i < 4; i++) {
-        const pts: Pt[] = []
-        const [from, to] = [Math.max(0, t - FALLS) + i * 0.03, Math.min(POURS - i * 0.05, t)]
-        for (let q = 0; q <= 16; q++) {
-          const at = from + ((to - from) * q) / 16
-          const air = t - at
-          const [x, y] = lip(at)
-          pts.push([x + (0.1 + i * 0.075) * air ** 0.7 + 0.05 * air, Math.min(1.2, y + 0.03 + (PULL / 2) * air * air)])
-        }
-        if (to - from > 0.02) { curve(g, pts); paint(g, null, i % 2 ? pal.foam : pal.sea, 0.055) }
-      }
-    },
     on(l) {
       const { g, pal } = l
       const t = l.clock
       // The race, which comes from nowhere much and is soon gone.
-      const [x0, wide] = [WX - 1.62, 3.5]
+      const [x0, wide] = [WX - 1.44, 3.5]
       for (let r = 0; r < 2; r++) {
         const pts: Pt[] = []
         const deep = (i: number) => Math.sin((i / 24) * Math.PI) ** 0.7
@@ -247,7 +222,7 @@ export const onden = dressed(
         poly(g, pts)
         paint(g, r ? pal.sea : pal.pale, pal.ink, 0.03)
       }
-      // Froth, where it comes down: each lot swells, drifts away on the race, and is gone.
+      // Froth: each lot swells, drifts away on the race, and is gone.
       for (let i = 0; i < 7; i++) {
         const f = (t * (0.5 + (i % 3) * 0.11) + i * 0.37) % 1
         const size = 0.075 * Math.min(1, f * 5) * (1 - f) ** 0.6
@@ -265,10 +240,30 @@ const PX = 20
 const FINE = 8
 let screen: ReturnType<typeof makeCanvas> | null = null
 let sheet: ReturnType<typeof makeCanvas> | null = null
+/** A canvas that is read back on every frame, and so is better kept off the graphics card. */
+function slate(w: number, h: number): ReturnType<typeof makeCanvas> {
+  const c = makeCanvas(w, h)
+  c.getContext('2d', { willReadFrequently: true })
+  return c
+}
+/** On a dark screen it has a light edge. */
+const edge = (p: Pal) => (p.ground < '#8' ? p.lit : p.ink)
+/** All of a dot is of one ink, or there is no dot. What is half one and half another is edge. */
+function hard(s: G, w: number, h: number, p: Pal): void {
+  const all = s.getImageData(0, 0, w, h)
+  const d = all.data
+  const inks = [edge(p), p.orange, p.yellow, p.pink, p.white, p.green, p.leaf].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)))
+  for (let i = 0; i < d.length; i += 4) {
+    const on = d[i + 3] > 127
+    if (on) d.set(inks.find((c) => c.every((v, j) => Math.abs(v - d[i + j]) < 4)) ?? inks[0], i)
+    d[i + 3] = on ? 255 : 0
+  }
+  s.putImageData(all, 0, 0)
+}
 /** Anything, on a screen with twenty dots to a cell. */
 function dots(l: Live, x: number, y: number, w: number, h: number, fn: (l: Live) => void): void {
-  screen ??= makeCanvas(w * PX, h * PX)
-  sheet ??= makeCanvas(w * PX * FINE, h * PX * FINE)
+  screen ??= slate(w * PX, h * PX)
+  sheet ??= slate(w * PX * FINE, h * PX * FINE)
   const f = ctxOf(sheet) as G
   f.setTransform(1, 0, 0, 1, 0, 0)
   f.clearRect(0, 0, sheet.width, sheet.height)
@@ -279,14 +274,14 @@ function dots(l: Live, x: number, y: number, w: number, h: number, fn: (l: Live)
   s.imageSmoothingEnabled = false
   s.clearRect(0, 0, screen.width, screen.height)
   s.drawImage(sheet as CanvasImageSource, 0, 0, screen.width, screen.height)
+  hard(s, screen.width, screen.height, l.pal)
   const { g } = l
   g.save()
   g.imageSmoothingEnabled = false
   g.drawImage(screen as CanvasImageSource, 0, 0, w * PX, h * PX, x, y, w, h)
   g.restore()
 }
-/** On a dark screen it has a light edge. */
-const barrel = cannon((p) => ({ ink: p.ground < '#8' ? p.lit : p.ink, lw: 0.07, a: p.orange, b: p.yellow, c: p.pink, pale: p.white }), {
+const barrel = cannon((p) => ({ ink: edge(p), lw: 0.05, a: p.orange, b: p.yellow, c: p.pink, pale: p.white }), {
   name: 'the barrel cannon',
   rail({ g, pal }, a, b) {
     for (const [h, ink] of [[0.1, pal.green], [0.05, pal.leaf]] as const) rect(g, a[0], a[1] + 0.2, b[0] - a[0], h, ink)
@@ -318,13 +313,19 @@ const slope = cableway((p) => ({ ink: p.line, lw: 0.06, a: p.red, b: other(p), c
     g.lineJoin = 'miter'
     rect(g, -0.32, 0.02, 0.64, 0.26, h.b, h.ink, 0.07)
   },
-  line({ g, pal, clock }, A, B) {
+  line(l, A, B) {
+    const { g, pal } = l
     const a = Math.atan2(B[1] - A[1], B[0] - A[0])
     const L = Math.hypot(B[0] - A[0], B[1] - A[1])
+    // Two squares between one car and the next, which go with them: four seconds down with the full ones, and up again with the empty.
+    const t = l.since((A[0] + 0.5) / V)
     frame(g, ...A, a, () => {
       for (const y of [-0.2, 0.2]) line(g, pal.line, 0.09, [0, y], [L, y])
-      const f = ((clock * L) / 4 / 0.3) % 1
-      for (let i = 0; i < 13; i++) for (const s of [-1, 1]) rect(g, ((i + (s < 0 ? 1 - f : f)) % 13) * 0.3 - 0.05, s * 0.2 - 0.045, 0.09, 0.09, i % 3 ? pal.white : pal.yellow)
+      for (let i = -1; i < 5; i++) for (const [k, fill] of [[2 / 3, pal.red], [4 / 3, pal.yellow === pal.line ? pal.red : pal.yellow]] as const) {
+        const s = t + i * 2 + k
+        if (s >= 0 && s <= 4) rect(g, (s / 4) * L - 0.045, 0.155, 0.09, 0.09, fill)
+        if (s >= 5 && s <= 9) rect(g, ((9 - s) / 4) * L - 0.045, -0.245, 0.09, 0.09, fill)
+      }
     })
     // Each on a post of its own, down to the line under it.
     for (const [x, y, foot] of [[...A, 1.5], [...B, 2.5]]) {
@@ -346,51 +347,96 @@ export const quarrel: Contraption = {
 
 /* ------------------------------------------------------------------ the board */
 
+/** In black, with white either side of it to show on the black squares, and cut off where the round end of the track is. */
+function inked({ g, pal }: Live, ...pts: Pt[]): void {
+  g.save()
+  g.beginPath()
+  g.rect(-0.5, -0.5, 3, 3)
+  for (const [x, y] of [[-0.5, 0], [2.5, 2]]) {
+    g.moveTo(x + 0.34, y)
+    g.arc(x, y, 0.34, 0, TAU)
+  }
+  g.clip('evenodd')
+  for (const [ink, lw] of [[pal.white, 0.1], [pal.black, 0.05]] as const) {
+    curve(g, pts)
+    paint(g, null, ink, lw)
+  }
+  g.restore()
+}
 const well = vortex((p) => ({ ink: p.black, lw: 0.035, a: p.black, b: p.white, c: p.white, pale: p.white }), {
   name: 'the well',
-  // In black, with white either side of it to show on the black squares.
-  rail(l, a, b) {
-    l.g.lineCap = 'butt'
-    for (const [ink, lw] of [[l.pal.white, 0.1], [l.pal.black, 0.05]] as const) line(l.g, ink, lw, [a[0], a[1] + 0.2], [b[0], b[1] + 0.2])
-    l.g.lineCap = 'round'
-  },
+  rail: (l, a, b) => inked(l, [a[0], a[1] + BALL], [b[0] - 0.2, b[1] + BALL]),
+  // Close under a ball all the way up to the rim.
+  climb: (l) => inked(l, [-0.3, 0.2], [-0.2, 0.173], [-0.128, 0.101], [-0.05, -0.032], [0.02, -0.151]),
 })
-/** The board, going down it. */
+/** A point of the inside of it, but on the near side no further down than can be seen over the lip. */
+function inside(far: number, a: number): Pt {
+  const near = Math.sin(a)
+  const r = Math.max(far, near > 0.17 ? 1.25 * (1 - (0.17 / near) ** (1 / 0.7)) : 0)
+  return [1.1 + Math.cos(a) * r, -0.32 + 1.3 * (1 - Math.min(1, r / 1.25)) ** 1.7 + near * r * 0.3]
+}
+/** And of the outside, down to the spout. */
+function outside(f: number, a: number): Pt {
+  const r = 0.18 + 1.22 * (1 - f) ** 1.15
+  return [1.1 + Math.cos(a) * r, -0.32 + 1.62 * f + Math.sin(a) * r * 0.314 * (1 - f)]
+}
+/** The board, going down it: the whole of it, or what of it is in front of a ball that has gone down into it. */
+function funnel({ g, pal, clock }: Live, whole: boolean): void {
+  const N = 20
+  /** As much of a slice of it as there is between two angles. */
+  const slice = (n: number, turn: number, from: number, to: number): [number, number] => {
+    const a = ((((n + 1) / N) * TAU + clock * 0.35 + turn) % TAU) - TAU / N
+    return [Math.max(from, a), Math.min(to, a + TAU / N)]
+  }
+  // The outside of it, in long stripes down to the spout.
+  const fall = Array.from({ length: 19 }, (_, i) => i / 18)
+  const side = (a: number, b: number) => [...fall.map((f) => outside(f, a)), ...fall.map((f) => outside(1 - f, b))]
+  poly(g, [...side(Math.PI, 0), ...fall.map((f) => outside(0, f * Math.PI))])
+  paint(g, pal.white, pal.black, 0.05)
+  for (let n = 0; n < N; n += 2) {
+    const [a, b] = slice(n, 0, 0, Math.PI)
+    if (a >= b) continue
+    poly(g, side(a, b))
+    paint(g, pal.black)
+  }
+  // And down into it, as far as can be seen over the near side.
+  g.save()
+  oval(g, 1.1, -0.32, 1.4, 0.44)
+  if (whole) paint(g, pal.white)
+  g.clip()
+  const edge = (r0: number, a0: number, r1: number, a1: number) => [0, 0.25, 0.5, 0.75].map((f) => inside(r0 + (r1 - r0) * f, a0 + (a1 - a0) * f))
+  const R = [1.42, 1.14, 0.92, 0.72, 0.55, 0.4, 0.28, 0.17]
+  for (let i = whole ? R.length - 2 : 1; i >= 0; i--) for (let n = 0; n < N; n++) {
+    const [a, b] = whole ? slice(n, i * 0.05, -1, 7) : slice(n, i * 0.05, 0.9, Math.PI - 0.9)
+    if (a >= b) continue
+    poly(g, [...edge(R[i], a, R[i], b), ...edge(R[i], b, R[i + 1], b), ...edge(R[i + 1], b, R[i + 1], a), ...edge(R[i + 1], a, R[i], a)])
+    paint(g, (n + i) % 2 ? pal.white : pal.black)
+  }
+  g.restore()
+  g.beginPath()
+  g.ellipse(1.1, -0.32, 1.4, 0.44, 0, 0, whole ? TAU : Math.PI)
+  paint(g, null, pal.black, 0.05)
+}
 export const theWell: Contraption<any> = {
   ...well,
   draw(l, s) {
-    well.draw(l, s)
     const { g, pal } = l
-    const depth = (r: number) => -0.32 + 1.3 * (1 - Math.min(1, r / 1.25)) ** 1.7
-    const at = (r: number, a: number): Pt => [1.1 + Math.cos(a) * r, depth(r) + Math.sin(a) * r * 0.3]
-    const N = 20
-    const slice = (i: number, turn: number): [number, number] => [(i / N) * TAU + turn, ((i + 1) / N) * TAU + turn]
-    const spin = l.clock * 0.35
-    // The outside of it, in long stripes down to the spout.
-    const fall = [0, 0.12, 0.26, 0.42, 0.6, 0.8, 1]
-    const out = (f: number, a: number): Pt => { const r = 0.18 + 1.22 * (1 - f) ** 1.9; return [1.1 + Math.cos(a) * r, -0.32 + 1.62 * f + Math.sin(a) * r * 0.31 * (1 - f)] }
-    poly(g, [...fall.map((f) => out(f, Math.PI)), ...[...fall].reverse().map((f) => out(f, 0))])
-    paint(g, pal.white, pal.black, 0.05)
-    for (let n = 0; n < N; n += 2) {
-      const [a, b] = slice(n, spin).map((v) => ((v % TAU) + TAU) % TAU)
-      const [u, v] = [Math.min(a, Math.PI), b < a ? 0 : Math.min(b, Math.PI)]
-      if (u === v) continue
-      poly(g, [...fall.map((f) => out(f, b < a ? 0 : u)), ...[...fall].reverse().map((f) => out(f, b < a ? Math.min(b, Math.PI) : v))])
-      paint(g, pal.black)
-    }
-    // And down into it, as far as can be seen over the near side.
-    oval(g, 1.1, depth(1.4), 1.4, 0.44)
-    paint(g, pal.white)
+    // White either side of the legs and the foot of it as well.
+    for (const q of [-1, 1]) line(g, pal.white, 0.12, [1.1 + q * 1.22, -0.2], [1.1 + q * 0.8, 2.4])
+    line(g, pal.white, 0.1, [0, 2.42], [2.2, 2.42])
+    well.draw(l, s)
+    funnel(l, true)
+  },
+  over(l, s) {
+    const { g } = l
+    // Not the left end of it: there they come in, over the rim. The cut is between two pixels, so as not to show.
+    const { a, e } = g.getTransform()
     g.save()
+    g.beginPath()
+    g.rect((Math.round(a * 0.02 + e) - e) / a, -0.5, 2.6, 2)
     g.clip()
-    const R = [1.42, 1.14, 0.92, 0.72, 0.55, 0.4, 0.28, 0.17]
-    for (let i = R.length - 2; i >= 0; i--) for (let n = 0; n < N; n++) {
-      const [a, b] = slice(n, spin + i * 0.05)
-      poly(g, [at(R[i], a), at(R[i], (a + b) / 2), at(R[i], b), at(R[i + 1], b), at(R[i + 1], a)])
-      paint(g, (n + i) % 2 ? pal.white : pal.black)
-    }
+    funnel(l, false)
     g.restore()
-    oval(g, 1.1, depth(1.4), 1.4, 0.44)
-    paint(g, null, pal.black, 0.05)
+    well.over!(l, s)
   },
 }

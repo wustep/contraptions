@@ -14,7 +14,7 @@ const ladderway = cableway((p) => ({ ink: p.ink, lw: 0.05, a: p.red, b: p.ochre,
 const type = '700 $ Futura, "Century Gothic", "Inter", Inter, sans-serif'
 
 /** How far from its middle a ball rides on the gear. */
-const GEAR = 0.85
+const GEAR = 0.76
 function gear(g: G, pal: Pal, x: number, y: number, r: number, n: number, a: number): void {
   frame(g, x, y, a, () => {
     g.beginPath()
@@ -76,7 +76,7 @@ leans: () => [[4, 3]],
     paint(g, pal.ink)
     oval(g, x, 1.33, 0.86, 0.1)
     paint(g, pal.ochre)
-    const knee = Math.cos(a + 0.6)
+    const knee = Math.cos(a - 0.6)
     const band = (p0: Pt, p1: Pt, w0: number, w1: number, inks: string[]) => {
       const n = inks.length
       const at = (f: number): Pt => [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]
@@ -87,11 +87,17 @@ leans: () => [[4, 3]],
       paint(g, null, pal.ink, 0.025)
     }
     const lifted: Pt = [x + knee * 0.44, 0.74]
-    disc(g, ...lifted, 0.085)
-    paint(g, pal.ink)
-    band([x + knee * 0.06, 0.3], lifted, 0.12, 0.08, [pal.paper, pal.ink, pal.paper])
-    band(lifted, [x + 0.04 * knee, 1.0], 0.08, 0.03, [pal.red, pal.paper, pal.red])
+    const lift = () => {
+      disc(g, ...lifted, 0.085)
+      paint(g, pal.ink)
+      band([x + knee * 0.06, 0.3], lifted, 0.12, 0.08, [pal.paper, pal.ink, pal.paper])
+      band(lifted, [x + knee * 0.1, 1.0], 0.08, 0.03, [pal.red, pal.paper, pal.red])
+    }
+    // It goes round the other one: behind it, and then before it.
+    const before = Math.sin(a - 0.6) < 0
+    if (!before) lift()
     band([x, 0.3], [x, 1.3], 0.13, 0.03, [pal.ink, pal.paper, pal.ink, pal.paper, pal.ink, pal.red])
+    if (before) lift()
     // The far arm goes behind her, whichever it is.
     const hand = (i: number): { at: Pt; near: boolean } => { const b = a * -1 + i * Math.PI; return { at: [x + Math.cos(b) * 0.92, -0.66 + Math.sin(b) * 0.1 - 0.18 * Math.abs(Math.cos(b))], near: Math.sin(b) > 0 } }
     const arm = (i: number) => {
@@ -102,15 +108,13 @@ leans: () => [[4, 3]],
       const { at } = hand(i)
       disc(g, ...at, 0.15)
       paint(g, i ? pal.red : pal.ochre)
-      disc(g, at[0] - 0.045, at[1] - 0.045, 0.035)
-      paint(g, pal.paper)
     }
     for (const i of [0, 1]) if (!hand(i).near) { arm(i); palm(i) }
     // The skirt: a disc, in rings and quarters, which is how you can tell that it is turning.
     oval(g, x, y + 0.05, WIDE, WIDE * FLAT)
     paint(g, pal.ink)
     frame(g, x, y, 0, () => {
-      for (const [r, n, inks] of [[WIDE, 16, [pal.ink, pal.paper]], [1.3, 3, [pal.red, pal.ochre, pal.paper]], [0.94, 8, [pal.paper, pal.ink]], [0.62, 2, [pal.ochre, pal.red]]] as const) for (let i = 0; i < n; i++) {
+      for (const [r, n, inks] of [[WIDE, 16, [pal.ink, pal.paper]], [1.3, 3, [pal.red, pal.ochre, pal.grey]], [0.94, 8, [pal.paper, pal.ink]], [0.62, 2, [pal.ochre, pal.red]]] as const) for (let i = 0; i < n; i++) {
         g.beginPath()
         g.moveTo(0, 0)
         g.arc(0, 0, r, Math.PI - a + (i / n) * TAU, Math.PI - a + ((i + 1) / n) * TAU + 0.004)
@@ -187,7 +191,7 @@ const cradle = contraption<{ in: number; over: number; out: number; cx: number }
     const { g, pal, n } = l
     ruled(l, [-0.5, 0.23], [s.cx - 0.74, 0.23])
     ruled(l, [s.cx + 0.74, 0.23], [n - 0.5, 0.23])
-    rect(g, s.cx - 0.74, 0.4, 1.48, 0.06, pal.ink)
+    rect(g, s.cx - 0.74, 0.39, 1.48, 0.06, pal.ink)
     hoops(l, s, 0)
   },
   over(l, s) { hoops(l, s, 1) },
@@ -246,12 +250,19 @@ export const bauhaus: Realm = {
     under(run).forEach(({ run: part, side }, k, all) => {
       runPath(g, part, 0.23 * side)
       paint(g, null, pal.ink, 0.06)
-      runPath(g, part, -0.26 * side)
-      paint(g, null, pal.ink, 0.018)
-      // Every fourth is a long one, but on the straight only: round a corner there is no room for it.
-      runMarks(part, 0.25, (x, y, a, i) => frame(g, x, y, a, () => line(g, pal.ink, 0.018, [0, -0.26 * side], [0, -side * (i % 4 || Math.abs(Math.sin(a * 2)) > 0.01 ? 0.31 : 0.37)])))
+      const [c] = part.cells
+      const turn = (c.out - c.in + 4) & 3
+      // On the inside of a bend by itself the thin line would be a scrap.
+      const thin = part.cells.length > 1 || turn !== (side < 0 ? 1 : 3)
+      if (thin) {
+        runPath(g, part, -0.26 * side)
+        paint(g, null, pal.ink, 0.018)
+        // Every fourth is a long one, where there is room: not round a corner, nor for the first on the way straight down from a contraption, which may be hard beside it.
+        const tight = !k && run.head === 'stand' && c.in === 1 && !turn
+        runMarks(part, 0.25, (x, y, a, i) => frame(g, x, y, a, () => line(g, pal.ink, 0.018, [0, -0.26 * side], [0, -side * (i % 4 || (tight && !i) || Math.abs(Math.sin(a * 2)) > 0.01 ? 0.31 : 0.37)])))
+      }
       // The thin line has a peg of its own only at the end of the run: where the two change sides the thick one's does for both.
-      const last = (end: number) => (end > 0 ? k === all.length - 1 : !k)
+      const last = (end: number) => thin && (end > 0 ? k === all.length - 1 : !k)
       ends(part, (x, y, a, end) => frame(g, x, y, a, () => { disc(g, -0.03, 0.23 * side * end, 0.07); paint(g, pal.red); if (last(end)) { disc(g, -0.03, -0.26 * side * end, 0.035); paint(g, pal.ink) } }))
     })
   },
@@ -268,25 +279,28 @@ export const bauhaus: Realm = {
       leans: (on) => (on === 'RRD' ? [[1, 1]] : []),
       make(_rng, on) {
         // Over the shoulder of it: off at the side, or a little before, where the track turns down at once.
-        const turn = on === 'RRDD' ? Math.PI / 2 : Math.PI / 3
+        const [turn, v, y, whole] = on === 'RRDD' ? [Math.PI / 2, 1.49, 1.5, 1.476983227885019] : [Math.PI / 3, 1.535, 0.5, 1.017713152397888]
         const p = new Path()
         p.to(0, 0)
         const a = p.t
-        p.along((f) => [Math.sin(f * turn) * GEAR, GEAR - Math.cos(f * turn) * GEAR], turn * 0.56)
+        p.along((f) => [Math.sin(f * turn) * GEAR, GEAR - Math.cos(f * turn) * GEAR], (turn * GEAR) / v)
         const b = p.t
-        if (on === 'RRDD') p.ramp(1, 1.5, 1.8, 2.6)
-        else p.to(1, 0.5, 2)
+        // The universes are dealt by its seconds in all, to the last figure: the way down has what is left of them.
+        const left = whole - b
+        p.add({ from: [p.x, p.y], to: [1, y], dur: left, ramp: [v, (2 * Math.hypot(1 - p.x, y - p.y)) / left - v] })
         return { path: p, s: { a, b, turn } }
       },
       draw(l, s) {
         const { g, pal } = l
         const k = l.since(s.a)
         const d = s.b - s.a
-        const a = k < d ? (s.turn * k) / d : s.turn + (Math.PI - s.turn) * smooth((k - d) / Math.max(0.1, l.T - d))
+        // It goes on at the speed it had with the ball on it, and is back to that by the next one.
+        const rest = Math.max(0.1, l.T - d)
+        const u = (k - d) / rest
+        const a = k < d ? (s.turn * k) / d : s.turn + (Math.PI - s.turn) * smooth(u) + ((s.turn * rest) / d) * u * (1 - u) * (1 - 2 * u)
         ruled(l, [-0.5, 0.23], [-0.16, 0.23])
-        for (const e of [-1, 1]) { line(g, pal.ink, 0.06, [0, GEAR], [e * 0.53, 1.47]); line(g, pal.ink, 0.05, [e * 0.44, 1.49], [e * 0.62, 1.49]) }
-        // Half a turn to a ball: it is the other way up for every other one. A little less of it where the track goes down beside it.
-        gear(g, pal, 0, GEAR, GEAR - (s.turn < 1.5 ? 0.13 : 0.08), 10, a - Math.PI / 2 + (l.count(s.a) % 2) * Math.PI)
+        // Half a turn to a ball: it is the other way up for every other one.
+        gear(g, pal, 0, GEAR, GEAR - 0.11, 10, a - Math.PI / 2 + (l.count(s.a) % 2) * Math.PI)
       },
     }),
     contraption<{ hit: number; swing: number }>({
@@ -308,13 +322,9 @@ export const bauhaus: Realm = {
         const { g, pal, n } = l
         ruled(l, [-0.5, 0.23], [n - 0.5, 0.23])
         const k = l.since(s.hit)
-        // Held back until the ball is there, let go, through, and hoisted.
+        // Held back until the ball is there, let go, all but stopped by it, and hoisted: it is up again before the next one is under it.
         const u = l.until(s.hit)
-        // It is up again before the next one is under it.
-        const clear = l.T - s.hit
-        const q = Math.min(0.35, clear * 0.45)
-        const far = (0.5 * q) / 0.35
-        const a = u < 0.3 ? Math.cos(((0.3 - u) / 0.3) * (Math.PI / 2)) * s.swing : k < q ? -Math.sin((k / q) * (Math.PI / 2)) * far : -far + (s.swing + far) * smooth(ramp01(k, q, clear + 0.08))
+        const a = u < 0.3 ? Math.cos(((0.3 - u) / 0.3) * (Math.PI / 2)) * s.swing : k < 0.12 ? -Math.sin((k / 0.12) * (Math.PI / 2)) * 0.15 : -0.15 + (s.swing + 0.15) * smooth(ramp01(k, 0.12, l.T - s.hit - 0.2))
         const px = 0.11
         const py = -1.06
         frame(g, px, py, a, () => {
@@ -324,9 +334,6 @@ export const bauhaus: Realm = {
           disc(g, 0, 1.02, 0.07)
           paint(g, pal.paper)
         })
-        g.beginPath()
-        g.arc(px, py, 0.4, Math.PI / 2 - 0.5, Math.PI / 2 + s.swing)
-        paint(g, null, pal.ink, 0.014)
         rect(g, px - 0.34, -1.46, 0.68, 0.09, pal.ink)
         line(g, pal.ink, 0.05, [px, -1.4], [px, py])
         disc(g, px, py, 0.055)
@@ -362,7 +369,7 @@ export const bauhaus: Realm = {
         if (x0 > -0.4) ruled(l, [-0.5, 0.23], [x0 + 0.02, 0.23])
         s.p.forEach(([x, y], i) => {
           const d = kick(l.since(s.at[i]), 0.05, 0.4) * 0.06
-          rect(g, x - w / 2 - 0.005, y + 0.21 + d, w + 0.01, base - y - 0.21 - d, [pal.ink, pal.ochre, pal.red][i % 3])
+          rect(g, x - w / 2 - 0.005, y + 0.21 + d, w + 0.01, base - y - 0.21 - d, [pal.red, pal.ochre, pal.ink][i % 3])
         })
         const [lx, ly] = s.p[s.p.length - 1]
         ruled(l, [lx + w / 2, ly + 0.23], [l.at(1e9).x, ly + 0.23])
@@ -388,21 +395,17 @@ export const bauhaus: Realm = {
         const gap = v * l.T
         const top = 0.62 - n
         const y0 = 0.24 + 0.24 - l.since(s.a) * v
-        // The belts are the two lines of the track, going on.
-        const SIDES = [[-0.26, 0.03], [0.23, 0.06]] as const
-        g.save()
-        g.lineCap = 'butt'
-        // The thin one has the smaller pin at its ends, so it goes a little further to meet it.
-        for (const [x, lw] of SIDES) { const over = x < 0 ? 0.03 : 0; line(g, pal.ink, lw, [x, 0.47 + over], [x, 0.53 - over - n]) }
-        g.restore()
+        // The track has its thick line now on one side and now on the other, so the belts are alike; and the wheels go right over its pegs, if it is there.
+        const [foot, head] = [l.first ? 0.37 : 0.53, (l.last ? 0.63 : 0.47) - n]
+        for (const x of [-0.245, 0.245]) line(g, pal.ink, 0.045, [x, foot], [x, head])
         for (let i = -4; i < 8; i++) {
           const y = y0 + (i * gap) / 2
           if (y > 0.5 || y < top) continue
-          // It is edge on as it comes round the bottom, and again as it goes round the top.
-          const w = smooth(Math.min(1, (0.5 - y) / 0.1, (y - top) / 0.1))
-          if (i % 2) { poly(g, [[-0.26 * w, y], [0.24 * w, y], [0, y - 0.14 * w]]); paint(g, pal.ochre) } else rect(g, -0.29 * w, y - 0.04, 0.56 * w, 0.08, pal.red)
+          // It is edge on as it comes round the bottom, and again as it goes round the top: thin, but as wide as ever, from belt to belt.
+          const f = smooth(Math.min(1, (0.5 - y) / 0.1, (y - top) / 0.1))
+          if (i % 2) { poly(g, [[-0.25, y], [0.25, y], [0, y - 0.14 * f]]); paint(g, pal.ochre) } else rect(g, -0.28, y - 0.04, 0.56, 0.08 * f, pal.red)
         }
-        for (const y of [0.37, top + 0.01]) for (const [x] of SIDES) { disc(g, x, y, 0.075); paint(g, pal.ink); disc(g, x, y, 0.025); paint(g, pal.paper) }
+        for (const y of [foot, head]) for (const x of [-0.245, 0.245]) { disc(g, x, y, 0.085); paint(g, pal.ink); disc(g, x, y, 0.025); paint(g, pal.paper) }
       },
     }),
     contraption<{ at: number[]; y: number[]; word: string; step: number }>({
@@ -463,27 +466,31 @@ export const bauhaus: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        rect(g, -0.5, -0.46, 1, n - 0.08, null, pal.ink, 0.018)
-        s.at.forEach((at, i) => {
+        // One side of the frame comes in at the foot, to be there for the last turn of all.
+        poly(g, [[-0.5, -0.46], [0.5, -0.46], [0.5, n - 1.463], [0.23, n - 0.54], [-0.5, n - 0.54]])
+        paint(g, null, pal.ink, 0.018)
+        s.at.forEach((_, i) => {
+          // The ball rolls off the first as it comes in, and comes down on each of the others from the one before.
+          const at = i ? s.at[i - 1] : 0.05
           // Each goes round by as much as it takes to look as though nothing had happened to it.
           const d = i % 2 ? 1 : -1
           const shape = i % 3
           const k = l.since(at)
           const a = -d * (1 - (1 - ramp01(k, 0, 0.9)) ** 3 + (l.count(at) % 2)) * [TAU / 2, TAU / 4, TAU / 3][shape]
-          const [x, y] = [d * 0.29, s.y[i] + 0.33]
+          const [x, y] = !i ? [-0.29, -0.26] : shape > 1 ? [d * 0.29, s.y[i - 1] + 0.31] : [d * 0.33, s.y[i - 1] + 0.33]
           line(g, pal.ink, 0.045, [x, y], [d * 0.485, y])
           frame(g, x, y, a, () => {
             if (shape === 0) {
-              disc(g, 0, 0, 0.2)
+              disc(g, 0, 0, 0.165)
               paint(g, pal.red)
               g.beginPath()
-              g.arc(0, 0, 0.2, 0, Math.PI)
+              g.arc(0, 0, 0.165, 0, Math.PI)
               paint(g, pal.ink)
             } else if (shape === 1) {
-              rect(g, -0.17, -0.17, 0.34, 0.34, pal.ochre)
-              for (const q of [-0.09, 0.09]) for (const w of [-0.09, 0.09]) { disc(g, q, w, 0.025); paint(g, pal.ink) }
+              rect(g, -0.13, -0.13, 0.26, 0.26, pal.ochre)
+              for (const q of [-0.07, 0.07]) for (const w of [-0.07, 0.07]) { disc(g, q, w, 0.022); paint(g, pal.ink) }
             } else {
-              const pts = [0, 1, 2].map((q): Pt => [Math.cos(-Math.PI / 2 + (q / 3) * TAU) * 0.25, Math.sin(-Math.PI / 2 + (q / 3) * TAU) * 0.25])
+              const pts = [0, 1, 2].map((q): Pt => [Math.cos(Math.PI / 2 + (q / 3) * TAU) * 0.22, Math.sin(Math.PI / 2 + (q / 3) * TAU) * 0.22])
               poly(g, pts)
               paint(g, pal.ink)
               for (const [q, w] of pts) { disc(g, q * 0.5, w * 0.5, 0.026); paint(g, pal.paper) }
@@ -502,7 +509,9 @@ export const bauhaus: Realm = {
       make(_rng, on) {
         const [ex, ey] = exitOf(on)
         const from = on.startsWith('RR') ? 0.16 : on === 'RURR' ? -0.14 : -0.26
-        const to = on.endsWith('RR') ? ex - 0.7 : ex - 0.2
+        // Here the peg of the track above would be behind the last of them, so they are narrower, and the ball goes along the last one by as much as it is short, in the same time.
+        const short = on === 'RRUR' ? 0.11 : 0
+        const to = on.endsWith('RR') ? ex - 0.7 : ex - 0.2 - short
         const w = (to - from) / 2
         const lift = 0.24
         const p = new Path()
@@ -510,9 +519,10 @@ export const bauhaus: Realm = {
         const x: number[] = []
         for (let i = 0; i < 3; i++) {
           x.push(from + w * i)
-          p.to(x[i], (-i * 1) / 3, 1.9)
+          if (i && short) p.in(x[i], -i / 3, 0.3)
+          else p.to(x[i], (-i * 1) / 3, 1.9)
           at.push(p.t)
-          p.in(x[i], -(i + 1) / 3, lift, 'inout')
+          p.in(x[i] + (i > 1 ? short : 0), -(i + 1) / 3, lift, 'inout')
         }
         p.to(ex, ey)
         return { path: p, s: { at, x, w, lift } }
@@ -525,11 +535,12 @@ export const bauhaus: Realm = {
         s.at.forEach((at, i) => {
           const f0 = shuttle(l, at, at + s.lift)
           const f = l.since(at) < s.lift ? smooth(f0) : f0
-          const y = 0.21 - (i + f) / 3
-          rect(g, s.x[i] - s.w / 2, y + 0.03, s.w + 0.004, 0.47 - y, [pal.ink, pal.red, pal.ochre][i])
-          rect(g, s.x[i] - s.w / 2, y, s.w + 0.004, 0.05, pal.paper)
-          for (let q = 1; q < 4; q++) line(g, i ? pal.ink : pal.paper, 0.014, [s.x[i] + s.w * 0.24, y + q * 0.1], [s.x[i] + s.w * 0.5, y + q * 0.1])
+          const y = 0.2 - (i + f) / 3
+          rect(g, s.x[i] - s.w / 2, y, s.w + 0.004, 0.5 - y, [pal.ink, pal.red, pal.ochre][i])
+          for (let q = 1; q < (i ? 4 : 3); q++) line(g, i ? pal.ink : pal.paper, 0.014, [s.x[i] + s.w * 0.24, y + q * 0.1], [s.x[i] + s.w * 0.5, y + q * 0.1])
         })
+        // What they all come up out of.
+        rect(g, s.x[0] - s.w / 2 - 0.08, 0.47, s.w * 3 + 0.16, 0.06, pal.ink)
       },
     }),
     contraption<{ a: number; b: number; x: number; len: number }>({
@@ -559,14 +570,14 @@ export const bauhaus: Realm = {
         const q = Math.min(d, l.T - 0.2)
         const rest = l.T - q
         const t = k < q ? see(k / d) : see(q / d) + (see(0) - see(q / d)) * smooth(Math.min(1, (k - q) / Math.min(0.4, rest))) + (rest > 0.4 ? wobble(Math.max(0, k - q - 0.15), Math.min(0.9, rest - 0.15), 3) * 0.06 : 0)
-        poly(g, [[s.x, 0.16], [s.x + 0.24, 0.5], [s.x - 0.24, 0.5]])
+        poly(g, [[s.x, 0.23], [s.x + 0.24, 0.5], [s.x - 0.24, 0.5]])
         paint(g, pal.red)
-        frame(g, s.x, 0.15, t, () => {
+        frame(g, s.x, 0.22, t, () => {
           rect(g, -s.len, -0.05, s.len * 2, 0.08, pal.ink)
-          disc(g, -s.len + 0.1, 0.09, 0.07)
+          disc(g, -s.len + 0.1, 0.07, 0.055)
           paint(g, pal.ochre)
         })
-        disc(g, s.x, 0.15, 0.035)
+        disc(g, s.x, 0.22, 0.035)
         paint(g, pal.paper)
       },
     }),
@@ -590,15 +601,15 @@ export const bauhaus: Realm = {
         line(g, pal.ink, 0.025, [0.1, 1.9], [1.9, 0.1])
       },
     },
-    { w: 3, h: 1, max: 1, bare: true, draw(g, pal, rng) { const t = rng.pick(['bewegung', 'form', 'rund', 'spiel']); say(g, t, 1.5, 0.52, fit(g, t, type, 2.4, 0.78), type, pal.ink); rect(g, 0.3, 0.9, 2.4, 0.05, pal.red) } },
+    { w: 3, h: 1, max: 1, bare: true, draw(g, pal, rng) { const t = rng.pick(['bewegung', 'form', 'rund', 'spiel']); say(g, t, 1.5, 0.47, fit(g, t, type, 2.4, 0.78), type, pal.ink); rect(g, 0.3, 0.9, 2.4, 0.05, pal.red) } },
     { w: 1, h: 3, max: 1, bare: true, draw(g, pal, rng) { frame(g, 0.42, 1.5, -Math.PI / 2, () => say(g, rng.pick(['rollen', 'kreis', 'ball']), 0, 0, 0.72, type, pal.ink)); rect(g, 0.84, 0.2, 0.045, 2.6, pal.ink) } },
     { w: 1, h: 1, max: 1, draw(g, pal) { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((i + j) % 2) rect(g, 0.14 + i * 0.18, 0.14 + j * 0.18, 0.18, 0.18, pal.ink); rect(g, 0.14, 0.14, 0.72, 0.72, null, pal.ink, 0.025) } },
-    { w: 2, h: 1, max: 1, draw(g, pal, rng) { for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(0.4 + i * 0.6, 0.5, 0.3, Math.PI * (i % 2), Math.PI * (1 + (i % 2))); g.closePath(); paint(g, rng.pick([pal.red, pal.ink, pal.ochre, pal.grey])) } } },
+    { w: 2, h: 1, max: 1, bare: true, draw(g, pal, rng) { for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(0.4 + i * 0.6, 0.5, 0.3, Math.PI * (i % 2), Math.PI * (1 + (i % 2))); g.closePath(); paint(g, rng.pick([pal.red, pal.ink, pal.ochre, pal.grey])) } } },
     { w: 1, h: 2, max: 1, draw(g, pal) { for (let i = 0; i < 7; i++) line(g, pal.ink, 0.045, [0.215 + i * 0.095, 0.24], [0.215 + i * 0.095, 1.0 + (i % 7) * 0.13]); poly(g, [[0.15, 0.2], [0.85, 0.2], [0.5, 0.75]]); paint(g, pal.ochre) } },
-    { w: 2, h: 2, max: 1, draw(g, pal) { for (let i = 0; i < 6; i++) line(g, i % 3 ? pal.ink : pal.red, i % 3 ? 0.05 : 0.11, [0.1 + i * 0.16, 1.9], [1.0 + i * 0.16, 0.2]); disc(g, 0.52, 0.6, 0.34); paint(g, pal.ink); g.beginPath(); g.arc(0.52, 0.6, 0.34, -0.8, Math.PI - 0.8); paint(g, pal.grey) } },
-    { w: 1, h: 1, max: 1, weight: 0.6, draw(g, pal) { oval(g, 0.5, 0.5, 0.32, 0.32); paint(g, pal.ink); oval(g, 0.5, 0.5, 0.13, 0.13); paint(g, pal.ground) } },
-    { w: 1, h: 1, max: 1, weight: 0.6, draw(g, pal) { rect(g, 0.2, 0.2, 0.6, 0.6, pal.red) } },
-    { w: 1, h: 1, max: 1, weight: 0.6, draw(g, pal) { poly(g, [[0.5, 0.16], [0.86, 0.8], [0.14, 0.8]]); paint(g, pal.ochre) } },
+    { w: 2, h: 2, max: 1, draw(g, pal) { for (let i = 0; i < 6; i++) line(g, i % 3 ? pal.ink : pal.red, i % 3 ? 0.05 : 0.11, [0.1 + i * 0.16, 1.9], [1.0 + i * 0.16, 0.2]); for (const [a, b, ink] of [[Math.PI - 0.82, TAU - 0.78, pal.ink], [-0.8, Math.PI - 0.8, pal.grey]] as const) { g.beginPath(); g.arc(0.52, 0.6, 0.34, a, b); paint(g, ink) } } },
+    { w: 1, h: 1, max: 1, weight: 0.6, bare: true, draw(g, pal) { oval(g, 0.5, 0.5, 0.32, 0.32); paint(g, pal.ink); oval(g, 0.5, 0.5, 0.13, 0.13); paint(g, pal.ground) } },
+    { w: 1, h: 1, max: 1, weight: 0.6, bare: true, draw(g, pal) { rect(g, 0.2, 0.2, 0.6, 0.6, pal.red) } },
+    { w: 1, h: 1, max: 1, weight: 0.6, bare: true, draw(g, pal) { poly(g, [[0.5, 0.16], [0.86, 0.8], [0.14, 0.8]]); paint(g, pal.ochre) } },
     {
       w: 2, h: 2, max: 1,
       draw(g, pal) {
@@ -647,7 +658,7 @@ export const bauhaus: Realm = {
       draw(g, pal) {
         // It has no back legs, and does not miss them.
         frame(g, 0.183, 0.25, -0.118, () => rect(g, 0.01, -0.16, 0.09, 0.32, pal.ochre, pal.ink, 0.02))
-        rect(g, 0.24, 0.5, 0.54, 0.08, pal.ochre, pal.ink, 0.02)
+        rect(g, 0.26, 0.5, 0.52, 0.06, pal.ochre, pal.ink, 0.02)
         g.beginPath()
         g.moveTo(0.16, 0.06)
         g.lineTo(0.21, 0.48)
@@ -665,19 +676,19 @@ export const bauhaus: Realm = {
       draw(g, pal) {
         // For tea, though it would prefer not to be used.
         for (const d of [-0.5, 0.5]) frame(g, 0.46, 0.84, 0, () => line(g, pal.ink, 0.06, [0, 0], [d * 0.46, 0.06]))
+        poly(g, [[0.12, 0.5], [0.0, 0.4], [0.08, 0.37], [0.16, 0.44]])
+        paint(g, pal.grey, pal.ink, 0.03)
         g.beginPath()
         g.arc(0.46, 0.44, 0.36, 0, Math.PI)
         g.closePath()
         paint(g, pal.grey, pal.ink, 0.04)
-        poly(g, [[0.12, 0.5], [0.0, 0.4], [0.08, 0.37], [0.16, 0.44]])
-        paint(g, pal.grey, pal.ink, 0.03)
         oval(g, 0.46, 0.44, 0.36, 0.055)
         paint(g, pal.paper, pal.ink, 0.034)
         oval(g, 0.54, 0.43, 0.15, 0.03)
         paint(g, pal.grey, pal.ink, 0.024)
         rect(g, 0.51, 0.3, 0.05, 0.12, pal.ink)
         g.beginPath()
-        g.arc(0.8, 0.42, 0.17, -Math.PI / 2, Math.PI / 2)
+        g.arc(0.82, 0.42, 0.16, -Math.PI / 2, Math.PI / 2)
         g.closePath()
         paint(g, null, pal.ink, 0.055)
       },
