@@ -255,7 +255,7 @@ const bridge = contraption<{ on: number }>({
     const p = new Path().to(HINGE[0] - DECK + 0.12, 0.04)
     const on = p.t
     p.along((f) => { const a = heaveUp(f * 1.24); const d = down(f * 1.24); return [HINGE[0] - Math.cos(a) * d + Math.sin(a) * -0.2, HINGE[1] - Math.sin(a) * d - Math.cos(a) * 0.2] }, 1.24, 40)
-    p.to(4.5, 0, 2.6, 'out')
+    p.ramp(4.5, 0, 3, 1.8)
     return { path: p, s: { on } }
   },
   draw(l, s) {
@@ -586,9 +586,9 @@ export const gogh: Realm = {
         const p = new Path()
         // A curl in the middle of it.
         const c = n / 2 - 0.5
-        p.in(c, 0.24, 0.32 * n, 'inout')
+        p.to(c, 0.24)
         p.along((f) => [c + Math.sin(f * TAU) * 0.27, 0.24 - (1 - Math.cos(f * TAU)) * 0.27], 0.78, 30)
-        p.in(n - 0.5, 0, 0.32 * n, 'inout')
+        p.to(n - 0.5, 0)
         return { path: p, s: { t: p.t } }
       },
       draw(l) {
@@ -696,12 +696,12 @@ export const gogh: Realm = {
         const y: number[] = []
         for (let i = 0; i < n; i++) {
           const to = i - 0.08
-          p.hop((i % 2 ? 1 : -1) * 0.1, to, i ? 0.44 : 0.24, i ? 0.12 : 0)
+          p.hop((i % 2 ? 1 : -1) * 0.1, to, i ? 0.44 : 0.24, i ? 0.3 : 0)
           at.push(p.t)
           y.push(to)
           p.in((i % 2 ? 1 : -1) * 0.1, to + 0.07, 0.08)
         }
-        p.in(0, n - 0.5, 0.24, 'in')
+        p.ramp(0, n - 0.5, 1, 2.4)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {

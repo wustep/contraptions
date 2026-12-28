@@ -319,7 +319,7 @@ function water(l: Live, s: { leap: number }, side: 1 | -1): void {
     const y = -0.5 + i * 0.24 + Math.sin(l.clock * 0.7 * Math.PI + i) * 0.03
     fish(g, i === 1 ? pal.pink : pal.orange, x, y, 0, (0.92 + near * 0.16) * Math.max(0.35, Math.abs(Math.sin(a))), near > 0 ? -1 : 1, flap)
     // The same fish again, seen through the top of the water.
-    if (side < 0) { g.globalAlpha = 0.8; fish(g, i === 1 ? pal.pink : pal.orange, x, top - 0.01, 0, 0.42, 1, flap); g.globalAlpha = 1 }
+    if (side < 0) fish(g, i === 1 ? pal.pink : pal.orange, x, top - 0.01, 0, 0.42, 1, flap)
   }
   if (side > 0) {
     // The one that goes with it: up, out over the edge, and back in again.
@@ -330,9 +330,9 @@ function water(l: Live, s: { leap: number }, side: 1 | -1): void {
       const y = u < 0.5 ? -0.1 - smooth(u / 0.5) * 0.66 : -0.76 - Math.sin(out * Math.PI) * 0.62 + out * 0.12
       const a = u < 0.5 ? -1.2 : -1.2 + out * 2.8
       const dive = ramp01(u, 1.02, 1.3)
-      g.globalAlpha = 1 - dive
-      fish(g, pal.orange, x, y + dive * 0.4, a, 1.06, 1, flap)
-      g.globalAlpha = 1
+      // In through the top of the water, and gone.
+      if (dive) { g.beginPath(); g.rect(BOWL - 2, top - 3, 4, 3); g.clip() }
+      fish(g, pal.orange, x, y + dive * 0.62, a, 1.06, 1, flap)
     }
   }
   g.restore()
@@ -443,12 +443,12 @@ export const matisse: Realm = {
       g.save()
       poly(g, pts).clip()
       const up = rng.bool()
-      for (let k = 0; k < 34; k++) {
-        g.globalAlpha = 0.07
+      for (let k = 0; k < 7; k++) {
+        g.globalAlpha = 0.05
         const at = rng.next()
         const ink = rng.bool() ? '#ffffff' : '#30141a'
-        if (up) line(g, ink, rng.range(0.03, 0.12), [a + (c - a) * at, b], [a + (c - a) * at + rng.range(-0.1, 0.1), d])
-        else line(g, ink, rng.range(0.03, 0.12), [a, b + (d - b) * at], [c, b + (d - b) * at + rng.range(-0.1, 0.1)])
+        if (up) line(g, ink, rng.range(0.1, 0.3), [a + (c - a) * at, b], [a + (c - a) * at + rng.range(-0.1, 0.1), d])
+        else line(g, ink, rng.range(0.1, 0.3), [a, b + (d - b) * at], [c, b + (d - b) * at + rng.range(-0.1, 0.1)])
       }
       g.restore()
     }
@@ -541,7 +541,7 @@ export const matisse: Realm = {
         const at = p.t
         p.along((f) => roped(c, f), 1.05, 44)
         const off = p.t
-        p.in(n - 0.5, 0, n / 2 / 3, 'out')
+        p.ramp(n - 0.5, 0, 3, 1.8)
         return { path: p, s: { on: at, off, c } }
       },
       draw(l, s) { roper(l, s, 0) },
@@ -611,12 +611,13 @@ export const matisse: Realm = {
         for (let i = 0; i < m; i++) {
           const to = -0.24 + i * 0.47
           const d = i % 2 ? 1 : -1
-          p.in(d * 0.17, to, i ? 0.17 : 0.17, 'in')
+          if (i) p.in(d * 0.17, to, 0.17, 'in')
+          else p.fall(d * 0.17, to)
           at.push(p.t)
           y.push(to)
           p.in(d * -0.02, to + 0.1, 0.15)
         }
-        p.in(0, n - 0.5, 0.14, 'in')
+        p.ramp(0, n - 0.5, 0.8, 2.4)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {

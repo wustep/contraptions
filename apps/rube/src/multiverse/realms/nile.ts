@@ -320,7 +320,7 @@ export const nile: Realm = {
   ball: (g, b, pal) => flat(g, b, pal.ink, 0.028, sliver(pal.gold, 0.1)),
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
-    clouds(g, rng, W, H, '#a9803f', '#fffbe8', 0.4)
+    clouds(g, rng, W, H, '#a9803f', '#fffbe8', 0.18)
     // The ladder border over it, the lotus under it.
     rect(g, 0, 0, W, 0.34, pal.white, pal.ink, 0.03)
     for (let i = 0; i < W * 4; i++) rect(g, i * 0.25 + 0.03, 0.05, 0.19, 0.24, [pal.red, pal.green, pal.gold, pal.white][i % 4], pal.ink, 0.018)
@@ -591,12 +591,13 @@ export const nile: Realm = {
         const at: number[] = []
         const pts: Pt[] = []
         for (let i = 0; i < n; i++) {
-          p.in(0, 0.02 + i * 0.94, i ? 0.36 : 0.26, 'in')
+          if (i) p.in(0, 0.02 + i * 0.94, 0.36, 'in')
+          else p.fall(0, 0.02)
           at.push(p.t)
           pts.push([p.x, p.y])
           p.wait(0.12)
         }
-        p.in(0, n - 0.5, 0.26, 'in')
+        p.ramp(0, n - 0.5, 0, 2.6)
         return { path: p, s: { at, p: pts } }
       },
       draw(l, s) {

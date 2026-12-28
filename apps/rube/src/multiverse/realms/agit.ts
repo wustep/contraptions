@@ -1,5 +1,5 @@
 import { BEAT, H, W } from '../atlas'
-import { clouds, contraption, curve, disc, ends, even, exitOf, fit, flat, frame, kick, line, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, said, say, sliver, smooth, specks, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { contraption, curve, disc, ends, even, exitOf, fit, flat, frame, kick, line, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, said, say, sliver, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { person, posed, shuttle, star } from '../figures'
 import { banner } from '../small/modern'
 
@@ -45,13 +45,13 @@ function half(g: G, pal: Pal, side: 1 | -1): void {
     paint(g, null, ink, w)
   }
   // Struts from the ramp down to the next turn of it.
-  for (let i = 0; i < 40; i++) {
-    const f = i / 40
+  if (side > 0) for (let i = 0; i < 26; i++) {
+    const f = i / 26
     const a = Math.PI * 1.1 + f * TURNS * TAU - f * Math.PI * 0.6
-    if ((Math.sin(a) >= 0 ? 1 : -1) !== side) continue
+    if (Math.sin(a) < 0) continue
     const [x, y] = coil(f)
     const [x1, y1] = coil(Math.min(1, f + 0.37))
-    line(g, pal.ink, side > 0 ? 0.034 : 0.022, [x, y + 0.24], [x1, f + 0.37 > 1 ? 3.36 : y1 + 0.24])
+    line(g, pal.ink, 0.034, [x, y + 0.24], [x1, f + 0.37 > 1 ? 3.36 : y1 + 0.24])
   }
 }
 
@@ -265,7 +265,7 @@ const actors = contraption<{ up: number; go: number; got: number; off: number }>
     p.along((f) => { const a = 3.24 + 2.8 * smooth(f); return [2.72 + Math.cos(a) * 0.48, -1.62 + Math.sin(a) * 0.52] }, 0.46, 18)
     p.hop(...CHUTE(0), 0.16, 0.02)
     const off = p.t
-    p.coast(CHUTE, 1.6, 1.2, 30, 5)
+    p.run(CHUTE, 1.6, 2.4)
     return { path: p, s: { up, go, got, off } }
   },
   draw(l, s) {
@@ -405,8 +405,6 @@ export const agit: Realm = {
     g.restore()
     for (const x of [W / 3, (W / 3) * 2]) line(g, 'rgba(60,40,20,0.14)', 0.02, [x, 0], [x, H])
     line(g, 'rgba(60,40,20,0.14)', 0.02, [0, H / 2], [W, H / 2])
-    clouds(g, rng, W, H, '#6b5436', '#ffffff', 0.14)
-    specks(g, rng, W, H, 240, [0.006, 0.02], [pal.paper, pal.ink], 0.5)
   },
   track(g, pal, run) {
     g.lineCap = 'butt'
@@ -479,11 +477,11 @@ export const agit: Realm = {
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
-        p.to(0.5, 0, 1.7, 'out')
+        p.stop(0.5, 0)
         const hold = p.t
         p.wait(0.36)
         const hit = p.t
-        p.to(n - 0.5, 0, 3.4)
+        p.ramp(n - 0.5, 0, 4.6, 2)
         return { path: p, s: { hold, hit } }
       },
       draw(l, s) {
@@ -590,15 +588,13 @@ export const agit: Realm = {
         const { g, pal, n } = l
         const k = l.since(s.hit)
         // The shout, and what is shouted.
-        for (let i = 0; i < 4; i++) {
-          const r = 0.4 + ((k * 2.2 + i * 0.35) % 1.4)
+        for (let i = 0; i < 3; i++) {
+          const r = 0.4 + ((k * 2.2 + i * 0.46) % 1.4)
           if (k > 0.9 || r > n - 0.65) continue
-          g.globalAlpha = Math.max(0, 1 - k)
           g.beginPath()
           g.arc(-0.1, 0, r, -0.42, 0.42)
-          paint(g, null, pal.ink, 0.045)
+          paint(g, null, pal.ink, 0.055 * (1 - k))
         }
-        g.globalAlpha = 1
         if (k < 0.8) say(g, 'ШАР!', n - 0.98, -0.42, 0.24 * said(k, 0.8), type, pal.red, l.flip, pal.red === pal.paper ? pal.ink : pal.paper, 0.06)
         rect(g, 0.3, 0.24, n - 0.8, 0.06, pal.ink)
       },
@@ -630,12 +626,13 @@ export const agit: Realm = {
         const at: number[] = []
         const y: number[] = []
         for (let i = 0; i < n; i++) {
-          p.in(0, i, i ? 0.3 : 0.2, 'in')
+          if (i) p.in(0, i, 0.3, 'in')
+          else p.fall(0, 0)
           y.push(i)
           p.wait(0.16)
           at.push(p.t)
         }
-        p.in(0, n - 0.5, 0.18, 'in')
+        p.ramp(0, n - 0.5, 0, 2.6)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {
@@ -782,7 +779,7 @@ export const agit: Realm = {
       make(_rng, on) {
         const cx = on.startsWith('RR') ? 1 : 0
         const p = new Path()
-        p.to(cx, 0, 1.7, 'out')
+        p.stop(cx, 0)
         p.wait(0.14)
         const hit = p.t
         p.in(cx, 1, 0.24, 'in')

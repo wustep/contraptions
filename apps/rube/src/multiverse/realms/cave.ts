@@ -204,16 +204,7 @@ const slinger = contraption<{ on: number }>({
     oval(g, neck[0] + lean * 0.3 - 0.05, neck[1] - 0.24, 0.13, 0.17)
     paint(g, skin)
     for (const d of [-0.5, -0.1, 0.3]) { curve(g, [[neck[0] - 0.05, neck[1] - 0.36], [neck[0] - 0.05 + d * 0.3, neck[1] - 0.56], [neck[0] - 0.05 + d * 0.62 - cx * 0.05, neck[1] - 0.64]]); paint(g, null, d ? pal.red : pal.ochre, 0.045) }
-    // Two cords and a scrap of hide; the way it has just come still in the air.
-    const rate = t < 1 ? 0.4 + 1.2 * t : 1.6 - 1.2 * (t - 1)
-    for (let i = 0; i < 9; i++) {
-      g.save()
-      g.globalAlpha *= 0.3 * (1 - i / 9) * Math.min(1, rate)
-      g.beginPath()
-      g.arc(...FIST, CORD + 0.1, a + i * 0.09 * rate, a + (i + 1) * 0.09 * rate)
-      paint(g, null, pal.ink, 0.05)
-      g.restore()
-    }
+    // Two cords and a scrap of hide.
     const at = (r: number, o: number): Pt => [FIST[0] + Math.cos(a + o) * r, FIST[1] + Math.sin(a + o) * r]
     const slack = t < 1 ? 0 : 0.05
     for (const e of [-1, 1]) { curve(g, [fist, at(CORD * 0.55, e * (0.11 - slack)), at(CORD - 0.06, e * (0.21 - slack))]); paint(g, null, pal.ink, 0.032) }
@@ -240,9 +231,9 @@ export const cave: Realm = {
   },
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
-    clouds(g, rng, W, H, pal.dark, '#ffe0a0', 0.62, [[4, 1], [9, 0.75], [20, 0.55], [54, 0.4]])
+    clouds(g, rng, W, H, pal.dark, '#ffe0a0', 0.44, [[4, 1], [9, 0.7]])
     // The rock's own shape, picked out where the light catches it.
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 12; i++) {
       const x = rng.range(-0.5, W)
       const y = rng.range(0, H)
       const pts: Pt[] = [[x, y]]
@@ -354,7 +345,7 @@ export const cave: Realm = {
           y.push(to)
           p.wait(0.05)
         }
-        p.in(0, 0.5 - n, 0.22)
+        p.to(0, 0.5 - n, 2.2)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {
@@ -508,7 +499,7 @@ export const cave: Realm = {
         const at = p.t
         p.along((f) => { const a = tip(f); const q = -0.3 + 0.68 * f; return [cx + STONE[0] + Math.cos(a) * q + Math.sin(a) * 0.33, STONE[1] + Math.sin(a) * q - Math.cos(a) * 0.33] }, 0.56, 24)
         const off = p.t
-        p.hop(cx + 0.5, 1, 0.16, 0.0)
+        p.hop(cx + 0.5, 1, 0.22, 0.0)
         p.to(...exitOf(on))
         return { path: p, s: { on: at, off, cx } }
       },
@@ -553,7 +544,7 @@ export const cave: Realm = {
         p.in(x, 0.24, 0.06)
         const hit = p.t
         p.in(x, 0.1, 0.07)
-        p.hop(n - 0.5, 0, 0.34 + n * 0.1, 0.34)
+        p.hop(n - 0.86, 0, 0.34 + n * 0.1, 0.3).to(n - 0.5, 0)
         return { path: p, s: { hit, x } }
       },
       draw(l, s) {
@@ -577,9 +568,9 @@ export const cave: Realm = {
         const n = runOf(on)
         const y = n / 2 - 0.35
         const p = new Path(0, -0.5)
-        p.to(0, y - 0.1, 2.3, 'in')
+        p.ramp(0, y - 0.1, 1.7, 3.2)
         const at = p.t
-        p.to(0, n - 0.5, 1.9)
+        p.ramp(0, n - 0.5, 3.2, 1.9)
         return { path: p, s: { y, at } }
       },
       draw(l, s) {
@@ -624,15 +615,13 @@ export const cave: Realm = {
           oval(g, x, 0.285, 0.05, 0.035)
           paint(g, k < 0.3 ? pal.red : pal.ink)
           if (k > 0.85) return
-          for (let q = 0; q < 26; q++) {
+          for (let q = 0; q < 12; q++) {
             const a = -Math.PI / 2 + Math.sin(q * 12.9 + i * 3.1) * 0.62
             const v = 0.22 + ((q * 37 + i * 11) % 17) / 17 * 0.5
             const f = 1 - (1 - k / 0.85) ** 2.4
-            g.globalAlpha = 0.85 * (1 - k / 0.85)
-            disc(g, x + Math.cos(a) * v * f, 0.2 + Math.sin(a) * v * f, 0.012 + (q % 4) * 0.007)
+            disc(g, x + Math.cos(a) * v * f, 0.2 + Math.sin(a) * v * f, (0.016 + (q % 4) * 0.008) * (1 - (k / 0.85) ** 2))
             paint(g, q % 3 ? pal.red : pal.ochre)
           }
-          g.globalAlpha = 1
         })
       },
     }),

@@ -554,7 +554,7 @@ export const haring: Realm = {
         p.to(0.36, 0.25, 1.5)
         p.hop(0.95, -0.12, 0.28, 0.2)
         const off = p.t
-        p.hop(n - 0.5, 0, 0.3 + (n - 1.5) * 0.3, 0.3)
+        p.hop(n - 0.86, 0, 0.28 + (n - 1.5) * 0.26, 0.26).to(n - 0.5, 0)
         return { path: p, s: { off } }
       },
       draw(l, s) {

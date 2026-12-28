@@ -187,7 +187,7 @@ const straw = contraption<{ splash: number; gulp: number; spit: number }>({
     const gulp = p.t
     p.hide(1.4, -3.22, 0.08).wait(0.3, true)
     const spit = p.t
-    p.hop(2.5, -3, 0.24, 0.02)
+    p.hop(2.5, -3, 0.46, 0.16)
     return { path: p, s: { splash, gulp, spit } }
   },
   draw(l, s) {
@@ -347,7 +347,7 @@ export const pop: Realm = {
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
-        p.to(0.05, 0, 1.6, 'out')
+        p.stop(0.05, 0)
         const hold = p.t
         p.wait(0.42)
         const hit = p.t
@@ -757,12 +757,13 @@ export const pop: Realm = {
         const y: number[] = []
         for (let i = 0; i < n; i++) {
           const to = i - 0.05
-          p.in(0, to - 0.1, i ? 0.32 : 0.16, 'in')
+          if (i) p.in(0, to - 0.1, 0.32, 'in')
+          else p.fall(0, to - 0.1)
           p.in(0, to, 0.13, 'out')
           at.push(p.t)
           y.push(to + 0.42)
         }
-        p.in(0, n - 0.5, 0.2, 'in')
+        p.ramp(0, n - 0.5, 0, 2.6)
         return { path: p, s: { at, y } }
       },
       draw(l, s) {
@@ -791,7 +792,7 @@ export const pop: Realm = {
       on: ['RRR'],
       make() {
         const p = new Path()
-        p.to(0.42, 0, 1.6, 'out')
+        p.stop(0.42, 0)
         p.wait(0.2)
         const hit = p.t
         p.to(1.5, 0, 3.4)

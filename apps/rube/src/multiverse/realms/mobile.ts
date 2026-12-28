@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, clouds, contraption, curve, disc, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { BALL, contraption, curve, disc, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
 import { makeRng } from '../../../../../src/core/rng'
 import { shuttle } from '../figures'
 import { hangers, trapeze } from '../great/modern'
@@ -174,7 +174,6 @@ export const mobile: Realm = {
   },
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
-    clouds(g, rng, W, H, '#7d8a86', '#ffffff', 0.22, [[3, 1], [6, 0.5]])
     // The window, on the wall.
     const x = rng.range(0.6, 5.4)
     g.globalAlpha = 0.34
@@ -418,7 +417,7 @@ export const mobile: Realm = {
         const cx = on.startsWith('RR') ? 1 : 0
         const p = new Path().to(cx - 0.3, -0.02)
         const at = p.t
-        p.along((f) => { const [x, y] = down(f * f * 0.35 + f * 0.65); return [x + cx, y] }, 0.6, 22)
+        p.run((f) => { const [x, y] = down(f); return [x + cx, y] }, 1.7, 2.4)
         const off = p.t
         p.to(...exitOf(on))
         return { path: p, s: { on: at, off, cx } }
