@@ -844,7 +844,7 @@ export const merryGoRound: Contraption = contraption<{ on: number; ride: number 
     const horses = Array.from({ length: HORSES }, (_, i) => {
       const t = l.since(s.on) + i * l.T
       const a = Math.PI - (t / (HORSES * l.T)) * TAU
-      return { a, z: Math.sin(a), t, c: [p.b, p.e, p.c, p.d, p.e, p.a][(((i + Math.floor((40 + l.clock - s.on) / l.T) * -1) % HORSES) + HORSES) % HORSES] }
+      return { a, z: Math.sin(a), t, c: [p.b, p.e, p.c, p.d, p.e, p.a][(((i - l.count(s.on)) % HORSES) + HORSES) % HORSES] }
     }).sort((x, y) => x.z - y.z)
     // The floor, the back half of the horses, the drum in the middle, and the front half.
     oval(g, MERRY[0], 0.74, 2.02, 0.46)
