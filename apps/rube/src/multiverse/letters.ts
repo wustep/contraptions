@@ -1,4 +1,4 @@
-import { type G, type Pt } from '../../kit'
+import type { G, Pt } from './kit'
 
 /**
  * The name in block capitals, cut from paper: one weight, flat ends, no curve that a pair of scissors would mind. Every
@@ -7,8 +7,6 @@ import { type G, type Pt } from '../../kit'
  */
 
 export const PAPER = '#f4ecdb'
-export const INK = '#11142a'
-export const NAME = ['BLUE BALL', 'MULTIVERSE'] as const
 
 /** The weight of a stroke. */
 const T = 0.245
@@ -58,9 +56,9 @@ const SPACE = 0.34
 /** Pairs that would look further apart than they are. */
 const KERN: Record<string, number> = { AL: -0.01, LT: -0.13, IV: -0.02, VE: -0.05, RS: -0.02, LU: 0.01 }
 
-export interface Letter { c: string; x: number; w: number; path: Path2D }
+export interface Letter { c: string; x: number; w: number; shapes: Pt[][] }
 
-/** A line of the name, one high: its letters where they stand, and how long it is. */
+/** A line of the name, one high: its letters, where they stand, and how long it is. */
 export function set(text: string): { w: number; letters: Letter[] } {
   const letters: Letter[] = []
   let x = 0
@@ -70,15 +68,14 @@ export function set(text: string): { w: number; letters: Letter[] } {
       return
     }
     const { w, shapes } = GLYPHS[c]
-    const path = new Path2D()
-    for (const s of shapes) {
+    letters.push({
+      c, x, w,
       // All wound one way, so that where two overlap is still inside.
-      const turn = s.reduce((a, [px, py], n) => { const [qx, qy] = s[(n + 1) % s.length]; return a + px * qy - qx * py }, 0)
-      const way = turn > 0 ? s : [...s].reverse()
-      way.forEach(([px, py], n) => (n ? path.lineTo(px + x, py) : path.moveTo(px + x, py)))
-      path.closePath()
-    }
-    letters.push({ c, x, w, path })
+      shapes: shapes.map((s) => {
+        const turn = s.reduce((a, [px, py], n) => { const [qx, qy] = s[(n + 1) % s.length]; return a + px * qy - qx * py }, 0)
+        return (turn > 0 ? s : [...s].reverse()).map(([px, py]): Pt => [px + x, py])
+      }),
+    })
     x += w + GAP + (KERN[c + (text[i + 1] ?? '')] ?? 0)
   })
   return { w: x - GAP, letters }
@@ -90,6 +87,13 @@ export function write(g: G, letters: Letter[], x: number, y: number, h: number, 
   g.translate(x, y)
   g.scale(h, h)
   g.fillStyle = fill
-  for (const l of letters) g.fill(l.path)
+  for (const l of letters) {
+    g.beginPath()
+    for (const s of l.shapes) {
+      s.forEach(([px, py], n) => (n ? g.lineTo(px, py) : g.moveTo(px, py)))
+      g.closePath()
+    }
+    g.fill()
+  }
   g.restore()
 }

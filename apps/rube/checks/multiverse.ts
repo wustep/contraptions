@@ -7,9 +7,11 @@
  */
 import { Atlas, BEAT, DX, DY, EVERY, H, PH, PICTURE, PW, W, back, type Dir } from '../src/multiverse/atlas'
 import { exitOf } from '../src/multiverse/kit'
+import { Opening } from '../src/multiverse/opening'
 import { boarded, castOf, makeUniverse, next, trackAt, type Rider, type Universe } from '../src/multiverse/plan'
 import { makeRng } from '../../../src/core/rng'
 import { REALMS } from '../src/multiverse/realms'
+import type { Camera, Stage } from '../src/multiverse/stage'
 
 let failures = 0
 function check(name: string, ok: boolean, detail = ''): void {
@@ -292,6 +294,69 @@ console.log('\na long ride')
   all('the ball that leaves is the ball that arrives, in place and in time', lost, RIDES)
   all('and it comes round when the atlas says it will, or not at all', wrong, RIDES)
   console.log(`       ${loops.length} of ${RIDES} rides came round (after ${loops.join(', ') || '—'}); the rest were still going at ${LEGS}; farthest ${far.toFixed(0)} universes from home; ${hops} wormholes; ${(schools / RIDES).toFixed(1)} schools a ride`)
+}
+
+/* ------------------------------------------------------------------ the opening */
+
+console.log('\nthe opening')
+{
+  const other: string[] = []
+  const lost: string[] = []
+  const jerks: string[] = []
+  const adrift: string[] = []
+  let n = 0
+  for (let j = -3; j < 3; j++) for (let i = -3; i < 3; i++) {
+    n++
+    const atlas = new Atlas('told')
+    const u = makeUniverse(atlas, i, j)
+    if (JSON.stringify(makeUniverse(atlas, i, j, u.lay)) !== JSON.stringify(u)) other.push(`${i},${j}`)
+  }
+  all('a universe is the same if it is told which way it is laid out', other, n)
+
+  const PLANES = 12
+  const SIZES = [{ w: 1440, h: 900 }, { w: 390, h: 844 }]
+  for (let s = 0; s < PLANES; s++) {
+    const seed = s ? `name-${s}` : 'multiverse'
+    const atlas = new Atlas(seed)
+    const made = new Map<string, Universe>()
+    const make = (i: number, j: number) => {
+      const k = `${i},${j}`
+      let u = made.get(k)
+      if (!u) made.set(k, (u = makeUniverse(atlas, i, j)))
+      return u
+    }
+    // All that is wanted of a stage here is to be told where the camera is.
+    type Seen = { cam: Camera; x: number; y: number }
+    let seen: Seen | null = null
+    const draw = (cam: Camera, t: number, _clock: number, _dive: null, r: Rider) => {
+      const u = make(r.i, r.j)
+      const p = trackAt(u.tracks[r.track], t - boarded(u, r))
+      seen = { cam, x: (r.i * W + p.x + 0.5 - cam.x) * cam.k, y: (r.j * H + p.y + 0.5 - cam.y) * cam.k }
+    }
+    const size = SIZES[s % SIZES.length]
+    const opening = new Opening({ atlas, make, dpr: 1, act: null, cards: null, imprint() {}, alone() {}, draw } as unknown as Stage, () => 80, false)
+    const big = Math.hypot(size.w, size.h)
+    let was: Seen | null = null
+    let speed: number | null = null
+    try {
+      for (let at = 0; at < 8.5; at += 1 / 60) {
+        seen = null
+        opening.seek(at, size)
+        const now = seen as Seen | null
+        if (!now) continue
+        const zoom: number | null = was && Math.log(now.cam.k / was.cam.k)
+        if (Math.abs(now.x) > size.w / 2 || Math.abs(now.y) > size.h / 2) adrift.push(`${seed} at ${at.toFixed(2)}`)
+        if (was && (Math.hypot(now.x - was.x, now.y - was.y) > big * 0.035 || (speed !== null && Math.abs(zoom! - speed) > 0.003))) jerks.push(`${seed} at ${at.toFixed(2)}`)
+        speed = zoom
+        was = now
+      }
+    } catch (e) {
+      lost.push(`${seed}: ${(e as Error).message}`)
+    }
+  }
+  all('there is a ball for the name to be about', lost, PLANES)
+  all('and it is never out of the picture', adrift, PLANES)
+  all('and the camera goes from one end to the other without a jerk', jerks, PLANES)
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall well')

@@ -58,7 +58,6 @@ Vercel runs only the site build (`npm run build:site`, set in `vercel.json`), an
 | `/playground/` | Playground |
 | `/builder/` | the Builder (hidden) |
 | `/multiverse/` | Blue Ball Multiverse: an endless plane of universes, each with its own machines (hidden); see `apps/rube/src/multiverse/README.md` |
-| `/multiverse/title-explore/claude/` | Five other openings for its title, to play and compare (hidden, an exploration); `apps/rube/src/multiverse/title-explore/claude` |
 
 `/` goes to `/shows/clair-de-lune/`, keeping the query. Old links still work: `/sandbox/` to `/explorations/` and `/rube/` to `/machine/`, all keeping the query. `/shows/?show=<work>&take=<take>` still opens a show, and so does `/theater/?show=<work>&take=<take>`. A take that has been renamed still opens at its old address (`/shows/la-la-land/opus55-sebs/` is now `/shows/la-la-land/opus5-5/`). A path without its trailing slash works too. `<work>` and `<take>` are folder and file names under `apps/rube/src/shows/versions/`; see its README.
 
