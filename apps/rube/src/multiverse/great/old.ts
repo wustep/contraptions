@@ -1,0 +1,317 @@
+import { contraption, curve, curveOn, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, smooth, TAU, wobble, type Contraption, type G, type Pt } from '../kit'
+import { person, shuttle, star } from '../figures'
+
+/**
+ * The great works of the old world: one to a universe, the thing it is known for. Each is put down first and the track
+ * is led to it, so it has the room to be a picture as well as a machine.
+ */
+
+/** Up one side, over, and down the other: the way over a beast's back, or the sky's. */
+const ARCH = 'RUURRRDDR'
+const UNDER: Pt[] = [[1, -1], [2, -1], [1, 0], [2, 0]]
+
+/* ------------------------------------------------------------------ the cave: the mammoth */
+
+/** The hanging hair: strokes down from a line, longer in the middle. */
+function shag(g: G, ink: string, pts: Pt[], len: number, n: number, sway: number): void {
+  for (let i = 0; i <= n; i++) {
+    const f = (i / n) * (pts.length - 1)
+    const k = Math.min(pts.length - 2, Math.floor(f))
+    const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * (f - k)
+    const y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * (f - k)
+    const l = len * (0.7 + 0.3 * Math.sin(i * 2.7) ** 2)
+    curve(g, [[x, y], [x + 0.03, y + l * 0.5], [x - 0.02 + sway + Math.sin(i * 1.9) * 0.03, y + l]])
+    paint(g, null, ink, 0.035)
+  }
+}
+
+export const mammoth: Contraption = contraption<{ up: number; top: number; off: number }>({
+  name: 'the mammoth',
+  big: true,
+  on: [ARCH],
+  clear: () => UNDER,
+  leans: () => [[-1, -1]],
+  make() {
+    const p = new Path().to(-0.12, 0.06)
+    const up = p.t
+    // The trunk has it, and brings it up and over.
+    p.along((f) => {
+      const a = Math.PI * (0.74 + 0.75 * smooth(f))
+      return [0.8 + Math.cos(a) * 1.24, -0.82 + Math.sin(a) * (1.24 + 0.05 * f)]
+    }, 0.95, 26)
+    const top = p.t
+    p.through([[0.98, -2.02], [1.2, -1.88], [1.42, -1.76]], 1.7).through([[1.62, -1.83], [1.86, -1.94], [2.06, -1.93]], 1.5).through([[2.34, -1.76], [2.66, -1.44]], 2.1).through([[2.92, -1.04], [3.07, -0.62], [3.18, -0.24]], 2.9)
+    const off = p.t
+    p.through([[3.3, -0.03], [3.5, 0]], 2)
+    return { path: p, s: { up, top, off } }
+  },
+  draw(l, s) {
+    const { g, pal } = l
+    const breath = Math.sin(l.clock * 1.5) * 0.014
+    const ink = pal.ink
+    const legs: [number, number][] = [[1.02, 0], [1.62, 0.04], [2.34, 0.02], [2.8, 0]]
+    // Far legs, then the bulk of it.
+    for (const [x, d] of [legs[1], legs[2]]) {
+      poly(g, [[x - 0.17, -0.6], [x + 0.17, -0.6], [x + 0.13, 0.4 + d], [x + 0.17, 0.5], [x - 0.17, 0.5], [x - 0.14, 0.4 + d]])
+      paint(g, ink)
+    }
+    const f = g.createLinearGradient(0, -1.8, 0.5, 0.3)
+    f.addColorStop(0, pal.dark)
+    f.addColorStop(0.45, pal.red)
+    f.addColorStop(0.75, pal.dark)
+    f.addColorStop(1, ink)
+    const body: Pt[] = [[1.36, -1.54], [1.62, -1.62], [1.92, -1.74 - breath], [2.18, -1.68 - breath], [2.5, -1.4], [2.78, -1.0], [2.94, -0.5], [2.94, -0.1], [2.62, -0.24], [2.1, -0.08 + breath], [1.5, -0.1 + breath], [1.1, -0.3], [1.0, -0.9]]
+    curve(g, body, true)
+    paint(g, f, ink, 0.05)
+    for (const [x, d] of [legs[0], legs[3]]) {
+      poly(g, [[x - 0.2, -0.5], [x + 0.18, -0.5], [x + 0.13, 0.38 + d], [x + 0.18, 0.5], [x - 0.2, 0.5], [x - 0.15, 0.38 + d]])
+      paint(g, pal.dark, ink, 0.045)
+      for (const q of [-0.09, 0, 0.09]) line(g, pal.white, 0.03, [x + q, 0.44], [x + q, 0.49])
+    }
+    const sway = Math.sin(l.clock * 1.5) * 0.025
+    g.globalAlpha *= 0.75
+    shag(g, ink, [[1.1, -0.45], [1.6, -0.25], [2.2, -0.22], [2.8, -0.35]], 0.42, 26, sway)
+    shag(g, ink, [[1.4, -1.5], [1.9, -1.7], [2.4, -1.45], [2.75, -1.0]], 0.34, 22, sway * 0.5)
+    g.globalAlpha /= 0.75
+    const tail = wobble(l.since(s.off), 1.3, 2) * 0.14
+    curve(g, [[2.9, -0.95], [3.02, -0.6], [2.98 + tail, -0.16]])
+    paint(g, null, ink, 0.06)
+
+    // The head, that goes up as the trunk does.
+    const lift = l.since(s.up) < s.top - s.up ? smooth(l.since(s.up) / (s.top - s.up)) : 1 - smooth(Math.min(1, (l.since(s.up) - (s.top - s.up)) / (l.T - (s.top - s.up))))
+    frame(g, 1.2, -1.2, -0.1 + lift * 0.12, () => {
+      curve(g, [[-0.02, -0.7], [0.18, -0.54], [0.3, -0.2], [0.24, 0.26], [0.02, 0.5], [-0.28, 0.46], [-0.5, 0.2], [-0.48, -0.2], [-0.32, -0.6]], true)
+      paint(g, pal.dark, ink, 0.05)
+      g.globalAlpha *= 0.7
+      shag(g, ink, [[-0.3, -0.62], [0, -0.68], [0.2, -0.5]], 0.36, 9, sway)
+      g.globalAlpha /= 0.7
+      // The ear, and an eye that has seen it all before.
+      curve(g, [[0.12, -0.22], [0.36, -0.2], [0.4, 0.1], [0.24, 0.24], [0.1, 0.06]], true)
+      paint(g, pal.red, ink, 0.035)
+      const shut = l.clock % 4.6 < 0.14
+      if (shut) line(g, pal.white, 0.03, [-0.27, -0.14], [-0.15, -0.14])
+      else {
+        disc(g, -0.21, -0.14, 0.055)
+        paint(g, pal.white)
+        disc(g, -0.225, -0.13, 0.028)
+        paint(g, ink)
+      }
+    })
+    // The trunk: from between the tusks to under the ball, or back down for the next.
+    const a = Math.PI * (0.74 + 0.75 * lift)
+    const tip: Pt = [0.8 + Math.cos(a) * 1.24, -0.82 + Math.sin(a) * (1.24 + 0.05 * lift)]
+    const from: Pt = [0.82, -0.92]
+    const mid = a - 0.5
+    const pts: Pt[] = [from, [0.72 + Math.cos(mid) * 0.5, -0.86 + Math.sin(mid) * 0.52], [0.78 + Math.cos(a - 0.24) * 1.12, -0.84 + Math.sin(a - 0.24) * 1.14]]
+    const hold: Pt = [tip[0] + Math.cos(a) * 0.12 + Math.cos(a - 1.6) * 0.2, tip[1] + Math.sin(a) * 0.12 + Math.sin(a - 1.6) * 0.2]
+    const curl: Pt = [tip[0] + Math.cos(a) * 0.27, tip[1] + Math.sin(a) * 0.27]
+    const all = [...pts, hold, curl]
+    for (const [ink2, fat] of [[ink, 0.06], [pal.dark, 0]] as const) {
+      for (let i = 0; i < 24; i++) {
+        const t = i / 23
+        const k = Math.min(all.length - 2, Math.floor(t * (all.length - 1)))
+        const u = t * (all.length - 1) - k
+        const [A, B, C, D] = [all[Math.max(0, k - 1)], all[k], all[k + 1], all[Math.min(all.length - 1, k + 2)]]
+        const c = (i1: 0 | 1) => 0.5 * (2 * B[i1] + (C[i1] - A[i1]) * u + (2 * A[i1] - 5 * B[i1] + 4 * C[i1] - D[i1]) * u * u + (3 * B[i1] - A[i1] - 3 * C[i1] + D[i1]) * u ** 3)
+        disc(g, c(0), c(1), 0.17 - t * 0.1 + fat / 2)
+        paint(g, ink2)
+      }
+    }
+    for (const [d, w] of [[0.16, 0.1], [0, 0.13]] as const) {
+      curve(g, [[0.9 + d, -0.72], [0.62 + d, -0.24], [0.18 + d, -0.14], [-0.08 + d, -0.44], [-0.02 + d, -0.68]])
+      paint(g, null, ink, w + 0.05)
+      paint(g, null, pal.white, w)
+    }
+  },
+})
+
+/* ------------------------------------------------------------------ the tomb: the sky, and the sun going over her */
+
+export const nut: Contraption = contraption<{ up: number; top: number }>({
+  name: 'the sky, who swallows the sun',
+  big: true,
+  on: [ARCH],
+  clear: () => UNDER,
+  make() {
+    const p = new Path().to(0, 0)
+    const up = p.t
+    p.in(0.02, -1.7, 1.0, 'inout')
+    const top = p.t
+    p.through([[0.16, -2.02], [0.5, -2.1]], 1.7).to(2.5, -2.1, 1.6).through([[2.82, -2.02], [3.02, -1.72]], 2).to(3.06, -0.28, 3).through([[3.18, -0.05], [3.5, 0]], 2)
+    return { path: p, s: { up, top } }
+  },
+  draw(l, s) {
+    const { g, pal } = l
+    // Shu, who has held her up since there was a morning.
+    line(g, pal.ink, 0.05, [-0.5, 0.42], [3.5, 0.42])
+    const push = kick(l.since(s.top + 0.5), 0.3, 1.2) * 0.04
+    person(g, { h: 1.9, skin: pal.skin, limb: 0.11, trunk: 0.26 }, { hip: [1.52, -0.42], hands: [[2.02, -1.46 - push], [1.0, -1.46 - push]], feet: [[1.74, 0.38], [1.3, 0.38]], bend: 1 }, (neck, h, r) => {
+      poly(g, [[1.3, -0.56], [1.74, -0.56], [1.92, -0.06], [1.26, -0.1]])
+      paint(g, pal.white, pal.ink, 0.028)
+      line(g, pal.gold, 0.07, [1.31, -0.52], [1.74, -0.52])
+      curve(g, [[h[0] + r * 0.5, h[1] - r], [h[0] - r * 0.6, h[1] - r * 1.1], [h[0] - r * 1.5, h[1]], [h[0] - r * 1.3, h[1] + r * 2.2], [h[0] - r * 0.3, h[1] + r * 2], [h[0] + r * 0.05, h[1] - r * 0.1]], true)
+      paint(g, pal.ink)
+      line(g, pal.gold, 0.045, [h[0] - r * 1.2, h[1] - r * 0.4], [h[0] + r * 0.7, h[1] - r * 0.6])
+      oval(g, h[0] + r * 0.45, h[1], r * 0.26, r * 0.14)
+      paint(g, pal.white)
+      disc(g, h[0] + r * 0.5, h[1], r * 0.12)
+      paint(g, pal.ink)
+      curve(g, [[h[0], h[1] - r * 1.2], [h[0] - 0.1, h[1] - r * 3], [h[0] + 0.12, h[1] - r * 3.4]])
+      paint(g, null, pal.ink, 0.1)
+      paint(g, null, pal.green, 0.06)
+      line(g, pal.green, 0.08, [neck[0] - 0.16, neck[1] + 0.08], [neck[0] + 0.16, neck[1] + 0.08])
+    })
+    // Two small rams, praising.
+    for (const [x, d] of [[0.72, 1], [2.4, -1]] as const) {
+      person(g, { h: 0.8, skin: pal.pale, limb: 0.055, trunk: 0.13, cloth: pal.white }, { hip: [x, 0.02], hands: [[x + d * 0.24, -0.34], [x + d * 0.18, -0.46]], feet: [[x + d * 0.14, 0.4], [x - d * 0.1, 0.4]], face: d as 1 | -1, lean: 0.1 }, (_n, h, r) => {
+        curve(g, [[h[0] - d * r, h[1] - r * 0.5], [h[0] - d * r * 2.2, h[1] - r * 0.2], [h[0] - d * r * 1.6, h[1] + r]])
+        paint(g, null, pal.ink, 0.04)
+      })
+    }
+    // She goes over it all on toes and fingertips, and her dress is the night.
+    const she: Pt[] = [[0.24, 0.36], [0.28, -0.5], [0.22, -1.1], [0.34, -1.62], [0.7, -1.88], [1.6, -1.9], [2.38, -1.88], [2.72, -1.66], [2.84, -1.2], [2.82, -0.4], [2.86, 0.34]]
+    curve(g, she.slice(7))
+    paint(g, null, pal.ink, 0.2)
+    paint(g, null, pal.pale, 0.13)
+    line(g, pal.ink, 0.1, [2.86, 0.36], [3.04, 0.39])
+    curve(g, she.slice(0, 8))
+    paint(g, null, pal.ink, 0.46)
+    paint(g, null, pal.deep, 0.37)
+    line(g, pal.ink, 0.13, [0.2, 0.36], [0.02, 0.38])
+    for (let i = 0; i < 17; i++) {
+      const f = i / 17
+      const k = Math.floor(f * 7)
+      const u = f * 7 - k
+      const x = she[k][0] + (she[k + 1][0] - she[k][0]) * u + (i % 2 ? 0.06 : -0.05)
+      const y = she[k][1] + (she[k + 1][1] - she[k][1]) * u + (i % 3 ? 0.05 : -0.05)
+      const tw = 0.75 + 0.25 * Math.sin(l.clock * 3 + i * 2.1)
+      star(g, x, y, 0.02 * tw, 0.062 * tw, 5, -Math.PI / 2)
+      paint(g, pal.gold)
+    }
+    // Her face, looking down the far side.
+    disc(g, 2.78, -1.5, 0.16)
+    paint(g, pal.pale, pal.ink, 0.028)
+    curve(g, [[2.66, -1.68], [2.92, -1.68], [2.98, -1.5], [3.0, -1.18], [2.86, -1.2], [2.88, -1.5]], true)
+    paint(g, pal.ink)
+    oval(g, 2.76, -1.45, 0.05, 0.026, 0.4)
+    paint(g, pal.ink)
+    // The beetle, that pushes the sun up of a morning.
+    const f = shuttle(l, s.up, s.top)
+    const y = -1.72 * smooth(f) + 0.02
+    const [k, rise] = [l.since(s.up), s.top - s.up]
+    // Beating on the way up, and held out all the way down.
+    const flap = 0.75 + (Math.sin(l.clock * 22) * 0.24 - 0.75) * (k < rise ? Math.min(1, k / 0.14) : 1 - ramp01(k, rise, rise + 0.2))
+    for (const d of [-1, 1]) {
+      frame(g, d * 0.08, y + 0.3, d * (0.1 + flap), () => {
+        curve(g, [[0, 0], [d * 0.24, -0.16], [d * 0.56, -0.12], [d * 0.4, 0.06], [d * 0.1, 0.1]], true)
+        paint(g, pal.gold, pal.ink, 0.026)
+        for (let i = 1; i < 4; i++) line(g, i % 2 ? pal.red : pal.green, 0.03, [d * i * 0.11, 0.05], [d * (i * 0.13 + 0.03), -0.1])
+      })
+    }
+    oval(g, 0, y + 0.36, 0.15, 0.19)
+    paint(g, pal.green, pal.ink, 0.03)
+    line(g, pal.ink, 0.02, [0, y + 0.24], [0, y + 0.54])
+    for (const d of [-1, 1]) line(g, pal.ink, 0.035, [d * 0.08, y + 0.24], [d * 0.18, y + 0.14], [d * 0.15, y + 0.05])
+
+  },
+})
+
+/* ------------------------------------------------------------------ the vase: the gift */
+
+const HATCH: Pt = [0.72, -1.36]
+const JAW: Pt = [3.0, -2.02]
+export const horse: Contraption = contraption<{ go: number; into: number; out: number; land: number }>({
+  name: 'the wooden horse',
+  big: true,
+  on: [ARCH],
+  clear: () => UNDER,
+  make() {
+    const p = new Path().to(-0.08, 0.04)
+    const go = p.t
+    p.wait(0.1).hop(...HATCH, 0.6, 0.55)
+    const into = p.t
+    p.hide(1.0, -1.02, 0.3)
+    // Along inside, where it can be seen going past the portholes.
+    p.in(2.2, -1.02, 0.95)
+    p.hide(2.52, -1.6, 0.35)
+    p.hide(...JAW, 0.3)
+    const out = p.t
+    p.hop(3.2, 0.02, 0.6, 0.12)
+    const land = p.t
+    p.hop(3.5, 0, 0.26, 0.1)
+    return { path: p, s: { go, into, out, land } }
+  },
+  draw(l, s) {
+    const { g, pal } = l
+    line(g, pal.ink, 0.06, [-0.5, 0.42], [3.5, 0.42])
+    // Whoever is outside, throwing.
+    const k = l.since(s.go)
+    const heave = kick(k, 0.16, 0.7)
+    person(g, { h: 1.08, skin: pal.ink, limb: 0.08, trunk: 0.18 }, { hip: [-0.06, 0.0 - heave * 0.03], lean: 0.1 - heave * 0.3, hands: k < 0.1 || k > 1.2 ? [[0.16, -0.05], [0.1, 0]] : [[0.3, -0.5 - heave * 0.12], [0.16, -0.56 - heave * 0.1]], feet: [[-0.22, 0.4], [0.16, 0.4]] }, (_n, h, r) => {
+      curve(g, [[h[0] - r * 2, h[1] + r * 1.2], [h[0] - r * 1.4, h[1] - r * 1.2], [h[0], h[1] - r * 1.9], [h[0] + r, h[1] - r]])
+      paint(g, null, pal.red, 0.06)
+      line(g, pal.cream, 0.016, [h[0] - r, h[1] - r * 0.2], [h[0] + r, h[1] - r * 0.2])
+    })
+    // Inside is dark.
+    for (const x of [1.22, 1.62, 2.02]) {
+      disc(g, x, -1.02, 0.18)
+      paint(g, pal.ground)
+    }
+  },
+  over(l, s) {
+    const { g, pal } = l
+    const ink = pal.ink
+    const rock = wobble(l.since(s.into), 1.1, 2) * 0.012 + wobble(l.since(s.out), 0.8, 2) * 0.02
+    frame(g, 1.7, 0.2, rock, () => {
+      g.translate(-1.7, -0.2)
+      // Legs on a truck.
+      for (const x of [0.86, 1.12, 2.12, 2.38]) {
+        poly(g, [[x - 0.13, -0.72], [x + 0.13, -0.72], [x + 0.08, 0.04], [x - 0.08, 0.04]])
+        paint(g, ink)
+        line(g, pal.ground, 0.02, [x - 0.06, -0.2], [x + 0.06, -0.2])
+      }
+      rect(g, 0.5, 0.02, 2.3, 0.12, ink)
+      for (let i = 0; i < 9; i++) rect(g, 0.62 + i * 0.24, 0.05, 0.12, 0.05, pal.red)
+      // The barrel of it, planked, with a hole for each man inside to be sick out of.
+      g.beginPath()
+      curveOn(g, [[0.52, -1.24], [0.62, -0.78], [0.98, -0.6], [1.7, -0.56], [2.3, -0.62], [2.62, -0.92], [2.9, -1.52], [3.1, -1.72], [3.22, -1.9], [3.16, -2.04], [2.78, -2.2], [2.5, -2.3], [2.32, -1.98], [2.08, -1.5], [1.6, -1.42], [1.0, -1.44], [0.66, -1.42]], true)
+      for (const x of [1.22, 1.62, 2.02]) { g.moveTo(x + 0.17, -1.02); g.arc(x, -1.02, 0.17, 0, TAU) }
+      g.fillStyle = ink
+      g.fill('evenodd')
+      for (const x of [1.22, 1.62, 2.02]) { disc(g, x, -1.02, 0.17); paint(g, null, pal.red, 0.04) }
+      for (const y of [-1.3, -0.72]) line(g, pal.ground, 0.018, [0.7, y], [2.3, y])
+      for (let x = 0.9; x < 2.4; x += 0.2) for (const y of [-1.24, -0.78]) { disc(g, x, y, 0.014); paint(g, pal.cream) }
+      // Two eyes in the last porthole when the ball is not.
+      const gap = l.since(s.into)
+      if (gap > 1.3 || gap < 0.1) for (const d of [-0.05, 0.06]) { disc(g, 1.22 + d, -1.03, 0.03); paint(g, ink) }
+      // Mane, bridle, eye, jaw.
+      for (let i = 0; i < 8; i++) line(g, pal.red, 0.075, [2.5 - i * 0.055, -2.26 + i * 0.11], [2.36 - i * 0.055, -2.36 + i * 0.12])
+      poly(g, [[2.5, -2.26], [2.52, -2.5], [2.66, -2.24]])
+      paint(g, ink)
+      line(g, pal.cream, 0.03, [2.74, -2.2], [2.86, -1.72])
+      line(g, pal.cream, 0.03, [2.9, -2.14], [2.82, -1.94], [2.46, -1.7])
+      disc(g, 2.72, -2.06, 0.05)
+      paint(g, pal.cream)
+      disc(g, 2.735, -2.06, 0.026)
+      paint(g, ink)
+      const gape = kick(l.since(s.out - 0.1), 0.1, 0.5)
+      frame(g, 2.86, -1.72, gape * 0.5, () => {
+        curve(g, [[-0.06, -0.06], [0.16, -0.08], [0.27, -0.03], [0.22, 0.08], [0, 0.1]], true)
+        paint(g, ink, pal.ground, 0.018)
+      })
+      // The hatch.
+      const lid = kick(l.since(s.into - 0.35), 0.16, 0.65)
+      frame(g, 0.56, -1.4, -lid * 1.2, () => { round(g, 0, -0.05, 0.38, 0.08, 0.02); paint(g, pal.red, ink, 0.02) })
+      curve(g, [[0.54, -1.24], [0.34, -1.1], [0.38, -0.72], [0.28, -0.52]])
+      paint(g, null, ink, 0.1)
+      paint(g, null, pal.red, 0.03)
+    })
+    const turn = l.clock * 0.2
+    for (const x of [0.86, 2.42]) frame(g, x, 0.2, turn, () => {
+      disc(g, 0, 0, 0.21)
+      paint(g, ink)
+      star(g, 0, 0, 0.05, 0.15, 4)
+      paint(g, pal.ground)
+    })
+  },
+})

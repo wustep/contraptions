@@ -1,0 +1,77 @@
+/*
+ * The wall is every colour there is, and the ball is the one blue, so whatever is over them is ink and white, and there
+ * is as little of it as will do: one bar at the foot, and one panel that opens from it. Left alone it all goes away.
+ */
+:root {
+  --ink: #11142a;
+  --lift: #282e54;
+  --text: #ffffff;
+  --dim: #b4bbdf;
+  --side: max(14px, env(safe-area-inset-left));
+  --head: max(14px, env(safe-area-inset-top));
+  --foot: max(16px, env(safe-area-inset-bottom));
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--text); font: 13px/1.3 "Avenir Next", Avenir, Inter, "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+#plane { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; transition: filter 0.9s; }
+#plane.over { cursor: pointer; }
+#plane.held { cursor: grabbing; }
+[hidden] { display: none !important; }
+canvas { display: block; }
+.title, .bar, #panel { position: fixed; background: var(--ink); transition: opacity 0.5s; }
+
+/* The name: over the wall with the lights down, and then gone. */
+.title { margin: 0; padding: 5px; border-radius: 7px; pointer-events: none; }
+.title canvas { width: 100%; aspect-ratio: 5.14; }
+.opening .title { width: min(88vw, 940px); padding: clamp(6px, 1.2vw, 14px); border-radius: 14px; left: 50%; top: 46%; translate: -50% -50%; }
+.opening #plane { filter: brightness(0.42) saturate(0.8); }
+
+/* The bar: the ball, where it is, and the way to everything else. */
+.bar { left: 50%; bottom: var(--foot); translate: -50% 0; display: flex; width: min(364px, calc(100vw - 28px)); padding: 4px; border-radius: 99px; }
+button { appearance: none; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2.5px solid #8fabff; outline-offset: 2px; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ride { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 6px; border-radius: 99px; text-align: left; }
+.ride canvas { flex: none; width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 0 #fff; transition: box-shadow 0.25s; }
+.ride.on canvas { box-shadow: inset 0 0 0 2px #fff; }
+.ride span { min-width: 0; flex: 1; }
+.ride b, .ride i { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; }
+.ride b { font-size: 14px; font-weight: 650; }
+.ride i { font-size: 12px; color: var(--dim); }
+.more { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; }
+.more svg { fill: currentColor; stroke: none; }
+.bar button:hover, .more.on, .row button:hover { background: var(--lift); }
+
+/* And everything else: the worlds as they hang at home, and what few things there are to be done to them. */
+#panel { left: 50%; bottom: calc(var(--foot) + 64px); translate: -50% 0; width: min(500px, calc(100vw - 28px)); max-height: calc(100vh - 100px); overflow: auto; padding: 12px; border-radius: 20px; }
+#shelf { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+#shelf button { padding: 0; border-radius: 7px; overflow: hidden; background: var(--lift); }
+#shelf canvas { width: 100%; aspect-ratio: 9 / 7; opacity: 0.5; transition: opacity 0.25s; }
+#shelf .seen canvas, #shelf button:hover canvas, #shelf button:focus-visible canvas { opacity: 1; }
+#shelf .here { outline: 2.5px solid #fff; outline-offset: -1px; }
+.say { display: flex; justify-content: space-between; gap: 16px; margin: 10px 4px 8px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#called { color: var(--text); }
+.row { display: flex; gap: 2px; }
+.row button { display: grid; place-items: center; min-width: 42px; height: 42px; border-radius: 99px; }
+.row .new { display: block; margin-left: auto; padding: 0 14px; font-weight: 600; white-space: nowrap; }
+[data-key="m"].on .off, [data-key=" "]:not(.on) .play, [data-key=" "].on .pause { display: none; }
+
+.opening .bar, .idle .bar { opacity: 0; }
+.opening .bar, .idle .bar { pointer-events: none; }
+.idle .bar:focus-within { opacity: 1; }
+.idle #plane { cursor: none; }
+.bare .title, .bare .bar, .bare #panel { display: none; }
+
+@media (max-width: 480px) {
+  #panel { padding: 10px; }
+  #shelf { gap: 4px; }
+  .row button { min-width: 38px; }
+  .row .new { padding: 0 8px; }
+}
+@media (max-width: 350px) { .new span { display: none; } }
+/* A phone on its side: two long rows, and room left to see what they are of. */
+@media (max-height: 520px) and (min-width: 560px) {
+  #panel { width: min(760px, calc(100vw - 28px)); }
+  #shelf { grid-template-columns: repeat(12, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { #plane, .title, .bar, #panel, .ride canvas, #shelf canvas { transition: none; } }

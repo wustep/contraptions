@@ -1,0 +1,114 @@
+import { TAU, curve, disc, elbow, line, paint, poly, ramp01, smooth, type G, type Live, type Pt } from './kit'
+
+/**
+ * People, of the kind every school but one has in it: a head, a trunk, two bent arms and two bent legs. A realm dresses
+ * them. Hands and feet are put where they are wanted, and the elbows and knees follow.
+ */
+export interface Build {
+  /** Head to heel, in cells. */
+  h: number
+  skin: string
+  /** How thick an arm is. */
+  limb: number
+  /** The trunk's colour, if it is not skin. */
+  cloth?: string
+  trunk?: number
+  head?: number
+}
+
+export interface Pose {
+  /** Between the hips, and the way up from there: 0 is upright, more leans the way it faces. */
+  hip: Pt
+  lean?: number
+  hands: [Pt, Pt]
+  feet: [Pt, Pt]
+  face?: 1 | -1
+  /** Which way the elbows bend. */
+  bend?: 1 | -1
+}
+
+export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: number) => void): void {
+  const face = p.face ?? 1
+  const a = (p.lean ?? 0) * face
+  const trunk = b.h * 0.33
+  const neck: Pt = [p.hip[0] + Math.sin(a) * trunk, p.hip[1] - Math.cos(a) * trunk]
+  const r = b.head ?? b.h * 0.085
+  const head: Pt = [neck[0] + Math.sin(a) * r * 1.5 + face * r * 0.2, neck[1] - Math.cos(a) * r * 1.5]
+  const leg = b.h * 0.26
+  const arm = b.h * 0.21
+  const bend = (p.bend ?? face) as 1 | -1
+  // The far side first.
+  line(g, b.skin, b.limb, neck, elbow(neck, p.hands[1], arm, arm, bend), p.hands[1])
+  for (const f of [p.feet[1], p.feet[0]]) {
+    line(g, b.skin, b.limb * 1.25, p.hip, elbow(p.hip, f, leg, leg, (-face) as 1 | -1), f)
+    line(g, b.skin, b.limb * 0.8, f, [f[0] + face * b.h * 0.07, f[1]])
+  }
+  line(g, b.cloth ?? b.skin, b.trunk ?? b.limb * 2.1, p.hip, neck)
+  disc(g, head[0], head[1], r)
+  paint(g, b.skin)
+  dress?.(neck, head, r)
+  line(g, b.skin, b.limb, neck, elbow(neck, p.hands[0], arm, arm, bend), p.hands[0])
+}
+
+/** Two feet walking on the flat under `x`, `f` of the way through a pair of steps. */
+export function stride(x: number, y: number, f: number, step: number, lift = 0.35): [Pt, Pt] {
+  const foot = (o: number): Pt => {
+    const s = (((f + o) % 1) + 1) % 1
+    return s < 0.5 ? [x + step * (0.5 - s * 2), y] : [x + step * ((s - 0.5) * 2 - 0.5), y - Math.sin((s - 0.5) * TAU) * step * lift]
+  }
+  return [foot(0), foot(0.5)]
+}
+
+/** How wide to draw somebody who is turning round, from 1 through to -1: nobody is as thin as a line on the way. */
+export const facing = (a: number): number => (a < 0 ? -1 : 1) * Math.max(0.74, Math.abs(a))
+
+/** What goes up with a ball from `a` to `b` and is back for the next: 0 at the foot, 1 at the head. */
+export function shuttle(l: Live, a: number, b: number): number {
+  const s = l.since(a)
+  const d = b - a
+  return s < d ? s / d : 1 - smooth(Math.min(1, (s - d) / Math.max(0.05, l.T - d)))
+}
+
+/** Numbers that are known at some moments, each given as the moment and then the numbers: what they are at `t`, eased from one to the next. */
+export function posed(t: number, keys: readonly (readonly number[])[]): number[] {
+  let i = 0
+  while (i < keys.length - 2 && t >= keys[i + 1][0]) i++
+  const [a, b] = [keys[i], keys[i + 1]]
+  const f = smooth(ramp01(t, a[0], b[0]))
+  return a.slice(1).map((q, k) => q + (b[k + 1] - q) * f)
+}
+
+/** A star of `n` points. */
+export function star(g: G, x: number, y: number, r0: number, r1: number, n: number, a = 0, jitter?: (i: number) => number): G {
+  const pts: Pt[] = []
+  for (let i = 0; i < n * 2; i++) {
+    const r = (i % 2 ? r0 : r1) * (jitter ? jitter(i) : 1)
+    const th = a + (i / (n * 2)) * TAU
+    pts.push([x + Math.cos(th) * r, y + Math.sin(th) * r])
+  }
+  return poly(g, pts)
+}
+
+/** From `a` to `d`, setting out for `b` and coming in from `c`. */
+export const cubic = (a: Pt, b: Pt, c: Pt, d: Pt) => (f: number): Pt => {
+  const u = 1 - f
+  const [p, q, r, s] = [u * u * u, 3 * u * u * f, 3 * u * f * f, f * f * f]
+  return [a[0] * p + b[0] * q + c[0] * r + d[0] * s, a[1] * p + b[1] * q + c[1] * r + d[1] * s]
+}
+
+/** Something that tapers, or swells: along `at` from 0 to 1, and as thick as `w` says all the way. One closed path, with its corners off if it is `soft`. */
+export function taper(g: G, at: (f: number) => Pt, w: (f: number) => number, n = 18, soft = false): G {
+  const mid: Pt[] = []
+  for (let i = 0; i <= n; i++) mid.push(at(i / n))
+  const near: Pt[] = []
+  const far: Pt[] = []
+  for (let i = 0; i <= n; i++) {
+    const [ax, ay] = mid[Math.max(0, i - 1)]
+    const [bx, by] = mid[Math.min(n, i + 1)]
+    const d = Math.hypot(bx - ax, by - ay) || 1
+    const h = w(i / n) / 2
+    near.push([mid[i][0] - ((by - ay) / d) * h, mid[i][1] + ((bx - ax) / d) * h])
+    far.push([mid[i][0] + ((by - ay) / d) * h, mid[i][1] - ((bx - ax) / d) * h])
+  }
+  return (soft ? curve : poly)(g, [...near, ...far.reverse()], true)
+}

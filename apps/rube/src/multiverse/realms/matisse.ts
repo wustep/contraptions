@@ -1,0 +1,1016 @@
+import { shuttle, star, stride } from '../figures'
+import { H, W } from '../atlas'
+import { makeRng } from '../../../../../src/core/rng'
+import { BLUE, contraption, curve, disc, ends, even, exitOf, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, sliver, smooth, TAU, turned, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
+
+/** Painted paper and a pair of scissors. Every edge was cut in one go. */
+
+const HUES = ['pink', 'orange', 'green', 'yellow', 'white', 'violet'] as const
+/** Paper: the shape, and the thin shadow of its lying on another. */
+function cut(g: G, fill: string, shape: () => void, lift = 0.02): void {
+  g.save()
+  g.translate(lift, lift * 1.3)
+  shape()
+  paint(g, 'rgba(30,20,20,0.24)')
+  g.restore()
+  shape()
+  paint(g, fill)
+}
+/** A limb, cut freehand: fat where it is told to be. */
+function cutLimb(g: G, pts: Pt[], w: number[]): void {
+  const L: Pt[] = []
+  const R: Pt[] = []
+  pts.forEach((p, i) => {
+    const a = pts[Math.max(0, i - 1)]
+    const b = pts[Math.min(pts.length - 1, i + 1)]
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+    const nx = -(b[1] - a[1]) / d
+    const ny = (b[0] - a[0]) / d
+    L.push([p[0] + nx * w[i], p[1] + ny * w[i]])
+    R.unshift([p[0] - nx * w[i], p[1] - ny * w[i]])
+  })
+  curve(g, [...L, ...R], true)
+}
+/** Somebody cut out of black, in six pieces that do not quite meet. */
+function acrobat(g: G, ink: string, s: number, hip: Pt, lean: number, hands: [Pt, Pt], feet: [Pt, Pt], bend: [number, number, number, number] = [0.1, -0.1, 0.1, -0.1]): void {
+  const neck: Pt = [hip[0] + Math.sin(lean) * 0.42 * s, hip[1] - Math.cos(lean) * 0.42 * s]
+  const mid = (a: Pt, b: Pt, k: number): Pt => [(a[0] + b[0]) / 2 - (b[1] - a[1]) * k, (a[1] + b[1]) / 2 + (b[0] - a[0]) * k]
+  cut(g, ink, () => cutLimb(g, [hip, mid(hip, neck, 0.06), neck], [0.1 * s, 0.075 * s, 0.13 * s]))
+  hands.forEach((h, i) => cut(g, ink, () => cutLimb(g, [[neck[0] + (i ? 0.09 : -0.09) * s, neck[1] + 0.03 * s], mid(neck, h, bend[i] * 2.4), h], [0.062 * s, 0.05 * s, 0.045 * s])))
+  feet.forEach((f, i) => cut(g, ink, () => cutLimb(g, [[hip[0] + (i ? 0.05 : -0.05) * s, hip[1] + 0.05 * s], mid(hip, f, bend[i + 2] * 2.4), f], [0.105 * s, 0.075 * s, 0.045 * s])))
+  cut(g, ink, () => { g.beginPath(); g.ellipse(neck[0] + Math.sin(lean) * 0.19 * s, neck[1] - Math.cos(lean) * 0.19 * s, 0.085 * Math.abs(s), 0.11 * Math.abs(s), lean, 0, TAU) })
+}
+/** Weed: a stem, and lobes to both sides of it. */
+function weed(g: G, fill: string, rng: Rng, x: number, y: number, h: number, a: number, s = 1): void {
+  frame(g, x, y, a, () => {
+    const sway = rng.range(-0.12, 0.12)
+    const n = Math.max(3, Math.round(h / 0.26))
+    const at = (f: number): Pt => [Math.sin(f * 4) * sway, -h * f]
+    cut(g, fill, () => {
+      const pts = Array.from({ length: n + 1 }, (_, i) => at(i / n))
+      cutLimb(g, pts, pts.map((_, i) => 0.055 * s * (1 - (i / n) * 0.35)))
+    })
+    for (let i = 0; i < n; i++) for (const d of [-1, 1]) {
+      const [px, py] = at((i + 0.35) / n)
+      const l = h * 0.3 * (1 - (i / n) * 0.45) * rng.range(0.85, 1.15)
+      cut(g, fill, () => cutLimb(g, [[px, py], [px + d * l * 0.55, py - l * 0.18], [px + d * l * 0.82, py - l * 0.72]], [0.04 * s, 0.052 * s, 0.062 * s]), 0.012)
+    }
+  })
+}
+
+/** A frond: lobes to both sides of a spine that can bend. */
+function frond(g: G, fill: string, spine: Pt[], w: number, lobes: number, taper = 0.55): void {
+  const at = even(spine)
+  cut(g, fill, () => cutLimb(g, Array.from({ length: 7 }, (_, i) => at(i / 6)), [0.4, 0.42, 0.4, 0.36, 0.32, 0.26, 0.2].map((q) => q * w * 0.62)))
+  for (let i = 0; i < lobes; i++) for (const d of [-1, 1]) {
+    const f = (i + 0.55) / lobes
+    const [x, y] = at(f * 0.94)
+    const [u, v] = at(Math.min(1, f * 0.94 + 0.05))
+    const a = Math.atan2(v - y, u - x) + d * 1.02
+    const long = w * (1 - f * (1 - taper))
+    cut(g, fill, () => cutLimb(g, [[x, y], [x + Math.cos(a) * long * 0.5, y + Math.sin(a) * long * 0.5], [x + Math.cos(a - d * 0.34) * long, y + Math.sin(a - d * 0.34) * long]], [w * 0.13, w * 0.17, w * 0.15]), 0.012)
+  }
+}
+
+/* ------------------------------------------------------------------ the toboggan */
+
+const RUN: Pt[] = [[0.4, 0.2], [0.86, 0.23], [1.24, 0.56], [1.6, 1.08], [2.02, 1.26], [2.44, 1.4], [2.8, 1.9], [3.2, 2.17], [3.66, 2.2]]
+const onRun = even(RUN)
+/** How far down it a sledge has got, `f` of the way through the ride. */
+const gone = (f: number): number => (f < 0.2 ? f * f * 1.6 : 0.064 + (f - 0.2) * 1.17)
+const sit = (f: number): [Pt, number] => {
+  const k = Math.min(1, gone(f))
+  const [x, y] = onRun(k)
+  const [u, v] = onRun(Math.max(0, k - 0.05))
+  const [q, w] = onRun(Math.min(1, k + 0.05))
+  return [[x, y], Math.atan2(w - v, q - u)]
+}
+const RIDE = 1.5
+/** Three of them, and one is always on the way down. */
+const toboggan = contraption<{ on: number }>({
+  name: 'the toboggan',
+  big: true,
+  firm: true,
+  on: ['RRDRDRRR'],
+  clear: () => [[0, -1], [1, -1], [0, 1], [0, 2], [1, 2], [2, 0], [3, 1]],
+  make() {
+    const held = (f: number): Pt => { const [[x, y], a] = sit(f); return [x + Math.cos(a) * 0.2 + Math.sin(a) * 0.3, y + Math.sin(a) * 0.2 - Math.cos(a) * 0.3] }
+    const p = new Path().to(0.1, 0)
+    p.hop(...held(0), 0.3, 0.16)
+    const on = p.t
+    p.along(held, RIDE, 40)
+    p.hop(4.12, 2, 0.24, 0.1).to(4.5, 2)
+    return { path: p, s: { on } }
+  },
+  draw(l, s) {
+    const { g, pal } = l
+    const back = Array.from({ length: 24 }, (_, i) => onRun(i / 23))
+    cut(g, pal.violet, () => poly(g, [[0.3, 2.44], [0.34, 0.19], ...back, [4.42, 2.22], [4.4, 2.47]]))
+    cut(g, pal.yellow, () => poly(g, [[0.52, 2.45], [0.6, 1.02], [1.24, 1.16], [1.7, 1.72], [1.62, 2.45]]), 0.012)
+    frond(g, pal.green, [[1.12, 2.4], [1.06, 2.0], [0.92, 1.62], [0.86, 1.3]], 0.36, 4)
+    frond(g, pal.pink, [[2.1, 2.42], [2.2, 2.1], [2.16, 1.84], [2.24, 1.6]], 0.27, 3)
+    // The steps at the back of it.
+    for (const x of [-0.12, 0.2]) line(g, pal.ink, 0.045, [x - 0.06, 2.46], [x + 0.08, 0.2])
+    for (let i = 0; i < 9; i++) line(g, pal.ink, 0.04, [-0.17 + i * 0.013, 2.28 - i * 0.24], [0.17 + i * 0.013, 2.28 - i * 0.24])
+    // Those on the way back, and then the one on the way down.
+    for (let i = 2; i >= 0; i--) rider(l, l.since(s.on) + i * 2)
+  },
+})
+const sled = (g: G, pal: Pal): void => cut(g, pal.pink, () => curve(g, [[-0.42, -0.07], [0.32, -0.08], [0.5, -0.2], [0.56, -0.12], [0.42, 0.01], [-0.4, 0.0]], true))
+/** Somebody and a sled, at a moment: joints, how much the limbs give, and the sled's place, slope and size. */
+interface Stance { s: number; hip: Pt; lean: number; hands: [Pt, Pt]; feet: [Pt, Pt]; bends: [number, number, number, number]; sled: [number, number, number, number]; dot: number }
+const between = (a: Stance, b: Stance, f: number): Stance => {
+  const n = (p: number, q: number) => p + (q - p) * f
+  const pt = (p: Pt, q: Pt): Pt => [n(p[0], q[0]), n(p[1], q[1])]
+  return { s: n(a.s, b.s), hip: pt(a.hip, b.hip), lean: n(a.lean, b.lean), hands: [pt(a.hands[0], b.hands[0]), pt(a.hands[1], b.hands[1])], feet: [pt(a.feet[0], b.feet[0]), pt(a.feet[1], b.feet[1])], bends: a.bends.map((q, i) => n(q, b.bends[i])) as Stance['bends'], sled: a.sled.map((q, i) => n(q, b.sled[i])) as Stance['sled'], dot: n(a.dot, b.dot) }
+}
+function show({ g, pal }: Live, a: Stance): void {
+  frame(g, a.sled[0], a.sled[1], a.sled[2], () => sled(g, pal), a.sled[3])
+  acrobat(g, pal.ink, a.s, a.hip, a.lean, a.hands, a.feet, a.bends)
+  if (a.dot < 0.05) return
+  disc(g, a.hip[0] - 0.05, a.hip[1] - 0.2, 0.032 * a.dot)
+  paint(g, pal.pink)
+}
+/** Sat down, holding it in the lap, `f` of the way down; `up` is how far the arms have gone up to let it go. */
+function sat(f: number, up: number): Stance {
+  const [[x, y], a] = sit(Math.min(1, f))
+  const [c, s] = [Math.cos(a), Math.sin(a)]
+  const at = (u: number, v: number): Pt => [x + u * c - v * s, y + u * s + v * c]
+  return { s: 1, hip: at(-0.24, -0.17), lean: a - 0.3 + up * 0.3, hands: [at(0.1 - up * 0.32, -0.52 - up * 0.42), at(0.18 - up * 0.02, -0.5 - up * 0.5)], feet: [at(0.36, -0.12), at(0.42, -0.2)], bends: [0.1, 0.06, 0.18, 0.24], sled: [x, y, a, 1], dot: 1 }
+}
+const [WALK, CLIMB] = [2.1, 1.3]
+/** Along the foot of it with the thing on the head. */
+function carrying(u: number): Stance {
+  const f = Math.min(1, u / WALK)
+  const x = 3.5 - 3.4 * f
+  const y = 2.44 - 0.24 * (1 - ramp01(f, 0, 0.12))
+  const [p, q] = stride(-x, y, (3.4 * f) / 0.62, 0.5, 0.4)
+  const bob = Math.abs(Math.sin(((3.4 * f) / 0.62) * TAU)) * 0.04
+  return { s: 0.86, hip: [x, y - 0.42 - bob], lean: -0.16, hands: [[x - 0.26, y - 1.0 - bob], [x + 0.16, y - 1.0 - bob]], feet: [[-p[0], p[1]], [-q[0], q[1]]], bends: [-0.12, 0.14, 0.12, 0.12], sled: [x + 0.02, y - 1.02 - bob, 0.04, 0.94], dot: 0 }
+}
+/** Up the steps with it on the back. */
+function climbing(u: number): Stance {
+  const f = Math.max(0, Math.min(1, u / CLIMB))
+  const x = 0.02 + f * 0.1
+  const y = 2.3 - 2.12 * f
+  const step = Math.sin(f * 7 * Math.PI) * 0.1
+  return { s: 0.86, hip: [x, y - 0.4], lean: 0.02, hands: [[x - 0.14, y - 0.94 - step], [x + 0.16, y - 0.94 + step]], feet: [[x - 0.1, y - 0.06 + step], [x + 0.12, y - 0.06 - step]], bends: [0.16, -0.16, 0.12, -0.12], sled: [x + 0.02, y - 0.62, -1.3, 0.9], dot: 0 }
+}
+/** Where one of them is, `u` seconds after setting off: down, up on the feet, back, up the steps, and sat ready. */
+function rider(l: Live, u: number): void {
+  const over = u - RIDE - 0.26
+  if (over < 0) return show(l, sat(u / RIDE, smooth(ramp01(u, RIDE - 0.08, RIDE + 0.16))))
+  if (over < 0.34) return show(l, between(sat(1, 1), carrying(over), smooth(over / 0.34)))
+  const top = over - WALK
+  if (top < 0.16) return show(l, between(carrying(over), climbing(top), smooth(ramp01(top, -0.16, 0.16))))
+  show(l, between(climbing(top), sat(0, 0), smooth(ramp01(top, CLIMB - 0.3, CLIMB + 0.1))))
+}
+
+/* ------------------------------------------------------------------ Icarus */
+
+/** How far it is, how long he is about it, and how long the net has hold of him. */
+const [HIGH, LOW, DROP, GIVE] = [0.3, 2.84, 0.87, 0.26]
+/** Where he is, `t` seconds after setting off: down, into the net, and up to where he began. */
+const height = (t: number): number => (t < DROP ? HIGH + (LOW - HIGH) * (t / DROP) ** 2 : t < DROP + GIVE ? LOW + Math.sin(((t - DROP) / GIVE) * Math.PI) * 0.2 : HIGH + (LOW - HIGH) * ((2 - t) / DROP) ** 2)
+/** It had been thought of, this time, to put something under him. */
+const icarus = contraption<{ on: number; off: number }>({
+  name: 'Icarus',
+  big: true,
+  firm: true,
+  on: ['RRDDDRR'],
+  clear: () => [[2, 0], [0, 1], [2, 1], [0, 2], [2, 2], [0, 3]],
+  make() {
+    const lap = (t: number): Pt => [1, height(t) - 0.31]
+    const p = new Path().to(0.34, 0).hop(...lap(0), 0.3, 0.14)
+    const on = p.t
+    p.along((f) => lap(f * (DROP + GIVE * 0.62)), DROP + GIVE * 0.62, 30)
+    const off = p.t
+    p.hop(2.06, 3, 0.36, 0.34).to(2.5, 3)
+    return { path: p, s: { on, off } }
+  },
+  draw(l, s) {
+    const { g, pal } = l
+    const t = l.since(s.on)
+    // The sky, pinned up a sheet at a time.
+    cut(g, pal.violet, () => poly(g, [[-0.4, -0.44], [2.42, -0.47], [2.45, 1.5], [-0.43, 1.54]]))
+    cut(g, pal.violet, () => poly(g, [[-0.42, 1.48], [2.44, 1.46], [2.41, 3.46], [-0.39, 3.44]]), 0.012)
+    cut(g, pal.green, () => curve(g, [[-0.4, 3.45], [-0.36, 2.98], [0.1, 3.08], [0.7, 3.24], [1.5, 3.2], [2.1, 3.1], [2.4, 3.16], [2.42, 3.46]], true), 0.012)
+    // Stars, that he disturbs a little on the way.
+    for (const [i, [x, y, r]] of ([[0.1, 0.78, 0.3], [2.04, 0.56, 0.34], [1.98, 1.5, 0.24], [0.02, 1.74, 0.22], [2.08, 2.36, 0.3], [0.16, 2.6, 0.2]] as const).entries()) {
+      const by = t < DROP ? DROP * Math.sqrt(Math.max(0, (y - HIGH) / (LOW - HIGH))) : 0
+      const hit = kick(((t - by + 2) % 2) + 0.02, 0.1, 0.6)
+      cut(g, i === 3 ? pal.white : pal.yellow, () => star(g, x, y, r * 0.42, r * (1 + hit * 0.14), 7, i + l.clock * 0.12 + hit * 0.16, (k) => 1 + 0.2 * Math.sin(k * 2.4 + i * 1.7)))
+    }
+    // What is left of the wings.
+    for (let i = 0; i < 3; i++) {
+      const f = (l.clock / 7 + i / 3) % 1
+      const q = l.clock * 1.5 + i * 2
+      const at: Pt = [[0.5, 1.62, 0.26][i] + Math.sin(q) * 0.2, 0.1 + f * 2.9]
+      frame(g, ...at, Math.cos(q) * 0.7 + 1.2, () => cut(g, pal.white, () => cutLimb(g, [[-0.17, 0], [0, 0.03], [0.17, 0]], [0.012, 0.06, 0.02]), 0.012), Math.min(1, f * 8, (1 - f) * 8))
+    }
+    cut(g, pal.ink, () => poly(g, [[-0.5, 0.22], [0.42, 0.2], [0.44, 0.28], [-0.5, 0.31]]))
+    cut(g, pal.ink, () => poly(g, [[1.98, 3.22], [2.5, 3.2], [2.5, 3.28], [1.96, 3.3]]))
+    // The net, and the two posts it is between.
+    const dip = t > DROP && t < DROP + GIVE ? Math.sin(((t - DROP) / GIVE) * Math.PI) * 0.2 : wobble(Math.max(0, t - DROP - GIVE), 0.7, 3) * 0.05
+    for (const x of [0.02, 1.94]) cut(g, pal.ink, () => cutLimb(g, [[x, 2.96], [x + 0.01, 3.2], [x, 3.46]], [0.035, 0.045, 0.06]))
+    const sag = (x: number): number => 3.0 + 0.1 * Math.sin(((x - 0.02) / 1.92) * Math.PI) + dip * Math.exp(-(((x - 1.02) / 0.5) ** 2))
+    for (let i = 0; i < 13; i++) { const x = 0.1 + i * 0.145; line(g, pal.white, 0.02, [x, sag(x)], [x + 0.07, sag(x) + 0.12], [x + 0.145, sag(x + 0.145)]) }
+    cut(g, pal.white, () => { const pts: Pt[] = []; for (let i = 0; i <= 14; i++) { const x = 0.02 + (i / 14) * 1.92; pts.push([x, sag(x)]) } cutLimb(g, pts, pts.map(() => 0.032)) }, 0.012)
+    icarusAt(l, t)
+  },
+})
+/** On his back as he comes down, with it in his lap; the right way up as he goes back for the next. */
+function icarusAt({ g, pal }: Live, t: number): void {
+  const y = height(t)
+  const back = 1 - smooth(ramp01(t, DROP + 0.16, DROP + 0.5)) + smooth(ramp01(t, 1.58, 1.94))
+  const mix = (a: number, b: number): number => a + (b - a) * back
+  const at = (a: Pt, b: Pt): Pt => [mix(a[0], b[0]), y + mix(a[1], b[1])]
+  const flail = Math.sin(t * 13) * 0.05
+  const hip = at([1.04, 0.06], [1.26, 0])
+  acrobat(g, pal.ink, 1.16, hip, mix(-0.06, -1.42), [at([0.66, -1.02], [0.42, -0.62 + flail]), at([1.46, -1.0], [0.66, -0.76 - flail])], [at([0.88, 0.72], [1.52, -0.7 - flail]), at([1.24, 0.68], [2.0, -0.18 + flail])], [mix(0.1, 0.16), mix(-0.1, 0.1), mix(0.06, 0.22), mix(-0.08, 0.1)])
+  // The one thing in the picture that is this colour, until lately.
+  const lean = mix(-0.06, -1.42)
+  oval(g, hip[0] + Math.sin(lean) * 0.36 + Math.cos(lean) * 0.03, hip[1] - Math.cos(lean) * 0.36 + Math.sin(lean) * 0.03, 0.05, 0.042, 0.4)
+  paint(g, pal.orange)
+}
+
+/* ------------------------------------------------------------------ the goldfish */
+
+const [BOWL, HALF, RIM, FOOT] = [2, 0.98, -1.18, 0.3]
+const goldfish = contraption<{ up: number; in: number; leap: number }>({
+  name: 'the goldfish',
+  big: true,
+  firm: true,
+  on: ['RRRRRR'],
+  clear: () => [...row(5, -1), ...row(5, -2)],
+  make() {
+    const p = new Path().to(0.12, 0.04)
+    const up = p.t
+    p.hop(1.42, -0.98, 0.62, 0.72)
+    const into = p.t
+    // Down through them, more and more slowly, and up again under one of them.
+    const swim = even([[1.42, -0.98], [1.5, -0.4], [1.98, -0.02], [2.5, -0.2], [2.28, -0.6], [1.78, -0.5], [1.84, -0.12], [2.3, -0.16], [2.54, -0.62], [2.56, -0.94]])
+    p.along((f) => swim(1 - (1 - f) ** 1.3), 2.4, 50)
+    const leap = p.t
+    p.hop(3.7, -0.02, 0.62, 0.66)
+    p.to(4.5, 0)
+    return { path: p, s: { up, in: into, leap } }
+  },
+  draw(l, s) {
+    const { g, pal } = l
+    cut(g, pal.green, () => poly(g, [[0.46, -2.4], [3.56, -2.44], [3.5, 0.2], [0.5, 0.16]]))
+    frond(g, pal.white, [[0.86, 0.14], [0.8, -0.7], [0.96, -1.5], [0.8, -2.2]], 0.3, 6)
+    frond(g, pal.white, [[3.2, 0.12], [3.26, -0.8], [3.08, -1.5], [3.24, -2.24]], 0.3, 6)
+    // A round table, tipped up to be looked at.
+    cut(g, pal.pink, () => oval(g, BOWL, 0.3, 1.62, 0.17))
+    cut(g, pal.ink, () => poly(g, [[-0.5, 0.24], [0.42, 0.24], [0.42, 0.31], [-0.5, 0.31]]))
+    cut(g, pal.ink, () => poly(g, [[3.58, 0.2], [4.5, 0.2], [4.5, 0.28], [3.58, 0.28]]))
+    cut(g, pal.white, () => { g.beginPath(); g.moveTo(BOWL - HALF, RIM); g.lineTo(BOWL - HALF, FOOT - 0.1); g.ellipse(BOWL, FOOT - 0.1, HALF, 0.12, 0, Math.PI, 0, true); g.lineTo(BOWL + HALF, RIM); g.closePath(); return g })
+    // What throws it in.
+    const k = l.since(s.up)
+    const f = l.until(s.up) < 0.16 ? smooth(1 - l.until(s.up) / 0.16) * 0.14 : k < 0.12 ? 0.14 - smooth(k / 0.12) * 0.62 : -0.48 * (1 - smooth(ramp01(k, 0.12, 0.7))) + wobble(Math.max(0, k - 0.6), 0.8, 2) * 0.08
+    frond(g, pal.orange, [[-0.42, 0.4], [-0.2, 0.34 + f * 0.3], [0.12, 0.32 + f * 0.8], [0.4, 0.2 + f * 1.4]], 0.17, 3, 0.8)
+    water(l, s, -1)
+  },
+  over(l, s) {
+    const { g, pal } = l
+    water(l, s, 1)
+    // Glass is one long snip of light, and the way the top of the water cuts it.
+    g.globalAlpha = 0.85
+    cut(g, pal.white, () => cutLimb(g, [[BOWL - 0.8, RIM + 0.36], [BOWL - 0.83, RIM + 0.7], [BOWL - 0.8, FOOT - 0.42]], [0.02, 0.045, 0.016]), 0)
+    g.globalAlpha = 1
+    oval(g, BOWL, RIM, HALF, 0.13)
+    paint(g, null, pal.ink, 0.035)
+    for (const d of [-1, 1]) line(g, pal.ink, 0.035, [BOWL + d * HALF, RIM], [BOWL + d * HALF, FOOT - 0.1])
+    g.beginPath()
+    g.ellipse(BOWL, FOOT - 0.1, HALF, 0.12, 0, 0, Math.PI)
+    paint(g, null, pal.ink, 0.035)
+    const k = l.since(s.in)
+    if (k < 0.5) for (const d of [-1, 0, 1]) cut(g, pal.white, () => oval(g, 1.42 + d * k * 0.7, RIM + 0.1 - Math.sin((k / 0.5) * Math.PI) * (0.4 - Math.abs(d) * 0.12), 0.045, 0.07), 0.01)
+  },
+})
+/** One goldfish, facing right. */
+function fish(g: G, fill: string, x: number, y: number, a: number, s: number, face: number, flap: number): void {
+  frame(g, x, y, a, () => {
+    cut(g, fill, () => curve(g, [[0.3, 0.0], [0.12, -0.11], [-0.12, -0.07], [-0.36, -0.17 + flap * 0.09], [-0.27, 0.0 + flap * 0.05], [-0.36, 0.15 + flap * 0.09], [-0.12, 0.06], [0.12, 0.1]], true), 0.012)
+    disc(g, 0.19, -0.025, 0.018)
+    paint(g, '#17150f')
+  }, s * face, s)
+}
+/** The four of them, those behind what has fallen in or those in front of it; and what is over their heads. */
+function water(l: Live, s: { leap: number }, side: 1 | -1): void {
+  const { g, pal } = l
+  const top = RIM + 0.26
+  g.save()
+  if (side < 0) {
+    g.globalAlpha = 0.34
+    poly(g, [[BOWL - HALF, top], [BOWL + HALF, top], [BOWL + HALF, FOOT - 0.06], [BOWL - HALF, FOOT - 0.06]])
+    paint(g, pal.green)
+    g.globalAlpha = 1
+    oval(g, BOWL, top, HALF, 0.11)
+    paint(g, pal.white, pal.green, 0.02)
+  }
+  const flap = Math.sin(l.clock * 9)
+  for (let i = 0; i < 3; i++) {
+    const a = (l.clock / 6 + i / 3) * TAU
+    const near = Math.sin(a)
+    if ((near > 0 ? 1 : -1) !== side) continue
+    const x = BOWL + Math.cos(a) * 0.62
+    const y = -0.5 + i * 0.24 + Math.sin(l.clock * 0.7 * Math.PI + i) * 0.03
+    fish(g, i === 1 ? pal.pink : pal.orange, x, y, 0, (0.92 + near * 0.16) * Math.max(0.35, Math.abs(Math.sin(a))), near > 0 ? -1 : 1, flap)
+    // The same fish again, seen through the top of the water.
+    if (side < 0) { g.globalAlpha = 0.8; fish(g, i === 1 ? pal.pink : pal.orange, x, top - 0.01, 0, 0.42, 1, flap); g.globalAlpha = 1 }
+  }
+  if (side > 0) {
+    // The one that goes with it: up, out over the edge, and back in again.
+    const u = (l.since(s.leap) + 0.5) % l.T
+    if (u < 1.3) {
+      const out = ramp01(u, 0.5, 1.02)
+      const x = u < 0.5 ? BOWL + 0.2 + u * 0.7 : BOWL + 0.55 + Math.sin(out * Math.PI) * 0.16 - out * 0.06
+      const y = u < 0.5 ? -0.1 - smooth(u / 0.5) * 0.66 : -0.76 - Math.sin(out * Math.PI) * 0.62 + out * 0.12
+      const a = u < 0.5 ? -1.2 : -1.2 + out * 2.8
+      const dive = ramp01(u, 1.02, 1.3)
+      g.globalAlpha = 1 - dive
+      fish(g, pal.orange, x, y + dive * 0.4, a, 1.06, 1, flap)
+      g.globalAlpha = 1
+    }
+  }
+  g.restore()
+}
+
+/* ------------------------------------------------------------------ a cowboy, out of the same book */
+
+/** How far out he swings it; and where it is `f` of the way through being swung: once round him, and past his front again. */
+const ROPE = 0.6
+const roped = (c: number, f: number): Pt => {
+  const up = smooth(Math.min(1, f * 3.4)) * smooth(Math.min(1, (1 - f) * 3.4))
+  return [c - ROPE * Math.cos(f * Math.PI * 2.5), up * (-0.3 + 0.13 * Math.sin(f * Math.PI * 2.5))]
+}
+function roper(l: Live, s: { on: number; off: number; c: number }, front: 0 | 1): void {
+  const { g, pal } = l
+  const k = l.since(s.on)
+  const d = s.off - s.on
+  const f = Math.min(1, k / d)
+  const behind = k < d && Math.sin(f * Math.PI * 2.5) < 0
+  // The hand goes round over his head, a little before what it has hold of.
+  const lead = k < d ? f * Math.PI * 2.5 + 0.5 : l.clock * 5
+  const hand: Pt = [s.c - Math.cos(lead) * 0.12, -0.99 + Math.sin(lead) * 0.035]
+  // The noose: round the ball, or over his head, or on the way to where the next will be.
+  const over: Pt = [s.c - Math.cos(lead) * 0.17, -1.14 + Math.sin(lead) * 0.05]
+  let [x, y] = over
+  let [rx, ry] = [0.33, 0.085]
+  if (k < d) { [x, y] = roped(s.c, f); [rx, ry] = [0.245, 0.245] } else {
+    const go = smooth(ramp01(k, d, d + 0.3))
+    const come = smooth(ramp01(k, l.T - 0.34, l.T - 0.03))
+    const last = roped(s.c, 1)
+    const [w, v] = [1 - go, come]
+    x = over[0] * (1 - w) * (1 - v) + (last[0] + 0.24) * w + (s.c - ROPE) * v
+    y = over[1] * (1 - w) * (1 - v) + (last[1] - 0.16) * w
+    ry = 0.085 + 0.16 * Math.max(w * 0.4, v)
+    rx = 0.33 - 0.085 * v
+  }
+  const rope = () => {
+    for (const [ink, o] of [['rgba(30,20,20,0.24)', 0.018], [pal.orange, 0]] as const) {
+      g.save()
+      g.translate(o, o * 1.3)
+      const a = Math.atan2(hand[1] - y, hand[0] - x)
+      const tie: Pt = [x + Math.cos(a) * rx, y + Math.sin(a) * ry]
+      curve(g, [hand, [(hand[0] + tie[0]) / 2 + (tie[1] - hand[1]) * 0.12, (hand[1] + tie[1]) / 2 - (tie[0] - hand[0]) * 0.12], tie])
+      paint(g, null, ink, 0.042)
+      oval(g, x, y, rx, ry)
+      paint(g, null, ink, 0.05)
+      g.restore()
+    }
+  }
+  const him = () => {
+    const sway = k < d ? Math.sin(f * Math.PI * 2.5) * 0.05 : 0
+    acrobat(g, pal.ink, 0.98, [s.c + sway * 0.6, -0.27], sway, [[s.c - 0.26, -0.3], hand], [[s.c - 0.2, 0.21], [s.c + 0.21, 0.21]], [0.16, 0.1, -0.12, 0.12])
+    const [hx, hy] = [s.c + sway * 2.2, -0.93]
+    cut(g, pal.yellow, () => curve(g, [[hx - 0.24, hy - 0.05], [hx - 0.11, hy - 0.05], [hx - 0.1, hy - 0.2], [hx, hy - 0.17], [hx + 0.1, hy - 0.2], [hx + 0.11, hy - 0.05], [hx + 0.24, hy - 0.06], [hx + 0.12, hy + 0.025], [hx - 0.12, hy + 0.03]], true))
+    cut(g, pal.pink, () => poly(g, [[hx - 0.09, -0.74], [hx + 0.1, -0.73], [hx + 0.02, -0.58]]))
+  }
+  if (!front) {
+    if (behind) rope()
+    else { him(); rope() }
+  } else if (behind) him()
+}
+
+export const matisse: Realm = {
+  id: 'matisse',
+  school: 'Gouache on paper, cut and pinned',
+  names: [['The Fall of', 'The Parakeet and', 'Decoration with', 'Memory of'], ['the Round One', 'Weeds', 'the Trapeze', 'Four Pins', 'Scissors', 'an Acrobat']],
+  pals: [
+    { ground: '#f5ead6', ink: '#17150f', pink: '#c92f7c', orange: '#f07f22', green: '#148f5c', yellow: '#f5c71f', white: '#fbf4e4', violet: '#8a5ab0', deep: '#c92f7c', glow: '#fbf4e4' },
+    { ground: '#f5ead6', ink: '#1b1213', pink: '#e2554e', orange: '#f2a032', green: '#4aa36a', yellow: '#f7d95a', white: '#fdf6e8', violet: '#c96a9c', deep: '#148f5c', glow: '#f7d95a' },
+    { ground: '#f1e6d0', ink: '#11150f', pink: '#d8431f', orange: '#e89a18', green: '#0f7a55', yellow: '#efc22a', white: '#f9f1df', violet: '#a64a86', deep: '#efc22a', glow: '#fbf4e4' },
+  ],
+  ring: { fill: '#17150f', ink: '#fbf4e4', lw: 0.06 },
+  glaze: 'paper',
+  ball: (g, b) => {
+    // Cut out by hand, so it is not quite round, and that is how it is seen to turn.
+    const cut = (x: number, y: number) => {
+      g.beginPath()
+      for (let i = 0; i <= 34; i++) {
+        const a = (i / 34) * TAU
+        const q = b.r * (1 + 0.02 * Math.sin(a * 2 + 0.6) + 0.011 * Math.sin(a * 5 + 2))
+        const px = x + Math.cos(a + b.spin) * q
+        const py = y + Math.sin(a + b.spin) * q
+        i ? g.lineTo(px, py) : g.moveTo(px, py)
+      }
+      g.closePath()
+    }
+    cut(b.x + 0.014, b.y + 0.02)
+    paint(g, 'rgba(30,20,20,0.22)')
+    cut(b.x, b.y)
+    paint(g, BLUE)
+    g.save()
+    g.translate(b.x, b.y)
+    turned(g, b, sliver('#6a8ff0', 0.14))
+    g.restore()
+  },
+  ground(g, pal, rng) {
+    rect(g, 0, 0, W, H, pal.white)
+    // Oblongs, laid side by side and over one another.
+    const xs = [0, rng.range(2.1, 3.3), rng.range(5.1, 6.4), W]
+    const ys = [0, rng.range(1.9, 2.8), rng.range(4.2, 5.2), H]
+    const bag = rng.shuffle([...HUES, 'orange', 'green', 'pink'] as string[])
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      const j4 = () => rng.range(-0.07, 0.07)
+      const [a, b, c, d] = [xs[i] - 0.05, ys[j] - 0.05, xs[i + 1] + 0.05, ys[j + 1] + 0.05]
+      const hue = pal[bag[j * 3 + i]]
+      const pts: Pt[] = [[a + j4(), b + j4()], [c + j4(), b + j4()], [c + j4(), d + j4()], [a + j4(), d + j4()]]
+      cut(g, hue, () => poly(g, pts))
+      // The brush it was painted with, before anybody cut it.
+      g.save()
+      poly(g, pts).clip()
+      const up = rng.bool()
+      for (let k = 0; k < 34; k++) {
+        g.globalAlpha = 0.07
+        const at = rng.next()
+        const ink = rng.bool() ? '#ffffff' : '#30141a'
+        if (up) line(g, ink, rng.range(0.03, 0.12), [a + (c - a) * at, b], [a + (c - a) * at + rng.range(-0.1, 0.1), d])
+        else line(g, ink, rng.range(0.03, 0.12), [a, b + (d - b) * at], [c, b + (d - b) * at + rng.range(-0.1, 0.1)])
+      }
+      g.restore()
+    }
+  },
+  track(g, pal, run) {
+    g.lineCap = 'butt'
+    g.save()
+    g.translate(0.02, 0.03)
+    runPath(g, run)
+    paint(g, null, 'rgba(30,20,20,0.22)', 0.58)
+    g.restore()
+    runPath(g, run)
+    paint(g, null, pal.ink, 0.58)
+    // Scalloped, by snipping.
+    runMarks(run, 0.33, (x, y, a, i) => frame(g, x, y, a, () => {
+      for (const d of [-1, 1]) { curve(g, [[-0.12, d * 0.34], [0, d * (0.17 + (i % 2) * 0.03)], [0.12, d * 0.34]]); paint(g, pal[HUES[(i * 2 + (d > 0 ? 1 : 0)) % 4]]) }
+    }))
+    ends(run, (x, y, a) => frame(g, x, y, a, () => cut(g, pal.yellow, () => poly(g, [[-0.13, -0.37], [0.02, -0.34], [0.04, 0.35], [-0.11, 0.38]]))))
+  },
+  kit: [
+    contraption<{ on: number; off: number }>({
+      name: 'the dance',
+      big: true,
+      firm: true,
+      on: ['RRRRRR'],
+      clear: () => [...row(5, -1), ...row(5, -2)],
+      make() {
+        const p = new Path().to(-0.1, 0)
+        const [x, y] = joint(Math.PI)
+        p.hop(x, y - 0.24, 0.46, 0.34)
+        const on = p.t
+        // Handed round the back of the ring: five dancers, and one step of it to a beat.
+        p.along((f) => { const [a, b] = joint(Math.PI + f * Math.PI); return [a, b - 0.24] }, 5, 40)
+        const off = p.t
+        p.hop(4.1, 0, 0.46, 0.2).to(4.5, 0)
+        return { path: p, s: { on, off } }
+      },
+      draw(l, s) {
+        const { g, pal } = l
+        cut(g, pal.white, () => poly(g, [[-0.36, -2.38], [4.42, -2.44], [4.36, 0.46], [-0.42, 0.42]]))
+        cut(g, pal.green, () => curve(g, [[-0.42, 0.46], [-0.36, -0.1], [0.8, -0.42], [2.3, -0.52], [3.7, -0.34], [4.4, 0.0], [4.38, 0.48], [2, 0.52]], true))
+        ringOf(l, s.on, -1)
+      },
+      over(l, s) { ringOf(l, s.on, 1) },
+    }),
+    toboggan,
+    icarus,
+    goldfish,
+    contraption<{ a: number; b: number; w: number }>({
+      name: 'the trapeze',
+      weight: 3,
+      on: ['RRR', 'RRRR'],
+      clear: (on) => row(runOf(on), -1),
+      make(_rng, on) {
+        const n = runOf(on)
+        const w = Math.asin((n / 2 - 0.42) / 1.42)
+        const p = new Path()
+        p.to(-0.3, 0)
+        const a = p.t
+        p.along((f) => { const t = -w * Math.cos(f * Math.PI); return [n / 2 - 0.5 + Math.sin(t) * 1.42, -1.36 + Math.cos(t) * 1.42 + (0.0)] }, 0.42 * n, 26)
+        const b = p.t
+        p.to(n - 0.5, 0)
+        return { path: p, s: { a, b, w } }
+      },
+      draw(l, s) {
+        const { g, pal, n } = l
+        const k = l.since(s.a)
+        const d = s.b - s.a
+        const t = k < d ? -s.w * Math.cos((k / d) * Math.PI) : s.w * Math.cos(Math.min(1, (k - d) / Math.max(0.1, l.T - d)) * Math.PI)
+        const speed = k < d ? Math.sin((k / d) * Math.PI) : -Math.sin(Math.min(1, (k - d) / Math.max(0.1, l.T - d)) * Math.PI)
+        frame(g, n / 2 - 0.5, -1.36, -t, () => {
+          for (const e of [-0.13, 0.13]) line(g, pal.ink, 0.026, [e * 0.6, 0], [e, 0.42])
+          cut(g, pal.yellow, () => { g.beginPath(); g.rect(-0.23, 0.39, 0.46, 0.065) })
+          // Hung by the knees, and holding on.
+          const trail = speed * -0.16
+          acrobat(g, pal.ink, -0.86, [0, 0.52], 0, [[-0.13, 1.24], [0.13, 1.24]], [[-0.16 + trail, 0.4], [0.17 + trail, 0.38]], [0.12, -0.12, 0.2, 0.2])
+        })
+        cut(g, pal.ink, () => { g.beginPath(); g.rect(n / 2 - 0.85, -1.44, 0.7, 0.07) })
+      },
+    }),
+    contraption<{ on: number; off: number; c: number }>({
+      name: 'the one with the rope',
+      weight: 2,
+      on: ['RRR', 'RRRR'],
+      clear: (on) => row(runOf(on), -1),
+      make(_rng, on) {
+        const n = runOf(on)
+        const c = (n - 1) / 2
+        const p = new Path().to(c - ROPE, 0, n > 2 ? 2.2 : 1.7)
+        const at = p.t
+        p.along((f) => roped(c, f), 1.05, 44)
+        const off = p.t
+        p.in(n - 0.5, 0, n / 2 / 3, 'out')
+        return { path: p, s: { on: at, off, c } }
+      },
+      draw(l, s) { roper(l, s, 0) },
+      over(l, s) { roper(l, s, 1) },
+    }),
+    contraption<{ a: number; b: number }>({
+      name: 'the scissors',
+      weight: 1.6,
+      on: ['RRR', 'RRRR'],
+      make(_rng, on) {
+        const n = runOf(on)
+        const p = new Path()
+        p.to(-0.3, 0)
+        const a = p.t
+        p.in(n - 0.62, 0, 0.62 * n)
+        const b = p.t
+        p.to(n - 0.5, 0)
+        return { path: p, s: { a, b } }
+      },
+      draw(l, s) {
+        const { g, pal, n } = l
+        const k = l.since(s.a)
+        const d = s.b - s.a
+        const f = k < d ? k / d : 1
+        const x = -0.3 + (n - 0.32) * f
+        // A sheet, cut as the ball goes through it, and a new one laid once it has gone.
+        const fresh = k < d ? 1 : smooth(ramp01(k, d + 0.12, l.T - 0.06))
+        const gone = k < d ? 0 : smooth(ramp01(k, d, d + 0.3))
+        const cx = Math.min(n - 0.5, x + 0.36)
+        const sheet = (from: number, to: number, open: number, alpha: number, dy: number) => {
+          if (to - from < 0.02) return
+          g.globalAlpha = alpha
+          for (const e of [-1, 1]) cut(g, pal.yellow, () => curveSheet(g, from, to, open, e, dy))
+          g.globalAlpha = 1
+        }
+        if (k < d) {
+          sheet(cx, n - 0.5, 0, 1, 0)
+          sheet(-0.5, cx, 1, 1, 0)
+        } else {
+          if (gone < 1) sheet(-0.5, n - 0.5, 1 + gone, 1 - gone, gone * 0.3)
+          sheet(-0.5, n - 0.5, 0, fresh, 0)
+        }
+        g.save()
+        g.beginPath()
+        g.rect(-0.5, -0.5, n, 1)
+        g.clip()
+        l.near(0.5, 0.4, ([x], age) => {
+          const jaw = 0.1 + 0.26 * Math.abs(Math.sin((age - s.a) * 7))
+          for (const e of [-1, 1]) frame(g, x + 0.3, 0, e * jaw, () => {
+            cut(g, pal.ink, () => poly(g, [[-0.05, -0.04 * e], [0.42, -0.005 * e], [0.05, 0.05 * e]]))
+            g.beginPath()
+            g.ellipse(-0.3, 0.1 * e, 0.13, 0.085, -0.5 * e, 0, TAU)
+            paint(g, null, pal.ink, 0.055)
+            line(g, pal.ink, 0.06, [0.02, 0], [-0.19, 0.05 * e])
+          })
+        })
+        g.restore()
+      },
+    }),
+    contraption<{ at: number[]; y: number[] }>({
+      name: 'the snail',
+      weight: 1.3,
+      on: ['DDD', 'DDDD'],
+      leans: (on) => [[0, runOf(on)]],
+      make(_rng, on) {
+        const n = runOf(on)
+        const m = n * 2
+        const p = new Path(0, -0.5)
+        const at: number[] = []
+        const y: number[] = []
+        for (let i = 0; i < m; i++) {
+          const to = -0.24 + i * 0.47
+          const d = i % 2 ? 1 : -1
+          p.in(d * 0.17, to, i ? 0.17 : 0.17, 'in')
+          at.push(p.t)
+          y.push(to)
+          p.in(d * -0.02, to + 0.1, 0.15)
+        }
+        p.in(0, n - 0.5, 0.14, 'in')
+        return { path: p, s: { at, y } }
+      },
+      draw(l, s) {
+        const { g, pal } = l
+        s.at.forEach((at, i) => {
+          const d = i % 2 ? 1 : -1
+          const k = l.since(at)
+          const a = -d * (0.44 + kick(k, 0.08, 0.4) * 0.22 + wobble(Math.max(0, k - 0.3), 0.8, 2) * 0.1)
+          frame(g, d * 0.24, s.y[i] + 0.32, a, () => cut(g, pal[HUES[(i + 1) % HUES.length]], () => poly(g, [[-0.31, -0.08], [0.29, -0.11], [0.32, 0.1], [-0.28, 0.13]])))
+        })
+      },
+    }),
+    contraption<{ at: number[] }>({
+      name: 'the weeds',
+      weight: 1.3,
+      on: ['UUU', 'UUUU'],
+      make(_rng, on) {
+        const n = runOf(on)
+        const p = new Path(0, 0.5)
+        const at: number[] = []
+        const m = n * 2
+        for (let i = 0; i < m; i++) {
+          p.hop((i % 2 ? 1 : -1) * 0.13, 0.5 - ((i + 0.6) * n) / m, 0.24, 0.05)
+          at.push(p.t)
+        }
+        p.in(0, 0.5 - n, 0.16)
+        return { path: p, s: { at } }
+      },
+      draw(l, s) {
+        const { g, pal, n } = l
+        cut(g, pal.green, () => cutLimb(g, Array.from({ length: 7 }, (_, i) => [Math.sin(i + l.clock) * 0.03, 0.5 - (n * i) / 6] as Pt), [0.07, 0.06, 0.06, 0.055, 0.05, 0.045, 0.03]))
+        const m = s.at.length
+        s.at.forEach((at, i) => {
+          const d = i % 2 ? 1 : -1
+          const y = 0.5 - ((i + 0.6) * n) / m
+          // Each tosses to the next.
+          const a = kick(l.since(at), 0.1, 0.7) * 0.5
+          frame(g, 0, y + 0.3, -d * a, () => cut(g, i % 3 ? pal.green : pal.pink, () => cutLimb(g, [[0, 0.02], [d * 0.22, 0.04], [d * 0.36, -0.06], [d * 0.41, -0.24]], [0.05, 0.065, 0.075, 0.05])))
+        })
+      },
+    }),
+    contraption<{ a: number; m: number; step: number }>({
+      name: 'the parakeet',
+      weight: 1.2,
+      on: ['UUU', 'UUUU'],
+      make(_rng, on) {
+        const n = runOf(on)
+        const p = new Path(0, 0.5)
+        p.to(0.17, 0.14)
+        const a = p.t
+        const m = n * 2
+        const step = (n - 0.78) / m
+        for (let i = 0; i < m; i++) p.wait(0.1).in(0.17, 0.14 - (i + 1) * step, 0.16, 'inout')
+        p.hop(0, 0.5 - n, 0.24, 0.05)
+        return { path: p, s: { a, m, step } }
+      },
+      draw(l, s) {
+        const { g, pal, n } = l
+        cut(g, pal.ink, () => cutLimb(g, [[-0.33, 0.5], [-0.3, 0.5 - n * 0.35], [-0.34, 0.5 - n * 0.7], [-0.31, 0.5 - n]], [0.045, 0.04, 0.035, 0.03]))
+        for (let i = 0; i < n * 2; i++) { const y = 0.3 - i * 0.5; const e = i % 2 ? 1 : -1; cut(g, i % 3 ? pal.green : pal.yellow, () => curve(g, [[-0.32, y], [-0.32 + e * 0.1, y - 0.16], [-0.32 + e * 0.17, y - 0.08]], true)) }
+        // It goes up a stem as they do: the beak, and then the rest.
+        const k = l.since(s.a)
+        const end = s.m * 0.26
+        const q = Math.min(s.m - 1e-6, k / 0.26)
+        const back = k < end ? 0 : smooth(ramp01(k, end + 0.12, l.T - 0.02))
+        const on = (f0: number, f1: number) => (Math.floor(q) + smooth(ramp01(q % 1, f0, f1))) * s.step * (1 - back)
+        const y = 0.14 - on(0.385, 1)
+        const beak = 0.14 - on(0, 0.36) - 0.44
+        const held = k < end
+        const claw: Pt = held ? [0.17, y + 0.02] : [0.08, y - 0.06]
+        for (const [x, d, hue] of [[0.02, 0.5, pal.pink], [-0.05, 0.42, pal.orange]] as const) cut(g, hue, () => cutLimb(g, [[-0.1, y + 0.08], [(x - 0.1) / 2, y + 0.26], [x, Math.min(0.62, y + d)]], [0.05, 0.05, 0.02]))
+        cut(g, pal.ink, () => cutLimb(g, [[-0.08, y + 0.04], [0.04, y + 0.12], claw], [0.03, 0.025, 0.02]))
+        cut(g, pal.ink, () => cutLimb(g, [[-0.12, y + 0.02], [-0.22, y + 0.08], [-0.33, y + 0.02]], [0.03, 0.025, 0.02]))
+        cut(g, pal.green, () => curve(g, [[-0.2, beak + 0.02], [-0.06, beak - 0.02], [0.04, beak + 0.14], [0.05, y - 0.16], [0, y + 0.1], [-0.1, y + 0.18], [-0.2, y + 0.04], [-0.2, y - 0.14], [-0.14, (beak + y) / 2 - 0.02]], true))
+        cut(g, pal.yellow, () => curve(g, [[0.03, y - 0.22], [0.06, y - 0.04], [-0.04, y + 0.16], [-0.1, y + 0.06], [-0.08, y - 0.14]], true))
+        cut(g, pal.orange, () => curve(g, [[-0.16, beak + 0.02], [-0.3, beak + 0.03], [-0.35, beak + 0.15], [-0.24, beak + 0.11], [-0.15, beak + 0.12]], true))
+        disc(g, -0.08, beak + 0.06, 0.028)
+        paint(g, pal.white)
+        disc(g, -0.085, beak + 0.06, 0.013)
+        paint(g, pal.ink)
+      },
+    }),
+    contraption<{ hit: number }>({
+      name: 'the leap',
+      weight: 1.8,
+      on: ['RRR', 'RRRR'],
+      clear: () => [[0, 1]],
+      make(_rng, on) {
+        const n = runOf(on)
+        const p = new Path()
+        p.to(-0.1, 0.04)
+        const hit = p.t
+        p.hop(n - 0.54, 0, 0.32 + n * 0.12, 0.32)
+        p.to(n - 0.5, 0)
+        return { path: p, s: { hit } }
+      },
+      draw(l, s) {
+        const { g, pal, n } = l
+        const k = l.since(s.hit)
+        const u = l.until(s.hit)
+        const f = u < 0.28 ? smooth(1 - u / 0.28) : k < 0.14 ? 1 + smooth(k / 0.14) * 0.5 : 1.5 - 1.5 * smooth(ramp01(k, 0.14, 0.9))
+        const b = Math.sin(l.clock * Math.PI) * 0.02
+        // The hand comes up under it, and one leg goes with it.
+        acrobat(g, pal.ink, 1, [-0.06, 0.98 - f * 0.08 + b], 0.12 - f * 0.2, [[-0.42, 0.72 - f * 0.1], [-0.2 + f * 0.16, 0.56 - f * 0.3]], [[-0.34, 1.44], [0.24 + f * 0.1, 1.4 - f * 0.12]], [-0.16, 0.16, 0.1, -0.16])
+        cut(g, pal.pink, () => { g.beginPath(); g.ellipse(-0.08, 0.68 - f * 0.08 + b, 0.035, 0.045, 0, 0, TAU) }, 0)
+        for (let i = 0; i < n; i++) if (i) cut(g, pal.ink, () => { g.beginPath(); g.rect(i - 0.34, 0.26, 0.68, 0.06) })
+      },
+    }),
+    contraption<{ at: number; top: number; cx: number }>({
+      name: 'the white elephant',
+      weight: 2.4,
+      on: ['RUR', 'RURR', 'RRUR', 'RRURR'],
+      clear: (on) => (on.startsWith('RR') ? [[0, -1], [2, 0]] : [[1, 0]]),
+      make(_rng, on) {
+        const cx = on.startsWith('RR') ? 1 : 0
+        const p = new Path()
+        p.to(cx - 0.12, 0)
+        const at = p.t
+        p.along((f) => { const q = trunk(smooth(f)); const [x, y] = q[q.length - 1]; return [cx + x - 0.02, y - 0.16] }, 0.62, 24)
+        const top = p.t
+        p.hop(cx + 0.46, -1, 0.2, 0.08)
+        p.to(...exitOf(on))
+        return { path: p, s: { at, top, cx } }
+      },
+      draw(l, s) {
+        const { g, pal } = l
+        const f = smooth(shuttle(l, s.at, s.top))
+        const rest = s.cx ? 0.62 : -0.14
+        cut(g, pal.ink, () => poly(g, [[-0.5, 0.22], [rest, 0.22], [rest, 0.29], [-0.5, 0.29]]))
+        const ex = l.at(1e9).x
+        if (ex > s.cx + 1) cut(g, pal.ink, () => poly(g, [[s.cx + 0.5, -0.78], [ex, -0.78], [ex, -0.71], [s.cx + 0.5, -0.71]]))
+        frame(g, s.cx, 0, 0, () => {
+          const b = Math.sin(l.clock * Math.PI) * 0.03
+          cut(g, pal.yellow, () => poly(g, [[0.6, 0.24], [1.36, 0.24], [1.46, 0.48], [0.5, 0.48]]))
+          for (let i = 0; i < 4; i++) cut(g, i % 2 ? pal.pink : pal.orange, () => { g.beginPath(); g.ellipse(0.68 + i * 0.2, 0.37, 0.05, 0.06, 0, 0, TAU); return g }, 0.006)
+          for (const x of [1.24, 1.04, 0.86]) cut(g, pal.white, () => cutLimb(g, [[x, 0.0], [x + (x - 1.05) * 0.1, 0.14], [x + (x - 1.05) * 0.14, 0.25]], [0.1, 0.075, 0.08]))
+          cut(g, pal.white, () => curve(g, [[0.7, 0.04], [0.8, -0.26 + b * 0.4], [1.1, -0.34 + b * 0.4], [1.36, -0.2], [1.42, 0.02], [1.3, 0.12], [0.94, 0.16]], true))
+          cut(g, pal.white, () => cutLimb(g, [[1.38, -0.08], [1.46, 0.04], [1.44, 0.18]], [0.02, 0.014, 0.03]), 0.01)
+          const q = trunk(f)
+          cut(g, pal.white, () => cutLimb(g, q, [0.13, 0.1, 0.075, 0.055, 0.045]))
+          cut(g, pal.white, () => curve(g, [[0.44, -0.18 - f * 0.05], [0.56, -0.38 - f * 0.05], [0.76, -0.36], [0.84, -0.12], [0.66, 0.06], [0.48, 0.02]], true))
+          cut(g, pal.pink, () => curve(g, [[0.76, -0.32], [0.98 + b, -0.36], [1.04 + b, -0.08], [0.9 + b, 0.08], [0.78, -0.04]], true))
+          cut(g, pal.yellow, () => cutLimb(g, [[0.56, 0.02], [0.44, 0.1], [0.32, 0.05]], [0.04, 0.034, 0.012]), 0.01)
+          disc(g, 0.6, -0.18, 0.026)
+          paint(g, pal.ink)
+        })
+      },
+    }),
+    contraption<{ in: number; out: number; cx: number }>({
+      name: 'the sword swallower',
+      weight: 2.3,
+      on: ['RDR', 'RDRR', 'RRDR', 'RRDRR'],
+      clear: (on) => (on.startsWith('RR') ? [[0, 1]] : []),
+      make(_rng, on) {
+        const cx = on.startsWith('RR') ? 1 : 0
+        const p = new Path().to(cx - 0.34, 0).hop(cx + 0.06, 0.3, 0.3, 0.14)
+        const at = p.t
+        p.hide(cx + 0.44, 1.02, 0.56)
+        const out = p.t
+        p.to(cx + 0.5, 1).to(...exitOf(on))
+        return { path: p, s: { in: at, out, cx } }
+      },
+      draw(l, s) {
+        const { g, pal } = l
+        const ex = l.at(1e9).x
+        if (s.cx) cut(g, pal.ink, () => poly(g, [[-0.5, 0.22], [s.cx - 0.4, 0.22], [s.cx - 0.4, 0.29], [-0.5, 0.29]]))
+        if (ex > s.cx + 0.6) cut(g, pal.ink, () => poly(g, [[s.cx + 0.56, 1.22], [ex, 1.22], [ex, 1.29], [s.cx + 0.56, 1.29]]))
+        const k = l.since(s.in)
+        const d = s.out - s.in
+        const u = l.until(s.in)
+        const f = k < d ? k / d : -1
+        const agape = u < 0.34 ? smooth(1 - u / 0.34) : k < 0.12 ? 1 - smooth(k / 0.12) : 0.12 + 0.1 * kick(k - d, 0.1, 0.4)
+        // Where in him it has got to.
+        const lump = f < 0 ? null : even([[0.12, 0.36], [0.15, 0.64], [0.07, 0.94], [0.1, 1.12], [0.42, 1.03]])(f)
+        frame(g, s.cx, 0, 0, () => {
+          // Something he had earlier.
+          const wave = Math.sin(l.clock * 1.7) * 0.04
+          cut(g, pal.orange, () => cutLimb(g, [[-0.4, 1.02], [-0.44 + wave * 0.4, 0.8], [-0.37 - wave, 0.6], [-0.42 + wave, 0.38]], [0.036, 0.032, 0.026, 0.004]))
+          cut(g, pal.ink, () => cutLimb(g, [[-0.49, 1.04], [-0.4, 1.02], [-0.3, 1.05]], [0.02, 0.03, 0.02]))
+          cut(g, pal.ink, () => cutLimb(g, [[-0.4, 1.02], [-0.39, 1.16]], [0.03, 0.024]))
+          // Neck and head, thrown right back: nose, open mouth, chin.
+          const skin = pal.white
+          cut(g, skin, () => cutLimb(g, [[-0.02, 1.24], [0.02, 1.0], [0.05, 0.76]], [0.18, 0.13, 0.13]))
+          frame(g, 0.03, 0.64, 0, () => {
+            cut(g, pal.ink, () => curve(g, [[-0.16, -0.24], [-0.29, -0.16], [-0.35, 0.02], [-0.29, 0.19], [-0.12, 0.28], [0.0, 0.2], [-0.06, -0.06]], true))
+            cut(g, skin, () => poly(g, [[-0.17, -0.2], [-0.13, -0.24], [-0.1, -0.4], [-0.03, -0.36], [-0.005, -0.25], [0.03, -0.26], [0.05, -0.18], [0.1, -0.06], [0.17, 0.04], [0.16, 0.16], [0.02, 0.22], [-0.1, 0.16], [-0.19, 0.02]]), 0.012)
+            // The jaw, on a hinge.
+            frame(g, 0.02, 0.06, agape * 0.5 - 0.04, () => cut(g, skin, () => poly(g, [[-0.02, 0.06], [0.03, -0.14], [0.05, -0.29], [0.11, -0.3], [0.13, -0.22], [0.2, -0.24], [0.25, -0.16], [0.19, 0.02], [0.13, 0.12]]), 0.012))
+            line(g, pal.ink, 0.024, [-0.13, -0.15], [-0.06, -0.17])
+            line(g, pal.ink, 0.02, [-0.17, -0.19], [-0.1, -0.23])
+            cut(g, pal.pink, () => { g.beginPath(); g.ellipse(-0.05, 0.05, 0.036, 0.055, -0.5, 0, TAU) }, 0.006)
+          }, 1.08)
+          if (lump && f < 0.62) { disc(g, lump[0], lump[1], 0.165 * Math.min(1, f * 9)); paint(g, skin) }
+          // Violet, with a sleeve that a good deal could go up; and yellow at the neck.
+          cut(g, pal.violet, () => curve(g, [[-0.34, 1.46], [-0.42, 1.26], [-0.32, 1.13], [-0.1, 1.08], [0.14, 1.08], [0.3, 1.12], [0.32, 1.3], [0.26, 1.46]], true))
+          cut(g, pal.violet, () => cutLimb(g, [[-0.26, 1.22], [-0.42, 1.26], [-0.39, 1.12]], [0.08, 0.07, 0.05]))
+          if (lump && f >= 0.55) { disc(g, lump[0], lump[1], 0.225); paint(g, pal.violet) }
+          const puff = f > 0.72 ? 1.25 : 1
+          cut(g, pal.violet, () => cutLimb(g, [[0.14, 1.18], [0.3, 1.13], [0.46, 1.03]], [0.12 * puff, 0.13 * puff, 0.19]))
+          cut(g, pal.pink, () => { g.beginPath(); g.ellipse(0.48, 1.02, 0.06, 0.2, 0.3, 0, TAU) }, 0.01)
+          for (let i = 0; i < 7; i++) cut(g, pal.yellow, () => cutLimb(g, [[-0.03 + (i - 3) * 0.026, 1.1], [-0.02 + (i - 3) * 0.088, 1.13 + Math.abs(i - 3) * -0.014]], [0.022, 0.044]), 0.008)
+        })
+      },
+    }),
+    contraption<{ on: number; off: number; cx: number }>({
+      name: 'the frond',
+      weight: 2,
+      on: ['RDR', 'RDRR', 'RRDR', 'RRDRR'],
+      clear: (on) => (on.startsWith('RR') ? [[0, 1]] : []),
+      make(_rng, on) {
+        const cx = on.startsWith('RR') ? 1 : 0
+        const p = new Path()
+        p.to(cx - 0.3, 0)
+        const at = p.t
+        // It gives as the ball goes out along it, and lets go of it at the bottom.
+        p.along((f) => { const [x, y] = even(leaf(f))(0.2 + f * 0.62); return [cx + x + Math.sin(f * Math.PI) * 0.03, y - 0.26 + f * 0.04] }, 0.74, 26)
+        const off = p.t
+        p.hop(cx + 0.42, 1, 0.14, 0.02)
+        p.to(...exitOf(on))
+        return { path: p, s: { on: at, off, cx } }
+      },
+      draw(l, s) {
+        const { g, pal } = l
+        const ex = l.at(1e9).x
+        const k = l.since(s.on)
+        const d = s.off - s.on
+        const f = k < d ? k / d : Math.max(0, 1 - smooth(ramp01(k, d, d + 0.34))) + wobble(Math.max(0, k - d - 0.3), 0.9, 3) * -0.16
+        if (s.cx) cut(g, pal.ink, () => poly(g, [[-0.5, 0.22], [s.cx - 0.4, 0.22], [s.cx - 0.4, 0.29], [-0.5, 0.29]]))
+        if (ex > s.cx + 1) cut(g, pal.ink, () => poly(g, [[s.cx + 0.5, 1.22], [ex, 1.22], [ex, 1.29], [s.cx + 0.5, 1.29]]))
+        frame(g, s.cx, 0, 0, () => {
+          cut(g, pal.ink, () => cutLimb(g, [[-0.36, 1.46], [-0.42, 0.9], [-0.44, 0.26]], [0.06, 0.05, 0.04]))
+          frond(g, pal.green, leaf(f), 0.27, 5, 0.7)
+          frond(g, pal.pink, [[-0.42, 1.0], [-0.26, 0.94], [-0.12, 1.0], [0.0, 1.14]], 0.12, 3, 0.7)
+        })
+      },
+    }),
+  ],
+  props: [
+    { w: 1, h: 2, max: 1, of: 'weed', draw: (g, pal, rng) => weed(g, pal[rng.pick(['white', 'yellow', 'orange', 'ink'])], rng, 0.5, 1.94, 1.75, rng.range(-0.08, 0.08), 1.15) },
+    { w: 2, h: 3, max: 1, of: 'weed', draw: (g, pal, rng) => weed(g, pal[rng.pick(['white', 'pink', 'green', 'ink'])], rng, 1, 2.92, 2.75, rng.range(-0.06, 0.06), 1.5) },
+    { w: 2, h: 2, max: 1, of: 'card', draw(g, pal, rng) { cut(g, pal[rng.pick(HUES)], () => poly(g, [[0.14, 0.2], [1.8, 0.12], [1.88, 1.82], [0.2, 1.88]])); weed(g, pal[rng.pick(['white', 'ink', 'orange'])], rng, 1, 1.72, 1.35, 0, 1.25) } },
+    { w: 1, h: 1, max: 2, draw(g, pal, rng) { const f = pal[rng.pick(HUES)]; frame(g, 0.5, 0.5, rng.next() * TAU, () => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; cut(g, f, () => cutLimb(g, [[0, 0], [Math.cos(a) * 0.18, Math.sin(a) * 0.18], [Math.cos(a + 0.2) * 0.33, Math.sin(a + 0.2) * 0.33]], [0.07, 0.055, 0.075]), 0.01) } }) } },
+    {
+      w: 2, h: 3, max: 1, weight: 1.3,
+      draw(g, pal, rng) {
+        // A window for a chapel, by somebody who did not go to it.
+        const [a, b, c] = [pal.yellow, pal.green, pal.pink]
+        const arch = () => { g.beginPath(); g.moveTo(0.12, 2.9); g.lineTo(0.12, 1.0); g.arc(1, 1.0, 0.88, Math.PI, TAU); g.lineTo(1.88, 2.9); g.closePath() }
+        cut(g, a, arch)
+        g.save()
+        arch()
+        g.clip()
+        rect(g, 0.98, 0, 1.1, 3, pal.white)
+        for (const [x, fill, d] of [[0.55, b, -1], [1.44, c, 1]] as const) frond(g, fill, [[x, 2.82], [x + d * 0.08, 2.0], [x - d * 0.06, 1.2], [x, 0.5]], 0.32, 7, 0.7)
+        for (const [x, y, f] of [[0.2, 2.6, c], [1.74, 0.72, b], [1.0, 0.36, c], [1.0, 1.62, b], [1.0, 2.66, a]] as const) frame(g, x, y, rng.range(-0.4, 0.4), () => cut(g, f, () => { curve(g, [[0, -0.16], [0.1, -0.04], [0.05, 0.13], [-0.06, 0.12], [-0.1, -0.03]], true) }, 0.01))
+        g.restore()
+        line(g, pal.ink, 0.03, [0.98, 0.14], [0.98, 2.9])
+        for (const y of [1.0, 1.96]) line(g, pal.ink, 0.024, [0.12, y], [1.88, y])
+      },
+    },
+    {
+      w: 1, h: 2, max: 1,
+      draw(g, pal, rng) {
+        // A jug, with something from the garden in it.
+        const hue = rng.pick([pal.pink, pal.orange, pal.violet])
+        for (const [a, l] of [[-0.42, 0.86], [0, 1.02], [0.42, 0.82]] as const) weed(g, pal.green, rng, 0.5, 1.24, l, a, 0.72)
+        cut(g, pal.ink, () => { curve(g, [[0.72, 1.3], [0.94, 1.34], [0.92, 1.62], [0.72, 1.7], [0.74, 1.6], [0.83, 1.55], [0.84, 1.42], [0.73, 1.4]], true) })
+        cut(g, hue, () => { curve(g, [[0.32, 1.12], [0.68, 1.12], [0.66, 1.26], [0.8, 1.5], [0.7, 1.88], [0.3, 1.88], [0.2, 1.5], [0.34, 1.26]], true) })
+        for (const y of [1.46, 1.62]) cut(g, pal.white, () => { curve(g, [[0.32, y], [0.42, y - 0.06], [0.5, y + 0.02], [0.6, y - 0.05], [0.7, y + 0.01], [0.6, y + 0.03], [0.5, y + 0.08], [0.4, y + 0.02]], true) }, 0.008)
+      },
+    },
+    {
+      w: 2, h: 2, max: 1, of: 'card',
+      draw(g, pal, rng) {
+        // What was cut out, and what it was cut out of.
+        const [a, b] = rng.pick([[pal.pink, pal.white], [pal.green, pal.yellow], [pal.violet, pal.white], [pal.orange, pal.ink]])
+        cut(g, a, () => poly(g, [[0.12, 0.12], [1.0, 0.1], [1.0, 1.88], [0.1, 1.9]]))
+        cut(g, b, () => poly(g, [[1.0, 0.1], [1.88, 0.14], [1.9, 1.86], [1.0, 1.88]]))
+        const one = `${rng.next()}`
+        for (const d of [-1, 1]) {
+          g.save()
+          rect(g, d < 0 ? 0 : 1, 0, 1, 2, null)
+          g.clip()
+          weed(g, d < 0 ? b : a, makeRng(one), 1, 1.76, 1.56, 0, 1.5)
+          g.restore()
+        }
+      },
+    },
+    {
+      w: 2, h: 1, max: 1,
+      draw(g, pal, rng) {
+        // The sky over somewhere he went once, sixteen years before.
+        const sky = pal[rng.pick(['green', 'violet', 'pink', 'orange'])]
+        cut(g, sky, () => poly(g, [[0.06, 0.08], [1.94, 0.05], [1.92, 0.94], [0.09, 0.92]]))
+        for (const [x, y, s, a, d] of [[0.5, 0.42, 0.9, -0.3, 1], [1.12, 0.62, 1, 0.2, 1], [1.56, 0.3, 0.72, -0.1, -1]] as const) frame(g, x, y, a, () => {
+          cut(g, pal.white, () => { curve(g, [[0.34, 0.0], [0.2, -0.06], [0.1, -0.05], [0.02, -0.28], [-0.12, -0.36], [-0.08, -0.12], [-0.2, -0.02], [-0.4, -0.1], [-0.32, 0.03], [-0.42, 0.12], [-0.16, 0.08], [-0.02, 0.1], [0.06, 0.3], [0.16, 0.3], [0.12, 0.08], [0.24, 0.04]], true) }, 0.012)
+          disc(g, 0.22, -0.02, 0.018)
+          paint(g, sky)
+        }, d * s, s)
+      },
+    },
+    {
+      w: 2, h: 2, max: 1,
+      draw(g, pal, rng) {
+        // A face, in nine strokes. The tenth would have spoiled it.
+        cut(g, pal[rng.pick(['white', 'yellow'])], () => poly(g, [[0.2, 0.1], [1.84, 0.16], [1.8, 1.9], [0.16, 1.84]]))
+        const ink = (w: number, ...pts: Pt[]) => { g.lineCap = 'round'; curve(g, pts); paint(g, null, pal.ink, w) }
+        ink(0.075, [0.62, 0.6], [0.56, 1.06], [0.74, 1.5], [1.04, 1.68], [1.32, 1.46], [1.46, 1.0], [1.4, 0.56])
+        ink(0.075, [0.5, 0.92], [0.5, 0.52], [0.78, 0.28], [1.1, 0.26], [1.42, 0.42], [1.54, 0.8], [1.5, 1.1])
+        ink(0.05, [0.9, 0.32], [0.7, 0.52], [0.62, 0.72])
+        ink(0.05, [1.0, 0.3], [1.2, 0.46], [1.38, 0.62])
+        for (const d of [-1, 1]) {
+          ink(0.06, [1.02 + d * 0.12, 0.78], [1.02 + d * 0.24, 0.72], [1.02 + d * 0.36, 0.79])
+          ink(0.045, [1.02 + d * 0.14, 0.94], [1.02 + d * 0.24, 0.89], [1.02 + d * 0.34, 0.95], [1.02 + d * 0.24, 0.98], [1.02 + d * 0.14, 0.94])
+          disc(g, 1.02 + d * 0.24, 0.935, 0.035)
+          paint(g, pal.ink)
+        }
+        ink(0.055, [1.0, 0.8], [0.98, 1.08], [0.92, 1.2], [1.06, 1.22])
+        ink(0.055, [0.84, 1.38], [0.96, 1.34], [1.03, 1.37], [1.1, 1.34], [1.22, 1.38], [1.03, 1.47], [0.84, 1.38])
+      },
+    },
+    {
+      w: 1, h: 1, max: 1,
+      draw(g, pal, rng) {
+        // A pomegranate, open.
+        const hue = pal[rng.pick(['orange', 'pink'])]
+        cut(g, hue, () => { curve(g, [[0.5, 0.2], [0.42, 0.08], [0.5, 0.14], [0.58, 0.06], [0.6, 0.2], [0.82, 0.34], [0.86, 0.62], [0.66, 0.88], [0.36, 0.88], [0.14, 0.64], [0.18, 0.34]], true) })
+        cut(g, pal.white, () => { curve(g, [[0.5, 0.3], [0.7, 0.42], [0.72, 0.62], [0.52, 0.76], [0.32, 0.66], [0.3, 0.42]], true) }, 0.008)
+        for (const [x, y] of [[0.42, 0.44], [0.54, 0.42], [0.62, 0.52], [0.4, 0.57], [0.51, 0.55], [0.6, 0.63], [0.48, 0.67]]) { oval(g, x, y, 0.04, 0.052, 0.4); paint(g, hue === pal.pink ? pal.orange : pal.pink) }
+      },
+    },
+    {
+      w: 3, h: 1, max: 1,
+      draw(g, pal, rng) {
+        // The pool. He was seventy-nine, and wanted to see some divers.
+        cut(g, pal.white, () => poly(g, [[0.05, 0.1], [2.95, 0.07], [2.93, 0.92], [0.07, 0.94]]))
+        const hue = pal[rng.pick(['green', 'violet', 'ink'])]
+        frame(g, 1.5, 0.5, 0, () => {
+          const limb = (...pts: [number, number, number][]) => cut(g, hue, () => cutLimb(g, pts.map(([x, y]) => [x, y] as Pt), pts.map((q) => q[2])), 0.01)
+          limb([-0.42, 0.06, 0.14], [0, -0.05, 0.1], [0.36, -0.02, 0.17])
+          limb([0.36, -0.1, 0.07], [0.76, -0.3, 0.06], [1.24, -0.06, 0.045])
+          limb([0.34, 0.06, 0.07], [0.52, 0.3, 0.06], [0.2, 0.34, 0.045])
+          limb([-0.44, 0.0, 0.12], [-0.8, -0.2, 0.085], [-1.24, -0.06, 0.035])
+          limb([-0.44, 0.1, 0.12], [-0.8, 0.26, 0.08], [-1.16, 0.3, 0.035])
+          cut(g, hue, () => oval(g, 0.68, 0.0, 0.13, 0.11), 0.01)
+        }, rng.sign(), 1)
+        for (const [x, y] of [[0.5, 0.72], [0.36, 0.24], [1.42, 0.8], [2.54, 0.22], [2.66, 0.7], [1.62, 0.18]] as const) cut(g, pal.yellow, () => { curve(g, [[x, y - 0.09], [x + 0.06, y], [x, y + 0.08], [x - 0.05, y]], true) }, 0.008)
+      },
+    },
+  ],
+}
+/** Where two of them have hold of each other's hands, in a ring seen from a little above. */
+function joint(a: number): Pt {
+  return [2 + Math.cos(a) * 1.5, -0.86 + Math.sin(a) * 0.42]
+}
+/** The dancers on the far side of the ring, or the near one. */
+function ringOf(l: Live, on: number, side: 1 | -1): void {
+  const { g, pal } = l
+  const step = TAU / 5
+  const turn = (l.since(on) / 2) * step
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI + turn + (i + 0.5) * step
+    const near = Math.sin(a)
+    if ((near < 0 ? -1 : 1) !== side) continue
+    const s = 1.16 + near * 0.2
+    const x = 2 + Math.cos(a) * 1.24
+    const y = 0.02 + near * 0.32
+    // Whichever of the five it is that has got this far round.
+    const who = (((i - l.count(on)) % 5) + 5) % 5
+    const hop = Math.abs(Math.sin((l.clock + who * 0.4) * Math.PI)) * 0.09
+    // They lean out against each other, and each is on another foot.
+    const lean = Math.cos(a) * 0.34
+    const kickUp = Math.sin((l.clock + who * 0.4) * Math.PI) * 0.16
+    acrobat(g, who % 2 ? pal.orange : pal.pink, s, [x - Math.cos(a) * 0.08, y - 0.5 * s - hop], lean, [joint(a - step / 2), joint(a + step / 2)].sort((p, q) => p[0] - q[0]) as [Pt, Pt], [[x - 0.24 - Math.max(0, kickUp), y + 0.08 - Math.max(0, kickUp)], [x + 0.24 + Math.max(0, -kickUp), y + 0.08 - Math.max(0, -kickUp)]])
+  }
+}
+/** An elephant's trunk, from down with the ball to right up over its head. */
+function trunk(f: number): Pt[] {
+  const low: Pt[] = [[0.56, -0.12], [0.34, 0.02], [0.2, 0.22], [0.0, 0.26], [-0.12, 0.2]]
+  const high: Pt[] = [[0.56, -0.16], [0.34, -0.26], [0.22, -0.46], [0.18, -0.66], [0.2, -0.8]]
+  return low.map(([x, y], i): Pt => [x + (high[i][0] - x) * f + Math.sin(f * Math.PI) * -0.05 * i, y + (high[i][1] - y) * f])
+}
+/** The spine of a frond with something heavy `f` of the way out along it. */
+function leaf(f: number): Pt[] {
+  return [[-0.44, 0.27], [-0.16, 0.2 + f * 0.1], [0.12 - f * 0.02, 0.2 + f * 0.36], [0.34 - f * 0.1, 0.26 + f * 0.74], [0.46 - f * 0.18, 0.34 + f * 0.96]]
+}
+function curveSheet(g: G, a: number, b: number, open: number, e: number, dy: number): void {
+  // Below the line and above it: two halves of a strip, curling off where it has been cut.
+  const o = 0.21 * Math.min(1, open)
+  poly(g, [[a, e * (0.02 + o) + dy], [b, e * (0.004 + (open ? 0.02 : 0)) + dy], [b, e * 0.42 + dy], [a, e * (0.42 + o * 0.16) + dy]])
+}
+export type { Pal }

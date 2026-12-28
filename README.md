@@ -57,13 +57,14 @@ Vercel runs only the site build (`npm run build:site`, set in `vercel.json`), an
 | `/theater/` | every show is listed with a box, shuffled one after another over the ticked ones; the favourites (starred, each in its starred take) are ticked to begin with, and what is ticked is remembered. It joins the mode switch only once you have been there |
 | `/playground/` | Playground |
 | `/builder/` | the Builder (hidden) |
+| `/multiverse/` | Blue Ball Multiverse: an endless plane of universes, each with its own machines (hidden); see `apps/rube/src/multiverse/README.md` |
 
 `/` goes to `/shows/clair-de-lune/`, keeping the query. Old links still work: `/sandbox/` to `/explorations/` and `/rube/` to `/machine/`, all keeping the query. `/shows/?show=<work>&take=<take>` still opens a show, and so does `/theater/?show=<work>&take=<take>`. A take that has been renamed still opens at its old address (`/shows/la-la-land/opus55-sebs/` is now `/shows/la-la-land/opus5-5/`). A path without its trailing slash works too. `<work>` and `<take>` are folder and file names under `apps/rube/src/shows/versions/`; see its README.
 
 ## Where things are
 
 ```
-machine/, explorations/, shows/, theater/, playground/, builder/   one page per mode
+machine/, explorations/, shows/, theater/, playground/, builder/, multiverse/   one page per mode
 index.html, sandbox/, rube/     forwarding addresses, which only redirect
 src/                          Explorations, and what every mode shares
   core/  contraptions/  worlds/  ui/
@@ -73,6 +74,7 @@ apps/rube/                    Machine, and the modes built on it
     versions/<work>/          one piece of music: its takes (*.show.ts), recording, attribution and write-ups
   src/playground/             pieces and worlds waiting to be let in; REJECTED.md
   src/builder/                the Builder (hidden)
+  src/multiverse/              Blue Ball Multiverse (hidden): its README, and a file per realm
   builds/                     the Builder's shipped builds
   checks/                     headless checks, run by npm run build and CI (not on Vercel)
 scripts/                      Explorations' check, and new-contraption
