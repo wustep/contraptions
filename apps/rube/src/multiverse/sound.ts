@@ -49,6 +49,18 @@ const VOICES: Record<RealmId, Voice> = {
   midway: { wave: 'square', ratio: 2, depth: 0.3, ring: 0.3, bright: 2400, loud: 2.2, octave: 1 },
   deep: { wave: 'sine', ratio: 1.41, depth: 0.7, ring: 1.6, bright: 900, loud: 0.9 },
   jazari: { wave: 'triangle', ratio: 2.76, depth: 1.1, ring: 1.1, bright: 2600, loud: 0.8 },
+  alpine: { wave: 'triangle', ratio: 3.02, depth: 1.3, ring: 1.4, bright: 3400, loud: 0.76 },
+  vitrail: { wave: 'sine', ratio: 2.01, depth: 0.65, ring: 2.6, bright: 3600, loud: 0.5, soft: 0.05 },
+  stitch: { wave: 'triangle', ratio: 2, depth: 0.1, ring: 0.24, bright: 1400, loud: 1.8 },
+  orbit: { wave: 'sine', ratio: 1.5, depth: 2.8, ring: 1.9, bright: 2200, loud: 0.65, soft: 0.08 },
+  willow: { wave: 'sine', ratio: 4.16, depth: 0.8, ring: 1.3, bright: 5100, loud: 0.59, octave: 1 },
+  shadow: { wave: 'triangle', ratio: 0.5, depth: 1.4, ring: 1.2, bright: 1100, loud: 1.1, octave: -1 },
+  blueprint: { wave: 'square', ratio: 2, depth: 0.2, ring: 0.21, bright: 2000, loud: 2 },
+  candy: { wave: 'sine', ratio: 1.98, depth: 2, ring: 0.42, bright: 3700, loud: 1.2, octave: 1 },
+  film: { wave: 'triangle', ratio: 2.02, depth: 0.65, ring: 0.6, bright: 2000, loud: 1.2 },
+  jungle: { wave: 'sine', ratio: 3.01, depth: 1.8, ring: 0.52, bright: 1700, loud: 1.1, octave: -1 },
+  post: { wave: 'sawtooth', ratio: 1, depth: 0.1, ring: 0.56, bright: 1400, loud: 2, soft: 0.035 },
+  deco: { wave: 'triangle', ratio: 5, depth: 0.5, ring: 1.6, bright: 2500, loud: 0.72, soft: 0.04 },
 }
 
 /** One universe being heard: how loudly, and how far to a side. */

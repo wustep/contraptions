@@ -305,4 +305,93 @@ export const FRINGE: Record<RealmId, Fringe> = {
     for (let i = 0; i <= n; i++) cut(i * w, 0.03, w * 0.5, 0, i % 2 ? p.star : p.ground)
     line(g, p.gold, 0.04, [-0.1, 0.0], [len + 0.1, 0.0])
   },
+  alpine(g, p, rng, len) {
+    const edge = ragged(rng, len, 0.44, 0.03, 0.32)
+    lying(g, p.pale, () => poly(g, edge))
+    along(rng, len, 0.36, (x, w, n) => {
+      poly(g, [[x, 0], [x + w * 0.6, rng.range(0.08, 0.24)], [x + w, 0]])
+      paint(g, n % 3 ? p.b : p.ink)
+    })
+  },
+  vitrail(g, p, _rng, len) {
+    for (let x = 0; x <= len + 0.18; x += 0.36) {
+      poly(g, [[x - 0.18, 0], [x, 0.26], [x + 0.18, 0], [x, -0.08]])
+      paint(g, p.c, p.ink, 0.046)
+      disc(g, x, 0.06, 0.058)
+      paint(g, p.a, p.ink, 0.018)
+    }
+  },
+  stitch(g, p, rng, len) {
+    rect(g, -0.1, 0, len + 0.2, 0.13, p.ground)
+    for (let x = 0; x < len; x += 0.16) {
+      const y = rng.range(0.14, 0.2)
+      line(g, p.ink, 0.043, [x, -0.04], [x, y], [x + 0.16, y])
+      line(g, p.pale, 0.011, [x, 0], [x, y])
+      if (rng.bool(0.09)) { curl(g, x, y + 0.1, 0.105, 1.2, -1.55, 1); paint(g, null, p.a, 0.023) }
+    }
+  },
+  orbit(g, p, rng, len) {
+    along(rng, len, 0.8, (x, w) => {
+      const r = rng.range(0.08, 0.23)
+      disc(g, x, 0, r)
+      paint(g, p.ink)
+      star(g, x + w * 0.55, rng.range(0.08, 0.3), 0.022, 0.09, 4)
+      paint(g, p.b)
+    })
+  },
+  willow(g, p, _rng, len) {
+    const n = Math.ceil(len / 0.42)
+    const w = len / n
+    scallops(g, 0, w, n)
+    paint(g, p.pale, p.ink, 0.032)
+    for (let i = 0; i < n; i++) for (const r of [0.09, 0.15]) {
+      g.beginPath()
+      g.arc((i + 0.5) * w, 0, r, 0, Math.PI)
+      paint(g, null, p.a, 0.02)
+    }
+  },
+  shadow(g, p, rng, len) {
+    along(rng, len, 0.56, (x, w) => {
+      g.beginPath()
+      g.ellipse(x + w / 2, 0, w * 0.55, 0.18, 0, 0, Math.PI)
+      paint(g, p.ink)
+      line(g, p.ink, 0.024, [x, 0], [x, 0.29])
+      disc(g, x, 0.3, 0.042)
+      paint(g, p.b, p.ink, 0.018)
+    })
+  },
+  blueprint(g, p, _rng, len) {
+    rect(g, 0, 0, len, 0.23, p.ground, p.ink, 0.016)
+    for (let i = 0; i <= len * 10; i++) line(g, p.ink, 0.016, [i / 10, 0.22], [i / 10, i % 5 ? 0.14 : 0.03])
+  },
+  candy(g, p, rng, len) {
+    const edge = ragged(rng, len, 0.23, 0.03, 0.31)
+    lying(g, p.pale, () => curve(g, edge, true), p.ink, 0.022)
+    along(rng, len, 0.28, (x, w, n) => line(g, [p.a, p.b, p.c][n % 3], 0.049, [x, 0.03], [x + w * 0.25, rng.range(0.06, 0.13)]))
+  },
+  film(g, p, _rng, len) {
+    rect(g, 0, 0, len, 0.2, p.ink)
+    for (let x = 0.03; x < len; x += 0.24) rect(g, x, 0.03, 0.14, 0.1, p.pale)
+  },
+  jungle(g, p, rng, len) {
+    along(rng, len, 0.24, (x, w, n) => frame(g, x, 0, rng.range(-0.9, 0.9), () => {
+      const h = w * 1.7
+      curve(g, [[0, -0.1], [0.11, h * 0.5], [0, h], [-0.11, h * 0.5]], true)
+      paint(g, n % 2 ? p.b : p.c, p.ink, 0.022)
+      line(g, p.ink, 0.013, [0, 0], [0, h * 0.8])
+    }))
+  },
+  post(g, p, _rng, len) {
+    rect(g, 0, 0, len, 0.19, p.pale)
+    for (let i = -1; i < len * 3; i++) {
+      const x = i / 3
+      poly(g, [[x, 0], [x + 0.14, 0], [x + 0.25, 0.15], [x + 0.11, 0.15]])
+      paint(g, i % 2 ? p.a : p.b)
+    }
+  },
+  deco(g, p, _rng, len) {
+    for (let i = 0; i <= len * 2; i++) {
+      for (let j = 0; j < 3; j++) rect(g, i / 2 - 0.25 + j * 0.08, -0.04, 0.5 - j * 0.16, 0.13 + j * 0.1, p.ground, p.ink, 0.02)
+    }
+  },
 }

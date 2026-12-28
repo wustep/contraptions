@@ -64,21 +64,25 @@ export const PICTURE = [
   'arcade', 'pop', 'mobile', 'stijl', 'bauhaus', 'seurat',
   'haring', 'op', 'matisse', 'agit', 'klimt', 'gogh',
 ] as const
-/** And six more that were not in it, which hang in a row under it: four of them are Machine's own. */
-export const OUTER = ['garden', 'deep', 'workshop', 'midway', 'harbor', 'jazari'] as const
+/** The three rows that hang below the picture. The first four rows keep their original addresses. */
+export const OUTER = [
+  'garden', 'deep', 'workshop', 'midway', 'harbor', 'jazari',
+  'alpine', 'vitrail', 'stitch', 'orbit', 'willow', 'shadow',
+  'blueprint', 'candy', 'film', 'jungle', 'post', 'deco',
+] as const
 export type RealmId = (typeof PICTURE)[number] | (typeof OUTER)[number]
 /** Every realm there is, as they hang at home. */
 export const EVERY: readonly RealmId[] = [...PICTURE, ...OUTER]
 /** Universes across and down a deal: one of each realm. */
 export const PW = 6
-export const PH = 4
+export const PH = EVERY.length / PW
 const DECK = PW * PH
 /** Realms that run together if they are side by side: old paper, new paper, night, and the loud ones. */
 const ALIKE: readonly (readonly RealmId[])[] = [
-  ['cave', 'nile', 'codex', 'vinci', 'ukiyo', 'klimt'],
-  ['stijl', 'bauhaus', 'agit', 'workshop', 'garden', 'harbor', 'mobile'],
-  ['arcade', 'gogh', 'midway', 'deep'],
-  ['haring', 'pop', 'matisse', 'jazari'],
+  ['cave', 'nile', 'codex', 'vinci', 'ukiyo', 'klimt', 'post'],
+  ['stijl', 'bauhaus', 'agit', 'workshop', 'garden', 'harbor', 'mobile', 'alpine', 'willow', 'stitch'],
+  ['arcade', 'gogh', 'midway', 'deep', 'orbit', 'vitrail', 'deco', 'jungle', 'blueprint'],
+  ['haring', 'pop', 'matisse', 'jazari', 'candy', 'shadow'],
 ]
 /** What it costs to have one realm beside another, and then to have it there because it is there at home. */
 const BESIDE = (() => {
@@ -94,9 +98,11 @@ const BESIDE = (() => {
 /** And what it costs to have a copy of a realm so many universes off, across and down: a great deal under NEAR cells. */
 const REACH = 44
 const NEAR = 32
+// Two copies separated by (x,y) can both be seen at (PW - x) × (PH - y) offsets of a deal-sized view.
+// On a six-row deal that matters even when they are outside the near-distance penalty.
 const APART = Array.from({ length: 13 }, (_, y) => Float32Array.from({ length: 13 }, (_, x) => {
   const d = Math.hypot(x * W, y * H)
-  return (d < REACH ? ((REACH - d) / REACH) ** 2 * (d < NEAR ? 8 : 1) : 0) + (x < PW && y < PH ? ((PW - x) * (PH - y)) / 160 : 0)
+  return (d < REACH ? ((REACH - d) / REACH) ** 2 * (d < NEAR ? 8 : 1) : 0) + (x < PW && y < PH ? ((PW - x) * (PH - y)) / 20 : 0)
 }))
 const SHUFFLES = 3600
 
@@ -226,10 +232,10 @@ export class Atlas {
   /**
    * Which realm a universe is of.
    *
-   * The plane is papered in deals of every realm there is, six across and four down, so none is ever far off. A deal
+   * The plane is papered in deals of every realm there is, six across and six down, so none is ever far off. A deal
    * starts out in home's own order, with every other row of deals half a deal along, which keeps the copies of a thing
-   * as far from one another as twenty-four things can be. Then it is shuffled, as far as it can be without bringing two
-   * copies of a realm near each other, or two that look alike side by side, or leaving neighbours as they are at home.
+   * well apart. Then it is shuffled, as far as it can be without bringing two copies of a realm near each other,
+   * or two that look alike side by side, or leaving neighbours as they are at home.
    *
    * To deal any part of the plane without the rest of it, the deals are taken on four turns, as a map is coloured: each
    * looks to those about it whose turn comes before its own, and takes the others to be as they started out.

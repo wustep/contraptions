@@ -62,6 +62,7 @@ console.log('\nthe atlas')
   all('every wormhole leads back', lonely, holes)
   all('and never to another of the same school', same, holes)
   const atlas = new Atlas('multiverse')
+  check('home has a complete deal in shelf order', EVERY.length === PW * PH && EVERY.every((id, k) => atlas.realm(k % PW, Math.floor(k / PW)) === id))
   check('home is the picture, in its order', PICTURE.every((id, k) => atlas.realm(k % PW, Math.floor(k / PW)) === id))
 }
 
@@ -211,6 +212,8 @@ const used = new Map<string, number>()
 
 console.log('\ncontraptions')
 {
+  all('every realm has its own id and at least three palettes', EVERY.filter((id) => REALMS[id].id !== id || REALMS[id].pals.length < 3), EVERY.length)
+  all('each has four showpieces, one for each bill', EVERY.filter((id) => REALMS[id].kit.filter((c) => c.big).length !== 4), EVERY.length)
   const names = EVERY.flatMap((id) => REALMS[id].kit.map((c) => `${id}: ${c.name}`))
   all('every realm has its own', EVERY.filter((id) => REALMS[id].kit.length < 4 || new Set(REALMS[id].kit.map((c) => c.name)).size !== REALMS[id].kit.length), EVERY.length)
   // The most crooked of them want a lot of room, and turn up once in a while: whoever wants one has to go and look for it.
