@@ -308,6 +308,9 @@ const wings = contraption<{ c: number; at: (x: number) => number }>({
     const many = n * 2
     const w = span / many
     for (const s of [-1, 1]) {
+      // A stop at each rail catches the panel just below the running line.
+      const stop = c + s * (span + 0.2)
+      line(g, p.b, 0.05, [stop + s * 0.06, 0.14], [stop + s * 0.06, 0.24], [stop, 0.24])
       // Out before it gets there, and in again when it has gone.
       const [from, to] = s < 0 ? [at(-0.4), at(c - 0.2)] : [at(c + 0.2), at(n - 0.6)]
       const t = l.since(from - 0.24)
@@ -443,7 +446,9 @@ const lander = contraption<{ x: number; on: number }>({
     line(g, p.b, 0.05, [x - 0.47, 1.47], [x + 0.475, 1.47], [x + 0.475, 1.15])
     rail(l, trail, [x + 0.4, 1], [l.at(1e9).x, 1])
     frame(g, x, y, 0, () => {
-      const push = t < TOUCH ? 0.35 + 0.65 * smooth(ramp01(t, 0.3, 0.5)) * (1 - smooth(ramp01(t, 0.62, 0.7))) - 0.35 * smooth(ramp01(t, 0.62, 0.7)) : up > 0 ? 0.8 * (1 - ramp01(up, 0.6, 1)) + 0.35 * ramp01(up, 0.6, 1) : 0
+      const push = t < TOUCH
+        ? (0.35 + 0.65 * smooth(ramp01(t, 0.3, 0.5))) * (1 - smooth(ramp01(t, 0.62, 0.7)))
+        : smooth(ramp01(up, 0, 0.2)) * (0.8 - 0.45 * smooth(ramp01(up, 0.6, 1)))
       flame(g, p, 0, 0.36, 0.1, Math.min(0.44 * push, Math.max(0, 1.44 - y - 0.36)), l.clock)
       for (const s of [-1, 1]) {
         const foot: Pt = [s * (0.375 + squat * 0.3 - 0.185 * fold), 0.435 - squat - 0.035 * fold]

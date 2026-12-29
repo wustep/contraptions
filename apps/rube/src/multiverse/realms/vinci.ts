@@ -11,18 +11,18 @@ import { hammer } from '../small/steps'
 function gear(g: G, pal: Pal, x: number, y: number, r: number, n: number, a: number): void {
   frame(g, x, y, a, () => {
     const pts: Pt[] = []
-    for (let i = 0; i < n * 4; i++) {
-      const th = (i / (n * 4)) * TAU
-      const q = i % 4 < 2 ? r : r * 0.82
+    for (let i = 0; i < n; i++) for (const f of [0, 0.25, 0.39, 0.86]) {
+      const th = ((i + f) / n) * TAU
+      const q = f < 0.3 ? r : r * 0.8
       pts.push([Math.cos(th) * q, Math.sin(th) * q])
     }
     poly(g, pts)
-    paint(g, pal.wood, pal.ink, 0.024)
+    paint(g, pal.wood, pal.ink, 0.02)
     disc(g, 0, 0, r * 0.62)
     paint(g, pal.ground, pal.ink, 0.018)
-    for (let i = 0; i < 3; i++) frame(g, 0, 0, (i / 3) * Math.PI, () => line(g, pal.ink, 0.045, [0.022 - r * 0.62, 0], [r * 0.62 - 0.022, 0]))
-    disc(g, 0, 0, r * 0.14)
-    paint(g, pal.ink)
+    for (let i = 0; i < 3; i++) frame(g, 0, 0, (i / 3) * Math.PI, () => line(g, pal.ink, r * 0.13, [-r * 0.59, 0], [r * 0.59, 0]))
+    disc(g, 0, 0, r * 0.22)
+    paint(g, pal.wash, pal.ink, 0.019)
   })
 }
 /** Writing that has to be held up to a glass. */
@@ -31,18 +31,49 @@ function hand(g: G, pal: Pal, rng: Rng, w: number, rows: number, y0 = 0.24): voi
   g.translate(w, 0)
   g.scale(-1, 1)
   for (let r = 0; r < rows; r++) {
-    const y = y0 + r * 0.17
+    const y = y0 + r * 0.17 + 0.018
     let x = 0.08 + rng.range(0, 0.06)
-    const end = w - 0.1 - (r === rows - 1 ? rng.range(0.3, w * 0.5) : rng.range(0, 0.15))
-    while (x < end) {
-      const len = Math.min(rng.range(0.1, 0.34), end - x)
-      const pts: Pt[] = []
-      for (let s = 0; s <= len; s += 0.028) pts.push([x + s, y + rng.range(-0.035, 0.03) - (rng.bool(0.1) ? 0.06 : 0)])
-      if (pts.length > 1) {
-        curve(g, pts)
-        paint(g, null, pal.ink, 0.016)
+    const end = w - 0.06 - (r === rows - 1 ? rng.range(0.18, 0.42) * w : rng.range(0, 0.1))
+    while (x < end - 0.055) {
+      // The pen leaves the paper between words. Joined bows, loops and tails, all at the same slant.
+      const n = rng.int(2, 7)
+      const base = y + rng.range(-0.012, 0.012)
+      g.beginPath()
+      g.moveTo(x - 0.025, base + 0.01)
+      for (let i = 0; i < n && x < end - 0.055; i++) {
+        const step = rng.range(0.047, 0.074)
+        const h = rng.range(0.04, 0.062)
+        g.save()
+        g.transform(step, 0, -0.24 * h, h, x, base)
+        const stroke = rng.int(0, 10)
+        if (stroke < 2) {
+          g.bezierCurveTo(0.9, -0.74, 0.52, -1.45, 0.12, -0.68)
+          g.quadraticCurveTo(-0.17, 0.18, 1, -0.19)
+        } else if (stroke === 2) {
+          g.bezierCurveTo(1.15, -1.58, 0.34, -2.65, 0.18, -1.24)
+          g.quadraticCurveTo(0.09, 0.33, 1, -0.19)
+        } else if (stroke === 3) {
+          g.quadraticCurveTo(0.9, -1.87, 0.55, 0.28)
+          g.bezierCurveTo(0.35, 1.4, -0.63, 0.64, 1, -0.19)
+        } else if (stroke < 6) {
+          g.quadraticCurveTo(0.45, -1.45, 0.22, -0.47)
+          g.quadraticCurveTo(0.24, 0.48, 1, -0.19)
+        } else if (stroke === 6) {
+          g.lineTo(0.53, -1.32)
+          g.quadraticCurveTo(0.13, 0.28, 1, -0.19)
+          g.moveTo(0.06, -0.87)
+          g.lineTo(0.83, -1)
+          g.moveTo(1, -0.19)
+        } else {
+          g.bezierCurveTo(0.32, -1.6, 0.83, -0.9, 0.76, -0.28)
+          g.quadraticCurveTo(0.76, 0.1, 1, -0.19)
+        }
+        g.restore()
+        x += step
       }
-      x += len + 0.07
+      g.lineTo(x + 0.02, base - rng.range(0.013, 0.04))
+      paint(g, null, pal.ink, rng.range(0.01, 0.014))
+      x += rng.range(0.078, 0.116)
     }
   }
   g.restore()
@@ -244,13 +275,15 @@ function sail(g: G, pal: Pal, turn: number): void {
       const lit = 0.5 + 0.5 * Math.cos((i / N) * turns * TAU + turn - 2.2)
       const cloth = lit > 0.55 ? pal.glow : lit > 0.2 ? pal.wood : pal.wash
       paint(g, cloth, cloth, 0.012)
-      if (i % 3 === 0) { g.globalAlpha *= 0.5; line(g, pal.ink, 0.012, a.hub, a.rim); g.globalAlpha /= 0.5 }
-      if (!edge.length) edge = i ? [a.rim] : [a.hub, a.rim]
+      if (i === 0) line(g, pal.ink, 0.026, a.hub, a.rim)
+      else if (i % 3 === 0) { g.globalAlpha *= 0.5; line(g, pal.ink, 0.012, a.hub, a.rim); g.globalAlpha /= 0.5 }
+      if (!edge.length) edge.push(a.rim)
       edge.push(b.rim)
       if (i < N - 1 && at(i + 1).z > 0 === near) continue
-      // The hem of that much of it, in one line.
-      if (i === N - 1) edge.push(b.hub)
-      line(g, pal.ink, 0.026, ...edge)
+      // A curved hem between the two straight cuts out from the mast.
+      curve(g, edge)
+      if (i === N - 1) g.lineTo(...b.hub)
+      paint(g, null, pal.ink, 0.026)
       edge = []
     }
     if (near) continue
@@ -462,14 +495,20 @@ export const vinci: Realm = {
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
     clouds(g, rng, W, H, '#8a5a26', '#fff3d2', 0.18, [[4, 1], [10, 0.6]])
-    // A few blots, and the lines and the arc that the page was laid out with.
-    g.globalAlpha = 0.24
-    for (let i = 0; i < 2; i++) line(g, pal.ink, 0.01, [0, rng.range(0, H)], [W, rng.range(0, H)])
-    disc(g, rng.range(0, W), rng.range(0, H), rng.range(1.4, 2.4))
-    paint(g, null, pal.ink, 0.01)
-    g.globalAlpha = 0.5
-    for (let i = 0; i < 8; i++) {
-      disc(g, rng.range(0, W), rng.range(0, H), rng.range(0.008, 0.028))
+    // A faint construction circle, with a diameter and the prick of the compasses.
+    g.globalAlpha = 0.18
+    const r = rng.range(1.4, 2.4)
+    frame(g, rng.range(1, W - 1), rng.range(1, H - 1), rng.range(-0.4, 0.4), () => {
+      disc(g, 0, 0, r)
+      paint(g, null, pal.ink, 0.01)
+      line(g, pal.ink, 0.01, [-r - 0.28, 0], [r + 0.22, 0])
+      line(g, pal.ink, 0.01, [0, -0.14], [0, 0.14])
+      disc(g, 0, 0, 0.024)
+      paint(g, pal.ink)
+    })
+    g.globalAlpha = 0.38
+    for (let i = 0; i < 5; i++) {
+      disc(g, rng.range(0, W), rng.range(0, H), rng.range(0.008, 0.024))
       paint(g, pal.ink)
     }
     g.globalAlpha = 1
@@ -484,19 +523,21 @@ export const vinci: Realm = {
     g.lineCap = 'butt'
     runPath(g, run)
     paint(g, null, pal.wood, 0.5)
-    runMarks(run, 0.2, (x, y, a) => frame(g, x, y, a, () => {
-      line(g, pal.ink, 0.014, [0, -0.25], [0, 0.25])
-    }))
-    for (const d of [-0.25, 0.25]) { runPath(g, run, d); paint(g, null, pal.ink, 0.034) }
-    // The shade is under it, whichever way it goes.
+    // Fit whole planks even around a return. Space the hatching within
+    // each plank, so it never straddles a seam or runs past the end.
     for (const { run: part, side } of under(run)) {
-      g.globalAlpha = 0.45
-      for (const q of [0.12, 0.17, 0.22]) runMarks(part, 0.2, (x, y, a) => frame(g, x, y, a, () => line(g, pal.ink, 0.012, [0, 0.25 * side], [0.04 * side, 0.12 * side])), q)
-      g.globalAlpha = 0.4
-      runPath(g, part, 0.285 * side)
-      paint(g, null, pal.ink, 0.018)
+      const length = part.cells.reduce((sum, c) => sum + (c.half ? 0.5 : c.in === c.out ? 1 : Math.PI / 4), 0)
+      const gap = length / Math.max(1, Math.round(length / 0.2))
+      runMarks(part, gap, (x, y, a, i) => {
+        if (i || part.cells[0] !== run.cells[0]) frame(g, x, y, a, () => line(g, pal.ink, 0.014, [0, -0.25], [0, 0.25]))
+      }, 0)
+      g.globalAlpha = 0.43
+      for (const f of [0.27, 0.5, 0.73]) runMarks(part, gap, (x, y, a) => frame(g, x, y, a, () => {
+        line(g, pal.ink, 0.012, [-0.013 * side, 0.25 * side], [0.013 * side, 0.12 * side])
+      }), f * gap)
+      g.globalAlpha = 1
     }
-    g.globalAlpha = 1
+    for (const d of [-0.25, 0.25]) { runPath(g, run, d); paint(g, null, pal.ink, 0.034) }
     ends(run, (x, y, a) => frame(g, x, y, a, () => {
       rect(g, -0.09, -0.33, 0.1, 0.66, pal.wood, pal.ink, 0.026)
       for (const d of [-0.24, 0.24]) { disc(g, -0.04, d, 0.02); paint(g, pal.ink) }
@@ -537,24 +578,28 @@ export const vinci: Realm = {
         const [p, q, foot] = barrel(l, s)
         const feet = [mid[0] - 0.12, Math.min(x1, 1.42)]
         const at = (u: number, v: number): Pt => [x0 + Math.cos(slope) * u - Math.sin(slope) * v, y0 + Math.sin(slope) * u + Math.cos(slope) * v]
-        beam(g, pal, mid, [feet[0], 0.38], 0.06)
-        beam(g, pal, at(q - 0.2, 0.24), [feet[1], 0.38], 0.06)
+        beam(g, pal, mid, [feet[0], 0.4], 0.06)
+        beam(g, pal, at(q - 0.2, 0.24), [feet[1], 0.4], 0.06)
         beam(g, pal, [feet[0] - 0.1, 0.45], [feet[1] + 0.1, 0.45], 0.06)
         // Where there is any floor to cross at an end of it, a plank does that.
-        beam(g, pal, [-0.5, 0.25], [at(foot, 0.24)[0] - 0.05, 0.25], 0.06)
-        if (q === len) beam(g, pal, [at(len, 0.24)[0] - 0.02, y1 + 0.25], [l.at(1e9).x, y1 + 0.25], 0.06)
+        floorboard(l, -0.5, at(foot, 0.24)[0] - 0.05, 0.25, 0.06)
+        if (q === len) floorboard(l, at(len, 0.24)[0], l.at(1e9).x, y1 + 0.25, 0.06)
         frame(g, ...at(0, -0.045), slope, () => {
           rect(g, p, -0.285, q - p, 0.57, pal.ground)
           g.globalAlpha *= 0.5
           rect(g, p, 0.045, q - p, 0.24, pal.wash)
           g.globalAlpha /= 0.5
-          line(g, pal.ink, 0.07, [-0.2, 0], [q + 0.06, 0])
-          line(g, pal.wood, 0.036, [-0.2, 0], [q + 0.06, 0])
+          line(g, pal.ink, 0.07, [-0.03, 0], [q, 0])
+          line(g, pal.wood, 0.036, [-0.03, 0], [q, 0])
           // The far half of the thread, and the hoop at each end, that the ball goes in front of.
           thread(g, pal, p, q, s.v, l.tau - s.a, l.T, 'far')
-          for (const x of [p, q]) pen(g, pal, 0.03, [x, -0.285], [x, 0.285])
+          for (const x of [p, q]) {
+            rect(g, x - 0.028, -0.285, 0.056, 0.57, pal.wash, pal.ink, 0.019)
+            disc(g, x, 0, 0.052)
+            paint(g, pal.wood, pal.ink, 0.02)
+          }
         })
-        gear(g, pal, ...at(-0.09, -0.045), 0.27, 9, -l.tau * (TAU / l.T))
+        gear(g, pal, ...at(-0.03, -0.045), 0.216, 9, -l.tau * (TAU / l.T))
       },
       over(l, s) {
         const { g, pal } = l
@@ -564,7 +609,7 @@ export const vinci: Realm = {
         const slope = Math.atan2(y1 - y0, x1 - x0)
         frame(g, x0 + Math.sin(slope) * 0.045, y0 - Math.cos(slope) * 0.045, slope, () => {
           thread(g, pal, p, q, s.v, l.tau - s.a, l.T, 'near')
-          beam(g, pal, [p - 0.02, -0.285], [q + 0.02, -0.285], 0.055)
+          beam(g, pal, [p, -0.285], [q, -0.285], 0.055)
           beam(g, pal, [foot, 0.285], [head, 0.285], 0.055)
         })
       },
@@ -593,13 +638,21 @@ export const vinci: Realm = {
         // A rack tooth meets a gap in the pinion at axle height, both ways.
         const pitch = 0.14
         const turn = ((0.25 - y) / pitch - 0.625) * TAU / 8
-        for (let h = y + pitch; h < 0.44; h += pitch) line(g, pal.ink, 0.03, [0.05, h], [0.11, h])
+        for (let h = y + pitch; h < 0.44; h += pitch) {
+          poly(g, [[0.05, h - 0.029], [0.102, h - 0.015], [0.102, h + 0.015], [0.05, h + 0.029]])
+          paint(g, pal.wood, pal.ink, 0.017)
+        }
         beam(g, pal, [-0.44, 0.45], [0.44, 0.45], 0.07)
         gear(g, pal, 0.28, 0.25, 0.2, 8, turn)
-        frame(g, 0.28, 0.25, turn, () => { line(g, pal.ink, 0.04, [0, 0], [0.2, 0.06]); disc(g, 0.2, 0.06, 0.035); paint(g, pal.ink) })
+        frame(g, 0.28, 0.25, turn, () => {
+          line(g, pal.ink, 0.032, [0.03, 0.01], [0.16, 0.06])
+          disc(g, 0.16, 0.06, 0.031)
+          paint(g, pal.wash, pal.ink, 0.02)
+        })
         curve(g, [[-0.26, y - 0.08], [-0.16, y + 0.05], [0.16, y + 0.05], [0.26, y - 0.08]])
         paint(g, pal.wood, pal.ink, 0.03)
         line(g, pal.ink, 0.03, [-0.26, y - 0.08], [0.26, y - 0.08])
+        line(g, pal.ink, 0.016, [-0.23, y - 0.034], [0.23, y - 0.034])
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -621,8 +674,8 @@ export const vinci: Realm = {
         for (const x of [-0.45, 0.45]) beam(g, pal, [x, 0.41], [x, 0.61 - n], 0.05)
         beam(g, pal, [-0.46, 0.555 - n], [0.46, 0.555 - n], 0.06)
         // The pipe goes up the post on the right.
-        line(g, pal.ink, 0.05, [0.45, 0.44], [0.45, 0.68 - n])
-        line(g, pal.wash, 0.022, [0.45, 0.44], [0.45, 0.68 - n])
+        line(g, pal.ink, 0.05, [0.45, 0.44], [0.45, 0.615 - n])
+        line(g, pal.wash, 0.022, [0.45, 0.44], [0.45, 0.615 - n])
         // A pile of skins with a pipe to them all: each fills as the one below it is full.
         const m = n * 2 + 1
         const tall = 0.42 - y
@@ -632,13 +685,21 @@ export const vinci: Realm = {
         h.forEach((x, i) => {
           const d = (x / sum) * tall
           const full = Math.min(1, d / 0.26)
-          const w = 0.4 - full * 0.08
+          const w = 0.36 + 0.04 * smooth(ramp01(d, 0, 0.06)) - full * 0.08
           curve(g, [[-w, foot - d * 0.5], [-w * 0.72, foot - d * 0.96], [0, foot - d], [w * 0.72, foot - d * 0.96], [w, foot - d * 0.5], [w * 0.72, foot - d * 0.04], [0, foot], [-w * 0.72, foot - d * 0.04]], true)
-          paint(g, i % 2 ? pal.wood : pal.wash, pal.ink, 0.024)
-          // Slack, it is all creases.
-          g.globalAlpha = 0.7
-          for (const x0 of [-0.2, -0.05, 0.12]) { curve(g, [[x0, foot - d * 0.16], [x0 + 0.04 * (1 - full), foot - d * 0.5], [x0, foot - d * 0.84]]); paint(g, null, pal.ink, 0.012) }
-          g.globalAlpha = 1
+          paint(g, i % 2 ? pal.wood : pal.wash, pal.ink, Math.min(0.024, d * 0.55))
+          // The ribs bow out with the leather. The shade gathers under each fold.
+          if (d > 0.04) {
+            g.save()
+            g.globalAlpha *= 0.65 * smooth(ramp01(d, 0.04, 0.11))
+            for (const u of [-0.54, 0, 0.54]) {
+              const x0 = w * u * 0.84
+              curve(g, [[x0, foot - d * 0.07], [x0 + u * d * 0.2 + 0.045 * (1 - full), foot - d * 0.5], [x0, foot - d * 0.93]])
+              paint(g, null, pal.ink, 0.014)
+            }
+            for (const u of [-0.72, -0.61, -0.5]) line(g, pal.ink, 0.012, [w * u, foot - d * 0.08], [w * (u - 0.14), foot - d * 0.34])
+            g.restore()
+          }
           const [ny, r] = [foot - d * 0.5, Math.min(1, d / 0.12)]
           curve(g, [[w - 0.01, ny], [(w + 0.45) / 2, ny + 0.035 * r], [0.45, ny - 0.01 * r]])
           paint(g, null, pal.ink, 0.024 * r)
@@ -672,15 +733,16 @@ export const vinci: Realm = {
         // Shot; and then the claw goes up for the string, and is wound back with it before the next ball rolls over the two of them.
         const wound = smooth(ramp01(k, 0.38, l.T - 0.6))
         const claw = Math.max(1 - smooth(ramp01(k, 0.1, 0.36)), wound)
-        const pull = k < 0.05 ? 1 - k / 0.05 : k < 0.38 ? wobble(k - 0.05, 0.33, 2) * 0.3 : wound
-        const at = (f: number) => s.x - 0.02 - f * 0.66
+        // The string stays against the back of the ball until it has run straight.
+        const pull = k < 0.13 ? Math.max(0, (s.x - 0.02 + BALL - l.at(s.go + k).x) / (0.42 + BALL)) : k < 0.38 ? wobble(k - 0.13, 0.25, 2) * 0.19 : wound
+        const at = (f: number) => s.x - 0.02 - f * (0.42 + BALL)
         // The windlass, at the tail of the stock.
         frame(g, -0.35, 0.36, claw * 7, () => {
           for (let i = 0; i < 2; i++) frame(g, 0, 0, (i * Math.PI) / 2, () => line(g, pal.ink, 0.03, [-0.115, 0], [0.115, 0]))
           disc(g, 0, 0, 0.065)
           paint(g, pal.wash, pal.ink, 0.024)
         })
-        beam(g, pal, [-0.5, 0.26], [n - 0.5, 0.26], 0.1)
+        floorboard(l, -0.5, n - 0.5, 0.26, 0.1)
         // Wheels to go to the war on.
         for (const x of [n > 2 ? 0.08 : -0.1, n - 0.84]) {
           disc(g, x, 0.36, 0.125)
@@ -693,11 +755,15 @@ export const vinci: Realm = {
         poly(g, [[s.x + 0.1, 0.21], [s.x + 0.16, -0.05], [s.x + 0.28, -0.05], [s.x + 0.34, 0.21]])
         paint(g, pal.wash, pal.ink, 0.024)
         const tip = (d: 1 | -1): Pt => [s.x - 0.02 - pull * 0.16, d * (0.46 - pull * 0.04)]
-        curve(g, [tip(-1), [s.x + 0.2, -0.22], [s.x + 0.22, 0], [s.x + 0.2, 0.22], tip(1)])
-        paint(g, null, pal.ink, 0.085)
-        paint(g, null, pal.wood, 0.045)
+        const bow = even([tip(-1), [s.x + 0.15 - pull * 0.035, -0.28], [s.x + 0.22, 0], [s.x + 0.15 - pull * 0.035, 0.28], tip(1)])
+        taper(g, bow, (u) => 0.027 + 0.034 * Math.sin(Math.PI * u), 24, true)
+        paint(g, pal.wood, pal.ink, 0.022)
         for (const q of [-0.05, 0, 0.05]) line(g, pal.ink, 0.02, [s.x + 0.17, q], [s.x + 0.27, q])
         line(g, pal.ink, 0.018, tip(-1), [at(pull), 0], tip(1))
+        for (const d of [-1, 1] as const) {
+          disc(g, ...tip(d), 0.024)
+          paint(g, pal.wash, pal.ink, 0.017)
+        }
         // The rope to it, and the claw itself, that tips back to let go.
         line(g, pal.ink, 0.018, [-0.35, 0.3], [-0.41, 0.17], [-0.39, 0.155], [at(claw) - 0.02, 0.155])
         disc(g, -0.385, 0.185, 0.03)
@@ -705,6 +771,8 @@ export const vinci: Realm = {
         frame(g, at(claw), 0.17, -0.9 * (smooth(ramp01(k, 0, 0.04)) - smooth(ramp01(k, 0.3, 0.38))), () => {
           curve(g, [[-0.05, 0.04], [-0.035, -0.12], [0.0, -0.2], [0.05, -0.18], [0.02, -0.14], [0.03, 0.04]], true)
           paint(g, pal.wash, pal.ink, 0.022)
+          disc(g, -0.01, -0.01, 0.017)
+          paint(g, pal.ink)
         })
       },
     }),
@@ -727,14 +795,18 @@ export const vinci: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        for (const x of [-0.5, n - 1]) beam(g, pal, [x, 0.25], [x + 0.5, 0.25], 0.06)
+        for (const x of [-0.5, n - 1]) floorboard(l, x, x + 0.5, 0.25, 0.06)
         const f = shuttle(l, s.a, s.b)
         const [k, d] = [l.since(s.a), s.b - s.a]
         const x = s.x0 + (s.x1 - s.x0) * f
         // Three beats of the wings to every two cells: as they go down it goes up, and so does the ball. Back again it takes as many as there is time for.
         const beats = n * 1.5
         const odd = beats % 1
-        const phase = (k < d ? f * beats : beats + ((k - d) / (l.T - d)) * (Math.max(0, Math.round((l.T - d) * 3.4 - odd)) + (odd ? 1 - odd : 0))) * TAU
+        const back = l.T - d
+        const home = Math.max(0, Math.round(back * 3.4 - odd)) + (odd ? 1 - odd : 0)
+        const u = (k - d) / back
+        // Keep the speed of the wings on both sides of each turn.
+        const phase = (k < d ? f * beats : beats + home * u + (back * beats / d - home) * u * (1 - u) * (1 - 2 * u)) * TAU
         const y = -Math.sin(f * Math.PI) * (k < d ? 0.26 : 0.4) - 0.3 - Math.abs(Math.sin(phase / 2)) * 0.05
         // It tips forward to go and back to return, and comes round from one to the other at each end.
         const tilt = 0.1 - 0.16 * (1 - smooth(ramp01(k, d - 0.04, d + 0.12)) + smooth(ramp01(k, l.T - 0.12, l.T)))
@@ -745,8 +817,11 @@ export const vinci: Realm = {
         const wire = (q: 1 | -1, open: number) => {
           const hug: Pt[] = [[0.12, 0.05], [0.2, 0.18], [0.218, 0.3], [0.155, 0.455], [0, 0.515]]
           const out: Pt[] = [[0.12, 0.05], [0.24, 0.13], [0.36, 0.2], [0.49, 0.26], [0.61, 0.29]]
-          curve(g, hug.map(([hx, hy], i) => [q * (hx + (out[i][0] - hx) * open), hy + (out[i][1] - hy) * open] as Pt))
-          paint(g, null, pal.ink, 0.018)
+          const sling = hug.map(([hx, hy], i): Pt => [q * (hx + (out[i][0] - hx) * open), hy + (out[i][1] - hy) * open])
+          curve(g, sling)
+          paint(g, null, pal.ink, 0.021)
+          disc(g, ...sling[4], 0.024)
+          paint(g, pal.ink)
         }
         frame(g, x, y, 0, () => {
           wire(1, Math.max(loose, smooth(ramp01(k, d - 0.03, d + 0.05)) * (1 - 0.7 * smooth(ramp01(k, d + 0.1, d + 0.24)))) * (1 - taken))
@@ -759,10 +834,23 @@ export const vinci: Realm = {
             const at = (r: number, h: number): Pt => [q * r, -0.02 - (Math.min(r, 0.4) * root + Math.max(0, r - 0.4) * end) * 0.8 + h]
             curve(g, [[0, -0.04], at(0.34, -0.12), at(0.55, -0.075), at(0.74, 0.02), at(0.6, 0.16), at(0.46, 0.1), at(0.32, 0.18), at(0.18, 0.1), [0, 0.06]], true)
             paint(g, pal.wood, pal.ink, 0.024)
-            for (const r of [0.3, 0.46, 0.62]) line(g, pal.ink, 0.016, [q * 0.03, -0.02], at(Math.min(r, 0.4), 0.02 + r * 0.05), at(r, 0.1))
+            // The battens fan out from the wrist to the back edge of the cloth.
+            const wrist = at(0.32, -0.068)
+            curve(g, [[0, 0.01], wrist, at(0.55, -0.034), at(0.718, 0.016)])
+            paint(g, null, pal.ink, 0.022)
+            for (const [r, h] of [[0.18, 0.1], [0.32, 0.18], [0.46, 0.1], [0.6, 0.16]]) {
+              curve(g, [wrist, at(0.16 + r / 2, -0.016), at(r, h)])
+              paint(g, null, pal.ink, 0.014)
+            }
+            disc(g, ...wrist, 0.023)
+            paint(g, pal.ink)
           }
           oval(g, 0, 0.02, 0.15, 0.065)
           paint(g, pal.wash, pal.ink, 0.026)
+          for (const s of [-1, 1]) {
+            disc(g, s * 0.095, 0.023, 0.016)
+            paint(g, pal.ink)
+          }
         })
       },
     }),
@@ -796,15 +884,25 @@ export const vinci: Realm = {
         beam(g, pal, [0, 0.5], [0.3, 1.4], 0.07)
         if (ex > 1) for (const q of [-0.12, 0.12]) beam(g, pal, [1, 1.3], [1 + q, 1.41], 0.05)
         beam(g, pal, [-0.34, 1.45], [ex > 1 ? 1.22 : 0.4, 1.45], 0.06)
-        beam(g, pal, [-0.1, 1.25], [ex, 1.25], 0.07)
+        // Bevel the short lip to clear the sweep of the paddles.
+        const start = l.first ? -0.5 : -0.489
+        poly(g, [[start, 0.181], [-0.36, 0.181], [-0.411, 0.255], [start, 0.255]])
+        paint(g, pal.wood, pal.ink, 0.022)
+        floorboard(l, -0.1, ex, 1.25, 0.07)
         frame(g, 0, 0.5, turn, () => {
           for (let i = 0; i < 8; i++) frame(g, 0, 0, ((i - 2.5) / 8) * TAU + 0.02, () => {
-            line(g, pal.ink, 0.04, [0, 0], [0.38, 0])
-            rect(g, 0.26, -0.035, 0.19, 0.07, pal.wood, pal.ink, 0.02)
+            line(g, pal.ink, 0.056, [0, 0], [0.365, 0])
+            line(g, pal.wood, 0.021, [0, 0], [0.365, 0])
+            rect(g, 0.305, -0.043, 0.139, 0.086, pal.wood, pal.ink, 0.02)
+            line(g, pal.ink, 0.015, [0.406, -0.043], [0.406, 0.043])
           })
-          for (const r of [0.29, 0.235]) { disc(g, 0, 0, r); paint(g, null, pal.ink, 0.026) }
-          disc(g, 0, 0, 0.07)
+          disc(g, 0, 0, 0.275)
+          paint(g, null, pal.ink, 0.069)
+          paint(g, null, pal.wash, 0.032)
+          disc(g, 0, 0, 0.077)
           paint(g, pal.wood, pal.ink, 0.024)
+          disc(g, 0, 0, 0.026)
+          paint(g, pal.ink)
         })
       },
     }),
@@ -824,24 +922,13 @@ export const vinci: Realm = {
     {
       w: 2, h: 2, max: 1, of: 'aerial screw',
       draw(g, pal, rng) {
-        // The aerial screw.
-        for (let i = 0; i < 3; i++) {
-          const y = 1.25 - i * 0.3
-          const r = 0.74 - i * 0.16
-          curve(g, [[1 - r, y], [1 - r * 0.5, y + 0.17], [1 + r * 0.5, y + 0.13], [1 + r, y - 0.08], [1 + r * 0.4, y - 0.2], [1, y - 0.14]])
-          g.closePath()
-          paint(g, pal.wood, pal.ink, 0.022)
-          g.save()
-          g.clip()
-          for (let k = 0; k < 9; k++) line(g, pal.ink, 0.01, [1, y - 0.16], [1 + (k / 4 - 1) * r * 1.5, y + 0.275 - Math.abs(k - 4) * 0.045])
-          g.restore()
-        }
-        oval(g, 1, 1.64, 0.66, 0.13)
-        paint(g, null, pal.ink, 0.024)
-        line(g, pal.ink, 0.024, [0.34, 1.64], [1.66, 1.64])
-        line(g, pal.ink, 0.05, [1, 0.22], [1, 1.64])
-        for (const q of [-0.56, -0.24, 0.24, 0.56]) line(g, pal.ink, 0.02, [1 + q, 1.64 + 0.13 * Math.sqrt(1 - (q / 0.66) ** 2)], [1, 1.36])
-        frame(g, 0.05, 0.02, 0, () => hand(g, pal, rng, 0.8, 2, 0.2))
+        // The same winding sheet of linen as on the working model.
+        oval(g, 1, 1.63, 0.66, 0.13)
+        paint(g, null, pal.ink, 0.022)
+        line(g, pal.ink, 0.018, [0.34, 1.63], [1.66, 1.63])
+        for (const q of [-0.56, -0.24, 0.24, 0.56]) line(g, pal.ink, 0.016, [1 + q, 1.63 + 0.13 * Math.sqrt(1 - (q / 0.66) ** 2)], [1, 1.33])
+        frame(g, 1, 1.63, 0, () => sail(g, pal, Math.PI / 2), 1, 0.85)
+        hand(g, pal, rng, 0.615, 2, 0.143)
       },
     },
     {
@@ -870,138 +957,244 @@ export const vinci: Realm = {
       w: 3, h: 1, max: 1,
       draw(g, pal) {
         // A bridge with nothing in it to come undone: every beam is held down by the next.
-        const at = (f: number, y: number): Pt => [0.16 + f * 2.68, y - Math.sin(f * Math.PI) * 0.56]
-        for (const k of [0, 1]) for (let i = k; i < 11; i += 2) beam(g, pal, at(i * 0.077, 0.86 + k * 0.035), at(i * 0.077 + 0.23, 0.86 + k * 0.035), 0.055)
-        for (let i = 1; i < 7; i++) { disc(g, ...at(i / 7, 0.905), 0.045); paint(g, pal.ground, pal.ink, 0.022) }
-        for (const x of [0.16, 2.84]) line(g, pal.ink, 0.016, [x - 0.14, 0.92], [x + 0.14, 0.92])
+        const at = (i: number): Pt => [0.18 + 0.33 * i, 0.793 - i * (8 - i) * 0.0345]
+        // Take the end of each timber back to the centre of its peg.
+        const end = (i: number, j: number): Pt => {
+          const [x, y] = at(i), [a, b] = at(j)
+          const k = i && i < 8 ? 0.05 / Math.hypot(a - x, b - y) : 0
+          return [x + k * (a - x), y + k * (b - y)]
+        }
+        for (const k of [0, 1]) for (let i = k; i < 7; i += 2) beam(g, pal, end(i, i + 2), end(i + 2, i), 0.066)
+        for (let i = 1; i < 8; i++) {
+          const [x, y] = at(i)
+          disc(g, x, y + 0.017, 0.048)
+          paint(g, pal.ground, pal.ink, 0.02)
+        }
+        for (const x of [0.18, 2.82]) pen(g, pal, 0.016, [x - 0.12, 0.85], [x + 0.12, 0.85])
       },
     },
     {
       w: 2, h: 1, max: 1,
       draw(g, pal) {
-        // A very large hat with guns in it.
-        for (let i = 0; i < 7; i++) { const x = 0.24 + i * 0.253; line(g, pal.ink, 0.075, [x, 0.72], [x + (i - 3) * 0.07, 0.93]); line(g, pal.wash, 0.035, [x, 0.72], [x + (i - 3) * 0.07, 0.93]) }
-        curve(g, [[0.16, 0.7], [0.6, 0.38], [0.9, 0.12], [1, 0.08], [1.1, 0.12], [1.4, 0.38], [1.84, 0.7], [1.4, 0.8], [1, 0.83], [0.6, 0.8]], true)
-        paint(g, pal.wood, pal.ink, 0.026)
-        for (let i = -4; i < 5; i++) { curve(g, [[1 + i * 0.02, 0.1], [1 + i * 0.1, 0.42], [1 + i * 0.19, 0.8 - Math.abs(i) * 0.02]]); paint(g, null, pal.ink, 0.012) }
-        curve(g, [[0.52, 0.45], [1, 0.52], [1.48, 0.45]])
-        paint(g, null, pal.ink, 0.016)
+        // A very large hat with guns in it. The ribs end on the same curve as the hem.
+        for (let i = -3; i <= 3; i++) {
+          const a: Pt = [1 + i * 0.216, 0.612]
+          const b: Pt = [1 + i * 0.292, 0.865 - Math.abs(i) * 0.025]
+          line(g, pal.ink, 0.082, a, b)
+          line(g, pal.wash, 0.04, a, b)
+        }
+        const hem = (i: number): Pt => [1 + i * 0.205, 0.747 - 0.11 * (i / 4) ** 2]
+        g.beginPath()
+        g.moveTo(...hem(-4))
+        g.quadraticCurveTo(0.58, 0.378, 0.925, 0.115)
+        g.quadraticCurveTo(1, 0.077, 1.075, 0.115)
+        g.quadraticCurveTo(1.42, 0.378, ...hem(4))
+        g.quadraticCurveTo(1, 0.857, ...hem(-4))
+        g.closePath()
+        paint(g, pal.wood, pal.ink, 0.023)
+        const band: Pt[] = []
+        for (let i = -3; i <= 3; i++) {
+          const middle: Pt = [1 + i * 0.108, 0.457 - (i / 4) ** 2 * 0.08]
+          band.push(middle)
+          curve(g, [[1 + i * 0.023, 0.099 + i * i * 0.002], middle, hem(i)])
+          paint(g, null, pal.ink, 0.013)
+        }
+        curve(g, [[0.566, 0.377], ...band, [1.434, 0.377]])
+        paint(g, null, pal.ink, 0.015)
       },
     },
     {
       w: 2, h: 1, max: 1, bare: true,
       draw(g, pal) {
-        // Water, getting round a plank. He drew it as if it were hair, and hair as if it were this.
+        // Water, getting round a plank. The first three threads curl back on themselves.
         for (let k = 0; k < 7; k++) {
-          const y = 0.14 + k * 0.1
-          curve(g, [[0.02, y], [0.34, y + 0.01], [0.56, 0.56 + k * 0.045], [0.9, 0.62 + k * 0.05], [1.3, 0.5 + k * 0.07], [1.98, 0.46 + k * 0.08]])
+          const y = 0.145 + k * 0.085
+          const bend = 0.575 + k * 0.049
+          g.beginPath()
+          g.moveTo(0.058, y)
+          g.bezierCurveTo(0.325, y, 0.291, bend, 0.656, bend)
+          if (k < 3) {
+            const x = 0.847 + k * 0.415
+            const r = 0.217 - k * 0.039
+            const cy = 0.35 - 0.045 * k
+            g.bezierCurveTo(0.73 + 0.23 * k, bend, x - 0.069 - 0.085 * k, cy + r + 0.006, x, cy + r)
+            for (let i = 1; i <= 68; i++) {
+              const a = i * TAU / 34
+              const q = r * (1 - i / 75)
+              g.lineTo(x + Math.sin(a) * q, cy + Math.cos(a) * q)
+            }
+          } else {
+            const out = 0.252 + k * 0.104
+            g.bezierCurveTo(1.268, bend, 1.38, out, 1.945, out)
+          }
           paint(g, null, pal.ink, 0.014)
         }
-        rect(g, 0.5, 0.1, 0.09, 0.44, pal.wood, pal.ink, 0.024)
-        for (const [x, y, r, d] of [[0.86, 0.36, 0.22, 1], [1.32, 0.3, 0.17, -1], [1.68, 0.26, 0.12, 1]] as const) for (const o of [0, 2.1, 4.2]) {
-          const pts: Pt[] = []
-          for (let i = 0; i <= 16; i++) { const q = r * (1 - i / 17); pts.push([x + Math.cos(o + d * i * 0.38) * q, y + Math.sin(o + d * i * 0.38) * q * 0.86]) }
-          curve(g, pts)
-          paint(g, null, pal.ink, 0.013)
-        }
+        rect(g, 0.484, 0.095, 0.088, 0.4, pal.wood, pal.ink, 0.023)
       },
     },
     {
       w: 1, h: 2, max: 1,
       draw(g, pal, rng) {
         // The star of Bethlehem, from life.
-        for (let i = 0; i < 6; i++) {
-          // Every blade goes out, and over.
-          const d = i % 2 ? 1 : -1
-          const n = Math.floor(i / 2)
-          const tip: Pt = [0.5 + d * (0.46 - n * 0.1), 1.64 - n * 0.24]
-          const up: Pt = [0.5 + d * (0.3 - n * 0.07), 1.44 - n * 0.2]
-          curve(g, [[0.5 - 0.02, 1.76], [up[0] - d * 0.02, up[1] + 0.02], tip, [up[0] - d * 0.02, up[1] + 0.11], [0.5 + 0.03, 1.77]], true)
-          paint(g, i % 3 ? pal.wood : pal.wash, pal.ink, 0.017)
+        const root: Pt = [0.484, 1.685]
+        for (const [x, y, s, a] of [[0.267, 0.528, 1, 0.31], [0.59, 0.282, 1.14, 0.18], [0.785, 0.758, 0.896, -0.2]]) {
+          curve(g, [root, [0.501, 1.096], [x, y]])
+          paint(g, null, pal.ink, 0.018)
+          frame(g, x, y, a, () => {
+            for (let i = 0; i < 6; i++) frame(g, 0, 0, (i / 6) * TAU, () => {
+              const len = i % 2 ? 0.144 : 0.166
+              curve(g, [[0.012, 0], [0.097, -0.035], [len, -0.006], [0.106, 0.028]], true)
+              paint(g, pal.ground, pal.ink, 0.014)
+            })
+            disc(g, 0, 0, 0.031)
+            paint(g, pal.wash, pal.ink, 0.014)
+          }, s)
         }
-        for (const [x, y, s] of [[0.3, 0.5, 1], [0.62, 0.26, 1.1], [0.8, 0.72, 0.9]] as const) {
-          curve(g, [[0.5, 1.7], [0.48, 1.0], [x, y]])
-          paint(g, null, pal.ink, 0.024)
-          for (let i = 0; i < 6; i++) { oval(g, x + Math.cos((i / 6) * TAU) * 0.085 * s, y + Math.sin((i / 6) * TAU) * 0.085 * s, 0.075 * s, 0.03 * s, (i / 6) * TAU); paint(g, pal.ground, pal.ink, 0.016) }
-          disc(g, x, y, 0.028 * s)
-          paint(g, pal.ink)
+        // Each blade leaves the root, then turns at the tip.
+        for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {
+          const x = 0.484 + d * (0.42 - 0.098 * i)
+          const y = 1.558 - 0.233 * i + 0.052 * d
+          g.beginPath()
+          g.moveTo(...root)
+          g.bezierCurveTo(x - d * 0.202, y - 0.025, x - d * 0.147, y - 0.354, x, y)
+          g.bezierCurveTo(x - d * 0.139, y - 0.222, x - d * 0.207, y + 0.117, ...root)
+          paint(g, i ? pal.wood : pal.wash, pal.ink, 0.017)
         }
-        frame(g, 0, 1.78, 0, () => hand(g, pal, rng, 1, 1, 0.14))
+        frame(g, 0.02, 1.68, 0, () => hand(g, pal, rng, 0.91, 1, 0.144))
       },
     },
     {
       w: 2, h: 1, max: 1,
       draw(g, pal) {
-        // Cats. He got as far as deciding that the smallest of them is a masterpiece.
-        curve(g, [[0.08, 0.72], [0.14, 0.44], [0.4, 0.34], [0.66, 0.46], [0.72, 0.72], [0.5, 0.86], [0.22, 0.86]], true)
-        paint(g, pal.wood, pal.ink, 0.024)
-        curve(g, [[0.7, 0.7], [0.6, 0.84], [0.36, 0.84], [0.24, 0.74]])
-        paint(g, null, pal.ink, 0.07)
-        paint(g, null, pal.wood, 0.036)
-        poly(g, [[0.12, 0.62], [0.13, 0.48], [0.22, 0.56], [0.32, 0.55], [0.4, 0.47], [0.42, 0.62], [0.36, 0.74], [0.26, 0.78], [0.16, 0.74]])
-        paint(g, pal.wood, pal.ink, 0.022)
-        for (const x of [0.2, 0.33]) line(g, pal.ink, 0.016, [x - 0.03, 0.66], [x + 0.03, 0.665])
-        // And one who has seen something.
-        curve(g, [[1.16, 0.58], [1.04, 0.52], [0.9, 0.4], [0.94, 0.14], [1.04, 0.1]])
-        paint(g, null, pal.ink, 0.075)
-        paint(g, null, pal.wood, 0.04)
-        curve(g, [[1.02, 0.86], [1.06, 0.5], [1.3, 0.24], [1.54, 0.34], [1.6, 0.6], [1.62, 0.86], [1.52, 0.86], [1.44, 0.64], [1.24, 0.66], [1.16, 0.86]], true)
-        paint(g, pal.wood, pal.ink, 0.024)
-        poly(g, [[1.5, 0.3], [1.52, 0.12], [1.61, 0.22], [1.72, 0.22], [1.81, 0.13], [1.82, 0.32], [1.76, 0.46], [1.66, 0.5], [1.55, 0.45]])
-        paint(g, pal.wood, pal.ink, 0.022)
-        for (const x of [1.61, 1.73]) { disc(g, x, 0.31, 0.022); paint(g, pal.ink) }
-        for (const d of [-1, 1]) for (const q of [0, 0.05]) line(g, pal.ink, 0.01, [1.67 + d * 0.04, 0.4], [1.67 + d * 0.2, 0.38 + q])
-        for (let i = 0; i < 5; i++) line(g, pal.ink, 0.012, [1.18 + i * 0.07, 0.34 - i * 0.012], [1.16 + i * 0.07, 0.24 - i * 0.012])
-        for (const [a, b] of [[0.02, 0.76], [0.94, 1.94]]) line(g, pal.ink, 0.016, [a, 0.9], [b, 0.9])
+        // Cats. One asleep on its tail and one who has seen something.
+        const face = (x: number, y: number, a: number, awake: boolean) => frame(g, x, y, a, () => {
+          g.beginPath()
+          g.moveTo(-0.16, -0.18)
+          g.lineTo(-0.055, -0.09)
+          g.quadraticCurveTo(0, -0.1, 0.055, -0.09)
+          g.lineTo(0.16, -0.18)
+          g.bezierCurveTo(0.15, -0.06, 0.22, 0.065, 0.04, 0.13)
+          g.quadraticCurveTo(0, 0.15, -0.04, 0.13)
+          g.bezierCurveTo(-0.22, 0.065, -0.15, -0.06, -0.16, -0.18)
+          paint(g, pal.wood, pal.ink, 0.021)
+          for (const d of [-1, 1]) {
+            if (awake) {
+              oval(g, d * 0.067 + 0.011, 0, 0.018, 0.025)
+              paint(g, pal.ink)
+              for (const q of [-0.025, 0.043]) line(g, pal.ink, 0.01, [d * 0.078, 0.065], [d * 0.213, 0.065 + q])
+            } else {
+              curve(g, [[d * 0.035, 0.01], [d * 0.068, 0.022], [d * 0.097, 0.008]])
+              paint(g, null, pal.ink, 0.015)
+            }
+          }
+          poly(g, [[-0.027, 0.045], [0.027, 0.045], [0, 0.078]])
+          paint(g, pal.ink)
+        })
+        for (const [a, b] of [[0.04, 0.81], [0.93, 1.87]]) line(g, pal.ink, 0.014, [a, 0.855], [b, 0.855])
+        curve(g, [[0.11, 0.68], [0.14, 0.46], [0.39, 0.3], [0.68, 0.42], [0.75, 0.66], [0.6, 0.82], [0.28, 0.83]], true)
+        paint(g, pal.wood, pal.ink, 0.023)
+        curve(g, [[0.63, 0.51], [0.53, 0.55], [0.495, 0.675]])
+        paint(g, null, pal.ink, 0.015)
+        curve(g, [[0.73, 0.65], [0.62, 0.78], [0.37, 0.81], [0.19, 0.78]])
+        paint(g, null, pal.ink, 0.097)
+        paint(g, null, pal.wood, 0.058)
+        face(0.247, 0.621, 0.16, false)
+        curve(g, [[1.13, 0.415], [0.974, 0.386], [0.921, 0.27], [0.963, 0.17], [1.06, 0.179], [1.074, 0.145], [0.954, 0.12], [0.866, 0.26], [0.931, 0.44], [1.13, 0.49]], true)
+        paint(g, pal.wood, pal.ink, 0.021)
+        // The far paws are a little further on.
+        for (const x of [1.13, 1.593]) {
+          curve(g, [[x, 0.49], [x + 0.07, 0.47], [x + 0.195, 0.74], [x + 0.254, 0.78], [x + 0.24, 0.822], [x + 0.138, 0.817], [x + 0.085, 0.7]], true)
+          paint(g, pal.wash, pal.ink, 0.021)
+        }
+        curve(g, [[1.015, 0.83], [1.045, 0.66], [1.045, 0.45], [1.18, 0.28], [1.39, 0.23], [1.62, 0.35], [1.665, 0.48], [1.595, 0.64], [1.598, 0.76], [1.654, 0.8], [1.64, 0.845], [1.55, 0.84], [1.52, 0.71], [1.47, 0.58], [1.3, 0.56], [1.205, 0.65], [1.13, 0.765], [1.16, 0.81], [1.14, 0.846]], true)
+        paint(g, pal.wood, pal.ink, 0.023)
+        curve(g, [[1.23, 0.45], [1.26, 0.55], [1.21, 0.64]])
+        paint(g, null, pal.ink, 0.016)
+        for (let i = 0; i < 4; i++) line(g, pal.ink, 0.012, [1.197 + i * 0.052, 0.31 - i * 0.014], [1.215 + i * 0.052, 0.39 - i * 0.022])
+        face(1.701, 0.305, 0.1, true)
       },
     },
     {
       w: 1, h: 2, max: 1, bare: true,
       draw(g, pal) {
-        // Compasses, and what they have just done.
-        for (const r of [0.34, 0.24]) { disc(g, 0.5, 1.5, r); paint(g, null, pal.ink, 0.013) }
-        for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(0.5 + Math.cos((i / 6) * TAU) * 0.34, 1.5 + Math.sin((i / 6) * TAU) * 0.34, 0.34, (i / 6) * TAU + Math.PI * 0.667, (i / 6) * TAU + Math.PI * 1.333); paint(g, null, pal.ink, 0.013) }
-        for (const [x, y] of [[0.5, 1.5], [0.84, 1.5]] as const) { poly(g, [[0.6, 0.28], [0.7, 0.28], [x + 0.02, y - 0.14], [x, y], [x - 0.02, y - 0.14]]); paint(g, pal.wood, pal.ink, 0.022) }
-        curve(g, [[0.5, 0.86], [0.66, 0.925], [0.82, 0.86]])
-        paint(g, null, pal.ink, 0.03)
-        disc(g, 0.65, 0.26, 0.1)
-        paint(g, pal.wash, pal.ink, 0.024)
-        disc(g, 0.65, 0.26, 0.03)
+        // Compasses. A foot at the centre, the other on the first division of the circle.
+        const x = 0.48, y = 1.47, r = 0.34
+        for (const q of [r, 0.24]) { disc(g, x, y, q); paint(g, null, pal.ink, 0.013) }
+        for (let i = 0; i < 6; i++) {
+          const a = i * TAU / 6
+          g.beginPath()
+          g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r, r, a + TAU / 3, a + 2 * TAU / 3)
+          paint(g, null, pal.ink, 0.013)
+        }
+        const hub = x + r / 2
+        rect(g, hub - 0.034, 0.1, 0.068, 0.16, pal.wood, pal.ink, 0.02)
+        for (const d of [-1, 1]) {
+          const tip = hub + d * r / 2
+          poly(g, [[hub + d * 0.066, 0.29], [hub, 0.29], [tip - d * 0.038, y - 0.15], [tip, y], [tip + d * 0.009, y - 0.15]])
+          paint(g, pal.wood, pal.ink, 0.021)
+          line(g, pal.ink, 0.018, [tip - d * 0.038, y - 0.15], [tip + d * 0.009, y - 0.15])
+        }
+        curve(g, [[hub - 0.137, 0.86], [hub, 0.886], [hub + 0.137, 0.86]])
+        paint(g, null, pal.ink, 0.025)
+        disc(g, hub, 0.3, 0.09)
+        paint(g, pal.wash, pal.ink, 0.022)
+        disc(g, hub, 0.3, 0.028)
         paint(g, pal.ink)
-        rect(g, 0.61, 0.06, 0.08, 0.11, pal.wood, pal.ink, 0.02)
       },
     },
     {
       w: 2, h: 2, max: 1,
       draw(g, pal, rng) {
         // A horse, that was to have been in bronze, and seven metres high.
-        // Two legs on the ground and two off it, each to a fetlock and a hoof.
-        for (const [w, tilt, ...at] of [
-          [0.17, 0.1, [0.84, 1.1], [0.86, 1.34], [0.8, 1.5], [0.92, 1.69]], [0.17, 0.1, [0.64, 1.1], [0.6, 1.32], [0.5, 1.48], [0.6, 1.69]],
-          [0.13, 0.5, [1.32, 0.9], [1.56, 0.86], [1.64, 0.98], [1.58, 1.2]], [0.13, 0.5, [1.22, 1.0], [1.44, 1.05], [1.49, 1.18], [1.4, 1.38]],
-        ] as [number, number, ...Pt[]][]) {
-          const way = even(at)
-          const [x, y] = at[3]
-          frame(g, x, y, tilt, () => { poly(g, [[-0.045, 0], [0.04, -0.01], [0.085, 0.1], [-0.05, 0.1]]); paint(g, pal.dark, pal.ink, 0.02) })
-          taper(g, way, (f) => w * (f < 0.62 ? 1 - f * 1.02 : 0.37 + Math.max(0, f - 0.85) * 1.2), 20)
-          paint(g, pal.wood, pal.ink, 0.022)
-        }
+        // The far legs in wash. The two near ones carry the outline on from the flank and chest.
+        const hoof = (x: number, y: number, a: number) => frame(g, x, y, a, () => {
+          poly(g, [[-0.044, 0], [0.033, -0.009], [0.092, 0.08], [-0.057, 0.08]])
+          paint(g, pal.dark, pal.ink, 0.018)
+        })
+        curve(g, [[0.73, 1.1], [0.955, 1.08], [0.951, 1.24], [0.86, 1.43], [0.946, 1.683], [0.878, 1.7], [0.766, 1.45], [0.815, 1.314]], true)
+        paint(g, pal.wash, pal.ink, 0.022)
+        hoof(0.914, 1.68, 0)
+        curve(g, [[1.34, 0.81], [1.596, 0.785], [1.794, 0.883], [1.818, 0.984], [1.68, 1.195], [1.612, 1.167], [1.699, 0.952], [1.39, 0.948]], true)
+        paint(g, pal.wash, pal.ink, 0.022)
+        hoof(1.648, 1.18, 0.665)
         // A hank of hair, from the top of the rump.
-        curve(g, [[0.52, 0.76], [0.36, 0.72], [0.22, 0.84], [0.2, 1.06], [0.1, 1.36], [0.24, 1.26], [0.31, 1.34], [0.35, 1.1], [0.38, 0.92], [0.5, 0.86]], true)
+        curve(g, [[0.545, 0.76], [0.377, 0.702], [0.217, 0.837], [0.177, 1.119], [0.067, 1.316], [0.211, 1.266], [0.224, 1.358], [0.339, 1.148], [0.369, 0.938], [0.5, 0.86]], true)
         paint(g, pal.wash, pal.ink, 0.022)
-        for (const q of [0, 0.05]) { curve(g, [[0.44, 0.79 + q * 0.6], [0.3 + q, 0.84 + q * 0.6], [0.26 + q, 1.04], [0.2 + q * 1.4, 1.24]]); paint(g, null, pal.ink, 0.012) }
-        curve(g, [[0.44, 1.02], [0.46, 0.74], [0.78, 0.7], [1.1, 0.6], [1.32, 0.36], [1.42, 0.22], [1.56, 0.26], [1.8, 0.5], [1.76, 0.6], [1.6, 0.56], [1.48, 0.62], [1.46, 0.9], [1.26, 1.12], [0.9, 1.2], [0.62, 1.26]], true)
-        paint(g, pal.wood, pal.ink, 0.028)
-
-        curve(g, [[1.45, 0.23], [1.32, 0.17], [1.19, 0.26], [1.08, 0.43], [0.9, 0.58], [1.03, 0.58], [1.02, 0.7], [1.2, 0.55], [1.34, 0.36]], true)
+        for (const q of [0, 0.056]) {
+          curve(g, [[0.446, 0.767 + q], [0.291 + q, 0.825 + q], [0.24 + q, 1.04], [0.157 + q * 1.55, 1.218]])
+          paint(g, null, pal.ink, 0.012)
+        }
+        curve(g, [
+          [0.458, 1.072], [0.441, 0.805], [0.643, 0.663], [0.93, 0.665], [1.123, 0.547],
+          [1.265, 0.344], [1.424, 0.225], [1.574, 0.252], [1.66, 0.37], [1.829, 0.513],
+          [1.805, 0.611], [1.734, 0.621], [1.596, 0.54], [1.491, 0.551], [1.422, 0.662],
+          [1.437, 0.819], [1.394, 0.915], [1.534, 1.046], [1.533, 1.157], [1.369, 1.341],
+          [1.319, 1.302], [1.415, 1.134], [1.27, 1.12], [1.151, 1.074], [0.979, 1.14],
+          [0.804, 1.166], [0.742, 1.314], [0.555, 1.455], [0.595, 1.675], [0.523, 1.701],
+          [0.45, 1.445], [0.52, 1.273],
+        ], true)
+        paint(g, pal.wood, pal.ink, 0.025)
+        hoof(0.56, 1.68, 0)
+        hoof(1.346, 1.325, 0.745)
+        curve(g, [[0.8, 1.192], [0.789, 1.082], [0.728, 1.017]])
+        paint(g, null, pal.ink, 0.015)
+        curve(g, [[1.153, 1.074], [1.138, 0.964], [1.211, 0.842]])
+        paint(g, null, pal.ink, 0.015)
+        curve(g, [[1.446, 0.233], [1.318, 0.184], [1.163, 0.278], [1.045, 0.448], [0.856, 0.55], [1.013, 0.538], [0.965, 0.61], [1.155, 0.567], [1.313, 0.358]], true)
         paint(g, pal.wash, pal.ink, 0.022)
-        for (const q of [0, 0.05]) { curve(g, [[1.37, 0.23 + q], [1.25 + q * 0.4, 0.29 + q], [1.15 + q, 0.43 + q], [1.04 + q, 0.54 + q]]); paint(g, null, pal.ink, 0.012) }
-        curve(g, [[1.44, 0.25], [1.45, 0.14], [1.54, 0.25]])
+        for (const q of [0, 0.055]) {
+          curve(g, [[1.366, 0.237 + q], [1.234 + q, 0.312 + q], [1.13 + q, 0.449 + q], [1.026 + q, 0.504 + q]])
+          paint(g, null, pal.ink, 0.012)
+        }
+        curve(g, [[1.44, 0.248], [1.427, 0.102], [1.528, 0.245]])
         paint(g, pal.wood, pal.ink, 0.02)
-        disc(g, 1.58, 0.36, 0.02)
+        oval(g, 1.574, 0.362, 0.023, 0.018, 0.24)
         paint(g, pal.ink)
-        line(g, pal.ink, 0.014, [0.3, 1.8], [1.4, 1.8])
-        frame(g, 1.16, 1.42, 0, () => hand(g, pal, rng, 0.74, 2, 0.16))
+        disc(g, 1.785, 0.539, 0.015)
+        paint(g, pal.ink)
+        line(g, pal.ink, 0.012, [1.716, 0.559], [1.807, 0.602])
+        pen(g, pal, 0.014, [0.28, 1.77], [1.137, 1.77])
+        frame(g, 1.104, 1.453, 0, () => hand(g, pal, rng, 0.86, 2, 0.16))
       },
     },
   ],
@@ -1009,6 +1202,12 @@ export const vinci: Realm = {
 
 /** How much of half a turn the ball has gone round with the mill wheel, `u` of the way through its ride: slowly at first, and then off, where the paddle under it is steep enough. */
 const ride = (u: number): number => 0.62 * u * (0.6 + 0.4 * u)
+/** Sawn ends meet the cap of a trough, or sit flush where two machines stand together. */
+function floorboard(l: Live, start: number, end: number, y: number, width: number): void {
+  const x0 = start === -0.5 ? start + (l.first ? 0.05 : 0.061) : start
+  const x1 = end % 1 === 0.5 ? end - (l.last ? 0.05 : 0.061) : end
+  beam(l.g, l.pal, [x0, y], [x1, y], width)
+}
 /**
  * From where to where the barrel of the screw goes along the ball's way: less than all of it where the next cell is a trough already.
  * And then the board that the ball goes up on, which does not stop there, but runs on from the floor of the one trough and up against the other.
@@ -1019,8 +1218,10 @@ const barrel = (l: Live, s: { from: Pt; to: Pt }): [number, number, number, numb
   const len = Math.hypot(dx, dy)
   const less = (0.33 * Math.abs(dy) - 0.08 * len) / dx
   const ex = l.at(1e9).x
-  const [p, q] = [s.from[0] < -0.2 ? less : 0, len - (ex - s.to[0] < 0.2 ? less : 0)]
-  return [p, q, p ? (0.25 * len - 0.24 * dx) / dy : -0.02, q < len ? ((ex - 0.03 - s.from[0]) * len + 0.27 * dy) / dx - 0.05 : q + 0.02]
+  // Leave the width of the drive wheel clear of the nearest flight of the screw.
+  const short = s.from[0] < -0.2
+  const [p, q] = [short ? less : 0.27, len - (ex - s.to[0] < 0.2 ? less : 0)]
+  return [p, q, short ? (0.25 * len - 0.24 * dx) / dy : -0.02, q < len ? ((ex - s.from[0]) * len + 0.255 * dy) / dx - 0.05 : q]
 }
 /** The thread of the screw, half of it before the ball and half behind, moving up with it, as much as shows between `p` and `q`. */
 function thread(g: G, pal: Pal, p: number, q: number, v: number, t: number, T: number, half: 'near' | 'far'): void {

@@ -179,10 +179,10 @@ export const inchworms: Contraption = contraption<{ on: number; off: number }>({
       paint(g, null, ink, 0.15 - w * 0.6)
       for (let q = 1; q < 4; q++) { disc(g, ...pts[q], 0.02); paint(g, pal.ink) }
       frame(g, head[0], head[1], turn * Math.PI, () => {
-        for (const e of [-0.05, 0.03]) line(g, pal.ink, w * 0.7, [e, -0.08], [e * 2.4 - 0.03, -0.17])
+        for (const e of [-0.05, 0.01]) line(g, pal.ink, w * 0.59, [e, -0.065], [e * 1.8 + 0.022, -0.154])
         disc(g, -0.02, 0, 0.095)
         paint(g, ink, pal.ink, w * 0.9)
-        disc(g, -0.06, -0.03, 0.022)
+        disc(g, -0.045, -0.017, 0.019)
         paint(g, pal.ink)
       })
     }
@@ -309,8 +309,13 @@ export const spider: Contraption = contraption<{ take: number; let: number }>({
     const { g, pal, n } = l
     const w = LW(pal)
     // A web across the corner, for something to hang from.
-    for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI; line(g, pal.ink, w * 0.5, [0, -0.48], [Math.cos(a) * 0.36, -0.48 + Math.sin(a) * 0.36]) }
-    for (const r of [0.4, 0.7, 1]) { const pts: Pt[] = []; for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI; const q = r * 0.33; pts.push([Math.cos(a) * q, -0.48 + Math.sin(a) * q]) } line(g, pal.ink, w * 0.5, ...pts) }
+    const hub: Pt = [0, -0.48]
+    const rim = Array.from({ length: 6 }, (_, i): Pt => {
+      const a = (i / 5) * Math.PI
+      return [Math.cos(a) * 0.33, Math.sin(a) * 0.33]
+    })
+    for (const [x, y] of rim) line(g, pal.ink, w * 0.5, hub, [x, hub[1] + y])
+    for (const r of [0.48, 0.74, 1]) line(g, pal.ink, w * 0.5, ...rim.map(([x, y]): Pt => [r * x, hub[1] + r * y]))
     const f = spun(l, s)
     const [x, y] = [l.since(s.take) < s.let - s.take ? Math.sin(f * Math.PI * 2) * 0.03 * f : 0, (n - 0.86) * f - 0.26]
     line(g, pal.ink, w * 0.7, [0, -0.48], [x, y])
@@ -334,9 +339,14 @@ export const spider: Contraption = contraption<{ take: number; let: number }>({
     }
     oval(g, x, y - 0.1, 0.13, 0.14)
     paint(g, pal.b, pal.ink, w)
-    disc(g, x, y + 0.03, 0.09)
-    paint(g, pal.b, pal.ink, w)
-    for (const e of [-0.034, 0.034]) { disc(g, x + e, y + 0.04, 0.027); paint(g, pal.e, pal.ink, w * 0.4); disc(g, x + e, y + 0.05, 0.011); paint(g, pal.ink) }
+    disc(g, x, y + 0.015, 0.105)
+    paint(g, pal.b, pal.ink, w * 0.82)
+    for (const e of [-0.039, 0.039]) {
+      disc(g, x + e, y + 0.016, 0.029)
+      paint(g, pal.e, pal.ink, w * 0.3)
+      disc(g, x + e, y + 0.024, 0.013)
+      paint(g, pal.ink)
+    }
   },
 })
 /** Her legs on one side, from the front one back: the knee; then the next joint and the foot, round a ball; and the same two with nothing to hold. */
@@ -605,7 +615,7 @@ export const crabPot: Contraption = contraption<{ in: number; top: number }>({
     const x = l.since(s.in) < s.top - s.in ? Math.sin((l.since(s.in) / (s.top - s.in)) * Math.PI * 2) * 0.03 : 0
     const y = 0.12 - (n - 0.66) * f
     // A davit on a plate, and a block; the rope comes down to a cleat on the davit.
-    line(g, pal.ink, w * 1.5, [0.24, 0.462], [0.54, 0.462])
+    line(g, pal.ink, w * 1.5, [0.26, 0.462], [0.46, 0.462])
     line(g, pal.ink, 0.1, [0.42, 0.42], [0.42, 0.66 - n], [0.0, 0.56 - n])
     line(g, pal.c, 0.1 - w * 1.4, [0.42, 0.42], [0.42, 0.66 - n], [0.0, 0.56 - n])
     // Its bridle is pulled out flat as it comes up under the block.
@@ -625,12 +635,17 @@ export const crabPot: Contraption = contraption<{ in: number; top: number }>({
     const f = smooth(shuttle(l, s.in, s.top))
     const x = k < s.top - s.in ? Math.sin((k / (s.top - s.in)) * Math.PI * 2) * 0.03 : 0
     const y = 0.12 - (n - 0.66) * f
-    // Netting.
-    for (let i = 0; i < 5; i++) { const q = -0.24 + i * 0.12; line(g, pal.c, w * 0.7, [x + q - 0.05, y - 0.08], [x + q + 0.04, y + 0.22]); line(g, pal.c, w * 0.7, [x + q + 0.05, y - 0.08], [x + q - 0.04, y + 0.22]) }
+    // Stretch the mesh between the two rims of the pot.
+    for (let i = 0; i < 4; i++) {
+      const a = x - 0.26 + i * 0.13
+      line(g, pal.c, w * 0.46, [a, y - 0.1], [a + 0.13, y + 0.16])
+      line(g, pal.c, w * 0.46, [a + 0.13, y - 0.1], [a, y + 0.16])
+    }
+    line(g, pal.ink, w, [x - 0.26, y - 0.11], [x + 0.26, y - 0.11])
     round(g, x - 0.3, y + 0.16, 0.6, 0.11, 0.05)
     paint(g, pal.c, pal.ink, w)
     // The crab, along for it, up the side.
-    frame(g, x - 0.28, y + 0.05 + Math.sin(l.clock * 2.4) * 0.008, -Math.PI / 2, () => crab(l, pal.b, w, 0), 0.8)
+    frame(g, x - 0.32, y + 0.06 + Math.sin(l.clock * 2.4) * 0.008, -Math.PI / 2, () => crab(l, pal.b, w, 0), 0.7)
   },
 })
 /** A crab on three pairs of legs, `step` of the way through a pair of steps, with something to say. */
@@ -677,7 +692,7 @@ export const anchor: Contraption = contraption<{ on: number; top: number }>({
     const head = 0.56 - n
     // The chain goes over a wheel with a dip in it for every link.
     const link = 0.13
-    for (let i = 0, q = y - 0.68; q > head - 0.02; i++, q -= link) {
+    for (let i = 0, q = y - 0.72; q > head + 0.01; i++, q -= link) {
       if (i % 2) { round(g, -0.022, q - 0.09, 0.044, 0.15, 0.02); paint(g, pal.ink) } else { oval(g, 0, q - 0.02, 0.05, 0.085); paint(g, null, pal.ink, 0.036) }
     }
     // It is made fast to the rim of the tube it stands by.
@@ -695,18 +710,18 @@ export const anchor: Contraption = contraption<{ on: number; top: number }>({
     disc(g, 0, y - 0.6, 0.075)
     paint(g, null, pal.ink, 0.05)
     line(g, pal.ink, 0.11, [0, y - 0.52], [0, y + 0.26])
-    line(g, pal.a, 0.11 - w * 1.8, [0, y - 0.52], [0, y + 0.26])
+    line(g, pal.a, 0.11 - w * 1.4, [0, y - 0.52], [0, y + 0.26])
     line(g, pal.ink, 0.085, [-0.2, y - 0.42], [0.2, y - 0.42])
     for (const e of [-1, 1]) { disc(g, e * 0.21, y - 0.42, 0.045); paint(g, pal.a, pal.ink, w) }
     const arms: Pt[] = [[-0.3, y - 0.04], [-0.24, y + 0.16], [0, y + 0.28], [0.24, y + 0.16], [0.3, y - 0.04]]
     curve(g, arms)
     paint(g, null, pal.ink, 0.12)
-    paint(g, null, pal.a, 0.12 - w * 1.8)
+    paint(g, null, pal.a, 0.12 - w * 1.4)
     for (const e of [-1, 1]) { poly(g, [[e * 0.35, y - 0.17], [e * 0.21, y - 0.01], [e * 0.375, y + 0.04]]); paint(g, pal.a, pal.ink, w) }
     // Weed, and what runs off it.
     const d = s.top - s.on
     const swing = Math.sin(l.clock * 4) * 0.03 + (up ? 0.03 * Math.sin((k / d) * Math.PI) : -0.05 * Math.sin(((k - d) / (l.T - d)) * Math.PI))
-    for (const [x, long] of [[0.29, 0.26], [0.23, 0.18], [-0.27, 0.2]] as const) { curve(g, [[x, y + 0.1], [x + 0.03 + swing * 0.5, y + 0.1 + long * 0.5], [x + swing, y + 0.1 + long]]); paint(g, null, pal.d, 0.055) }
+    for (const [x, long] of [[0.27, 0.22], [-0.27, 0.17]] as const) { curve(g, [[x, y + 0.07], [x + 0.03 + swing * 0.5, y + 0.07 + long * 0.5], [x + swing, y + 0.07 + long]]); paint(g, null, pal.d, 0.055) }
     const wet = ramp01(k, 0, 0.12) * (1 - ramp01(k, d, d + 0.45))
     if (wet) for (let i = 0; i < 4; i++) { const q = (k * 2.1 + i * 0.27) % 1; g.save(); g.globalAlpha *= (1 - q) * wet; oval(g, -0.24 + i * 0.16, y + 0.34 + q * q * 0.5, 0.016, 0.034); paint(g, pal.d); g.restore() }
   },

@@ -1,8 +1,8 @@
-import { FLOOR, ROLL, over } from '../../parts'
+import { FLOOR } from '../../parts'
 import { gardenWater } from '../../pieces/garden/green'
 import { piling } from '../../pieces/harbor/sea'
 import { aboveWater } from '../../pieces/harbor/creatures'
-import { BLUE, disc, line, oval, paint, rect, type G, type Pal, type Pt } from '../kit'
+import { BLUE, disc, line, oval, paint, type G, type Pal, type Pt } from '../kit'
 import { themeOf } from './borrow'
 import type { Pen } from './pen'
 
@@ -117,17 +117,6 @@ export const mends = {
       g.lineTo(x + r * 0.95, y - r * 0.35)
       g.arc(x, y, r, -0.35, Math.PI + 0.35)
       paint(g, gardenWater(themeOf(pal), BLUE))
-    },
-  },
-  wateringcan: {
-    after({ g, pal, w, t, since, state }) {
-      // The tongue, thick enough to have a colour.
-      const [a, b] = [0.3 / ROLL, 0.3 / ROLL + 0.44 / ROLL]
-      g.save()
-      g.translate(-0.28, FLOOR)
-      g.rotate(0.35 * (t < a ? 0 : t < b ? over(t, a, b) : since < 1.2 ? 1 : 1 - over(since, 1.2, 1.6)))
-      rect(g, -0.005, -0.03, 0.17, 0.06, state.color, pal.ink, w * 0.8)
-      g.restore()
     },
   },
   serpent: {

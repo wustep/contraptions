@@ -1152,7 +1152,7 @@ export const jazari: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         for (const x of [-0.46, 0.46]) { line(g, pal.ink, 0.07, [x, -0.5], [x, n - 0.5]); line(g, pal.gold, 0.04, [x, -0.5], [x, n - 0.5]) }
-        s.y.forEach((y, i) => { for (const [ink, w] of [[pal.ink, 0.075], [pal.gold, 0.042]] as const) line(g, ink, w, [i % 2 ? 0.47 : -0.47, y + 0.24], [i % 2 ? 0.2 : -0.2, y + 0.24]) })
+        s.y.forEach((y, i) => { for (const [ink, w] of [[pal.ink, 0.075], [pal.gold, 0.042]] as const) line(g, ink, w, [i % 2 ? 0.46 : -0.46, y + 0.31], [i % 2 ? 0.21 : -0.21, y + 0.31]) })
       },
       over(l, s) {
         const { g, pal } = l
@@ -1160,8 +1160,8 @@ export const jazari: Realm = {
           const side = i % 2 ? 1 : -1
           const k = l.since(t)
           const nod = k < 0.2 ? smooth(k / 0.2) : 1 - smooth(ramp01(k, 0.24, 0.7))
-          const wait = l.until(t) < 0.22 ? 1 - l.until(t) / 0.22 : 0
-          frame(g, side * 0.235, s.y[i] + 0.23, 0, () => falcon(g, pal, 0, 0, 0.6, -0.1 + nod * 0.36, Math.max(wait, k < 0.3 ? 1 : 0)), -side, 1)
+          const open = 1 - smooth(Math.min(ramp01(l.until(t), 0, 0.22), ramp01(k, 0.22, 0.36)))
+          frame(g, side * 0.28, s.y[i] + 0.3, 0, () => falcon(g, pal, 0, 0, 0.48, -0.08 + nod * 0.26, open), -side, 1)
         })
       },
     }),
@@ -1187,8 +1187,8 @@ export const jazari: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) beam(g, pal, -0.5, s.cx - 0.36, 0.2)
-        if (ex > s.cx + 0.6) beam(g, pal, s.cx + 0.42, ex, -0.8)
+        beam(g, pal, -0.5, s.cx - 0.26, 0.2, !!s.cx)
+        beam(g, pal, s.cx + 0.42, ex, -0.8, ex > s.cx + 0.6)
         frame(g, s.cx, 0, 0, () => {
           // The post, and water that it was meant for.
           round(g, -0.47, 0.44, 0.97, 0.06, 0.02)
@@ -1234,12 +1234,12 @@ export const jazari: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) beam(g, pal, -0.5, s.cx - 0.4, 0.2)
-        if (ex > s.cx + 0.6) beam(g, pal, s.cx + 0.4, ex, 1.2)
+        beam(g, pal, -0.5, s.cx - 0.34, 0.2, !!s.cx)
+        beam(g, pal, s.cx + 0.42, ex, 1.2, ex > s.cx + 0.6)
         const k = l.since(s.in)
         const d = s.out - s.in
         const f = k < 0.1 ? 0 : k < d ? ((k - 0.1) / (d - 0.1)) ** 2 : k < d + 0.16 ? 1 : (1 - smooth(ramp01(k, d + 0.16, d + 0.62))) + wobble(Math.max(0, k - d - 0.6), 0.6, 2) * 0.06
-        const played = k > d && k < d + 0.95
+        const played = smooth(ramp01(k, d, d + 0.08)) * (1 - smooth(ramp01(k, d + 0.7, Math.min(d + 0.95, l.T))))
         frame(g, s.cx, 0, 0, () => {
           round(g, -1.4, 1.44, 1.86, 0.06, 0.02)
           paint(g, pal.gold, pal.ink, LW)
@@ -1276,7 +1276,7 @@ export const jazari: Realm = {
           khatam(g, HUB[0], HUB[1], 0.075, l.clock * 0.3)
           paint(g, pal.gold, pal.ink, LW * 0.7)
           // He has not stopped for breath in eight hundred years. He has not got any.
-          const holes: [Pt, Pt] = [[-0.71, 1.0 + (played ? Math.sin(l.clock * 20) * 0.01 : 0)], [-0.81, 0.93 + (played ? Math.cos(l.clock * 17) * 0.01 : 0)]]
+          const holes: [Pt, Pt] = [[-0.71, 1.0 + played * Math.sin(l.clock * 20) * 0.012], [-0.81, 0.93 + played * Math.cos(l.clock * 17) * 0.012]]
           figure(g, pal, -1.0, 1.46, 0.98, { robe: pal.saffron, trim: pal.red, cap: pal.white, sit: true }, holes, 0.02, 1)
           line(g, pal.ink, 0.07, [-0.945, 0.83], [-0.6, 1.08])
           line(g, pal.umber, 0.042, [-0.945, 0.83], [-0.6, 1.08])
@@ -1304,8 +1304,8 @@ export const jazari: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) beam(g, pal, -0.5, s.cx - 0.44, 0.2)
-        if (ex > s.cx + 0.6) beam(g, pal, s.cx + 0.44, ex, 1.2)
+        beam(g, pal, -0.5, s.cx - 0.4, 0.2, !!s.cx)
+        beam(g, pal, s.cx + 0.4, ex, 1.2, ex > s.cx + 0.6)
         frame(g, s.cx, 0, 0, () => {
           // A tank with a glass front, and a gate in the side of it that nothing seems to come out of but the ball.
           rect(g, -0.4, 0.24, 0.87, 1.2, pal.water)

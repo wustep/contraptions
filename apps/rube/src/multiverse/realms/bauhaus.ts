@@ -441,11 +441,14 @@ export const bauhaus: Realm = {
           const k = kick(l.since(at - 0.05), 0.06, 0.34)
           // Every letter has a flap to it, and it is read from the bottom up.
           const y = s.y[i] + BALL + 0.03
-          frame(g, -0.06, y, 1.5 - k * 1.62, () => rect(g, 0, -0.03, s.y[0] - s.y[1] - 0.03, 0.06, [pal.red, pal.ochre, pal.ink][i % 3]))
-          disc(g, -0.05, y, 0.035)
-          paint(g, pal.paper, pal.ink, 0.02)
+          frame(g, -0.05, y, Math.PI * (0.5 - k * 0.54), () => rect(g, 0, -0.03, i ? 0.25 : 0.23, 0.06, [pal.red, pal.ochre, pal.ink][i % 3]))
           say(g, s.word[m - 1 - i], -0.27, 0.5 - (i + 0.5) * s.step, size * (1 + k * 0.12), type, k > 0.3 ? pal.ochre : pal.paper, flip)
         })
+        // The tip of a resting flap goes behind the next pin.
+        for (const y of s.y) {
+          disc(g, -0.05, y + BALL + 0.03, 0.035)
+          paint(g, pal.paper, pal.ink, 0.02)
+        }
       },
     }),
     contraption<{ at: number[]; y: number[] }>({

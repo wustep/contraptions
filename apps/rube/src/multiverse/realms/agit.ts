@@ -628,15 +628,16 @@ export const agit: Realm = {
         const top = 0.56 - n
         // On the track it comes up from, or on what is under it.
         const foot = l.first ? 0.56 : 0.42
-        lattice(g, pal, -0.36, foot + 0.02, top, 0.2)
+        lattice(g, pal, -0.36, foot + 0.02, top + 0.03, 0.2)
         rect(g, -0.54, foot, 0.36, 0.06, pal.ink)
-        rect(g, -0.5, top - 0.02, 1.0, 0.09, pal.ink)
+        rect(g, -0.5, top - 0.03, 1.0, 0.1, pal.ink)
         rect(g, -0.2, top + 0.06, 0.4, 0.07, pal.ink)
-        // Two halves, each on its own rope: apart when it is let go, and shut under the next as that comes in.
-        const open = up ? 0 : Math.min(smooth(ramp01(k, s.b - s.a, s.b - s.a + 0.14)), smooth(ramp01(l.until(s.a), 0, 0.12)))
+        // The ropes part with the jaws, leaving a way out between them at the top.
+        const open = Math.min(smooth(ramp01(k, s.b - s.a - 0.04, s.b - s.a + 0.09)), smooth(ramp01(l.until(s.a), 0, 0.12)))
         for (const e of [-1, 1]) {
-          line(g, pal.ink, 0.022, [e * 0.14, top + 0.1], [e * 0.14, y - 0.24])
-          frame(g, e * 0.14, y - 0.24, -e * open * 0.56, () => line(g, pal.red, 0.055, [-e * 0.14, 0], [e * 0.09, 0], [e * 0.09, 0.33], [-e * 0.05, 0.465]))
+          const x = e * (0.16 + 0.09 * open)
+          line(g, pal.ink, 0.022, [e * 0.16, top + 0.1], [x, y - 0.2])
+          frame(g, x, y - 0.2, -e * open * 0.38, () => line(g, pal.red, 0.055, [0, 0], [e * 0.07, 0], [e * 0.07, 0.29], [-e * 0.07, 0.425]))
         }
       },
     }),
@@ -842,8 +843,8 @@ export const agit: Realm = {
         for (const [a, b, y] of treads) line(g, pal.paper, 0.03, [a + 0.035, y + 0.035], [b - 0.035, y + 0.035])
         const j = pram(l, s)
         frame(g, j.x, j.y, j.a, () => {
-          for (const x of [-0.17, 0.19]) wheel(g, x, 0.34, 0.125, j.w, pal.paper, pal.ink, red, 3)
           line(g, pal.ink, 0.035, [-0.17, 0.33], [0.05, 0.14], [0.19, 0.33])
+          for (const x of [-0.17, 0.19]) wheel(g, x, 0.34, 0.128, j.w - j.a, pal.paper, pal.ink, red, 3)
           line(g, pal.ink, 0.04, [-0.24, 0.02], [-0.38, -0.16], [-0.45, -0.16])
           g.beginPath()
           g.moveTo(-0.27, -0.02)

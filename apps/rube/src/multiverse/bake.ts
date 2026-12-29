@@ -34,7 +34,8 @@ export function lay(g: G, atlas: Atlas, u: Universe, scale: number, print?: Prin
   for (const { p, x, y } of hung(u)) for (let b = 0; b < Math.ceil(p.h); b++) for (let a = 0; a < Math.ceil(p.w); a++) bare[(Math.floor(y) + b) * W + Math.floor(x) + a] = false
   realm.ground(g, pal, rng.fork('ground'), { free: (x, y) => !!bare[y * W + x], runs: u.runs, scale })
   g.restore()
-  fringes(g, atlas, u)
+  // Keep the paintings on bare rock, right up to the doorways.
+  if (realm.id !== 'cave') fringes(g, atlas, u)
   for (const { p, x, y, seed } of hung(u)) {
     g.save()
     g.translate(x, y)

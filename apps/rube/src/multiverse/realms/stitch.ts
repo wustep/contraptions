@@ -467,7 +467,7 @@ const thimble = contraption<{ x: number; on: number }>({
     rail(l, seam, [x + 0.38, -1], [l.at(1e9).x, -1])
     // Two buttons for pulleys, and the rope goes over the top of both.
     const by = -1.35
-    const paw = -1.11 - y * 0.445
+    const paw = -1.11 - y * 0.28
     for (const d of [0.1, 0.64]) button(g, p, x - d, by, 0.095, y * 9, p.b)
     g.beginPath()
     g.moveTo(x, y - 0.24)
@@ -485,12 +485,13 @@ const thimble = contraption<{ x: number; on: number }>({
     // It hangs on by its paws, feeling for the floor on the way down and with its feet up on the way back.
     const t = l.since(on)
     const up = Math.min(WEIGH + 0.45, l.T - 0.4)
-    const [reach, trail] = posed(t, [[0, 0.35, 0], [0.2, 0.7, 1], [0.44, 1, 1], [WEIGH + 0.04, 0.95, 0], [WEIGH + 0.2, 1, 0], [up, 0, -0.5], [l.T - 0.3, 0.1, 0.2], [l.T, 0.35, 0]])
-    frame(g, x - 0.74, paw, 0.2 * Math.sin(t * 9) * (1 - ramp01(t, 0, 1)), () => frame(g, 0, 0.25, 0, () => {
-      const lag = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * trail, a[1] + (b[1] - a[1]) * trail]
-      felt(g, p, p.a, 0.02, [0.02, 0.2], lag([0.13, 0.33], [0.17, 0.29]), lag([0.08, 0.44], [0.25, 0.21]), lag([0.17, 0.51], [0.24, 0.08]))
+    const [reach] = posed(t, [[0, 0.35], [0.44, 1], [WEIGH + 0.2, 1], [up, 0], [l.T - 0.3, 0.1], [l.T, 0.35]])
+    // Fold the tail up beside the thimble before his feet meet the seam.
+    const curl = smooth(ramp01(y, 0.1, -0.69))
+    frame(g, x - 0.74, paw, 0.2 * Math.sin(t * 9) * (1 - ramp01(t, 0, 1)) * (1 - curl), () => frame(g, 0, 0.25, 0, () => {
+      felt(g, p, p.a, 0.02, [0.02, 0.2], [0.19, 0.31 - 0.04 * curl], [0.25, 0.4 - 0.2 * curl], [0.2 + 0.05 * curl, 0.5 - 0.44 * curl])
       for (const d of [-1, 1]) {
-        const foot: Pt = [d * (0.13 - 0.05 * reach), 0.28 + 0.13 * reach]
+        const foot: Pt = [d * (0.13 - 0.05 * reach), Math.min(0.28 + 0.13 * reach, -paw - 0.48)]
         const knee = elbow([d * 0.06, 0.22], foot, 0.1, 0.1, d > 0 ? -1 : 1)
         line(g, p.ink, 0.09, [d * 0.06, 0.22], knee, foot, [foot[0] + d * 0.035, foot[1]])
         line(g, p.pale, 0.032, [d * 0.06, 0.22], knee, foot, [foot[0] + d * 0.035, foot[1]])

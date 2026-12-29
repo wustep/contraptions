@@ -43,10 +43,21 @@ const [PX, PY, PW, PH] = [-0.36, -1.42, 2.72, 3.7]
 /** An eye, wide, with everything on it that a comic puts on an eye. `shut` closes it. */
 function wide(g: G, pal: Pal, x: number, y: number, s: number, face: 1 | -1, shut: number): void {
   frame(g, x, y, 0, () => {
-    const lid = 0.24 * (1 - shut) - 0.02
+    // Both lids share the corners. At the bottom of the blink they make one stroke.
+    const inner: Pt = [-0.38, 0.09]
+    const outer: Pt = [0.38, 0.02]
+    const a: Pt = [-0.23, 0.25 - 0.615 * (1 - shut)]
+    const b: Pt = [0.16, 0.245 - 0.645 * (1 - shut)]
+    const upper = () => {
+      g.beginPath()
+      g.moveTo(...inner)
+      g.bezierCurveTo(...a, ...b, ...outer)
+    }
     g.save()
-    curve(g, [[-0.38, 0.09], [-0.2, -lid], [0.12, -lid - 0.02], [0.42, 0.02], [0.2, 0.17], [-0.14, 0.18]], true)
-    paint(g, pal.white, pal.ink, 0.04)
+    upper()
+    g.bezierCurveTo(0.16, 0.245, -0.23, 0.25, ...inner)
+    g.closePath()
+    paint(g, pal.white, pal.ink, 0.045)
     g.clip()
     disc(g, 0.02, -0.01, 0.17)
     paint(g, pal.green, pal.ink, 0.04)
@@ -55,16 +66,16 @@ function wide(g: G, pal: Pal, x: number, y: number, s: number, face: 1 | -1, shu
     disc(g, 0.08, -0.07, 0.042)
     paint(g, pal.white)
     g.restore()
-    const over: Pt[] = [[-0.4, 0.1], [-0.22, -lid - 0.01], [0.12, -lid - 0.04], [0.48, 0.03]]
-    curve(g, over)
+    upper()
     paint(g, null, pal.ink, 0.1)
     // Each lash out of the lid, wherever the lid is.
-    const rim = even(over)
-    for (const q of [0.2, 0.38, 0.55, 0.73, 0.9]) { const [a, b] = rim(q); line(g, pal.ink, 0.045, [a, b], [a * 1.35 + 0.02, b - 0.17 + Math.abs(a) * 0.08 + shut * 0.16]) }
-    curve(g, [[-0.37, 0.12], [-0.14, 0.2], [0.2, 0.19], [0.42, 0.05]])
-    paint(g, null, pal.ink, 0.045)
+    const rim = cubic(inner, a, b, outer)
+    for (const q of [0.22, 0.4, 0.56, 0.72, 0.87]) {
+      const [u, v] = rim(q)
+      line(g, pal.ink, 0.045, [u, v], [u * 1.28 + 0.02, v + (smooth(shut) * 2 - 1) * (0.135 - Math.abs(u) * 0.06)])
+    }
     // The brow, up in the middle: it is all too much.
-    curve(g, [[-0.34, -0.58], [-0.1, -0.55], [0.2, -0.46], [0.5, -0.26]])
+    curve(g, [[-0.34, -0.58], [-0.1, -0.55], [0.2, -0.48], [0.35, -0.35]])
     paint(g, null, pal.ink, 0.1)
   }, s * face, s)
 }
@@ -125,7 +136,7 @@ const crying = contraption<{ well: number; run: number; fall: number }>({
       curve(g, cheek, true)
       paint(g, null, pal.ink, 0.06)
       const blink = kick(l.since(s.well - 0.34), 0.12, 0.34)
-      wide(g, pal, 0.46, 0.24, 0.86, -1, blink)
+      wide(g, pal, 0.52, 0.24, 0.83, -1, blink)
       wide(g, pal, 1.32, 0.2, 0.86, 1, Math.max(blink, 0.18))
       curve(g, [[0.89, 0.46], [0.8, 0.74], [0.71, 0.9], [0.82, 0.98]])
       paint(g, null, pal.ink, 0.045)

@@ -481,7 +481,6 @@ const potter = contraption<{ x: number; on: number }>({
     const f = t < THROW ? smooth(t / THROW) : 1 - smooth(ramp01(t, THROW + 0.3, Math.min(THROW + 0.56, l.T - 0.41)))
     const slump = t < THROW ? 0 : wobble(Math.max(0, t - THROW - 0.28), 0.6, 1.5)
     frame(g, x, 0, 0, () => {
-      const hold = 0.25 - 0.41 * f
       const width = (u: number) => {
         const pot = 0.15 + 0.17 * Math.exp(-(((u - 0.42) / 0.24) ** 2)) + 0.08 * u ** 8
         return 0.33 + (pot - 0.33) * f
@@ -489,8 +488,17 @@ const potter = contraption<{ x: number; on: number }>({
       const [foot, tall] = [0.4, 0.2 + f]
       // His stool, him, and then the pot between his hands.
       rect(g, 0.73, 0.2, 0.3, 0.27, p.b, p.ink, 0.034)
-      const grasp = (y: number): Pt => [width(Math.min(1, (foot - y) / tall)) + 0.03, y]
-      person(g, { h: 1.08, skin: p.ink, limb: 0.075, cloth: p.a, trunk: 0.23, head: 0.11 }, { hip: [0.86, 0.1], lean: 1 - 0.62 * f, face: -1, hands: [grasp(hold), grasp(hold - 0.08)], feet: [[0.5, 0.46], [0.6, 0.46]] }, (_neck, [hx, hy], r) => {
+      const surface = (s: number, u: number): Pt => [s * width(u) + slump * 0.12 * u, foot - tall * u]
+      // One hand braces the shoulder of the pot while the other draws up the neck.
+      const near = surface(1, 0.35 + 0.05 * f)
+      const far = surface(1, 0.81 - 0.2 * f)
+      const hip: Pt = [0.86, 0.1]
+      const feet: [Pt, Pt] = [[0.54, 0.44], [0.67, 0.44]]
+      for (const [ax, ay] of feet) {
+        line(g, p.ink, 0.085, hip, [0.58, 0.18], [ax, ay])
+        line(g, p.ink, 0.06, [ax, ay], [ax - 0.04, ay])
+      }
+      person(g, { h: 1.08, skin: p.ink, limb: 0.075, cloth: p.a, trunk: 0.23, head: 0.11, legs: false }, { hip, lean: 1 - 0.62 * f, face: -1, hands: [near, far], feet }, (_neck, [hx, hy], r) => {
         dot(g, hx, hy, r, p.pale, p.ink, 0.028)
         g.beginPath()
         g.arc(hx, hy, r, Math.PI * 1.06, -0.1)
@@ -498,9 +506,10 @@ const potter = contraption<{ x: number; on: number }>({
         dot(g, hx + 0.03, hy - r - 0.03, 0.045, p.ink)
         dot(g, hx - 0.055, hy + 0.025, 0.016, p.ink)
       })
-      const side = (s: number): Pt[] => Array.from({ length: 25 }, (_, i): Pt => { const u = i / 24; return [s * width(u) + slump * 0.12 * u, foot - tall * u] })
+      const side = (s: number): Pt[] => Array.from({ length: 25 }, (_, i) => surface(s, i / 24))
       poly(g, [...side(-1), ...side(1).reverse()])
       paint(g, p.pale, p.ink, 0.038)
+      dot(g, ...near, 0.052, p.ink)
       // What is painted on it goes round.
       for (let i = 0; i < 4; i++) {
         const q = clock * 7 + (i * TAU) / 4

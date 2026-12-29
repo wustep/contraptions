@@ -137,12 +137,20 @@ const headspin = contraption<{ on: number }>({
     // The arms go round with the rest of it, off the floor.
     const armTo = (o: number): Pt[] => { const c = -Math.cos(turn + o); const z = Math.sin(turn + o); return [[2 + c * 0.1, 0.84], [2 + c * 0.5, 0.94 + z * 0.03], [2 + c * 0.62, 1.2 + z * 0.06]] }
     const behind = Math.sin(turn) > 0 ? Math.PI : 0
-    tubes(g, pal, pal.a, 0.23, [legTo(behind)], undefined, 0.07)
-    tubes(g, pal, pal.a, 0.17, [armTo(behind)], undefined, 0.07)
+    const leg = legTo(behind)
+    const arm = armTo(behind)
+    tubes(g, pal, pal.a, 0.23, [leg], undefined, 0.07)
+    tubes(g, pal, pal.a, 0.17, [arm], undefined, 0.07)
     tubes(g, pal, pal.a, 0.3, [[[2, 0.4], [2, 0.86]]], [2, 1.12, 0.17], 0.07)
     tubes(g, pal, pal.a, 0.17, [armTo(Math.PI - behind)], undefined, 0.07)
     tubes(g, pal, pal.a, 0.23, [legTo(Math.PI - behind)], undefined, 0.07)
-    line(g, pal.a, 0.28, [2, 0.44], [2, 0.84])
+    // The far limbs join the body as he opens out. Both sides are one silhouette when they trade places.
+    line(g, pal.a, 0.3, [2, 0.4], [2, 0.86])
+    const open = smooth(ramp01(Math.abs(Math.cos(turn)), 0.35, 0.85))
+    if (open) for (const [part, w] of [[leg, 0.23], [arm, 0.17]] as const) {
+      const [[x, y], [u, v]] = part
+      line(g, pal.a, w, part[0], [x + (u - x) * 0.5 * open, y + (v - y) * 0.5 * open])
+    }
   },
 })
 
@@ -592,13 +600,15 @@ export const haring: Realm = {
           const k = l.since(at)
           const near = l.until(at) < 0.26 || k < 0.17
           const x = s.x[i]
-          const dip = k < 0.17 ? Math.sin((k / 0.17) * Math.PI) * 0.08 : 0
+          // Both hands take the weight, follow the dip and push up together. The hips still sway.
+          const dip = k < 0.17 ? l.at(at + k).y - 0.06 : -0.04 * (1 - smooth(ramp01(k, 0.17, 0.33)))
           const groove = Math.sin((l.clock * 2 + i * 0.5) * Math.PI) * 0.05
           const up = near ? 1 : k < 0.6 ? 1 - smooth(ramp01(k, 0.17, 0.6)) : smooth(ramp01(l.T - k, 0.5, 0.26))
           const hy = 0.3 + dip + (1 - up) * 0.32
           const hx = 0.2 + (1 - up) * 0.16
-          const dir = i % 2 ? 1 : -1
-          dancer(g, pal, [pal.a, pal.b, pal.d][i % 3], [x + groove, 0.99 + dip * 0.6], 1.04, [[x - hx + groove * dir, hy + (1 - up) * groove * 2], [x + hx + groove * dir, hy - (1 - up) * groove * 2]], [[x - 0.2, 1.372], [x + 0.2, 1.372]], groove * 1.5)
+          const sway = groove * (1 - up)
+          const mid = x + (i % 2 ? sway : -sway)
+          dancer(g, pal, [pal.a, pal.b, pal.d][i % 3], [x + groove, 0.99 + dip * 0.6], 1.04, [[mid - hx, hy + sway * 2], [mid + hx, hy - sway * 2]], [[x - 0.2, 1.372], [x + 0.2, 1.372]], groove * 1.5)
           if (k < 0.24) rays(g, pal.ink, x, 0.05, 0.32 + k * 0.4, 0.14 * (1 - (k / 0.24) ** 2), -2.36, -0.78, 4)
         })
       },

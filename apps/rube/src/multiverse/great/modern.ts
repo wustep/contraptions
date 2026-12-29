@@ -176,8 +176,12 @@ const wired = (p: Pal): Hand => ({ ink: p.wire, lw: 0.034, a: p.red, b: p.black,
 const strung = (l: Live, a: Pt, b: Pt, ink = l.pal.wire): void => line(l.g, ink, 0.032, [a[0], a[1] + 0.22], [b[0], b[1] + 0.22])
 /** The one on the swing has the ball for a second, and has it from this long after it came in. */
 const CATCH = 0.56
-/** How far the hands are off it: on it all the way over, wide when it has gone, and back in time for the next. */
-const apart = (l: Live): number => { const k = l.since(CATCH); return Math.min(smooth(ramp01(k, 1, 1.14)), smooth(ramp01(l.until(CATCH), 0.02, 0.2))) }
+const REACH = 2.3
+/** Open on the empty swing. The arm and the fingers on the near side of the ball share a wrist. */
+function grip(l: Live, side: number): { open: number; wrist: Pt } {
+  const open = Math.min(smooth(ramp01(l.since(CATCH), 1, 1.16)), smooth(ramp01(l.until(CATCH), 0, 0.16)))
+  return { open, wrist: [side * (0.202 + 0.14 * open), REACH - 0.034 - 0.088 * open] }
+}
 const flyer = swing(wired, {
   name: 'the wire circus',
   rail: (l, a, b) => lit(l.g, (ink) => strung(l, a, b, ink(l.pal.wire))),
@@ -208,38 +212,62 @@ const flyer = swing(wired, {
       paint(g, null, ink(h.ink), 0.026)
     })
   },
-  seat(g, h, l) {
-    const R = 2.3
-    const { pal } = l
+  seat(g, h, l, a) {
+    const bar = REACH * 0.42
+    const hip = bar + 0.33
+    const shoulder = bar + 0.73
+    const sides = [-1, 1] as const
     lit(g, (ink) => {
-      // Both ropes from the one ring on the wire.
+      const wire = ink(h.ink)
       disc(g, 0, 0, 0.045)
-      paint(g, null, ink(h.ink), 0.022)
-      for (const d of [-0.2, 0.2]) line(g, ink(h.ink), 0.018, [d * 0.16, 0.032], [d, R * 0.42])
-      line(g, ink(pal.red), 0.06, [-0.27, R * 0.42], [0.27, R * 0.42])
-      // By the knees, and both hands under the ball.
-      const y = R * 0.42
-      curve(g, [[-0.1, y + 0.24], [-0.09, y - 0.03], [0.02, y - 0.05], [0.0, y + 0.34], [0.02, y + 0.62]])
-      paint(g, null, ink(h.ink), 0.03)
-      curve(g, [[0.16, y + 0.22], [0.12, y - 0.03], [0.05, y - 0.04], [0.02, y + 0.36]])
-      paint(g, null, ink(h.ink), 0.03)
-      oval(g, 0.01, y + 0.46, 0.09, 0.16)
-      paint(g, null, ink(h.ink), 0.024)
-      disc(g, 0.02, y + 0.735, 0.1)
-      paint(g, null, ink(h.ink), 0.028)
-      const o = apart(l)
-      for (const d of [-1, 1]) { curve(g, [[0.02, y + 0.6], [d * (0.2 + o * 0.04), y + 0.76], [d * (0.25 + o * 0.08), R - 0.3 - o * 0.04], [d * (0.215 + o * 0.12), R - 0.02 - o * 0.08]]); paint(g, null, ink(h.ink), 0.028) }
+      paint(g, null, wire, 0.022)
+      // The shins hang behind the bar. The thighs come over it on our side.
+      for (const d of sides) {
+        line(g, wire, 0.018, [d * 0.032, 0.032], [d * 0.214, bar])
+        const ankle = d * 0.182 - Math.sin(a) * 0.044
+        line(g, wire, 0.028, [d * 0.153, bar], [ankle, bar + 0.236], [ankle + d * 0.074, bar + 0.268])
+      }
+      line(g, ink(l.pal.red), 0.06, [-0.27, bar], [0.27, bar])
+      for (const d of sides) {
+        g.beginPath()
+        g.moveTo(d * 0.153, bar)
+        g.bezierCurveTo(d * 0.153, bar - 0.1, d * 0.053, bar - 0.1, d * 0.053, bar)
+        g.lineTo(d * 0.069, hip)
+        paint(g, null, wire, 0.029)
+      }
+      // One bent wire from hip to hip, widening over the rib cage.
+      g.beginPath()
+      g.moveTo(-0.069, hip)
+      g.bezierCurveTo(-0.094, hip + 0.13, -0.068, shoulder - 0.2, -0.137, shoulder - 0.046)
+      g.quadraticCurveTo(-0.167, shoulder + 0.01, 0, shoulder)
+      g.quadraticCurveTo(0.167, shoulder + 0.01, 0.137, shoulder - 0.046)
+      g.bezierCurveTo(0.068, shoulder - 0.2, 0.094, hip + 0.13, 0.069, hip)
+      g.closePath()
+      paint(g, null, wire, 0.027)
+      line(g, wire, 0.027, [0, shoulder], [0, shoulder + 0.053])
+      disc(g, 0, shoulder + 0.147, 0.094)
+      paint(g, null, wire, 0.027)
+      for (const d of sides) {
+        const joint: Pt = [d * 0.139, shoulder - 0.024]
+        const { wrist } = grip(l, d)
+        line(g, wire, 0.028, joint, elbow(joint, wrist, 0.318, 0.292, d === 1 ? -1 : 1), wrist)
+      }
     })
   },
 })
-/** And the ends of the fingers, on the near side of the ball. */
+/** The fingers curl around the near side of the ball. */
 export const trapeze: Contraption = {
   ...flyer,
   over(l) {
     const { g, pal } = l
-    const o = apart(l)
-    frame(g, 2, -2.3, 0.72 * Math.cos(l.since(CATCH) * Math.PI), () => {
-      for (const d of [-1, 1]) line(g, pal.wire, 0.028, [d * (0.215 + o * 0.12), 2.28 - o * 0.08], [d * (0.16 + o * 0.14), 2.36 - o * 0.1])
+    frame(g, 2, -REACH, 0.72 * Math.cos(l.since(CATCH) * Math.PI), () => {
+      for (const d of [-1, 1]) {
+        const { open, wrist } = grip(l, d)
+        g.beginPath()
+        g.moveTo(...wrist)
+        g.quadraticCurveTo(d * (0.207 + 0.165 * open), REACH + 0.056 - 0.116 * open, d * (0.14 + 0.196 * open), REACH + 0.123 - 0.122 * open)
+        paint(g, null, pal.wire, 0.028)
+      }
     })
   },
 }

@@ -933,16 +933,22 @@ export const seurat: Realm = {
         const up = Math.sin(f * Math.PI) ** (f < 0.5 ? 2 : 1.1)
         const turn = f - 0.06 * Math.sin(f * Math.PI)
         const [down, hand, out] = posed(t, [[-0.46, 0, 2.2, 0.23], [-0.27, 0.13, 0.5, 0.27], [-0.17, 0, 2.7, 0.29], [0, 0, 2.8, 0.29], [0.16, 0, 2.1, 0.22], [0.42, 0, 1.7, 0.28], [0.5, 0, 1.7, 0.29], [0.62, 0.12, 1.5, 0.29], [0.88, 0, 2.2, 0.23]])
-        const rest = Math.sin(l.clock * Math.PI) * 0.008 * smooth(ramp01(t, 0.88, 1.1)) * (1 - ramp01(-t, 0.5, 0.4))
+        const rest = Math.sin(l.clock * Math.PI) * 0.008 * smooth(ramp01(t, 0.88, 1.1)) * smooth(ramp01(l.until(s.at), 0.46, 0.64))
         const y = 0.05 + down + rest - 0.38 * up
-        // As long as the ground lets it be, or as he likes.
-        const leg = f > 0 && f < 1 ? 0.39 - 0.15 * smooth(ramp01(f, 0.3, 0.52)) * (1 - smooth(ramp01(f, 0.68, 0.92))) : 0.44 - y
-        shadow(g, s.cx + 0.61, 0.47, 0.34 - up * 0.12, 0.04)
-        frame(g, s.cx + 0.57, y, turn * TAU, () => {
-          for (const [d, hue] of [[0.06, wear.white], [-0.05, wear.red]] as const) {
-            const foot: Pt = [d, leg]
-            thick(g, hue(g), 0.1, [d * 0.3, 0], elbow([d * 0.3, 0], foot, 0.2, 0.2, 1), foot)
-            thick(g, wear.dark(g), 0.075, [d + 0.02, leg], [d - 0.09, leg + 0.005])
+        // Jump a little towards it, then draw the knees in as the ball comes off his soles.
+        const reach = 0.07 * kick(t + 0.17, 0.15, 0.29)
+        const leg = f > 0 && f < 1 ? 0.39 - 0.15 * smooth(ramp01(f, 0.21, 0.52)) * (1 - smooth(ramp01(f, 0.68, 0.92))) : 0.44 - y
+        shadow(g, s.cx + 0.59, 0.48, 0.32 - up * 0.12, 0.029)
+        frame(g, s.cx + 0.57 - reach, y, turn * TAU, () => {
+          // Feet turned out. Each heel cups its own ankle even with the knees drawn right up.
+          for (const [side, hue] of [[1, wear.white], [-1, wear.red]] as const) {
+            const hip: Pt = [side * 0.042, 0]
+            const ankle: Pt = [side * 0.085, leg - 0.028]
+            thick(g, hue(g), 0.095, hip, elbow(hip, ankle, 0.19, 0.19, 1), ankle)
+            frame(g, ankle[0], leg, 0, () => {
+              curve(g, [[-0.054, -0.045], [0.025, -0.057], [0.064, -0.032], [0.112, -0.061], [0.154, -0.042], [0.158, 0.008], [0.107, 0.036], [-0.035, 0.036]], true)
+              fill(g, wear.dark(g))
+            }, side, 1)
           }
           curve(g, [[-0.08, 0.05], [-0.1, -0.16], [-0.09, -0.32], [0.08, -0.32], [0.1, -0.14], [0.08, 0.05]], true)
           fill(g, wear.white(g))
@@ -956,7 +962,7 @@ export const seurat: Realm = {
           }
           disc(g, 0, -0.43, 0.095)
           fill(g, wear.skin(g))
-          poly(g, [[-0.085, -0.48], [0.085, -0.48], [0.02, -0.72]])
+          poly(g, [[-0.085, -0.48], [0.085, -0.48], [0.02, -0.665]])
           fill(g, wear.night(g))
           for (const d of [-1, 1]) { disc(g, d * 0.1, -0.46, 0.04); fill(g, wear.red(g)) }
         })

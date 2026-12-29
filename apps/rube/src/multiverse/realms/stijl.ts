@@ -192,7 +192,7 @@ export const stijl: Realm = {
         rect(g, y + 0.22, -0.45, n - 0.72 - y, 0.2, pal.dark)
         box(g, pal, y - 0.22, -0.5, 0.44, 0.25, pal.red)
         rect(g, -0.5, 0.235, n, 0.265, null, pal.line, 0.07)
-        box(g, pal, x - 0.3, 0.24, 0.6, 0.23, pal.yellow === pal.line ? pal.red : pal.yellow)
+        box(g, pal, x - 0.3, 0.235, 0.6, 0.245, pal.yellow === pal.line ? pal.red : pal.yellow, 0.07)
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -218,12 +218,18 @@ export const stijl: Realm = {
         g.rect(-0.5, -n, 1, n + 0.6)
         g.clip()
         for (const k of [l.since(s.a) + l.T, l.since(s.a), -l.until(s.a)]) {
-          const off = k < d / 2 ? 0.5 - 0.5 * smooth(ramp01(k, -0.2, 0)) : 0.5 * ramp01(k, d, d + 0.14)
+          const off = k < d / 2 ? 0.5 - 0.5 * smooth(ramp01(k, -0.2, 0)) : 0.5 * smooth(ramp01(k, d, d + 0.14))
           if (off > 0.49) continue
           const y = l.at(s.a + Math.max(0, Math.min(d, k))).y + 0.24
-          for (const e of [-1, 1]) line(g, pal.line, LINE, [e * off, 0.5], [e * (off + 0.5), 0.5])
-          if (off < 0.001) box(g, pal, -0.26, y, 0.52, 0.5 - y, pal.red)
-          else for (const x of [-0.26 - off, off]) box(g, pal, x, y, 0.26, 0.5 - y, pal.red)
+          // One post until the two inside edges part. Grow the seam from nothing as they pull apart.
+          if (off < 0.04) {
+            line(g, pal.line, LINE, [-0.5, 0.5], [0.5, 0.5])
+            box(g, pal, -0.26 - off, y, 0.52 + 2 * off, 0.5 - y, pal.red)
+            if (off) rect(g, -2 * off, y, 4 * off, 0.5 - y, pal.line)
+          } else {
+            for (const e of [-1, 1]) line(g, pal.line, LINE, [e * (off - 0.04), 0.5], [e * 0.5, 0.5])
+            for (const x of [-0.26 - off, off]) box(g, pal, x, y, 0.26, 0.5 - y, pal.red)
+          }
         }
         g.restore()
         g.lineCap = 'square'
@@ -453,8 +459,8 @@ export const stijl: Realm = {
           const inks = [pal.red, second(pal), pal.white, pal.dark]
           for (let i = 0; i < 4; i++) frame(g, 0, 0, (i * Math.PI) / 2, () => rect(g, 0, 0, 0.36, 0.36, inks[i]))
           // As long as there is room for between the two ledges.
-          line(g, pal.line, 0.085, [-0.49, 0], [0.49, 0])
-          line(g, pal.line, 0.085, [0, -0.49], [0, 0.49])
+          line(g, pal.line, 0.085, [-0.5, 0], [0.5, 0])
+          line(g, pal.line, 0.085, [0, -0.5], [0, 0.5])
         })
         g.restore()
       },

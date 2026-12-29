@@ -168,7 +168,7 @@ export const beamEngine: Contraption = contraption<{ in: number }>({
     shelf(g, p, -0.5, -0.16)
     shelf(g, p, 0.36, 3.5, -2)
     // What carries the rail, and what the wheel turns on.
-    line(g, p.ink, w, [PIVOT[0], -1.78], PIVOT)
+    line(g, p.ink, w, [PIVOT[0], -2 + BALL], PIVOT)
     line(g, p.ink, w * 1.5, CRANK, [CRANK[0], 1.42])
     rect(g, -0.1, 1.36, 3.84, 0.12, p.a, p.ink, w)
     // The flywheel.
@@ -188,10 +188,11 @@ export const beamEngine: Contraption = contraption<{ in: number }>({
     round(g, 0.56, 0.58, 0.5, 0.8, 0.06)
     paint(g, p.b, p.ink, w)
     for (const y of [0.58, 1.26]) rect(g, 0.48, y, 0.66, 0.12, p.a, p.ink, w)
-    // What it rocks on.
-    poly(g, [[PIVOT[0] - 0.12, PIVOT[1]], [PIVOT[0] + 0.12, PIVOT[1]], [PIVOT[0] + 0.42, 1.36], [PIVOT[0] - 0.42, 1.36]])
+    // The braces land on the tapered legs, clear of the flywheel.
+    const edge = (side: number, y: number): Pt => [PIVOT[0] + side * lerp(0.09, 0.25, (y - PIVOT[1]) / (1.36 - PIVOT[1])), y]
+    poly(g, [edge(-1, PIVOT[1]), edge(1, PIVOT[1]), edge(1, 1.36), edge(-1, 1.36)])
     paint(g, p.e, p.ink, w)
-    for (const [y0, y1, r] of [[-0.3, 0.4, 0.2], [0.4, 1.1, 0.3]] as const) { line(g, p.ink, w * 0.7, [PIVOT[0] - r, y0 + 0.1], [PIVOT[0] + r + 0.09, y1]); line(g, p.ink, w * 0.7, [PIVOT[0] + r, y0 + 0.1], [PIVOT[0] - r - 0.09, y1]) }
+    for (const [a, b] of [[-0.23, 0.4], [0.4, 1.16]]) for (const side of [-1, 1]) line(g, p.ink, w * 0.7, edge(side, a), edge(-side, b))
     // The rod down to the crank, and the beam.
     line(g, p.ink, w * 3, tail, pin)
     line(g, p.a, w * 1.4, tail, pin)
@@ -319,13 +320,14 @@ export const moles: Contraption = contraption<{ up: [number, number]; top: [numb
       const rise = s.top[k] - s.up[k]
       const high = k ? -0.4 : -0.52
       const y = t < rise ? lerp(0.82, high, smooth(t / rise)) : lerp(high, 0.82, smooth(ramp01(t, rise + 0.1, rise + 0.77))) + 0.1 * (smooth(ramp01(soon, 0, 0.1)) - smooth(ramp01(soon, 0.2, 0.4)))
-      mole(g, p, x, y + BALL + 0.05, w, t < rise + 0.3)
+      const awake = 1 - smooth(Math.min(ramp01(soon, 0.02, 0.16), ramp01(t, rise + 0.2, rise + 0.34)))
+      mole(g, p, x, y + BALL + 0.05, w, awake)
     }
     g.restore()
   },
 })
 /** A mole, from its nose down. */
-function mole(g: G, p: Pal, x: number, y: number, w: number, awake: boolean): void {
+function mole(g: G, p: Pal, x: number, y: number, w: number, awake: number): void {
   // Its hind feet are on the walls of the shaft, and it goes up and down that by one and then the other.
   for (const q of [-1, 1]) {
     const hold = (y + 0.8) / 0.32 + q * 0.25
@@ -337,24 +339,26 @@ function mole(g: G, p: Pal, x: number, y: number, w: number, awake: boolean): vo
   frame(g, x, y, 0, () => {
     round(g, -0.2, 0.05, 0.4, 0.76, 0.19)
     paint(g, p.ink, p.ink, w * 0.6)
-    // Hands like spades.
+    // Tuck the spades in until they clear the lip of the hole.
+    const reach = 1 - smooth(ramp01(y, -0.28, -0.08))
     for (const q of [-1, 1]) {
-      oval(g, q * 0.21, 0.42, 0.075, 0.12, q * 0.5)
+      oval(g, q * (0.16 + 0.075 * reach), 0.44 - 0.08 * reach, 0.069, 0.11, q * (0.18 + 0.52 * reach))
       paint(g, p.skin ?? '#f0b7a4', p.ink, w * 0.7)
     }
     oval(g, 0, 0.27, 0.13, 0.1)
     paint(g, p.skin ?? '#f0b7a4')
-    oval(g, 0, 0.22, 0.045, 0.035)
+    oval(g, 0, 0.235, 0.045, 0.035)
     paint(g, p.b)
     for (const q of [-1, 1]) {
-      if (awake) { disc(g, q * 0.09, 0.15, 0.028); paint(g, '#ffffff') } else line(g, '#ffffff', w * 0.45, [q * 0.06, 0.15], [q * 0.12, 0.15])
+      oval(g, q * 0.1, 0.15, 0.029, 0.009 + 0.018 * awake)
+      paint(g, '#ffffff')
     }
-    // A hat with a lamp on it, for the work.
+    // The crown takes the ball. Keep the brim above the eyes.
     g.beginPath()
-    g.ellipse(0, 0.12, 0.2, 0.15, 0, Math.PI, 0)
+    g.ellipse(0, 0.078, 0.19, 0.108, 0, Math.PI, 0)
     g.closePath()
     paint(g, p.c, p.ink, w * 0.8)
-    line(g, p.ink, w * 0.9, [-0.25, 0.12], [0.25, 0.12])
+    line(g, p.ink, w * 0.9, [-0.215, 0.078], [0.215, 0.078])
   })
 }
 
@@ -798,7 +802,7 @@ export const swell: Contraption = contraption<{ on: number }>({
     const t = l.since(s.on)
     frame(g, KEEL[0], heave(t), pitch(t), () => {
       // The mast, with everything they have to say on it.
-      line(g, p.ink, w * 1.5, [0.62, -0.7], [0.62, -2.9])
+      line(g, p.ink, w * 1.5, [0.62, DECK], [0.62, -2.9])
       const flags = [p.b, p.c, p.d, p.e, p.b, p.c]
       line(g, p.ink, w * 0.7, ...Array.from({ length: 13 }, (_, i) => halyard(i / 12)))
       for (let i = 0; i < 6; i++) {
@@ -806,13 +810,12 @@ export const swell: Contraption = contraption<{ on: number }>({
         poly(g, [a, b, [c[0] - 0.19, c[1] + 0.1 + Math.sin(l.clock * 5 + i) * 0.03]])
         paint(g, flags[i], p.ink, w * 0.6)
       }
-      line(g, p.ink, w * 0.7, [0.62, -2.86], [-0.44, -1.72])
+      line(g, p.ink, w * 0.7, [0.62, -2.86], [-0.44, -1.9])
       // The house and the funnel, smoking.
-      for (let i = 0; i < 4; i++) {
-        const f = (l.clock * 0.55 + i / 4) % 1
-        const r = 0.19 * Math.sin(Math.sqrt(f) * Math.PI)
-        if (r < 0.02) continue
-        disc(g, -0.95 - f * 0.5, -2.02 - f * 0.6, r)
+      for (let i = 0; i < 3; i++) {
+        const f = (l.clock * 0.55 + i / 3) % 1
+        const r = 0.13 * Math.sin(Math.sqrt(f) * Math.PI)
+        disc(g, -0.91 - f * f * 0.64, -1.96 - f * 0.83, r)
         paint(g, p.e, p.ink, w * Math.min(0.6, r * 8))
       }
       poly(g, [[-1.17, DECK], [-1.06, -1.96], [-0.76, -1.96], [-0.65, DECK]])
@@ -967,7 +970,7 @@ export const merryGoRound: Contraption = contraption<{ on: number; ride: number 
       line(g, p.c, w * 0.7 * size, [x, -1.5], [x, 0.62 + z * 0.36])
       // It turns to where it is going, and comes round one side of it head first and the other tail last.
       const away = Math.cos(a) > 0
-      const q = Math.max(-1, Math.min(1, (z + (away ? -0.15 : 0.15)) / 0.3))
+      const q = 2 * smooth(ramp01(z + (away ? -0.15 : 0.15), -0.36, 0.36)) - 1
       frame(g, x, y, 0, () => pony(g, p, c, w / size, q, away), size, size)
     }
     for (const h of horses) if (h.z < -0.02) horse(h)
@@ -1054,10 +1057,10 @@ export const merryGoRound: Contraption = contraption<{ on: number; ride: number 
 function pony(g: G, p: Pal, coat: string, w: number, q: number, away: boolean): void {
   const is = (side: Pt[], front: Pt[]) => turned(q, side, front)
   const legs = [
-    is([[0.24, 0.06], [0.46, 0.12], [0.42, 0.3]], [[0.07, 0.08], [0.1, 0.22], [0.08, 0.36]]),
-    is([[0.18, 0.1], [0.34, 0.24], [0.24, 0.38]], [[-0.07, 0.08], [-0.1, 0.22], [-0.08, 0.36]]),
-    is([[-0.24, 0.06], [-0.36, 0.22], [-0.5, 0.26]], [[-0.07, 0.08], [-0.11, 0.2], [-0.1, 0.32]]),
-    is([[-0.18, 0.1], [-0.2, 0.28], [-0.36, 0.38]], [[0.07, 0.08], [0.11, 0.2], [0.1, 0.32]]),
+    is([[0.24, 0.06], [0.46, 0.12], [0.42, 0.28]], [[0.08, 0.08], [0.11, 0.22], [0.11, 0.34]]),
+    is([[0.16, 0.1], [0.28, 0.24], [0.22, 0.38]], [[-0.08, 0.08], [-0.11, 0.22], [-0.11, 0.34]]),
+    is([[-0.24, 0.06], [-0.36, 0.2], [-0.52, 0.23]], [[-0.08, 0.08], [-0.1, 0.2], [-0.1, 0.28]]),
+    is([[-0.15, 0.1], [-0.18, 0.28], [-0.32, 0.38]], [[0.08, 0.08], [0.1, 0.2], [0.1, 0.28]]),
   ]
   for (const leg of legs) line(g, p.ink, 0.11 + w * 1.2, ...leg)
   for (const leg of legs) line(g, coat, 0.11 - w * 0.4, ...leg)
@@ -1065,10 +1068,18 @@ function pony(g: G, p: Pal, coat: string, w: number, q: number, away: boolean): 
   if (!away) tail()
   curve(g, is(
     [[-0.34, -0.12], [0.0, -0.13], [0.2, -0.16], [0.35, -0.44], [0.4, -0.62], [0.47, -0.5], [0.55, -0.45], [0.65, -0.37], [0.66, -0.25], [0.5, -0.24], [0.4, 0.02], [0.2, 0.14], [-0.16, 0.14], [-0.36, 0.08]],
-    [[-0.16, -0.06], [-0.11, -0.18], [-0.08, -0.32], [-0.08, -0.46], [-0.07, -0.61], [0, -0.51], [0.07, -0.61], [0.08, -0.46], [0.08, -0.32], [0.11, -0.18], [0.16, -0.06], [0.14, 0.12], [0, 0.15], [-0.14, 0.12]],
+    [[-0.16, -0.06], [-0.11, -0.18], [-0.1, -0.32], [-0.11, -0.46], [-0.09, -0.61], [0, -0.51], [0.09, -0.61], [0.11, -0.46], [0.1, -0.32], [0.11, -0.18], [0.16, -0.06], [0.14, 0.12], [0, 0.15], [-0.14, 0.12]],
   ), true)
   paint(g, coat, p.ink, w)
-  for (const e of [-1, 1]) for (const at of is([[0.48, -0.4]], [[away ? 0 : e * 0.045, -0.42]])) { disc(g, ...at, 0.024); paint(g, '#11141f') }
+  // Only the near eye stays in view in profile. Both slip behind the mane on the far turn.
+  const profile = Math.abs(q)
+  for (const e of [-1, 1]) {
+    const visible = e < 0 ? (away ? smooth(ramp01(profile, 0.42, 0.83)) : 1) : (away ? 0 : 1 - smooth(ramp01(profile, 0.04, 0.32)))
+    if (!visible) continue
+    const [eye] = is([[0.48, -0.39]], [[e * 0.044, -0.37]])
+    disc(g, ...eye, 0.024 * visible)
+    paint(g, coat === p.e ? p.ink : '#11141f')
+  }
   curve(g, is([[0.36, -0.52], [0.26, -0.42], [0.2, -0.24], [0.12, -0.18], [0.24, -0.16], [0.34, -0.34]], away ? [[0, -0.55], [-0.05, -0.46], [-0.045, -0.28], [0, -0.17], [0.045, -0.28], [0.05, -0.46]] : [[0, -0.56], [-0.05, -0.53], [-0.04, -0.49], [0, -0.44], [0.04, -0.49], [0.05, -0.53]]), true)
   paint(g, p.ink)
   curve(g, is([[-0.18, -0.17], [0, -0.09], [0.16, -0.19], [0.14, 0.05], [-0.14, 0.05]], [[-0.15, -0.12], [0, -0.06], [0.15, -0.12], [0.15, 0.06], [-0.15, 0.06]]), true)

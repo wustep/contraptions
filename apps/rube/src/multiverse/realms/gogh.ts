@@ -394,7 +394,7 @@ function boot(g: G, pal: Pal, x: number, y: number, a: number, which: 'near' | '
     curve(g, [[-0.22, -0.63], [-0.3, -0.56], [-0.24, -0.46], [-0.1, -0.52]], true)
     paint(g, '#8a6236', pal.ink, 0.026)
     for (let i = 0; i < 3; i++) line(g, pal.lemon, 0.018, [-0.12 - i * 0.05, -0.46 + i * 0.07], [-0.26 - i * 0.05, -0.42 + i * 0.07])
-    curve(g, [[-0.26, -0.4], [-0.36, -0.44], [-0.34, -0.3], [-0.46, -0.28]])
+    curve(g, [[-0.26, -0.42], [-0.36, -0.44], [-0.34, -0.3], [-0.46, -0.28]])
     paint(g, null, pal.lemon, 0.018)
     line(g, pal.ink, 0.06, [-0.64, 0.0], [0.12, 0.0])
     line(g, pal.wheat, 0.02, [-0.6, -0.025], [0.08, -0.03])
@@ -867,7 +867,7 @@ export const gogh: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        road(g, pal, -0.5, s.cx + 0.1)
+        road(g, pal, -0.5, s.cx - 0.04)
         if (ex > s.cx + 0.6) road(g, pal, s.cx + 0.36, ex, -1)
         const k = l.since(s.at)
         const u = l.until(s.at)
@@ -876,9 +876,9 @@ export const gogh: Realm = {
         const f = u < 0.13 ? (1 - u / 0.13) * 0.56 : k < 0.1 ? 0.56 + 4.4 * k : u < 0.45 ? 0 : 1 - smooth(ramp01(k, 0.14, 0.65))
         const swing = f ** 1.25
         const down = k < 0.1 || u < 0.13 ? 1 - swing : back
-        boards(g, pal, s.cx - 0.04, s.cx + 1.2, 0.5, 0.06)
+        boards(g, pal, s.cx - 0.1, s.cx + 1.2, 0.5, 0.06)
         boot(g, pal, s.cx + 1.02, 0.47, Math.sin(l.clock * Math.PI) * 0.012, 'far')
-        boot(g, pal, s.cx + 0.74 + 0.07 * down - 0.09 * swing, 0.49, 0.76 * swing - 0.18 * down, 'near')
+        boot(g, pal, s.cx + 0.65 + 0.07 * down - 0.09 * swing, 0.49, 0.76 * swing - 0.18 * down, 'near')
       },
     }),
     contraption<{ sit: number; off: number; cx: number }>({

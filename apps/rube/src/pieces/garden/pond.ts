@@ -111,7 +111,7 @@ function waterAt(x: number, t: number): number {
   return y
 }
 
-export const pond = definePiece<{ color: string; water: string }>({
+const makePond = (grass: boolean) => definePiece<{ color: string; water: string }>({
   name: 'pond',
   weight: 1,
   place: ({ rng, color, fits, theme, ball }) => {
@@ -161,8 +161,10 @@ export const pond = definePiece<{ color: string; water: string }>({
       p.rect(x * k, ((FLOOR + 0.5) / 2 + 0.02) * k, 0.1 * k, (0.5 - FLOOR - 0.04) * k)
       p.rect(x * k, (FLOOR + 0.03) * k, 0.15 * k, 0.06 * k, 0.015 * k)
     }
-    tuft(p, k, ink, weight, BANK_L - 0.12, 0.5, 0.11, -0.03)
-    tuft(p, k, ink, weight, BANK_R + 0.13, 0.5, 0.1, 0.03)
+    if (grass) {
+      tuft(p, k, ink, weight, BANK_L - 0.12, 0.5, 0.11, -0.03)
+      tuft(p, k, ink, weight, BANK_R + 0.13, 0.5, 0.1, 0.03)
+    }
 
     // The water lily, open between the second pad and the third, behind the ball as it hops over.
     const x = (XS[1] + XS[2]) / 2
@@ -180,6 +182,10 @@ export const pond = definePiece<{ color: string; water: string }>({
     })
   },
 })
+
+export const pond = makePond(true)
+/** The same pond suspended over another track, without soil at the feet of the posts. */
+export const raisedPond = makePond(false)
 
 /** A water lily afloat at (x, y): three petals in a cup, the middle one in front. */
 function lily(p: p5, k: number, ink: string, weight: number, petal: string, x: number, y: number): void {
