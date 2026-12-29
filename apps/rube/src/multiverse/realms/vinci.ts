@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
-import { BALL, BLUE, clouds, contraption, corners, curve, disc, elbow, ends, even, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, row, runMarks, runOf, runPath, sliver, smooth, TAU, turned, under, V, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
-import { posed, shuttle, star, taper } from '../figures'
+import { BALL, BLUE, clouds, contraption, corners, curve, disc, ends, even, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, row, runMarks, runOf, runPath, sliver, smooth, TAU, turned, under, V, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { shuttle, star, taper } from '../figures'
 import { beam, bombard, pen, perpetual } from '../great/middle'
 import { races } from '../small/old'
 import { hammer } from '../small/steps'
@@ -50,123 +50,206 @@ function hand(g: G, pal: Pal, rng: Rng, w: number, rows: number, y0 = 0.24): voi
 
 /* ------------------------------------------------------------------ the great works */
 
-const SHOULDER = -0.72
-const ARM = 1.14
-const NAVEL: Pt = [2, -0.14]
-const [LOW, RAISED] = [-0.94, 0.75]
-/** Where the palm of his hand is, with the arm `a` up from level. */
-const palm = (a: number, d: 1 | -1): Pt => [2 + d * (0.22 + Math.cos(a) * ARM), SHOULDER - Math.sin(a) * ARM]
-const inPalm = (a: number, d: 1 | -1): Pt => { const [x, y] = palm(a, d); return [x + d * 0.02, y - 0.2] }
-const heave = (f: number) => LOW + (RAISED - LOW) * (0.5 - Math.cos(f * Math.PI) / 2)
-/** The man, about his navel: his legs, each with how far out it is and how far off the ground, and his arms, with how far up. Each limb and what is at the end of it has one line all round. */
-function man(g: G, pal: Pal, lw: number, sink: number, legs: [1 | -1, number, number][], arms: [1 | -1, number][], look: number, up: boolean): void {
-  const flesh = (pts: Pt[], w: Pt[], end: () => void): (() => void) => {
-    const way = even(pts)
-    const thick = (f: number): number => { const i = Math.max(1, w.findIndex(([q]) => q >= f)); const [p, q] = [w[i - 1], w[i]]; return p[1] + (q[1] - p[1]) * smooth(ramp01(f, p[0], q[0])) }
-    for (const pass of [0, 1]) for (const part of [0, 1]) {
-      if (part) end()
-      else taper(g, way, thick, 26)
-      if (pass) paint(g, pal.wood)
-      else paint(g, null, pal.ink, 0.002 + lw * 2)
-    }
-    return () => { taper(g, (f) => way(f * 0.25), (f) => thick(f * 0.25), 8); paint(g, pal.wood) }
-  }
-  for (const [d, apart, off] of legs) {
-    const hip: Pt = [2 + d * 0.13, 0.22 + sink]
-    const heel: Pt = [2 + d * (0.13 + apart * 0.77), 1.42 - apart * 0.28 - off * 0.13]
-    const foot = (fn: () => void) => frame(g, heel[0], heel[1], d * (off * 0.4 - apart * 0.56), fn, d, 1)
-    flesh([hip, elbow(hip, heel, 0.605, 0.605, d < 0 ? 1 : -1), heel], [[0, 0.27], [0.22, 0.26], [0.48, 0.17], [0.66, 0.19], [0.92, 0.1], [1, 0.11]], () => foot(() => curve(g, [[-0.055, -0.03], [0.035, -0.04], [0.13, 0.015], [0.19, 0.035], [0.19, 0.063], [0.06, 0.063], [-0.055, 0.06]], true)))
-    foot(() => { for (const q of [0.13, 0.16]) line(g, pal.ink, 0.012, [q, 0.035], [q, 0.06]) })
-  }
-  const joins = arms.map(([d, a]) => {
-    const from: Pt = [2 + d * 0.2, SHOULDER + sink]
-    const [x, y] = palm(a, d)
-    const wrist: Pt = [x - d * 0.12, y + 0.075]
-    // The palm is turned up, whatever the arm does, with the fingers and the thumb come up round what is in it.
-    const hand = (fn: () => void) => frame(g, x, y, 0, fn, d, 1)
-    const join = flesh([from, elbow(from, wrist, 0.565, 0.595, d), wrist], [[0, 0.17], [0.24, 0.18], [0.48, 0.12], [0.62, 0.135], [1, 0.078]], () => hand(() => curve(g, [[-0.15, 0.03], [-0.14, -0.05], [-0.115, -0.075], [-0.095, -0.03], [0, 0.015], [0.12, -0.04], [0.19, -0.105], [0.215, -0.08], [0.15, 0.03], [0.05, 0.085], [-0.13, 0.11]], true)))
-    hand(() => { for (const q of [0, 0.045]) line(g, pal.ink, 0.012, [0.1 - q * 0.3, 0.02 + q * 0.5], [0.165 - q * 0.6, -0.03 + q * 0.7]) })
-    return join
-  })
-  // Trunk: chest, waist, hips, and what he has been doing for it. There is no line where the arms come out of it.
-  curve(g, ([[1.8, -0.86], [2.2, -0.86], [2.32, -0.72], [2.26, -0.36], [2.2, -0.04], [2.27, 0.26], [2.0, 0.36], [1.73, 0.26], [1.8, -0.04], [1.74, -0.36], [1.68, -0.72]] as Pt[]).map(([x, y]) => [x, y + sink] as Pt), true)
-  paint(g, pal.wood, pal.ink, lw)
-  for (const join of joins) join()
-  frame(g, 0, sink, 0, () => {
-    g.globalAlpha *= 0.6
-    curve(g, [[1.76, -0.52], [1.88, -0.46], [2.0, -0.52], [2.12, -0.46], [2.24, -0.52]])
-    paint(g, null, pal.ink, 0.016)
-    line(g, pal.ink, 0.014, [2, -0.8], [2, -0.06])
-    for (const q of [-0.32, -0.18]) line(g, pal.ink, 0.012, [1.88, q], [2.12, q])
-    for (let i = 0; i < 6; i++) line(g, pal.ink, 0.012, [2.27 - i * 0.012, -0.62 + i * 0.09], [2.14, -0.56 + i * 0.09])
-    g.globalAlpha /= 0.6
-    disc(g, 2, -0.14, 0.018)
-    paint(g, pal.ink)
-    curve(g, [[1.78, 0.2], [2, 0.3], [2.22, 0.2], [2.2, 0.36], [2, 0.44], [1.8, 0.36]], true)
-    paint(g, pal.ground, pal.ink, 0.018)
-    // The head: he watches it go over.
-    line(g, pal.ink, 0.17, [2, -0.86], [2, -0.98])
-    line(g, pal.wood, 0.13, [2, -0.84], [2, -0.98])
-    oval(g, 2, -1.1, 0.135, 0.18)
-    paint(g, pal.wood, pal.ink, lw)
-    for (const d of [-1, 1]) {
-      // Hair from a parting, to the shoulder.
-      curve(g, [[2, -1.29], [2 + d * 0.1, -1.295], [2 + d * 0.18, -1.2], [2 + d * 0.175, -1.06], [2 + d * 0.23, -0.9], [2 + d * 0.16, -0.865], [2 + d * 0.115, -0.95], [2 + d * 0.125, -1.08], [2 + d * 0.095, -1.19], [2 + d * 0.015, -1.255]], true)
-      paint(g, pal.wash, pal.ink, lw * 0.92)
-      for (const q of [0, 0.028]) { curve(g, [[2 + d * 0.06, -1.27 + q * 0.6], [2 + d * (0.155 - q), -1.18], [2 + d * (0.155 - q * 0.8), -1.04], [2 + d * (0.2 - q), -0.905]]); paint(g, null, pal.ink, 0.012) }
-      line(g, pal.ink, 0.016, [2 + d * 0.03, -1.17], [2 + d * 0.085, -1.175])
-      disc(g, 2 + d * 0.055 + look * 0.018, -1.13 - (up ? 0.012 : 0), 0.014)
-      paint(g, pal.ink)
-    }
-    line(g, pal.ink, 0.014, [2 + look * 0.01, -1.14], [2.02 + look * 0.01, -1.06], [1.99, -1.055])
-    line(g, pal.ink, 0.016, [1.96, -1.01], [2.04, -1.01])
-  })
+/* The Vitruvian man is drawn in his own measure: x out from the middle of him, y down from the crown of his head. He is as far across the arms as he is tall, so a square goes round him; and with his arms up to the height of his head and his legs apart a circle does, about his navel. */
+const TALL = 2.7
+const RIM = 1.63
+/** How far up his arms turn, and how far out his legs, from the one stance to the other: straight, and all in one piece. */
+const LIFT = (27.3 / 360) * TAU
+const SPREAD = (30 / 360) * TAU
+/** What they turn about. The shoulders come up a little with the arms. */
+const HIP: Pt = [0.074, 1.35]
+const shoulder = (f: number): Pt => [0.3 - f * 0.01, 0.489 - f * 0.03]
+/** An arm, out from the shoulder: along the top to the thumb and the four fingers, and back underneath. */
+const ARM: Pt[] = [
+  [-0.08, -0.02], [0.02, -0.03], [0.1, -0.026], [0.18, -0.008], [0.27, -0.01], [0.34, -0.005], [0.39, 0.004], [0.46, -0.005], [0.55, -0.008], [0.66, 0], [0.765, 0.01],
+  [0.8, 0], [0.85, -0.012], [0.91, -0.014], [0.955, -0.008], [0.95, 0.006], [0.905, 0.01], [0.95, 0.011], [1.012, 0.01], [1.028, 0.02], [1.014, 0.031], [1.04, 0.032], [1.05, 0.042], [1.036, 0.053], [1.028, 0.054], [1.035, 0.064], [1.02, 0.074], [0.985, 0.076], [0.99, 0.086], [0.97, 0.096],
+  [0.9, 0.099], [0.85, 0.108], [0.8, 0.1], [0.765, 0.084], [0.7, 0.09], [0.6, 0.108], [0.5, 0.115], [0.43, 0.11], [0.385, 0.099], [0.3, 0.101], [0.2, 0.111], [0.12, 0.114], [0.06, 0.118], [-0.011, 0.142], [-0.069, 0.174], [-0.116, 0.211], [-0.158, 0.257], [-0.196, 0.271], [-0.15, 0.06],
+]
+/** His legs, down from the hip: the one with its foot to the front, and the one with it to the side. */
+const LEGS: Record<-1 | 1, Pt[]> = {
+  [-1]: [
+    [0.12, -0.12], [0.176, -0.03], [0.186, 0.1], [0.178, 0.26], [0.158, 0.4], [0.146, 0.48], [0.15, 0.6], [0.178, 0.7], [0.19, 0.8], [0.178, 0.92], [0.138, 1.05], [0.09, 1.16], [0.084, 1.2],
+    [0.1, 1.25], [0.1, 1.3], [0.09, 1.334], [0.06, 1.342], [0.03, 1.346], [0, 1.348], [-0.04, 1.348], [-0.078, 1.341], [-0.088, 1.318], [-0.075, 1.285], [-0.052, 1.24], [-0.032, 1.19],
+    [-0.022, 1.15], [-0.004, 1.05], [0.016, 0.92], [0.018, 0.78], [0.008, 0.64], [-0.008, 0.55], [-0.018, 0.46], [-0.022, 0.37], [-0.042, 0.27], [-0.062, 0.17], [-0.066, 0.08], [-0.06, -0.02], [0, -0.12],
+  ],
+  [1]: [
+    [0.12, -0.12], [0.176, -0.03], [0.182, 0.1], [0.16, 0.28], [0.122, 0.4], [0.094, 0.5], [0.082, 0.62], [0.07, 0.76], [0.058, 0.9], [0.052, 1.02], [0.056, 1.12], [0.07, 1.19],
+    [0.1, 1.235], [0.16, 1.265], [0.22, 1.287], [0.28, 1.297], [0.325, 1.305], [0.334, 1.325], [0.32, 1.342], [0.24, 1.344], [0.18, 1.334], [0.1, 1.334], [0.03, 1.345], [-0.02, 1.348], [-0.044, 1.33], [-0.048, 1.29], [-0.036, 1.24], [-0.034, 1.19],
+    [-0.044, 1.12], [-0.066, 1.02], [-0.092, 0.93], [-0.112, 0.84], [-0.118, 0.76], [-0.108, 0.66], [-0.09, 0.57], [-0.084, 0.48], [-0.084, 0.38], [-0.088, 0.28], [-0.078, 0.18], [-0.068, 0.08], [-0.06, -0.02], [0, -0.12],
+  ],
 }
-/** The man in the circle and the square, who turns out to have been exercising. */
-const vitruvian = contraption<{ take: number; catch: number }>({
+/** Half of his trunk, from the neck to the fork. */
+const TRUNK: Pt[] = [[0.09, 0.3], [0.094, 0.37], [0.12, 0.41], [0.17, 0.437], [0.24, 0.452], [0.32, 0.47], [0.335, 0.53], [0.318, 0.59], [0.29, 0.645], [0.272, 0.7], [0.258, 0.77], [0.238, 0.84], [0.212, 0.91], [0.206, 0.95], [0.216, 1], [0.224, 1.05], [0.218, 1.09], [0.23, 1.15], [0.248, 1.22], [0.254, 1.3], [0.23, 1.37], [0.14, 1.415], [0.05, 1.425]]
+const SIDES = [-1, 1] as const
+const flip = ([x, y]: Pt): Pt => [-x, y]
+const both = (half: Pt[]): Pt[] => [...half, ...half.map(flip).reverse()]
+const pairs = (...lines: Pt[][]): Pt[][] => lines.flatMap((pts) => [pts, pts.map(flip)])
+/** On his arm or on his leg, as it is `f` of the way from the square to the circle. */
+const onArm = (g: G, d: 1 | -1, f: number, fn: () => void): void => { const [x, y] = shoulder(f); frame(g, d * x, y, -d * f * LIFT, fn, d, 1) }
+const onLeg = (g: G, d: 1 | -1, f: number, fn: () => void): void => frame(g, d * HIP[0], HIP[1], -d * f * SPREAD, fn, d, 1)
+/** The outline of each limb. The inside of a thigh is drawn flat as they part. */
+const limbs = (g: G, f: number): (() => void)[] => SIDES.flatMap((d) => [
+  () => onLeg(g, d, f, () => curve(g, LEGS[d].map(([x, y]) => [x < 0 && y > 0 && y < 0.46 ? x + f * 0.035 * Math.sin((y / 0.46) * Math.PI) : x, y]), true)),
+  () => onArm(g, d, f, () => curve(g, ARM, true)),
+])
+/** The lines inside of him, and the thinner ones that he is measured off with. */
+const fine = (lw: number): number => 0.006 + lw * 0.22
+const mark = (g: G, ink: string, lw: number, ...lines: Pt[][]): void => { for (const pts of lines) { curve(g, pts); paint(g, null, ink, lw) } }
+const measure = (g: G, ink: string, lw: number, ...lines: [Pt, Pt][]): void => { g.globalAlpha *= 0.6; for (const [a, b] of lines) line(g, ink, lw * 0.8, a, b); g.globalAlpha /= 0.6 }
+
+/** The man to the neck. All of him has one line round it. */
+function body(g: G, pal: Pal, lw: number, f: number): void {
+  const { ink, glow } = pal
+  const w = fine(lw)
+  const parts = [...limbs(g, f), () => curve(g, both(TRUNK), true)]
+  for (const part of parts) { part(); paint(g, null, ink, lw * 2) }
+  for (const part of parts) { part(); paint(g, glow) }
+  for (const d of SIDES) {
+    onArm(g, d, f, () => {
+      // Measured off at the shoulder, the elbow and the wrist.
+      measure(g, ink, w, [[0.05, -0.028], [0.05, 0.122]], [[0.389, 0.004], [0.389, 0.099]], [[0.77, 0.01], [0.77, 0.085]])
+      mark(g, ink, w, [[0.35, 0.026], [0.3, 0.056], [0.22, 0.076], [0.13, 0.09]], [[0.385, 0.03], [0.35, 0.018], [0.3, 0.004]], [[0.7, 0.066], [0.62, 0.078], [0.55, 0.076]])
+      mark(g, ink, w * 0.9, [[1.01, 0.031], [0.92, 0.036]], [[1.026, 0.053], [0.91, 0.056]], [[0.985, 0.075], [0.91, 0.077]], [[0.9, 0.012], [0.876, 0.04], [0.862, 0.072], [0.82, 0.084]])
+    })
+    onLeg(g, d, f, () => {
+      // And under the knee. Then the knee, the shin and the calf, the ankle and the toes.
+      if (d < 0) {
+        measure(g, ink, w, [[0.014, 0.66], [0.164, 0.66]])
+        mark(g, ink, w, [[0, 0.31], [0.016, 0.39], [0.044, 0.423]], [[0.085, 0.44], [0.092, 0.55], [0.068, 0.625]], [[-0.001, 0.56], [0.01, 0.6], [0.034, 0.622]], [[0.156, 0.86], [0.128, 1], [0.074, 1.14]], [[0.04, 0.72], [0.056, 0.9], [0.04, 1.08]])
+        mark(g, ink, w * 0.9, [[0.05, 1.19], [0.054, 1.22]], [[0.02, 1.185], [0.02, 1.215]], ...[0.056, 0.024, -0.006, -0.036].map((x): Pt[] => [[x, 1.302], [x - 0.002, 1.34]]))
+      } else {
+        measure(g, ink, w, [[-0.108, 0.66], [0.079, 0.66]])
+        mark(g, ink, w, [[0.028, 0.297], [-0.033, 0.407], [-0.03, 0.505], [-0.014, 0.556], [0.008, 0.57]], [[0.05, 0.47], [0.056, 0.55], [0.034, 0.61], [0.004, 0.612]], [[0.012, 0.72], [0.002, 0.94], [-0.008, 1.12]], [[-0.092, 0.78], [-0.074, 0.9], [-0.05, 1]])
+        mark(g, ink, w * 0.9, [[-0.004, 1.2], [-0.014, 1.235], [0.002, 1.25]], [[0.03, 1.19], [0.036, 1.22]], [[0.31, 1.32], [0.27, 1.326]], [[0.28, 1.302], [0.272, 1.32]])
+      }
+    })
+    disc(g, d * 0.15, 0.664, w * 0.9)
+    paint(g, ink)
+  }
+  // The chest; the crease over the hip, and the belly; and down the middle to the navel.
+  mark(g, ink, w * 1.5, ...pairs([[0.3, 0.57], [0.245, 0.632], [0.19, 0.69], [0.135, 0.708], [0.075, 0.695], [0.03, 0.672], [0.012, 0.625]]))
+  mark(g, ink, w, ...pairs([[0.214, 1.086], [0.185, 1.096], [0.154, 1.09]], [[0.112, 1.04], [0.109, 1.08], [0.096, 1.114]], [[0.15, 1.11], [0.136, 1.17], [0.1, 1.208]], [[0.118, 0.936], [0.106, 0.956], [0.104, 0.98]]))
+  mark(g, ink, w, [[0, 0.52], [0.004, 0.6]], [[-0.02, 0.728], [0, 0.744], [0.02, 0.728]], [[0, 0.744], [0, 0.79]], [[-0.014, 0.944], [0, 0.956], [0.014, 0.944]], [[0, 0.98], [0, 1.02]], [[-0.018, 1.056], [0, 1.048], [0.018, 1.056]])
+  oval(g, 0, 1.07, 0.009, 0.016)
+  paint(g, ink)
+  measure(g, ink, w, [[-0.27, 0.672], [0.27, 0.672]], [[-0.25, 1.337], [0.25, 1.337]])
+  // The fork, as it is in the book: two licks of hair on the line that halves him, and what hangs from it.
+  curve(g, [[-0.03, 1.343], [-0.046, 1.38], [-0.052, 1.42], [-0.04, 1.45], [0, 1.455], [0.034, 1.457], [0.054, 1.444], [0.061, 1.415], [0.056, 1.375], [0.046, 1.343]], true)
+  paint(g, glow, ink, w * 1.2)
+  curve(g, [[-0.006, 1.34], [-0.01, 1.38], [-0.003, 1.4], [-0.009, 1.424], [0.006, 1.448], [0.022, 1.458], [0.039, 1.447], [0.045, 1.422], [0.038, 1.4], [0.042, 1.37], [0.037, 1.34]], true)
+  paint(g, glow, ink, w * 1.2)
+  mark(g, ink, w * 1.6, [[-0.092, 1.296], [-0.074, 1.326], [-0.04, 1.336], [-0.01, 1.332]], [[0.014, 1.332], [0.05, 1.338], [0.088, 1.326], [0.108, 1.292]])
+  mark(g, ink, w, [[-0.094, 1.256], [-0.08, 1.276], [-0.088, 1.3], [-0.066, 1.326]], [[-0.07, 1.25], [-0.06, 1.274], [-0.066, 1.3], [-0.046, 1.328]], [[-0.036, 1.262], [-0.048, 1.28], [-0.036, 1.304], [-0.03, 1.328]], [[-0.022, 1.244], [-0.01, 1.27], [-0.02, 1.298], [-0.008, 1.326]])
+  mark(g, ink, w, [[0.01, 1.316], [0.012, 1.276], [0.04, 1.252], [0.072, 1.264], [0.078, 1.296], [0.054, 1.316], [0.032, 1.3], [0.044, 1.28]], [[0.086, 1.25], [0.094, 1.276], [0.084, 1.3], [0.066, 1.328]], [[0.112, 1.262], [0.104, 1.284], [0.108, 1.3]])
+}
+/** His neck and his head, which are in front of what goes by behind them. He looks straight out, whatever does. */
+function head(g: G, pal: Pal, lw: number): void {
+  const { ink, glow } = pal
+  const w = fine(lw)
+  // The slope of the shoulders again, exactly over the body's own.
+  g.lineCap = 'butt'
+  mark(g, ink, lw * 2, ...pairs(TRUNK.slice(1, 5)))
+  g.lineCap = 'round'
+  curve(g, both([...TRUNK.slice(0, 5), [0.25, 0.5], [0.06, 0.53]]), true)
+  paint(g, glow)
+  mark(g, ink, w * 1.1, ...pairs([[0.085, 0.35], [0.05, 0.402], [0.012, 0.458]], [[0.026, 0.472], [0.1, 0.468], [0.19, 0.478]]))
+  mark(g, ink, w, [[-0.024, 0.48], [0, 0.504], [0.024, 0.48]])
+  measure(g, ink, w, [[-0.18, 0.45], [0.18, 0.45]])
+  curve(g, both([[0.05, 0.05], [0.1, 0.1], [0.11, 0.16], [0.106, 0.22], [0.092, 0.276], [0.064, 0.32], [0.028, 0.341]]), true)
+  paint(g, glow, ink, lw * 0.8)
+  // Hair from a parting, in curls, down to the shoulder.
+  for (const half of pairs([[0, 0.012], [0.06, 0.006], [0.12, 0.024], [0.158, 0.066], [0.2, 0.084], [0.222, 0.118], [0.214, 0.15], [0.244, 0.178], [0.251, 0.214], [0.234, 0.244], [0.244, 0.274], [0.228, 0.31], [0.204, 0.325], [0.206, 0.354], [0.182, 0.38], [0.172, 0.41], [0.136, 0.418], [0.108, 0.378], [0.1, 0.31], [0.108, 0.23], [0.1, 0.14], [0.074, 0.092], [0.034, 0.068], [0, 0.07]])) {
+    curve(g, half, true)
+    paint(g, pal.wash, ink, lw * 0.8)
+  }
+  mark(g, ink, w, ...pairs([[0.004, 0.03], [0.06, 0.028], [0.11, 0.056], [0.136, 0.1], [0.13, 0.14], [0.152, 0.18], [0.134, 0.22], [0.158, 0.262], [0.136, 0.3], [0.152, 0.34], [0.14, 0.38]], [[0.004, 0.05], [0.05, 0.05], [0.094, 0.08], [0.112, 0.13]], [[0.14, 0.08], [0.178, 0.112], [0.172, 0.15], [0.2, 0.182], [0.188, 0.22], [0.206, 0.252], [0.186, 0.288], [0.186, 0.32], [0.168, 0.35]]))
+  // Brows, eyes and cheeks; the nose; and the mouth.
+  mark(g, ink, w * 1.7, ...pairs([[0.018, 0.16], [0.05, 0.15], [0.088, 0.157]]))
+  mark(g, ink, w * 0.9, ...pairs([[0.03, 0.172], [0.052, 0.164], [0.076, 0.173]], [[0.034, 0.238], [0.056, 0.262], [0.06, 0.292]]))
+  for (const d of SIDES) { disc(g, d * 0.052, 0.174, w * 0.9); paint(g, ink) }
+  mark(g, ink, w, [[0.012, 0.175], [0.018, 0.216], [0.027, 0.236], [0.009, 0.246], [-0.012, 0.246], [-0.028, 0.236]], [[-0.016, 0.302], [0.014, 0.302]])
+  mark(g, ink, w * 1.3, [[-0.044, 0.289], [-0.02, 0.28], [0, 0.283], [0.02, 0.28], [0.042, 0.289]])
+}
+
+/** What he is drawn inside of, with the measure of it along the foot, and the page hatched in about him from side to side. */
+function page(g: G, pal: Pal): void {
+  g.globalAlpha *= 0.4
+  disc(g, 0, TALL - RIM, RIM)
+  paint(g, pal.glow)
+  g.globalAlpha /= 0.4
+  for (const [q, w] of [[0, 0.022], [0.02, 0.01]] as const) {
+    disc(g, q, TALL - RIM - q, RIM)
+    paint(g, null, pal.ink, w)
+    rect(g, -TALL / 2 - q, q, TALL, TALL, null, pal.ink, w)
+  }
+  // Twenty-four palms to a man, six of them marked in from either side, and four fingers to a palm.
+  for (const d of SIDES) for (const q of [0.25, 0.5, 0.75, 1, 2, 3, 4, 5, 6]) { const x = d * (TALL / 2 - (q * TALL) / 24); line(g, pal.ink, 0.011, [x, TALL], [x, TALL - (q < 1 ? 0.04 : 0.08)]) }
+  // In rows, but for where his arms are level: out from his head, from under his arms, and wider as his legs go.
+  g.beginPath()
+  for (let i = 0; i < 74; i++) {
+    const y = 0.05 + i * 0.033
+    if (y > 0.44 && y < 0.6) continue
+    const out = y < 0.5 ? 0.5 + y * 0.4 : 0.56 + Math.max(0, 0.8 - y) * 2.2 + Math.max(0, y - 1.3) * 0.5
+    for (const d of SIDES) {
+      g.moveTo(y < 1.35 ? 0 : d < 0 ? -0.2 : 0.13, y)
+      g.lineTo(d * (out + 0.05 * Math.sin(i * 2.4 + d)), y + 0.008 * Math.sin(i * 1.7 + d))
+    }
+  }
+  g.globalAlpha *= 0.4
+  paint(g, null, pal.ink, 0.008)
+  g.globalAlpha /= 0.4
+}
+
+/** Where the crown of his head is, for a ball that comes in on the track to roll on to his fingers. */
+const CROWN = -0.264
+/** How long a ball is on his arms, and how he stands so long after it has come on to them: in the square, up into the circle, and down again. */
+const HELD = 2.1
+const stance = (t: number): number => smooth(ramp01(t, 0.2, 0.8)) - smooth(ramp01(t, HELD - 0.8, HELD - 0.2))
+/** Where along them it is, `f` of the way: in and out at the pace of the track, and held back by so much while it is lifted and let down. */
+const along = (f: number): number => {
+  const back = 0.65
+  const c = TAU * (f - 0.5)
+  return (TALL / TAU) * (c + (1 + back - (V * HELD) / TALL) * Math.sin(c) + (back / 2) * Math.sin(2 * c))
+}
+/** How high it is there. With the arms up they run down to the back of his neck, and it goes over that. */
+const borne = (x: number, f: number): number => {
+  const [px, py] = shoulder(f)
+  const out = Math.abs(x)
+  return CROWN + py + Math.tan(f * LIFT) * (px - (out < 0.25 ? 0.125 + 2 * out * out : out)) - 0.225 / Math.cos(f * LIFT)
+}
+/** The man in the circle and the square, who goes from the one to the other. The ball goes along his arms, and behind his head while they are up. */
+const vitruvian = contraption<{ on: number }>({
   name: 'the Vitruvian man',
   big: true,
   firm: true,
   on: ['RRRRRR'],
-  clear: () => [...row(5, -1), ...row(5, -2), ...row(5, 1)],
+  clear: () => [...row(5, -1), ...row(5, 1), ...row(5, 2)],
   make() {
-    const p = new Path().to(...inPalm(LOW, -1))
-    const take = p.t
-    p.along((f) => inPalm(heave(f), -1), 0.92, 24)
-    p.hop(...inPalm(RAISED, 1), 0.64, 0.46)
-    const caught = p.t
-    p.along((f) => inPalm(heave(1 - f), 1), 0.92, 24).to(4.5, 0)
-    return { path: p, s: { take, catch: caught } }
+    const p = new Path().to(2 - TALL / 2, 0)
+    const on = p.t
+    p.along((f) => { const x = along(f); return [2 + x, borne(x, stance(f * HELD))] }, HELD, 56).to(4.5, 0)
+    return { path: p, s: { on } }
   },
   draw(l, s) {
     const { g, pal } = l
-    const [x, y] = NAVEL
-    const R = 1.63
-    // What it is all drawn inside of, and the measure of it along the foot.
-    g.globalAlpha *= 0.4
-    disc(g, x, y, R)
-    paint(g, pal.glow)
-    g.globalAlpha /= 0.4
-    for (const [q, w] of [[0, 0.022], [0.02, 0.01]] as const) {
-      disc(g, x + q, y - q, R)
-      paint(g, null, pal.ink, w)
-      rect(g, 0.65 - q, -1.21 + q, 2.7, 2.7, null, pal.ink, w)
-    }
-    for (let i = 0; i <= 12; i++) line(g, pal.ink, 0.012, [0.65 + i * 0.225, 1.49], [0.65 + i * 0.225, i % 3 ? 1.45 : 1.41])
-    beam(g, pal, [-0.5, 0.25], [0.86, 0.25], 0.08)
-    beam(g, pal, [3.14, 0.25], [4.5, 0.25], 0.08)
-    // Up with the ball in one hand and down with it in the other, and each goes back while it is empty.
-    const k = l.since(s.take)
-    const lift = (t: number) => (t < 0.92 ? 0.5 - Math.cos((t / 0.92) * Math.PI) / 2 : 1 - smooth(ramp01(t, 1.02, 1.96)))
-    const [left, right] = [lift(k), 1 - lift(l.since(s.catch))]
-    // A hop out while they rise, and one back in: he gives at the knee before it and after it.
-    const [out, back] = [ramp01(k, 0.46, 0.76), ramp01(k, 1.62, 1.92)]
-    const apart = smooth(out) - smooth(back)
-    const off = Math.sin(out * Math.PI) + Math.sin(back * Math.PI)
-    const [sink] = posed(k, [[0, 0], [0.3, 0], [0.45, 0.08], [0.6, -0.02], [0.78, 0.07], [0.96, 0], [1.46, 0], [1.61, 0.08], [1.76, -0.02], [1.9, 0.05], [2, 0]])
-    const over = l.since(s.take + 0.92)
-    man(g, pal, 0.024, sink, [[-1, apart, off], [1, apart, off]], [[-1, LOW + (RAISED - LOW) * left], [1, LOW + (RAISED - LOW) * right]], over < 0.64 ? (over / 0.64) * 2 - 1 : 1 - 2 * smooth(ramp01(over, 1.1, 1.7)), over < 0.64)
+    const f = stance(l.since(s.on))
+    frame(g, 2, CROWN, 0, () => page(g, pal))
+    beam(g, pal, [l.first ? -0.45 : -0.5, 0.25], [1.95 - TALL / 2, 0.25], 0.08)
+    beam(g, pal, [2.05 + TALL / 2, 0.25], [l.last ? 4.45 : 4.5, 0.25], 0.08)
+    frame(g, 2, CROWN, 0, () => {
+      // Both ways he stands, in a thin line, and him on his way between them.
+      for (const limb of [...limbs(g, 1), ...limbs(g, 0)]) {
+        limb()
+        g.globalAlpha *= 0.8
+        paint(g, pal.glow)
+        g.globalAlpha *= 0.65
+        paint(g, null, pal.ink, 0.013)
+        g.globalAlpha /= 0.8 * 0.65
+      }
+      body(g, pal, 0.022, f)
+    })
   },
+  over: ({ g, pal }) => frame(g, 2, CROWN, 0, () => head(g, pal, 0.022)),
 })
 
 const HULL = 1
@@ -818,7 +901,7 @@ export const vinci: Realm = {
         rect(g, 0.32, 0.36, 1.36, 1.36, null, pal.ink, 0.016)
         disc(g, 1, 0.9, 0.82)
         paint(g, null, pal.ink, 0.018)
-        frame(g, 1 - 2 * 0.504, 0.97, 0, () => man(g, pal, 0.036, 0, [[-1, 1, 0], [1, 1, 0], [-1, 0, 0], [1, 0, 0]], [[-1, RAISED * 0.55], [1, RAISED * 0.55], [-1, 0], [1, 0]], 0, false), 0.504)
+        frame(g, 1, 0.36, 0, () => { for (const f of [1, 0]) body(g, pal, 0.036, f); head(g, pal, 0.036) }, 0.504)
       },
     },
     {
