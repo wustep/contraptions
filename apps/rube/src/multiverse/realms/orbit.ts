@@ -20,7 +20,7 @@ function planet(g: G, p: Pal, r: number, angle: number): void {
     dot(g, 0, 0, 1, p.a)
     g.save()
     g.clip()
-    for (const [y, h] of [[-0.62, 0.16], [0.3, 0.26]]) rect(g, -1, y, 2, h, p.c)
+    for (const [y, h] of [[-0.62, 0.16], [0.56, 0.16]]) rect(g, -1, y, 2, h, p.c)
     // The night side of it: everything out of reach of a sun somewhere up to the left.
     g.beginPath()
     g.rect(-1.2, -1.2, 2.4, 2.4)
@@ -39,19 +39,19 @@ function saucer(g: G, p: Pal, x: number, y: number, t: number): void {
   // The lamps go round with the rim, and out of sight behind it.
   for (let i = 0; i < 10; i++) {
     const a = t * 1.6 + (i * TAU) / 10
-    if (Math.sin(a) > -0.1) dot(g, x + 0.6 * Math.cos(a), y + 0.24 + 0.1 * Math.sin(a), 0.046, i % 2 ? p.a : p.c)
+    if (Math.sin(a) > -0.1) dot(g, x + 0.6 * Math.cos(a), y + 0.24 + 0.1 * Math.sin(a), 0.046 * ramp01(Math.sin(a), -0.1, 0.1), i % 2 ? p.a : p.c)
   }
 }
 function satellite(g: G, p: Pal, x: number, y: number, a: number): void {
   frame(g, x, y, a, () => {
-    for (let i = -3; i <= 3; i++) rect(g, i * 0.24 - 0.115, -0.18, 0.23, 0.36, p.ink, p.b, 0.024)
-    line(g, p.pale, 0.036, [0, -0.24], [0, -0.51])
+    for (let i = -3; i <= 3; i++) rect(g, i * 0.24 - 0.12, -0.18, 0.24, 0.36, p.ink, p.b, 0.024)
+    line(g, p.pale, 0.036, [0, -0.24], [0, -0.41])
     dot(g, 0, 0, 0.29, p.a, p.pale)
-    dot(g, 0, -0.53, 0.06, p.c)
+    dot(g, 0, -0.42, 0.055, p.c)
   })
 }
 
-// The buggy pitches over the rim of the crater and its three wheels follow the ground independently.
+// The buggy pitches over the rim of the crater and its two wheels follow the ground independently.
 function rim(x: number): number {
   const f = ramp01(x, 0.21, 2.79)
   return smooth(f) - 0.31 * Math.sin(Math.PI * f) ** 2
@@ -65,14 +65,24 @@ const surface: Pt[] = [[-0.45, 0.45], ...terrain.map(([x, y]): Pt => [x, y + 0.4
 /** Somebody in a suit. They all look alike. */
 function spaceman(g: G, p: Pal, h: number, pose: Pose): void {
   const limb = h * 0.115
-  person(g, { h, skin: p.ink, limb: limb + 0.05, trunk: h * 0.27 + 0.05 }, pose)
   const face = pose.face ?? 1
+  person(g, { h, skin: p.ink, limb: limb + 0.05, trunk: h * 0.27 + 0.05, legs: false }, pose)
+  // The far leg and then the near one, each with an edge to it, and the toes trailing.
+  for (const f of [pose.feet[1], pose.feet[0]]) {
+    const knee = elbow(pose.hip, f, h * 0.26, h * 0.26, (-face) as 1 | -1)
+    const back = Math.atan2(f[1] - knee[1], f[0] - knee[0]) - face * 0.7
+    const toe: Pt = [f[0] + h * 0.085 * Math.cos(back), f[1] + h * 0.085 * Math.sin(back)]
+    for (const [ink, more] of [[p.ink, 0.05], [p.pale, 0]] as const) {
+      line(g, ink, limb * 1.25 + more, pose.hip, knee, f)
+      line(g, ink, limb * 1.05 + more, f, toe)
+    }
+  }
   const a = (pose.lean ?? 0) * face
   frame(g, pose.hip[0], pose.hip[1], a, () => {
     round(g, face * -h * 0.21 - h * 0.085, -h * 0.35, h * 0.17, h * 0.3, h * 0.04)
     paint(g, p.a, p.ink, 0.025)
   })
-  person(g, { h, skin: p.pale, limb, trunk: h * 0.27 }, pose, (neck, [x, y]) => {
+  person(g, { h, skin: p.pale, limb, trunk: h * 0.27, legs: false }, pose, (neck, [x, y]) => {
     // The strap of it, over the shoulder and back under the arm.
     frame(g, pose.hip[0], pose.hip[1], a, () => { curve(g, [[-0.15, -0.29], [0.05, -0.28], [0.115, -0.21], [0.05, -0.14], [-0.15, -0.13]].map(([u, v]): Pt => [face * h * u, h * v])); paint(g, null, p.a, 0.035) })
     dot(g, x, y, h * 0.155, p.pale, p.ink, 0.025)
@@ -155,7 +165,7 @@ function flown(l: Live, capture: number): { x: number; y: number } {
 
 const buggy = ferry(trail, { name: 'the moon buggy', on: 'RRDRRR', top: -1, bottom: 1, via: terrain.slice(1, -1), from: 0.21, to: 2.79,
   draw({ g, pal: p }, { x, y }) {
-    poly(g, surface, false)
+    curve(g, surface)
     stripe(g, p.b, 0.059)
     const tilt = Math.atan2(rim(x + 0.36) - rim(x - 0.36), 0.72)
     frame(g, x, y, tilt, () => {
@@ -164,11 +174,11 @@ const buggy = ferry(trail, { name: 'the moon buggy', on: 'RRDRRR', top: -1, bott
       round(g, -0.55, -0.28, 1.1, 0.53, 0.18)
       paint(g, p.pale, p.a, 0.038)
       dot(g, -0.53, -0.73, 0.086, p.c)
+      dot(g, 0, 0, 0.235, p.ink)
     })
-    for (const i of [-1, 0, 1]) {
+    for (const i of [-1, 1]) {
       const u = x + i * 0.39 * Math.cos(tilt) - 0.12 * Math.sin(tilt)
-      const v = rim(u) + 0.29
-      line(g, p.pale, 0.094, [x, y], [u, v])
+      const v = rim(u) + 0.45 - 0.206 * Math.hypot(1, (rim(u + 0.05) - rim(u - 0.05)) / 0.1)
       dot(g, u, v, 0.158, p.ink, p.pale)
       around(g, u, v, 5, x * 6, () => dot(g, 0.09, 0, 0.021, p.b))
     }
@@ -179,7 +189,7 @@ const buggy = ferry(trail, { name: 'the moon buggy', on: 'RRDRRR', top: -1, bott
 
 /** Whatever is thrown that way, whoever threw it goes this way. That is all there is to push on. */
 const spacewalk = contraption<{ on: number; off: number; far: number }>({
-  name: 'the spacewalk', on: ALONG, weight: 1.6,
+  name: 'the spacewalk', scraps: 'both', on: ALONG, weight: 1.6,
   clear: (on) => row(runOf(on), -1),
   make(_rng, on) {
     const far = runOf(on) - 1.3
@@ -206,7 +216,7 @@ const spacewalk = contraption<{ on: number; off: number; far: number }>({
     // It goes in under both hands. One stays before it, and the other drops down behind.
     const shut = held ? smooth(ramp01(t, 0, 0.14)) * (1 - smooth(ramp01(t, d - 0.08, d))) : 0
     const push = held ? smooth(ramp01(t, 0, 0.14)) : 1 - smooth(ramp01(t, d + 0.04, d + 0.3))
-    const [ang, r] = [-0.78 - 2.07 * push, 0.36 - 0.135 * push]
+    const [ang, r] = [-2.5 - 0.35 * push, 0.45 - 0.225 * push]
     const hands: [Pt, Pt] = [[bx + r * Math.cos(ang), by + r * Math.sin(ang)], [bx + 0.3 - 0.15 * shut, by - 0.38 + 0.21 * shut]]
     // A length of truss to be tied to.
     const top = -1.36
@@ -223,8 +233,8 @@ const spacewalk = contraption<{ on: number; off: number; far: number }>({
     paint(g, null, p.c, 0.035)
     // Nothing to stand on, so the legs trail, and go over and back as slowly as you like.
     const foot = (o: number, long: number): Pt => { const a = lean + o; return [hip[0] - long * Math.sin(a), hip[1] + long * Math.cos(a)] }
-    const swim = 0.2 * Math.sin(l.clock * 2.4)
-    spaceman(g, p, 0.92, { hip, lean, hands, feet: [foot(0.12 + swim, 0.42), foot(0.02 - swim, 0.4)] })
+    const swim = 0.08 * Math.sin(l.clock * 2.4)
+    spaceman(g, p, 0.92, { hip, lean, hands, feet: [foot(0.26 + swim, 0.38), foot(-0.1 - swim, 0.36)] })
     dot(g, ...ring, 0.04, p.a, p.c, 0.025)
   },
 })
@@ -248,8 +258,9 @@ const robotArm = contraption<{ c: number; on: number; far: number }>({
     const up = t < ARM ? 0 : Math.min(smooth(ramp01(t, ARM + 0.05, ARM + 0.24)), smooth(ramp01(l.until(on), 0.05, 0.22)))
     const [x, held] = swungOver(f, far)
     const y = held - 0.4 * up * (1 - Math.sin(Math.PI * f))
-    rail(l, trail, [-0.5, 0], [-0.1, 0])
-    rail(l, trail, [n - 0.9, 0], [n - 0.5, 0])
+    line(g, p.b, 0.04, [-0.2, 0.15], [-0.2, 0.47], [n - 0.8, 0.47], [n - 0.8, 0.15])
+    rail(l, trail, [-0.5, 0], [0.22, 0])
+    rail(l, trail, [n - 1.22, 0], [n - 0.5, 0])
     const base: Pt = [c, 0.24]
     const wrist: Pt = [x, y - 0.34]
     // Straight up at the top of the swing, which is where the elbow goes from one side to the other.
@@ -257,7 +268,6 @@ const robotArm = contraption<{ c: number; on: number; far: number }>({
     const long = Math.hypot(dx, dy)
     const out = Math.sqrt(Math.max(0, 0.69 ** 2 - long * long / 4)) * (f < 0.5 ? 1 : -1) / long
     const joint: Pt = [base[0] + dx / 2 - dy * out, base[1] + dy / 2 + dx * out]
-    line(g, p.b, 0.04, [-0.2, 0.15], [-0.2, 0.47], [n - 0.8, 0.47], [n - 0.8, 0.15])
     shape(g, p.b, [c - 0.26, 0.47], [c - 0.17, 0.3], [c + 0.17, 0.3], [c + 0.26, 0.47])
     for (const [a, b, w] of [[base, joint, 0.15], [joint, wrist, 0.11]] as const) { line(g, p.ink, w + 0.05, a, b); line(g, p.pale, w, a, b) }
     dot(g, base[0], base[1], 0.13, p.a, p.ink, 0.03)
@@ -278,7 +288,7 @@ const swungOver = (f: number, far: number): Pt => [0.12 + far * f, -0.8 * Math.s
 
 /** They only open for company. */
 const wings = contraption<{ c: number; at: (x: number) => number }>({
-  name: 'the solar wings', on: ALONG, weight: 1.2,
+  name: 'the solar wings', scraps: 'both', on: ALONG, weight: 1.2,
   make(_rng, on) {
     return { path: new Path().to(...exitOf(on)), s: { c: (runOf(on) - 1) / 2, at: (x: number) => (x + 0.5) / 1.7 } }
   },
@@ -287,7 +297,7 @@ const wings = contraption<{ c: number; at: (x: number) => number }>({
     rail(l, trail, [-0.5, 0], [-0.4, 0])
     rail(l, trail, [n - 0.6, 0], [n - 0.5, 0])
     const span = c + 0.4 - 0.2
-    const many = n * 2 - 1
+    const many = n * 2
     const w = span / many
     for (const s of [-1, 1]) {
       // Out before it gets there, and in again when it has gone.
@@ -314,7 +324,7 @@ const wings = contraption<{ c: number; at: (x: number) => number }>({
 
 /** Up on its tail, and then, which is the clever part, down on it. */
 const booster = contraption<{ x: number; on: number }>({
-  name: 'the booster', on: UP, weight: 2, legs: true,
+  name: 'the booster', scraps: 'both', on: UP, weight: 2, legs: true,
   clear: (on) => [[stepAt(on), 1], ...corners(on)],
   make(_rng, on) {
     const x = stepAt(on)
@@ -325,19 +335,23 @@ const booster = contraption<{ x: number; on: number }>({
   },
   draw(l, { x, on }) {
     const { g, pal: p } = l
+    // The pad is hung from the rail.
+    line(g, p.b, 0.05, [x - 0.47, 0.15], [x - 0.47, 1.4], [x + 0.47, 1.4])
     rail(l, trail, [-0.5, 0], [x - 0.3, 0])
     rail(l, trail, [x + 0.34, -1], [l.at(1e9).x, -1])
     const t = l.since(on)
     const down = l.T - 0.45
-    const y = t < BURN ? -0.92 * (t / BURN) ** 2 : t < BURN + 0.14 ? -0.92 - 0.1 * Math.sin((Math.PI / 2) * (t - BURN) / 0.14) : -1.02 * (1 - (ramp01(t, BURN + 0.14, down) * (2 - ramp01(t, BURN + 0.14, down))) ** 1.4)
+    // Let fall, and caught on its own fire at the last moment.
+    const drop = down - BURN - 0.14
+    const fell = 1.02 * (drop - 0.32) / drop
+    const y = t < BURN ? -0.92 * (t / BURN) ** 2 : t < BURN + 0.14 ? -0.92 - 0.1 * Math.sin((Math.PI / 2) * (t - BURN) / 0.14) : fell * ramp01(t, BURN + 0.14, down - 0.32) ** 2 - 1.02 + (1.02 - fell) * (1 - (1 - ramp01(t, down - 0.32, down)) ** 2)
     const legs = 1 - smooth(ramp01(t, 0.02, 0.2)) + smooth(ramp01(t, down - 0.3, down - 0.1))
-    line(g, p.b, 0.05, [x - 0.47, 1.4], [x + 0.47, 1.4])
     frame(g, x, y, 0, () => {
       const push = t < BURN ? smooth(ramp01(t, 0, 0.12)) : 1 - smooth(ramp01(t, BURN, BURN + 0.08)) + smooth(ramp01(t, down - 0.32, down - 0.2)) * (1 - ramp01(t, down - 0.06, down))
       flame(g, p, 0, 1.08, 0.11, Math.min(0.52 * push, 1.38 - y - 1.08), l.clock)
       for (const s of [-1, 1]) {
         // Let down, and out as they go, to stand on the pad.
-        const [a, long] = [0.544 * legs - 0.18 * (1 - legs), 0.36 + 0.142 * legs]
+        const [a, long] = [0.2 + 0.255 * legs, 0.17 + 0.308 * legs]
         const foot: Pt = [s * (0.14 + long * Math.sin(a)), 0.92 + long * Math.cos(a)]
         line(g, p.pale, 0.05, [s * 0.14, 0.92], foot)
         line(g, p.pale, 0.05, [foot[0] - 0.045, foot[1]], [foot[0] + 0.045, foot[1]])
@@ -347,7 +361,7 @@ const booster = contraption<{ x: number; on: number }>({
       paint(g, p.b, p.ink, 0.03)
       round(g, -0.17, 0.3, 0.34, 0.7, 0.06)
       paint(g, p.pale, p.ink, 0.03)
-      rect(g, -0.17, 0.72, 0.34, 0.09, p.a)
+      rect(g, -0.155, 0.72, 0.31, 0.09, p.a)
       dot(g, 0, 0.52, 0.075, p.b, p.ink, 0.03)
       // The nose of it is a cup.
       g.beginPath()
@@ -363,7 +377,7 @@ const BURN = 0.44
 
 /** It comes folded, and all it wants is air. */
 const inflatable = contraption<{ x: number; on: number }>({
-  name: 'the moon base', on: UP, weight: 1.6,
+  name: 'the moon base', scraps: 'both', on: UP, weight: 1.6,
   make(_rng, on) {
     const x = stepAt(on)
     const path = new Path().stop(x, 0).wait(0.05)
@@ -400,7 +414,7 @@ const blown = (f: number) => smooth(Math.min(1, f * 1.12)) * (1 + 0.05 * Math.si
 
 /** Gently, on four legs, with somebody at the window. */
 const lander = contraption<{ x: number; on: number }>({
-  name: 'the lander', on: DOWN, firm: true, weight: 1.6,
+  name: 'the lander', scraps: 'both', on: DOWN, firm: true, weight: 1.6,
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
@@ -418,17 +432,16 @@ const lander = contraption<{ x: number; on: number }>({
     // The legs are drawn up out of the way of what it has let out, and let down again on the way down.
     const fold = t < TOUCH ? 1 - smooth(ramp01(t, 0.12, 0.5)) : smooth(ramp01(up, 0, 0.3))
     rail(l, trail, [-0.5, 0], [x - 0.36, 0])
-    line(g, p.b, 0.05, [x - 0.5, 1.47], [x + 0.5, 1.47])
+    line(g, p.b, 0.05, [x - 0.47, 1.47], [x + 0.475, 1.47], [x + 0.475, 1.15])
     rail(l, trail, [x + 0.4, 1], [l.at(1e9).x, 1])
     frame(g, x, y, 0, () => {
       const push = t < TOUCH ? 0.35 + 0.65 * smooth(ramp01(t, 0.3, 0.5)) * (1 - smooth(ramp01(t, 0.62, 0.7))) - 0.35 * smooth(ramp01(t, 0.62, 0.7)) : up > 0 ? 0.8 * (1 - ramp01(up, 0.6, 1)) + 0.35 * ramp01(up, 0.6, 1) : 0
       flame(g, p, 0, 0.36, 0.1, Math.min(0.44 * push, Math.max(0, 1.44 - y - 0.36)), l.clock)
       for (const s of [-1, 1]) {
-        const foot: Pt = [s * (0.4 + squat * 0.3 - 0.21 * fold), 0.435 - squat - 0.035 * fold]
+        const foot: Pt = [s * (0.375 + squat * 0.3 - 0.185 * fold), 0.435 - squat - 0.035 * fold]
         const hip: Pt = [s * (0.27 - 0.08 * fold), 0.22]
-        line(g, p.pale, 0.03, [s * (0.18 - 0.04 * fold), 0.35], [hip[0] + (foot[0] - hip[0]) * 0.62, hip[1] + (foot[1] - hip[1]) * 0.62])
         line(g, p.pale, 0.045, hip, foot)
-        line(g, p.pale, 0.05, [foot[0] - 0.06, foot[1]], [foot[0] + 0.06, foot[1]])
+        line(g, p.pale, 0.05, [foot[0] - 0.045, foot[1]], [foot[0] + 0.045, foot[1]])
       }
       rect(g, -0.29, 0.2, 0.58, 0.17, p.c, p.ink, 0.03)
       poly(g, [[-0.17, -0.34], [0.17, -0.34], [0.33, -0.16], [0.33, 0.12], [0.24, 0.22], [-0.24, 0.22], [-0.33, 0.12], [-0.33, -0.16]])
@@ -444,34 +457,36 @@ const TOUCH = 0.86
 const landed = (t: number): number => t < 0.7 ? smooth(ramp01(t, 0, 0.7)) * 0.985 + 0.015 * ramp01(t, 0.6, 0.7) : 1 + 0.06 * Math.sin(Math.PI * ramp01(t, 0.7, TOUCH))
 
 /** Hung from a star by both ends, and it would sooner be asleep. */
-const HUNG = { y: -0.24, r: 0.66, in: 2.5, off: 1.02 }
+const HUNG = { y: -0.24, r: 0.875, in: 2.5, off: 1.02 }
 const CLEAR = 0.2
-const crescent = contraption<{ x: number; on: number; off: number }>({
-  name: 'the crescent moon', on: ['RRDR', 'RRDRR'], weight: 1.8,
+const crescent = contraption<{ x: number; size: number; on: number; off: number }>({
+  name: 'the crescent moon', scraps: 'out', on: ['RRDR', 'RRDRR'], weight: 1.8,
   clear: nooks,
   make(_rng, on) {
-    const x = stepAt(on) + 0.02
-    const at = (a: number): Pt => [x + HUNG.r * Math.cos(a), HUNG.y + HUNG.r * Math.sin(a)]
-    const path = new Path().to(x - 0.86, 0).hop(...at(HUNG.in), 0.21, 0.03)
+    // Where the way out is short it is a smaller one and hangs further back, to throw a ball clear of its own horn, and is the slower about it.
+    const [x, size, k] = on === 'RRDR' ? [0.7, 0.85, 0.6799] : [stepAt(on) + 0.02, 1, 1]
+    const r = HUNG.r * size - BALL - 0.015
+    const at = (a: number): Pt => [x + r * Math.cos(a), HUNG.y + r * Math.sin(a)]
+    const path = new Path().to(x - 0.86 * size, 0).hop(...at(HUNG.in), 0.21, 0.03)
     const start = path.t
-    path.coast((f) => at(HUNG.in + (HUNG.off - HUNG.in) * f), 1.5, 1.5, 26, 5)
+    path.coast((f) => at(HUNG.in + (HUNG.off - HUNG.in) * f), 1.5 * k, 1.5 * k, 26, 5 * k * k)
     const off = path.t
     const [end] = exitOf(on)
     path.hop(Math.min(end - 0.06, x + 0.9), 1, 0.36, 0.1).to(end, 1)
-    return { path, s: { x, on: start, off } }
+    return { path, s: { x, size, on: start, off } }
   },
-  draw(l, { x, on, off }) {
+  draw(l, { x, size, on, off }) {
     const { g, pal: p } = l
     const t = l.since(on)
     const d = off - on
     const end = l.at(1e9).x
-    rail(l, trail, [-0.5, 0], [x - 0.88, 0])
-    if (end > x + 0.7) rail(l, trail, [x + 0.76, 1], [end, 1])
+    rail(l, trail, [-0.5, 0], [x - 0.88 * size, 0])
+    rail(l, trail, [Math.min(x + 0.76, end - 0.2), 1], [end, 1])
     // It stays down until what rolled off it is out of the way of the horn.
     const back = Math.max(0, t - d - CLEAR)
     const a = t < d ? posed(t, [[0, 0], [d * 0.35, -0.12], [d, 0.5]])[0] : 0.5 * Math.cos(back * 5.4) * Math.max(0, 1 - back / (l.T - d - CLEAR - 0.08)) ** 1.5
     frame(g, x, HUNG.y, a, () => {
-      const [inner, wide] = [HUNG.r + BALL + 0.015, 1.02]
+      const [inner, wide] = [HUNG.r, 1.02]
       const [hx, hy] = [inner * Math.sin(wide), inner * Math.cos(wide)]
       for (const s of [-1, 1]) line(g, p.b, 0.022, [0, 0], [s * hx, hy])
       // The far side of it is a smaller circle, lower down.
@@ -491,7 +506,7 @@ const crescent = contraption<{ x: number; on: number; off: number }>({
       g.beginPath()
       g.arc(-0.05, inner + 0.17, 0.045, 0.3, Math.PI - 0.3)
       paint(g, null, p.ink, 0.026)
-    })
+    }, size)
     star(g, x, HUNG.y, 0.045, 0.13, 5, -Math.PI / 2 + a * 0.4)
     paint(g, p.pale, p.ink, 0.02)
   },
@@ -531,14 +546,15 @@ function ringAt(l: Live, at: number, i: number): number {
 }
 /** The far half of a ring, or the near, which goes on over the ends of it. */
 function half(g: G, p: Pal, y: number, rx: number, ry: number, ink: string, near: boolean): void {
-  g.save()
-  g.beginPath()
-  g.rect(-1, near ? y : y - 1, 2, near ? 1 : 1.02)
-  g.clip()
-  oval(g, 0, y, rx, ry)
-  paint(g, null, p.ink, 0.13)
-  paint(g, null, ink, 0.08)
-  g.restore()
+  for (const [c, lw, lap] of [[p.ink, 0.13, 0.01], [ink, 0.08, -0.01]] as const) {
+    g.save()
+    g.beginPath()
+    g.rect(-1, near ? y + lap : y - 1, 2, near ? 1 : 1.02)
+    g.clip()
+    oval(g, 0, y, rx, ry)
+    paint(g, null, c, lw)
+    g.restore()
+  }
 }
 function ring(g: G, p: Pal, y: number, i: number, near: boolean): void {
   half(g, p, y, 0.36, 0.11, i % 2 ? p.c : p.a, near)
@@ -564,8 +580,7 @@ const airlock = contraption<{ doors: [number, number][] }>({
   },
   draw(l, { doors }) {
     const { g, pal: p, n } = l
-    poly(g, [[-0.42, 0.478], [0.42, 0.478], [0.42, 0.522 - n], [-0.42, 0.522 - n]])
-    paint(g, null, p.pale, 0.045)
+    for (const s of [-1, 1]) line(g, p.pale, 0.045, [s * 0.42, 0.66 - n], [s * 0.42, 0.34])
     for (const [at, y] of doors) {
       const t = l.since(at)
       const open = t < 0.7 ? smooth(ramp01(t, 0, 0.12)) - smooth(ramp01(t, 0.54, 0.68)) : 0
@@ -643,7 +658,7 @@ const crane = contraption<{ on: number; off: number }>({
       paint(g, null, p.c, 0.05)
     }
     for (const s of [-1, 1]) frame(g, s * 0.36, deck + 0.05, -s * 0.5, () => {
-      flame(g, p, 0, 0.1, 0.06, 0.24 - 0.08 * (rise / 0.09), l.clock + s)
+      flame(g, p, 0, 0.1, 0.06, 0.18 - 0.06 * (rise / 0.09), l.clock + s)
       rect(g, -0.055, -0.03, 0.11, 0.13, p.b, p.ink, 0.025)
     })
     oval(g, 0, deck, 0.38, 0.1)
@@ -679,19 +694,9 @@ export const orbit: Realm = {
     dot(g, 6, 12.58, 7, mixHex(p.ground, p.b, 0.62))
     dot(g, 6, 12.76, 7.02, mixHex(p.ground, p.b, 0.24))
   },
-  weather(g, p, t, rng) {
-    for (let i = 0; i < 4; i++) {
-      const f = (rng.next() + t * 0.11) % 1
-      if (f > 0.27) continue
-      const x = 2 + i * 2 - 7 * f
-      const y = 1 + i + 4 * f
-      line(g, p.pale + '77', 0.018, [x, y], [x + 0.41, y - 0.23])
-      dot(g, x, y, 0.032, p.pale)
-    }
-  },
   kit: [
     gravityAssist, encounter,
-    { ...vortex((p) => ({ ...hand(0.04)(p), ink: p.b, b: p.a, a: p.ink }), { name: 'the accretion disc', rail: (l, a, b) => rail(l, trail, a, b), climb: (l, way) => { const at = even(way); rail(l, trail, ...Array.from({ length: 17 }, (_, i) => at(i / 16))) } }), firm: true },
+    { ...vortex((p) => ({ ...hand(0.04)(p), ink: p.b, b: p.a, a: p.ink, pale: p.ink }), { name: 'the accretion disc', rail: (l, a, b) => rail(l, trail, a, b), climb: (l, way) => { const at = even(way); rail(l, trail, ...Array.from({ length: 17 }, (_, i) => at(i / 16))) } }), firm: true },
     buggy,
     spacewalk, robotArm, wings,
     booster, inflatable,
@@ -700,7 +705,7 @@ export const orbit: Realm = {
     belt, crane,
   ],
   props: [
-    { w: 1, h: 2, max: 1, draw(g, p) {
+    { w: 1, h: 2, max: 1, of: 'booster', draw(g, p) {
       for (const d of [-1, 1]) shape(g, p.a, [0.5, 0.64], [0.5 + d * 0.41, 1.27], [0.5, 1.1])
       oval(g, 0.5, 0.74, 0.22, 0.61)
       paint(g, p.pale)
@@ -709,12 +714,12 @@ export const orbit: Realm = {
     }, live(g, p, t) {
       shape(g, p.c, [0.35, 1.355], [0.5, 1.81 + 0.12 * Math.sin(t * 16)], [0.65, 1.355])
     } },
-    { w: 2, h: 1, max: 1, bare: true, draw(g, p) {
+    { w: 2, h: 1, max: 1, rows: [0, 4], bare: true, draw(g, p) {
       const stars: [number, number][] = [[0.16, 0.24], [0.6, 0.69], [0.82, 0.18], [1.22, 0.81], [1.87, 0.32]]
       line(g, p.b, 0.018, ...stars)
       for (const [x, y] of stars) { star(g, x, y, 0.036, 0.133, 4); paint(g, p.pale) }
     } },
-    { w: 1, h: 1, draw() {}, live(g, p, t) {
+    { w: 1, h: 1, max: 1, draw() {}, live(g, p, t) {
       frame(g, 0.5, 0.5, t * 0.55, () => {
         for (let i = 0; i < 3; i++) { oval(g, 0, 0, 0.42, 0.13, i * TAU / 6); paint(g, null, p.b, 0.018) }
         dot(g, 0, 0, 0.079, p.a)
@@ -722,9 +727,11 @@ export const orbit: Realm = {
     } },
     { w: 2, h: 2, max: 1, of: 'gravity assist', draw(g, p) { frame(g, 1, 1, 0, () => planet(g, p, 0.64, 0.42)) } },
     { w: 2, h: 1, max: 1, draw() {}, live(g, p, t) { satellite(g, p, 1, 0.52, 0.27 * Math.sin(t)) } },
-    { w: 1, h: 1, draw(g, p, rng) {
+    { w: 1, h: 1, max: 1, of: 'crescent moon', draw(g, p, rng) {
       dot(g, 0.5, 0.5, 0.32, p.b)
-      for (let i = 0; i < 6; i++) dot(g, rng.range(0.32, 0.68), rng.range(0.34, 0.66), rng.range(0.035, 0.09), p.ink + '66')
+      frame(g, 0.5, 0.5, rng.range(0, TAU), () => {
+        for (const [x, y, r] of [[-0.1, -0.13, 0.07], [0.1, -0.07, 0.045], [0.03, 0.11, 0.085], [-0.15, 0.06, 0.04], [0.18, 0.09, 0.035]]) dot(g, x, y, r, mixHex(p.b, p.ink, 0.4))
+      })
     } },
   ],
 }

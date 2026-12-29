@@ -44,21 +44,8 @@ export const dividers = contraption<{ on: number; off: number; one: number; a: n
     ruled(l, [-0.5, 0.23], [-0.2, 0.23])
     ruled(l, [n - 0.8, 0.23], [n - 0.5, 0.23])
     // A rule, for it to walk along.
-    rect(g, -0.55, PAPER, n + 0.1, 0.16, pal.paper, pal.ink, 0.03)
-    for (let m = 0; m <= n * 10; m++) line(g, pal.ink, 0.014, [-0.5 + m * 0.1, PAPER], [-0.5 + m * 0.1, PAPER + (m % 5 ? 0.045 : 0.085)])
-    // What it has drawn on the way: half a turn round each foot, and the other half on the way back.
-    const fade = 1 - ramp01(k, l.T - 0.5, l.T - 0.1)
-    g.save()
-    g.globalAlpha *= fade
-    for (let m = 0; m <= i; m++) {
-      const cx = [a, 3 * a, 3 * a, a][m]
-      const [a0, a1] = [[Math.PI, 0], [Math.PI, 0], [0, -Math.PI], [0, -Math.PI]][m]
-      const e = m < i ? 1 : q
-      g.beginPath()
-      g.ellipse(cx, PAPER, 2 * a, 0.1 + a * 0.12, 0, a0, a0 + (a1 - a0) * e, true)
-      paint(g, null, pal.red, 0.034)
-    }
-    g.restore()
+    rect(g, -0.52, PAPER, n + 0.04, 0.16, pal.paper, pal.ink, 0.03)
+    for (let m = 1; m < n * 10; m++) line(g, pal.ink, 0.014, [-0.5 + m * 0.1, PAPER], [-0.5 + m * 0.1, PAPER + (m % 5 ? 0.045 : 0.085)])
     // One leg has a point, and the other a lead.
     const lead = i % 3 === 0
     const leg = (foot: number, up: number, pencil: boolean) => {
@@ -125,8 +112,11 @@ export const banner = contraption<null>({
       const up = dy - Math.abs(Math.sin(l.clock * Math.PI + i * 2)) * 0.025
       disc(g, x, up, r)
       paint(g, ink)
+      // Those at the back stand on the ground as well.
       g.beginPath()
       g.arc(x, up + 0.18, 0.115, Math.PI, 0)
+      g.lineTo(x + 0.115, 1.47)
+      g.lineTo(x - 0.115, 1.47)
       paint(g, ink)
     } }
     rect(g, -0.52, 1.45, n + 0.02, 0.05, pal.ink)

@@ -1,7 +1,7 @@
-import type { Rng } from '../../../../../src/core/rng'
+import { makeRng, type Rng } from '../../../../../src/core/rng'
 import type { Theme } from '../../../../../src/core/themes'
 import { R, laneAt, type Piece, type Placement, type Pt, type Seg } from '../../parts'
-import { BLUE, Path, V, contraption, curve, paint, smooth, type Contraption, type G, type Live, type Pal } from '../kit'
+import { BALL, BLUE, Path, V, cellsOf, contraption, curve, line, paint, smooth, type Contraption, type G, type Live, type Pal } from '../kit'
 import { Pen } from './pen'
 import type { Mend, Sheet } from './mend'
 
@@ -35,6 +35,8 @@ export interface Loan {
   hue?: (theme: Theme) => string
   /** Plain rail before it, in cells here; what is left over goes after. */
   lead?: number
+  /** The mechanism, where the same world has a great one of it. */
+  kind?: string
   /** Cells wide it is made up to. */
   wide?: number
   /** Cells it draws in without saying so. */
@@ -43,6 +45,8 @@ export interface Loan {
   leans?: Pt[]
   /** And those that just the tip of it reaches. */
   tips?: Pt[]
+  /** Whether more of it than its legs is under its cells: the border is not to cut through that. */
+  deep?: true
   /** What it wants besides, seen this large. */
   mend?: Mend
 }
@@ -56,9 +60,9 @@ export function penFor(g: G): Pen {
 
 export const themeOf = (pal: Pal): Theme => ({ name: 'here', label: 'Here', bg: pal.ground, ink: pal.ink, colors: [pal.a, pal.b, pal.c, pal.d, pal.e], weight: Number(pal.lw ?? 1) })
 
-function placed(piece: Piece<any>, rng: Rng, theme: Theme, loan: Loan): Placement<any> {
+function placed(piece: Piece<any>, rng: Rng, theme: Theme, loan: Loan, like?: string): Placement<any> {
   const any = rng.pick(theme.colors)
-  const color = loan.hue?.(theme) ?? any
+  const color = loan.hue?.(theme) ?? like ?? any
   for (let n = 0; n < 40; n++) {
     const p = piece.place({ rng, color, theme, taste: { weights: {} }, ball: { color: BLUE, ghost: false, id: 0 }, earned: 0, fits: (_, e) => e[0] === loan.exit[0] && e[1] === loan.exit[1] })
     if (p && p.exit.dir === (loan.dir ?? 1)) return p
@@ -82,8 +86,10 @@ interface Borrowed {
   k: number
   /** Where its own origin is, in cells here. */
   ox: number
-  /** The rail run on after it, from here to here. */
-  tail: [Pt, Pt] | null
+  /** What the ball is run on after it, to the edge of the next cell. */
+  tail: Pt[] | null
+  /** What it is like in each palette it has been seen in, by the ground of that. */
+  worn: Map<string, any>
 }
 
 export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): Contraption {
@@ -116,8 +122,22 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
     })
     if (hit) beside.push([x, y])
   }
-  const draw = (l: Live, { p, k, ox: x, tail }: Borrowed, pass: 'draw' | 'over') => {
+  /**
+   * It is placed in the colours of the first palette of its world. In another it has the same ones of that, by their
+   * number: so it is placed once more, and of what comes of it only the colours are taken.
+   */
+  const wearing = ({ p, worn }: Borrowed, pal: Pal) => {
+    if (!worn.has(pal.ground)) {
+      const here = themeOf(pal)
+      const again = placed(piece, makeRng(piece.name), here, loan, here.colors[theme.colors.indexOf(p.state.color)])
+      worn.set(pal.ground, { ...p.state, ...Object.fromEntries(Object.entries(again.state).filter(([, v]) => typeof v === 'string')) })
+    }
+    return worn.get(pal.ground)
+  }
+  const draw = (l: Live, s: Borrowed, pass: 'draw' | 'over') => {
+    const { p, k, ox: x, tail } = s
     const { g, pal } = l
+    const state = wearing(s, pal)
     const pen = penFor(g)
     const own = l.tau * rate
     const T = l.T * rate
@@ -130,11 +150,7 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
       const w = (lw / K) * S
       if (x > S / 2 - 0.5) curve(g, [[-0.5, 0.2], [x - S / 2, 0.2]])
       if (x > S / 2 - 0.5) paint(g, null, pal.ink, w)
-      if (tail) {
-        const [a, b] = tail
-        curve(g, [[a[0], a[1] + 0.2], [a[0] + (b[0] - a[0]) * 0.3, a[1] + 0.2 + (b[1] - a[1]) * 0.12], [a[0] + (b[0] - a[0]) * 0.7, b[1] + 0.2 - (b[1] - a[1]) * 0.12], [b[0], b[1] + 0.2]])
-        paint(g, null, pal.ink, w)
-      }
+      if (tail) line(g, pal.ink, w, ...tail)
     }
     g.save()
     g.translate(x, DOWN)
@@ -145,22 +161,24 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
         if (!fn) return
         g.save()
         g.scale(K, K)
-        fn({ g, pal, w: lw / K, t, since: c.since, state: p.state, pen, k: 1 })
+        fn({ g, pal, w: lw / K, t, since: c.since, state, pen, k: 1 })
         g.restore()
       }
       mended(loan.mend?.under)
-      piece.draw(pen as never, p.state, c)
+      piece.draw(pen as never, state, c)
       mended(loan.mend?.after)
-    } else piece.over?.(pen as never, p.state, c)
+    } else piece.over?.(pen as never, state, c)
     g.restore()
   }
   return contraption<Borrowed>({
     name: `the ${piece.name}`,
     on: [on],
     weight: loan.weight ?? 1,
+    kind: loan.kind,
     clear: () => beside,
     leans: () => loan.leans ?? [],
     tips: () => loan.tips ?? [],
+    spills: (on) => (loan.deep ? cellsOf(on).map(([x, y]): Pt => [x, y + 1]) : []),
     legs: true,
     make(rng) {
       const p = placed(piece, rng, theme, loan)
@@ -200,11 +218,18 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
         path.add(seg)
       }
       const [ex, ey]: Pt = dir < 0 ? [-0.5, deep] : [wide - 0.5, deep]
-      let tail: [Pt, Pt] | null = null
+      let tail: Pt[] | null = null
       if (Math.hypot(path.x - ex, path.y - ey) > 1e-6) {
         const a: Pt = [path.x, path.y]
-        tail = [a, [ex, ey]]
-        path.along((f) => [a[0] + (ex - a[0]) * f, a[1] + (ey - a[1]) * f * f * (3 - 2 * f)], Math.hypot(ex - a[0], ey - a[1]) / (V * 1.4), 10)
+        const on = (f: number): Pt => [a[0] + (ex - a[0]) * f, a[1] + (ey - a[1]) * f * f * (3 - 2 * f)]
+        // A ball's radius under that, square to it; and from the end of the rail itself, where it goes over that and down.
+        tail = Array.from({ length: 25 }, (_, i): Pt => {
+          const [x, y] = on(i / 24)
+          const [dx, dy] = [ex - a[0], ((ey - a[1]) * i * (24 - i)) / 96]
+          const d = Math.hypot(dx, dy)
+          return [x - (Math.sign(dx) * dy * BALL) / d, y + (Math.abs(dx) * BALL) / d]
+        }).filter(([x], i) => !i || (x - a[0]) * (ex - a[0]) > 0)
+        path.along(on, Math.hypot(ex - a[0], ey - a[1]) / (V * 1.4), 10)
       }
       // With no rail of its own after it, it brakes on the last of what there is.
       const last = path.segs[path.segs.length - 1]
@@ -219,7 +244,7 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
         if (f < 1) path.add({ from: last.from, to: mid, dur: last.dur * (1 - f) })
         path.add({ from: mid, to: last.to, dur: (2 * far * f) / (v + 2.1), ramp: [v, 2.1] })
       }
-      return { path, s: { p, k, ox, tail } }
+      return { path, s: { p, k, ox, tail, worn: new Map([[theme.bg, p.state]]) } }
     },
     draw: (l, s) => draw(l, s, 'draw'),
     over: piece.over ? (l, s) => draw(l, s, 'over') : undefined,

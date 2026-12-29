@@ -128,14 +128,12 @@ export const board: Scene = (g, p, rng, on) => {
       line(g, hard, 0.024, [x - 1.7, floor], [x + 1.75, floor])
       for (let i = 0; i < 15; i++) line(g, soft, 0.012, [x - 1.62 + i * 0.235, floor], [x - 1.74 + i * 0.235, floor + 0.12])
       let [from, high] = [x - 1.75, 1.6]
-      let last: Pt = [-9, -9]
       for (let b = 0; b < 4; b++) {
         const long = Math.sqrt(high) * 0.72
         const start = b ? 0 : 0.5
         const arc: Pt[] = []
         for (let i = 0; i <= 14; i++) { const f = start + ((1 - start) * i) / 14; arc.push([from + (f - start) * long, floor - 0.11 - high * 4 * f * (1 - f)]) }
         dashed(g, [0.07, 0.05], () => { curve(g, arc); paint(g, null, soft, 0.014) })
-        for (const q of arc) if (Math.hypot(q[0] - last[0], q[1] - last[1]) > 0.3) { last = q; disc(g, q[0], q[1], 0.1); paint(g, mixHex(p.ground, '#1f4fe0', 0.08), hard, 0.016) }
         from += (1 - start) * long
         high *= 0.64
       }
@@ -248,7 +246,7 @@ export const offing: Scene = (g, p, rng) => {
   wash(g, [[0, at(dark ? 0.0 : 0.17)], [1, at(dark ? 0.2 : 0.02)]], 0, edge)
   const sun: Pt = [rng.range(1.6, W - 1.6), edge - rng.range(0.3, 1.2)]
   disc(g, sun[0], sun[1], 0.62)
-  paint(g, at(dark ? 0.4 : 0.36, p.c))
+  paint(g, at(dark ? 0.4 : 0.36, p.glow))
   const pale = dark ? at(0.1, p.ink) : mixHex(p.ground, '#ffffff', 0.72)
   for (let i = 0; i < 6; i++) { const [x, y, w] = [rng.range(-0.4, W - 0.6), rng.range(0.35, edge - 0.55), rng.range(0.9, 2.4)]; round(g, x, y, w, 0.11, 0.055); paint(g, pale); round(g, x + w * 0.22, y + 0.09, w * 0.62, 0.09, 0.045); paint(g, pale) }
   // The head, with a village on it and its own small light.
@@ -261,7 +259,7 @@ export const offing: Scene = (g, p, rng) => {
   poly(g, head)
   paint(g, at(0.17, p.ink))
   for (let i = 0; i < 5; i++) { const [x, y] = top(0.25 + i * 0.27); const h = 0.13 + ((i * 7) % 3) * 0.04; rect(g, x - 0.09, y - h, 0.18, h + 0.05, at(0.25, p.ink)); poly(g, [[x - 0.12, y - h], [x, y - h - 0.11], [x + 0.12, y - h]]); paint(g, at(0.36, p.b)) }
-  { const [x, y] = top(2.25); rect(g, x - 0.045, y - 0.36, 0.09, 0.4, at(0.3, p.ink)); disc(g, x, y - 0.4, 0.07); paint(g, at(0.6, p.c)) }
+  { const [x, y] = top(2.25); rect(g, x - 0.045, y - 0.36, 0.09, 0.4, at(0.3, p.ink)); disc(g, x, y - 0.4, 0.07); paint(g, at(0.6, p.glow)) }
   // The sea, darker as it comes in, and the sun on it.
   const bands = 5
   for (let b = 0; b < bands; b++) {
@@ -274,7 +272,7 @@ export const offing: Scene = (g, p, rng) => {
     g.closePath()
     paint(g, at((dark ? 0.16 : 0.1) + b * (dark ? 0.045 : 0.05)))
   }
-  for (let i = 0; i < 13; i++) { const f = i / 13; const w = (0.5 - f * 0.18) * rng.range(0.5, 1.2); round(g, sun[0] - w + rng.range(-0.2, 0.2), edge + 0.08 + f * 2.5, w * 2, 0.045, 0.02); paint(g, at(0.34 - f * 0.18, p.c)) }
+  for (let i = 0; i < 13; i++) { const f = i / 13; const w = (0.5 - f * 0.18) * rng.range(0.5, 1.2); round(g, sun[0] - w + rng.range(-0.2, 0.2), edge + 0.08 + f * 2.5, w * 2, 0.045, 0.02); paint(g, at(0.34 - f * 0.18, p.glow)) }
   for (let i = 0; i < 4; i++) {
     const x = side > 0 ? rng.range(3.4, W - 0.4) : rng.range(0.4, W - 3.4)
     const s = rng.range(0.16, 0.27)
@@ -308,14 +306,13 @@ export const showground: Scene = (g, p, rng) => {
   }
   const far = at(1.0)
   const near = mixHex(p.ground, '#000000', 0.36)
-  const lamp = (x: number, y: number, i: number, r = 0.028) => { g.globalAlpha = 0.75; disc(g, x, y, r); paint(g, lamps[i & 3]); g.globalAlpha = 1 }
+  const lamp = (x: number, y: number, i: number) => { g.globalAlpha = 0.75; disc(g, x, y, 0.021); paint(g, lamps[i & 3]); g.globalAlpha = 1 }
   // The far side of the field.
   const wheel = rng.range(1.4, W - 1.4)
   for (const r of [0.98, 0.86]) { disc(g, wheel, foot - 1.2, r); paint(g, null, far, 0.035) }
   for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; line(g, far, 0.022, [wheel, foot - 1.2], [wheel + Math.cos(a) * 0.98, foot - 1.2 + Math.sin(a) * 0.98]) }
   poly(g, [[wheel - 0.5, foot], [wheel - 0.05, foot - 1.2], [wheel + 0.05, foot - 1.2], [wheel + 0.5, foot], [wheel + 0.4, foot], [wheel, foot - 1.08], [wheel - 0.4, foot]])
   paint(g, far)
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + 0.13; lamp(wheel + Math.cos(a) * 0.98, foot - 1.2 + Math.sin(a) * 0.98, i) }
   const ups = (x: number) => foot - 0.42 - 0.3 * Math.sin(x * 1.9 + lit) - 0.16 * Math.sin(x * 3.1 + wheel)
   const track: Pt[] = []
   for (let x = -0.2; x <= W + 0.3; x += 0.15) { track.push([x, ups(x)]); line(g, far, 0.014, [x, ups(x)], [x, foot]) }
@@ -333,7 +330,7 @@ export const showground: Scene = (g, p, rng) => {
     line(g, near, 0.028, [x + w / 2, wall - h], [x + w / 2, wall - h - 0.2])
     poly(g, [[x + w / 2, wall - h - 0.2], [x + w / 2 + 0.17, wall - h - 0.145], [x + w / 2, wall - h - 0.09]])
     paint(g, at(0.6, lamps[i & 3]))
-    for (let q = 0; q <= 5; q++) lamp(x + (w * q) / 5, wall + 0.035 * Math.sin((q / 5) * Math.PI), q + i, 0.021)
+    for (let q = 0; q <= 5; q++) lamp(x + (w * q) / 5, wall + 0.035 * Math.sin((q / 5) * Math.PI), q + i)
     x += w + rng.range(0.02, 0.3)
   }
 }

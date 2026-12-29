@@ -170,15 +170,20 @@ const cafe = contraption<{ set: number; shot: number }>({
     const { g, pal } = l
     g.lineCap = 'round'
     const rng = makeRng('cafe')
-    road(g, pal, -0.5, -0.08, 0.24)
-    road(g, pal, 4.12, 4.5, 0.24)
-    // Three lamps on a beam, each in a ring of its own light.
+    road(g, pal, -0.5, -0.08)
+    road(g, pal, 4.12, 4.5)
+    // Three lamps on a beam, each in a ring of its own light, and a post at either end of it.
+    for (const x of [-0.02, 4.02]) {
+      line(g, pal.ink, 0.13, [x, -2.42], [x, 1.2])
+      line(g, '#8a4a22', 0.075, [x, -2.42], [x, 1.2])
+      for (let i = 0; i < 10; i++) stroke(g, x - 0.01 + (i % 2) * 0.02, -2.2 + i * 0.34, Math.PI / 2, 0.24, 0.022, i % 3 ? '#b5692c' : '#6e3a1c')
+    }
     line(g, pal.ink, 0.13, [-0.4, -2.42], [4.4, -2.42])
     line(g, '#8a4a22', 0.075, [-0.4, -2.42], [4.4, -2.42])
     for (let i = 0; i < 14; i++) stroke(g, -0.2 + i * 0.34, -2.43 + (i % 2) * 0.02, 0, 0.24, 0.022, i % 3 ? '#b5692c' : '#6e3a1c')
-    for (const [i, x, y] of [[0, 0.86, -1.72], [1, 2.02, -1.92], [2, 3.2, -1.72]] as const) {
-      line(g, pal.ink, 0.045, [x, -2.4], [x, y - 0.2])
+    for (const [i, x, y] of [[0, 1.1, -1.72], [1, 2, -1.92], [2, 2.9, -1.72]] as const) {
       starlight(g, pal, x, y, 0.36, l.clock * 0.7 + i, `lamp${i}`)
+      line(g, pal.ink, 0.045, [x, -2.36], [x, y - 0.24])
       poly(g, [[x - 0.16, y - 0.1], [x + 0.16, y - 0.1], [x + 0.05, y - 0.24], [x - 0.05, y - 0.24]])
       paint(g, pal.pine, pal.ink, 0.03)
     }
@@ -186,7 +191,9 @@ const cafe = contraption<{ set: number; shot: number }>({
     const u = l.until(s.shot)
     const k = l.since(s.shot)
     // Back, and through: it has got to the ball just as that goes, and a little of the way after it.
-    const draw = u < 0.1 ? 0.3 * (1 - (1 - u / 0.1) ** 2) : u < 0.55 ? 0.3 * smooth(1 - (u - 0.1) / 0.45) : -0.13 * smooth(Math.min(1, k / 0.07)) * (1 - smooth(ramp01(k, 0.25, 0.8)))
+    const draw = u < 0.1 ? 0.17 * (1 - (1 - u / 0.1) ** 2) : u < 0.55 ? 0.17 * smooth(1 - (u - 0.1) / 0.45) : -0.13 * (1 - (1 - Math.min(1, k / 0.07)) ** 2) * (1 - smooth(ramp01(k, 0.25, 0.8)))
+    // All of him goes with it, from the hips up.
+    const up = (x: number, y: number): Pt => [x - draw * 0.25 * ramp01(-y, 0.1, 1.06), y]
     const [bx, by] = onBaize(0.14, 0.62)
     const aim = Math.atan2(onBaize(0.34, 0.08)[1] - by, onBaize(0.34, 0.08)[0] - bx)
     boards(g, pal, -0.12, 4.12, 1.12, 0.34)
@@ -196,22 +203,24 @@ const cafe = contraption<{ set: number; shot: number }>({
       for (let i = 0; i < 6; i++) stroke(g, x + rng.range(-0.03, 0.05), 0.02 + i * 0.16, Math.PI / 2, 0.16, 0.035, rng.pick(['#8a978f', '#4a5856', '#748580']))
       line(g, pal.ink, 0.11, [x - 0.06, y + 0.1], [x + 0.1, y + 0.11])
     }
-    const smock = () => poly(g, [[0.18, -0.1], [0.24, -1.06], [0.44, -1.2], [0.72, -1.02], [0.8, -0.1]])
+    const smock = () => poly(g, [[0.18, -0.1], up(0.24, -1.06), up(0.44, -1.2), up(0.72, -1.02), [0.8, -0.1]])
     smock()
     paint(g, '#cfd8c4')
     g.save()
     g.clip()
     const coat = new Coats()
-    for (let i = 0; i < 46; i++) coat.add(rng, ['#e8ecd8', '#cfd8c4', '#f6f3df', '#b9c9b4', '#e8ecd8'], 0.22 + rng.next() * 0.54, -1.06 + rng.next() * 0.94, Math.PI / 2 + rng.range(-0.3, 0.3), 0.17)
+    for (let i = 0; i < 46; i++) coat.add(rng, ['#e8ecd8', '#cfd8c4', '#f6f3df', '#b9c9b4', '#e8ecd8'], ...up(0.22 + rng.next() * 0.54, -1.06 + rng.next() * 0.94), Math.PI / 2 + rng.range(-0.3, 0.3), 0.17)
     coat.lay(g)
     g.restore()
     smock()
     paint(g, null, pal.ink, 0.04)
-    disc(g, 0.52, -1.36, 0.17)
-    paint(g, '#d9a05a', pal.ink, 0.035)
-    for (let i = 0; i < 12; i++) stroke(g, 0.42 + rng.next() * 0.2, -1.48 + rng.next() * 0.08, rng.range(-0.4, 0.4), 0.14, 0.05, rng.pick(['#8a5a1e', '#6e4416', pal.orange]))
-    stroke(g, 0.56, -1.29, 0.2, 0.13, 0.04, '#8a5a1e')
-    for (const q of [0.5, 0.6]) { disc(g, q, -1.38, 0.018); paint(g, pal.ink) }
+    frame(g, ...up(0.52, -1.36), 0, () => {
+      disc(g, 0, 0, 0.17)
+      paint(g, '#d9a05a', pal.ink, 0.035)
+      for (let i = 0; i < 12; i++) stroke(g, -0.1 + rng.next() * 0.2, -0.12 + rng.next() * 0.08, rng.range(-0.4, 0.4), 0.14, 0.05, rng.pick(['#8a5a1e', '#6e4416', pal.orange]))
+      stroke(g, 0.04, 0.07, 0.2, 0.13, 0.04, '#8a5a1e')
+      for (const q of [-0.02, 0.08]) { disc(g, q, -0.02, 0.018); paint(g, pal.ink) }
+    })
     // The table: legs, cloth, and a frame round it.
     for (const [q, v, h] of [[0.12, 1, 1.24], [0.88, 1, 1.24], [0.05, 0, 1.44], [0.95, 0, 1.44]] as const) {
       const [x, y] = baize(q, v)
@@ -244,14 +253,14 @@ const cafe = contraption<{ set: number; shot: number }>({
       stroke(g, x - 0.04, y - 0.14, -0.6, 0.08, 0.035, d)
     }
     // The cue, and the arm that has it.
-    const tip: Pt = [bx - Math.cos(aim) * (0.24 + draw), by - Math.sin(aim) * (0.24 + draw)]
-    const butt: Pt = [tip[0] - Math.cos(aim) * 1.3, tip[1] - Math.sin(aim) * 1.3]
-    line(g, pal.ink, 0.085, butt, tip)
-    line(g, pal.wheat, 0.045, butt, tip)
+    const off = (d: number): Pt => [bx - Math.cos(aim) * d, by - Math.sin(aim) * d]
+    const cue = [off(1.3 + draw), off(0.24 + draw)]
+    line(g, pal.ink, 0.085, ...cue)
+    line(g, pal.wheat, 0.045, ...cue)
     // One hand goes with it, and it goes through the other.
-    const hold: Pt = [mix(butt[0], tip[0], 0.3), mix(butt[1], tip[1], 0.3)]
-    const rest: Pt = [bx - Math.cos(aim) * 0.58, by - Math.sin(aim) * 0.58]
-    for (const [a, h, side] of [[[0.32, -0.98], hold, 1], [[0.68, -0.94], rest, -1]] as [Pt, Pt, 1 | -1][]) {
+    const hold = off(0.79 + draw)
+    const rest = off(0.54)
+    for (const [a, h, side] of [[up(0.36, -1.04), hold, 1], [up(0.68, -0.94), rest, -1]] as [Pt, Pt, 1 | -1][]) {
       const e = elbow(a, h, 0.24, 0.24, side)
       line(g, pal.ink, 0.17, a, e, h)
       line(g, '#e8ecd8', 0.11, a, e, h)
@@ -263,10 +272,13 @@ const cafe = contraption<{ set: number; shot: number }>({
   },
 })
 
-const HINGE: Pt = [2.98, 0.24]
+const HINGE: Pt = [2.98, 0.305]
 const DECK = 1.92
+/** From the middle of the deck to that of a ball on it. */
+const ON = 0.265
 const heaveUp = (t: number): number => 0.62 * (t < 0.66 ? smooth(t / 0.66) : 1 - smooth(ramp01(t, 1.32, 1.92)))
-const down = (t: number): number => (DECK - 0.12) * (1 - (t / 1.24) ** 2.1)
+/** How far up it the ball is, until it is on the road as well. */
+const down = (t: number): number => DECK - 0.12 - (DECK - 0.205) * (t / 1.24) ** 2.1
 const bridge = contraption<{ on: number }>({
   name: 'the drawbridge',
   big: true,
@@ -277,8 +289,8 @@ const bridge = contraption<{ on: number }>({
   make() {
     const p = new Path().to(HINGE[0] - DECK + 0.12, 0.04)
     const on = p.t
-    p.along((f) => { const a = heaveUp(f * 1.24); const d = down(f * 1.24); return [HINGE[0] - Math.cos(a) * d + Math.sin(a) * -0.2, HINGE[1] - Math.sin(a) * d - Math.cos(a) * 0.2] }, 1.24, 40)
-    p.ramp(4.5, 0, 3, 1.8)
+    p.along((f) => { const a = heaveUp(f * 1.24); const d = down(f * 1.24); return [HINGE[0] - Math.cos(a) * d + Math.sin(a) * ON, HINGE[1] - Math.sin(a) * d - Math.cos(a) * ON] }, 1.24, 40)
+    p.ramp(4.5, 0, 2.407, 1.8)
     return { path: p, s: { on } }
   },
   draw(l, s) {
@@ -316,17 +328,17 @@ const bridge = contraption<{ on: number }>({
     for (let i = 1; i < 9; i++) stroke(g, mix(HINGE[0], tip[0], i / 9), mix(HINGE[1], tip[1], i / 9), a, 0.12, 0.03, i % 2 ? '#c98a4a' : '#7a4420')
     // The gate it hangs from, and the balance on top of that, which goes up when the deck does.
     const top: Pt = [HINGE[0] + 0.16, -1.62]
+    for (const q of [0.3, 0.62]) line(g, pal.ink, 0.06, [HINGE[0] + 0.1 + q * 0.08, mix(0.27, top[1], q)], [HINGE[0] + 0.46 - q * 0.28, mix(0.27, top[1], q)])
     for (const x of [-0.06, 0.32]) {
       line(g, pal.ink, 0.15, [HINGE[0] + 0.14 + x, 0.27], [top[0] + x * 0.12, top[1]])
       line(g, '#7a4a26', 0.09, [HINGE[0] + 0.14 + x, 0.27], [top[0] + x * 0.12, top[1]])
     }
-    for (const q of [0.3, 0.62]) line(g, pal.ink, 0.06, [HINGE[0] + 0.1 + q * 0.08, mix(0.27, top[1], q)], [HINGE[0] + 0.46 - q * 0.28, mix(0.27, top[1], q)])
     frame(g, ...top, a, () => {
-      line(g, pal.ink, 0.15, [-DECK - 0.04, 0], [1.3, 0.02])
-      line(g, '#a8602a', 0.09, [-DECK - 0.04, 0], [1.3, 0.02])
+      line(g, pal.ink, 0.15, [-DECK - 0.04, 0], [1.2, 0.02])
+      line(g, '#a8602a', 0.09, [-DECK - 0.04, 0], [1.2, 0.02])
       for (let i = 0; i < 12; i++) stroke(g, -1.8 + i * 0.26, 0, 0, 0.18, 0.035, i % 2 ? '#c98a4a' : '#7a4420')
       rect(g, 0.92, -0.2, 0.42, 0.42, '#8a8f7a', pal.ink, 0.045)
-      for (let i = 0; i < 8; i++) stroke(g, 1.0 + (i % 4) * 0.085, -0.1 + Math.floor(i / 4) * 0.18, 0, 0.12, 0.05, i % 2 ? '#b5b89a' : '#6a705e')
+      for (let i = 0; i < 8; i++) stroke(g, 1.03 + (i % 4) * 0.067, -0.1 + Math.floor(i / 4) * 0.18, 0, 0.12, 0.05, i % 2 ? '#b5b89a' : '#6a705e')
     })
     disc(g, ...top, 0.095)
     paint(g, pal.yellow, pal.ink, 0.03)
@@ -334,8 +346,8 @@ const bridge = contraption<{ on: number }>({
     g.setLineDash([0.07, 0.06])
     line(g, pal.ink, 0.045, end, tip)
     g.setLineDash([])
-    road(g, pal, -0.5, 1.0, 0.26)
-    road(g, pal, 3.0, 4.5, 0.26)
+    road(g, pal, -0.5, 1.0)
+    road(g, pal, 3.0, 4.5)
     // Reeds on the bank.
     const reeds = new Coats()
     for (let i = 0; i < 26; i++) reeds.add(rng, [pal.pine, pal.moss, pal.yellow, pal.moss], (i % 2 ? 0.98 : 3.0) + rng.range(-0.2, 0.14), 1.4 - rng.next() * 0.3, -Math.PI / 2 + rng.range(-0.35, 0.35), 0.26)
@@ -400,7 +412,7 @@ function wheat(l: Live, front: 0 | 1): void {
   for (let i = 0; i < n * (front ? 24 : 44); i++) {
     const x = -0.5 + rng.next() * n
     let lean = Math.sin(l.clock * 1.7 + x * 3) * 0.12 + rng.range(-0.16, 0.16)
-    for (const b of balls) { const d = x - b; lean += (d < 0 ? -1.1 * Math.exp(-((d / 0.42) ** 2)) * Math.cos(d * 9) : 1.0 * Math.exp(-((d / 0.24) ** 2))) }
+    for (const b of balls) lean += 0.8 * Math.exp(-(((x - b - 0.03) / 0.26) ** 2))
     const len = rng.range(0.24, front ? 0.27 : 0.4)
     const y = 0.5 - rng.next() * (front ? 0.02 : 0.08)
     const a = -Math.PI / 2 + Math.max(-1.25, Math.min(1.25, lean))
@@ -463,7 +475,7 @@ export const gogh: Realm = {
       const near = eddies.reduce((m, e) => Math.max(m, 1 - Math.hypot(e.x - x, e.y - y) / (e.r * 1.05)), 0)
       daub(g, rng, near > 0 && rng.bool(0.25 + near * 0.6) ? bright : sky, x, y, flow(x, y, eddies), rng.range(0.18, 0.32), rng.range(0.035, 0.06))
     }
-    for (const e of eddies) if (rng.bool(0.75)) starlight(g, pal, e.x, e.y, 0.3 + e.r * 0.12, 0, `${e.x}`)
+    for (const e of eddies) if (rng.bool(0.35)) starlight(g, pal, e.x, e.y, 0.3 + e.r * 0.12, 0, `${e.x}`)
   },
   track(g, pal, run, rng) {
     // A road, in the light of something.
@@ -472,22 +484,7 @@ export const gogh: Realm = {
       const d = rng.range(-0.25, 0.25)
       daub(g, rng, [pal.pale, pal.wheat, pal.lemon, pal.green, pal.pale], x - Math.sin(a) * d, y + Math.cos(a) * d, a + rng.range(-0.12, 0.12), 0.17, 0.045)
     })
-    for (const o of [-0.31, 0.31]) runMarks(run, 0.09, (x, y, a) => stroke(g, x - Math.sin(a) * o, y + Math.cos(a) * o, a, 0.13, 0.05, rng.pick([pal.ink, pal.dark, pal.ink])))
-  },
-  weather(g, pal, clock, rng) {
-    // Some of the strokes will not keep still.
-    g.lineCap = 'round'
-    g.save()
-    g.globalAlpha *= 0.55
-    const wet = new Loaded()
-    for (let i = 0; i < 40; i++) {
-      const y = rng.next() * (H - 1.4) + 0.1
-      const v = rng.range(0.12, 0.3)
-      const x = ((rng.next() * W + clock * v) % (W + 0.6)) - 0.3
-      wet.add(x, y + Math.sin(x * 1.4 + i) * 0.12, Math.cos(x * 1.4 + i) * 0.17, 0.3, rng.pick([pal.pale, pal.green, pal.lemon, pal.teal]), 0.1)
-    }
-    wet.lay(g, 0.04)
-    g.restore()
+    for (const o of [-0.31, 0.31]) runMarks(run, 0.09, (x, y, a) => stroke(g, x - Math.sin(a) * o, y + Math.cos(a) * o, a, 0.13, 0.05, pal.ink))
   },
   kit: [
     {
@@ -497,10 +494,10 @@ export const gogh: Realm = {
         const { g, pal } = l
         const rng = makeRng('mill')
         g.lineCap = 'round'
-        road(g, pal, -0.5, 0.3, 0.28)
+        road(g, pal, -0.5, 0.12)
         // The body of it, brick by stroke.
         poly(g, [[WX - 0.36, WY - 0.2], [WX + 0.36, WY - 0.2], [WX + 0.74, 1.46], [WX - 0.74, 1.46]])
-        paint(g, pal.dark)
+        paint(g, '#6e3320', pal.ink, 0.035)
         const bricks = new Coats()
         for (let i = 0; i < 300; i++) {
           const f = rng.next()
@@ -515,14 +512,14 @@ export const gogh: Realm = {
         paint(g, pal.pine, pal.ink, 0.035)
         const [cap, grass] = [new Coats(), new Coats()]
         for (let i = 0; i < 26; i++) cap.add(rng, [pal.pine, pal.moss, pal.dark], WX + rng.range(-0.34, 0.34), WY - 0.16 - rng.next() * 0.26, rng.range(-0.3, 0.3), 0.16)
-        for (let i = 0; i < 62; i++) grass.add(rng, [pal.wheat, pal.yellow, pal.moss], WX + rng.range(-1.1, 2.05), 1.46 + rng.range(-0.05, 0.04), -1.3 + rng.range(-0.3, 0.3), 0.2)
+        for (let i = 0; i < 95; i++) grass.add(rng, [pal.wheat, pal.yellow, pal.moss], WX + rng.range(-1.1, 2.05), 1.46 + rng.range(-0.05, 0.04), -1.3 + rng.range(-0.3, 0.3), 0.2)
         cap.lay(g)
         // The road off it, and the post that has the other end of that.
         line(g, pal.ink, 0.11, [3.32, -1.66], [3.32, 1.44])
         line(g, '#7a4a26', 0.06, [3.32, -1.66], [3.32, 1.44])
         for (let i = 0; i < 12; i++) stroke(g, 3.312, -1.52 + i * 0.26, Math.PI / 2, 0.16, 0.022, i % 2 ? '#a8602a' : '#5a3018')
         grass.lay(g, 0.04)
-        road(g, pal, WX + 0.4, 3.5, -1.72)
+        road(g, pal, WX + 0.4, 3.5, -2)
         const turn = (l.since(s.in) / 2) * (TAU / 4)
         for (let i = 0; i < 4; i++) frame(g, WX, WY, turn + (i / 4) * TAU + Math.PI * (5 / 6), () => {
           const r = makeRng(`sail${(((i - l.count(s.in)) % 4) + 4) % 4}`)
@@ -560,10 +557,10 @@ export const gogh: Realm = {
         const { g, pal } = l
         const rng = makeRng('whirl')
         g.lineCap = 'round'
-        road(g, pal, -0.5, -0.1, 0.24)
+        road(g, pal, -0.5, -0.1)
         // The tail of it, winding down to the ground.
-        const wide = (f: number) => 0.2 + (1 - f) ** 2.2
-        const side = (d: number) => Array.from({ length: 13 }, (_, i): Pt => [1.1 + d * wide(i / 12), 0.05 + i / 6])
+        const wide = (f: number) => 0.2 + 0.55 * (1 - f) ** 2.2
+        const side = (d: number) => Array.from({ length: 13 }, (_, i): Pt => [1.1 + d * wide(i / 12), 0.05 + i * 0.18])
         poly(g, [...side(-1), ...side(1).reverse()])
         paint(g, pal.dark)
         const tail = new Loaded()
@@ -574,7 +571,7 @@ export const gogh: Realm = {
           const [c, s] = [Math.cos(a), Math.sin(a)]
           // Round, but down the slope of it where it goes out of sight.
           const edge = 0.5 * c ** 8
-          tail.add(1.1 + c * (w - 0.05), 0.05 + f * 2 + s * w * 0.26, Math.atan2(c * 0.3 + 0.22 * (1 - c ** 8) + 2 * edge * Math.sign(c), -s - 2.2 * (1 - f) ** 1.2 * edge), (0.13 + w * 0.3) * (1 - 0.45 * c ** 8), s > 0 ? [pal.pale, pal.lemon, pal.green, pal.yellow][i % 4] : [pal.dark, pal.teal, pal.ink][i % 3])
+          tail.add(1.1 + c * (w - 0.05), 0.05 + f * 2.16 + s * w * 0.26, Math.atan2(c * 0.3 + 0.22 * (1 - c ** 8) + 2.16 * edge * Math.sign(c), -s - 1.2 * (1 - f) ** 1.2 * edge), (0.13 + w * 0.3) * (1 - 0.45 * c ** 8), s > 0 ? [pal.pale, pal.lemon, pal.green, pal.yellow][i % 4] : [pal.dark, pal.teal, pal.ink][i % 3])
         }
         tail.lay(g, 0.065)
         oval(g, 1.1, DEEP(1.4), 1.42, 0.45)
@@ -593,7 +590,7 @@ export const gogh: Realm = {
           }
         }
         arms.lay(g, 0.066)
-        road(g, pal, 1.3, 2.5, 2.26)
+        road(g, pal, 0.85, 2.5, 2)
       },
       over(l) {
         const { g, pal } = l
@@ -631,8 +628,8 @@ export const gogh: Realm = {
           stroke(g, s.x + Math.cos(a) * q, -0.52 + Math.sin(a) * q, a + Math.PI / 2, 0.22, 0.05, rng.pick([pal.pale, pal.green, pal.teal, pal.lemon, pal.dark]), 0.12)
         }
         starlight(g, pal, s.x, -0.52, 0.44, -l.clock * 1.2, 'great')
-        road(g, pal, -0.5, 0.5, 0.3)
-        road(g, pal, 1.6, 2.5, 0.3)
+        road(g, pal, -0.5, 0.5)
+        road(g, pal, 1.6, 2.5)
       },
     }),
     contraption<{ t: number }>({
@@ -659,9 +656,11 @@ export const gogh: Realm = {
           const x = -0.5 + ((rng.next() * n + l.clock * (0.7 + rng.next() * 0.6)) % n)
           const d = x - c
           const w = Math.exp(-(d * d) / 0.12)
-          stroke(g, x, y * (1 - w * 0.2), Math.sin(d * 5) * w * (y > 0 ? 1 : -1) * 0.8, 0.26, 0.048, rng.pick([pal.pale, pal.teal, pal.green, pal.mid, pal.lemon]), 0.1)
+          // It gets up where the road leaves off, and drops where that begins again.
+          const e = Math.max(0.02, Math.min(1, (x + 0.5) * 6, (n - 0.5 - x) * 6))
+          stroke(g, x, y * (1 - w * 0.2), Math.sin(d * 5) * w * (y > 0 ? 1 : -1) * 0.8, 0.26 * e, 0.048 * Math.min(1, e * 3), rng.pick([pal.pale, pal.teal, pal.green, pal.mid, pal.lemon]), 0.1)
         }
-        for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU - l.clock * 3.6; const q = 0.16 + (i % 3) * 0.12; stroke(g, c + Math.cos(a) * q, -0.03 + Math.sin(a) * q, a + Math.PI / 2, 0.17, 0.05, [pal.lemon, pal.yellow, pal.pale][i % 3], 0.14) }
+        for (let i = 0; i < 22; i++) { const f = i / 21; const a = f * TAU * 1.4 - l.clock * 3.6; const q = 0.05 + 0.43 * f ** 1.2; stroke(g, c + Math.cos(a) * q, -0.03 + Math.sin(a) * q, a + Math.PI / 2 - 0.2, 0.07 + f * 0.14, 0.05, [pal.lemon, pal.yellow, pal.pale][i % 3], 0.14) }
       },
     }),
     contraption({
@@ -678,20 +677,21 @@ export const gogh: Realm = {
         const { g, pal, n } = l
         g.lineCap = 'round'
         const rng = makeRng('cypress')
-        const hues = [pal.pine, pal.moss, pal.dark, pal.pine, pal.moss, pal.orange]
+        const hues = [pal.pine, pal.moss, pal.dark, pal.pine, pal.moss, pal.pine]
         // A green flame, burning upward the whole time.
         for (let i = 0; i < 74 * n; i++) {
           const f = (rng.next() + l.clock * (0.16 + rng.next() * 0.1)) % 1
           const u = rng.range(-1, 1)
-          const half = 0.42 * (1 - Math.max(0, f - 0.72) * 2.2)
+          const half = 0.42 * Math.min(1, 0.5 + f * 2.5) * (1 - (0.8 * Math.max(0, f - 0.35)) / 0.65)
           const x = u * half + Math.sin(f * 7 + l.clock * 1.4) * 0.05
-          stroke(g, x, 0.5 - f * n, -Math.PI / 2 + Math.sin(f * 11 + u * 2 + l.clock * 2) * 0.42, 0.27 * Math.min(1, f * 9, (1 - f) * 7), 0.06 * Math.min(1, f * 20, (1 - f) * 14), hues[i % hues.length === 5 && i % 12 !== 5 ? 0 : i % hues.length], 0.1)
+          stroke(g, x, 0.5 - f * n, -Math.PI / 2 + Math.sin(f * 11 + u * 2 + l.clock * 2) * 0.42, 0.27 * Math.min(1, f * 9, (1 - f) * 7), 0.06 * Math.min(1, f * 20, (1 - f) * 14), hues[i % hues.length], 0.1)
         }
       },
     }),
     contraption<{ out: number }>({
       name: 'the pipe',
       weight: 1.3,
+      spills: () => [[0, 1]],
       on: ['UUU', 'UUUU'],
       make(_rng, on) {
         const n = runOf(on)
@@ -776,7 +776,7 @@ export const gogh: Realm = {
         at.forEach(([d, x, y, k], i) => {
           const w = 0.4 + (i % 4 < 2 ? 0.03 : -0.02)
           const top = Math.min(y + 0.42, mix(y, foot, 0.6))
-          curve(g, [[d * w, foot], [d * w, mix(foot, top, 0.5)], [d * (w - 0.03 + k * 0.03), top], [x + d * 0.14, y + 0.12 + k * 0.02], [x, y]])
+          curve(g, [[d * 0.31, foot + 0.06], [d * w, mix(foot, top, 0.5)], [d * (w - 0.03 + k * 0.03), top], [x + d * 0.14, y + 0.12 + k * 0.02], [x, y]])
           paint(g, null, pal.pine, 0.1)
           paint(g, null, pal.moss, 0.05)
           const m = Math.min(y + 0.75, mix(foot, top, 0.2))
@@ -784,8 +784,6 @@ export const gogh: Realm = {
           paint(g, pal.moss, pal.pine, 0.03)
           stroke(g, d * (w - 0.15), m - 0.05, 0.3 * d, 0.2, 0.022, pal.pine)
         })
-        const tuft = makeRng('tuft')
-        for (let i = 0; i < 18; i++) stroke(g, (i % 2 ? 1 : -1) * (0.41 + tuft.range(-0.09, 0.07)), foot + tuft.range(-0.03, 0.05), i % 3 ? -Math.PI / 2 + tuft.range(-0.5, 0.5) : tuft.range(-0.2, 0.2), 0.14, 0.04, tuft.pick([pal.moss, pal.pine, pal.wheat]))
         at.forEach(([d, x, y, k], i) => {
           frame(g, x, y, d * k * 0.2, () => {
             const rng = makeRng(`sun${i}`)
@@ -822,7 +820,7 @@ export const gogh: Realm = {
         const d = s.b - s.a
         const a = k < d ? (s.turn * k) / d : s.turn + (Math.PI - s.turn) * smooth(ramp01(k, d, l.T))
         const rng = makeRng('mill')
-        road(g, pal, -0.5, -0.1, 0.3)
+        road(g, pal, -0.5, -0.1)
         poly(g, [[-0.19, 0.9], [0.19, 0.9], [0.36, 1.64], [-0.36, 1.64]])
         paint(g, '#5a3a24', pal.ink, 0.035)
         for (let i = 0; i < 70; i++) { const f = rng.next(); const u = rng.range(-1, 1); stroke(g, u * (0.14 + f * 0.15), 0.98 + f * 0.58, -Math.PI / 2 - u * 0.2, 0.14, 0.05, rng.pick(['#7a5330', '#a3744a', '#5a3a24', u < 0 ? '#c98a4a' : '#7a5330'])) }
@@ -865,8 +863,8 @@ export const gogh: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        road(g, pal, -0.5, s.cx + 0.1, 0.26)
-        if (ex > s.cx + 0.6) road(g, pal, s.cx + 0.36, ex, -0.74)
+        road(g, pal, -0.5, s.cx + 0.1)
+        if (ex > s.cx + 0.6) road(g, pal, s.cx + 0.36, ex, -1)
         const k = l.since(s.at)
         const u = l.until(s.at)
         // Back on its toe, and into the ball, and up after that.
@@ -874,7 +872,7 @@ export const gogh: Realm = {
         const f = u < 0.13 ? (1 - u / 0.13) * 0.56 : k < 0.1 ? 0.56 + 4.4 * k : u < 0.45 ? 0 : 1 - smooth(ramp01(k, 0.14, 0.65))
         const swing = f ** 1.25
         const down = k < 0.1 || u < 0.13 ? 1 - swing : back
-        boards(g, pal, s.cx - 0.04, s.cx + 1.2, 0.46)
+        boards(g, pal, s.cx - 0.04, s.cx + 1.2, 0.5, 0.06)
         boot(g, pal, s.cx + 1.02, 0.47, Math.sin(l.clock * Math.PI) * 0.012, 'far')
         boot(g, pal, s.cx + 0.74 + 0.07 * down - 0.09 * swing, 0.49, 0.76 * swing - 0.18 * down, 'near')
       },
@@ -899,8 +897,8 @@ export const gogh: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) road(g, pal, -0.5, s.cx - 0.36, 0.26)
-        if (ex > s.cx + 0.6) road(g, pal, s.cx + 0.46, ex, 1.26)
+        if (s.cx) road(g, pal, -0.5, s.cx - 0.36)
+        if (ex > s.cx + 0.6) road(g, pal, s.cx + 0.46, ex, 1)
         boards(g, pal, s.cx - 0.5, s.cx + 0.46, 1.44)
         const k = l.since(s.sit)
         const tip = wobble(k, 1.1, 2) * 0.16
@@ -966,7 +964,7 @@ export const gogh: Realm = {
           rays.add(sx + Math.cos(a) * sr * ring * 0.24, sy + Math.sin(a) * sr * ring * 0.24, a + (ring > 3 ? 0 : Math.PI / 2), 0.15, rng.pick(ring > 3 ? [pal.orange, pal.yellow] : ring > 1 ? [pal.lemon, pal.yellow, pal.wheat] : [pal.lemon]))
         }
         rays.lay(g, 0.05)
-        road(g, pal, -0.5, n - 0.5, 0.26)
+        road(g, pal, -0.5, n - 0.5)
         const k = l.since(s.take)
         const [b, o] = [0.16, 0.42]
         // Back, round and up, and slowly down to where the next will come.
@@ -1048,22 +1046,22 @@ export const gogh: Realm = {
           const y = 0.12 - up * (0.5 + (i % 3) * 0.06)
           // Coming about it is head on for a moment, and there is no length to it.
           const c = Math.max(-1, Math.min(1, Math.cos(f * TAU) * d * 1.8))
-          const open = smooth(ramp01(k, 0, 0.14)) * (1 - smooth(ramp01(k, far - 0.26, far)))
+          const open = smooth(ramp01(k, 0, 0.14)) * (1 - smooth(ramp01(k, far - 0.12, far)))
           const flap = Math.sin(k * 21 + i)
           frame(g, x, y, c * mix(-0.3, -0.28 * Math.cos(f * Math.PI), open), () => {
             g.lineCap = 'round'
             line(g, pal.ink, 0.05, [-0.06 * c, 0], [-0.17 * c, 0.022])
             line(g, pal.ink, 0.085, [-0.06 * c, 0], [0.04 * c, -0.012])
-            line(g, pal.orange, 0.028, [0.1 * c, -0.04], [0.165 * c, -0.022])
-            disc(g, 0.085 * c, -0.045, 0.046)
-            paint(g, pal.ink)
             for (const e of [-1, 1]) {
               const [m, t]: Pt[] = [[mix(-0.03 * c, e * 0.12, open), mix(-0.02, -0.05 - flap * 0.09, open)], [mix(-0.12 * c, e * 0.24, open), mix(0.012, 0.03 - flap * 0.15, open)]]
               curve(g, [[mix(0.03 * c, 0, open), -0.01], m, t])
               paint(g, null, pal.ink, 0.062)
               curve(g, [[mix(0.03 * c, e * 0.03, open), -0.015], [m[0], m[1] - 0.012], [mix(m[0], t[0], 0.4), mix(m[1], t[1], 0.4) - 0.01]])
-              paint(g, null, pal.teal, 0.018)
+              paint(g, null, pal.pale, 0.03)
             }
+            line(g, pal.orange, 0.028, [0.1 * c, -0.04], [0.165 * c, -0.022])
+            disc(g, 0.085 * c, -0.045, 0.046)
+            paint(g, pal.ink)
           })
         })
       },
@@ -1071,10 +1069,10 @@ export const gogh: Realm = {
     }),
   ],
   props: [
-    { w: 2, h: 3, max: 1, of: 'cypress', weight: 1.6, draw: (g, pal, rng) => cypress(g, pal, rng, 1, 2.95, 2.8, 0.52) },
-    { w: 1, h: 2, max: 1, draw: (g, pal, rng) => cypress(g, pal, rng, 0.5, 1.96, 1.8, 0.28) },
+    { w: 2, h: 3, max: 1, rows: [3, 4], of: 'cypress', weight: 1.6, draw: (g, pal, rng) => cypress(g, pal, rng, 1, 2.95, 2.8, 0.52) },
+    { w: 1, h: 2, max: 1, rows: [4, 5], of: 'cypress', draw: (g, pal, rng) => cypress(g, pal, rng, 0.5, 1.96, 1.8, 0.28) },
     {
-      w: 3, h: 1, max: 1, weight: 1.3,
+      w: 3, h: 1, max: 1, rows: [5, 6], weight: 1.3,
       draw(g, pal, rng) {
         g.lineCap = 'round'
         for (let i = 0; i < 5; i++) {
@@ -1090,12 +1088,13 @@ export const gogh: Realm = {
         rect(g, 1.46, 0.72, 0.1, 0.12, pal.yellow, pal.ink, 0.018)
         poly(g, [[1.39, 0.62], [1.51, 0.06], [1.63, 0.62]])
         paint(g, pal.dark, pal.ink, 0.03)
+        for (let i = 0; i < 44; i++) daub(g, rng, [pal.moss, pal.wheat, pal.hill], rng.range(0.12, 2.88), rng.range(0.93, 0.98), rng.range(-0.1, 0.1), 0.24, 0.045)
       },
     },
-    { w: 2, h: 2, max: 1, weight: 1.2, draw() {}, live: (g, pal, clock, rng) => { g.lineCap = 'round'; starlight(g, pal, 1, 1, rng.range(0.6, 0.86), rng.next() * 6 - clock * 0.5, `${rng.next()}`) } },
-    { w: 1, h: 1, max: 2, draw() {}, live: (g, pal, clock, rng) => { g.lineCap = 'round'; starlight(g, pal, 0.5, 0.5, rng.range(0.26, 0.42), rng.next() * 6 + clock * 0.7, `${rng.next()}`) } },
+    { w: 2, h: 2, max: 1, rows: [0, 3], of: 'star', weight: 1.2, draw() {}, live: (g, pal, clock, rng) => { g.lineCap = 'round'; starlight(g, pal, 1, 1, rng.range(0.6, 0.86), rng.next() * 6 - clock * 0.5, `${rng.next()}`) } },
+    { w: 1, h: 1, max: 1, rows: [0, 4], of: 'star', draw() {}, live: (g, pal, clock, rng) => { g.lineCap = 'round'; starlight(g, pal, 0.5, 0.5, rng.range(0.26, 0.42), rng.next() * 6 + clock * 0.7, `${rng.next()}`) } },
     {
-      w: 2, h: 2, max: 1,
+      w: 2, h: 2, max: 1, rows: [0, 3],
       draw(g, pal, rng) {
         // The moon, on her back.
         g.lineCap = 'round'
@@ -1115,7 +1114,6 @@ export const gogh: Realm = {
         g.restore()
       },
     },
-    { w: 2, h: 1, max: 1, of: 'crows', draw(g, pal, rng) { for (let i = 0; i < 7; i++) { const x = rng.range(0.2, 1.8); const y = rng.range(0.15, 0.85); const s = rng.range(0.08, 0.15); g.lineCap = 'round'; line(g, pal.ink, 0.045, [x - s, y - s * 0.5], [x, y], [x + s, y - s * 0.6]) } } },
     {
       w: 3, h: 1, max: 1, weight: 1.2,
       draw(g, pal, rng) {
@@ -1145,7 +1143,7 @@ export const gogh: Realm = {
       },
     },
     {
-      w: 2, h: 2, max: 1,
+      w: 2, h: 2, max: 1, rows: [4, 5],
       draw(g, pal, rng) {
         // An olive tree, holding on.
         g.lineCap = 'round'
@@ -1160,10 +1158,12 @@ export const gogh: Realm = {
       },
     },
     {
-      w: 3, h: 2, max: 1,
+      w: 3, h: 2, max: 1, rows: [4, 5], of: 'sower',
       draw(g, pal, rng) {
         // The sower, with the sun behind his head like a plate.
         g.lineCap = 'round'
+        disc(g, 1.86, 0.74, 0.56)
+        paint(g, pal.yellow)
         thick(g, pal, rng, [pal.yellow, pal.lemon, pal.wheat], () => { disc(g, 1.86, 0.74, 0.62); return g }, [1.2, 0.1, 1.3, 1.3], (x, y) => Math.atan2(y - 0.74, x - 1.86) + Math.PI / 2, 330, 0.16, false)
         thick(g, pal, rng, [pal.hill, pal.mid, pal.teal, pal.dark, '#6d5aa0'], () => poly(g, [[0.04, 1.24], [1.4, 1.14], [2.96, 1.2], [2.96, 1.94], [0.04, 1.94]]), [0, 1.1, 3, 0.9], (x, y) => 0.5 - (x - 1.5) * 0.25 + (y - 1.5) * 0.4, 380, 0.24, false)
         // A tree, which is mostly in the way.
@@ -1173,19 +1173,21 @@ export const gogh: Realm = {
         const man = pal.ink
         line(g, man, 0.13, [0.98, 1.32], [0.78, 1.6], [0.66, 1.84])
         line(g, man, 0.13, [0.98, 1.32], [1.16, 1.56], [1.32, 1.82])
+        line(g, man, 0.1, [0.66, 1.84], [0.78, 1.86])
+        line(g, man, 0.1, [1.32, 1.82], [1.45, 1.83])
         curve(g, [[0.84, 1.36], [0.82, 0.96], [0.94, 0.74], [1.14, 0.78], [1.18, 1.02], [1.12, 1.38]], true)
         paint(g, man)
         line(g, man, 0.1, [1.08, 0.88], [1.34, 1.04], [1.52, 0.96])
-        line(g, man, 0.09, [0.92, 0.9], [0.84, 1.16], [1.0, 1.22])
-        disc(g, 1.06, 0.62, 0.11)
+        line(g, man, 0.08, [1.04, 0.8], [1.06, 0.62])
+        disc(g, 1.06, 0.57, 0.11)
         paint(g, man)
-        line(g, man, 0.05, [0.88, 0.56], [1.24, 0.6])
+        line(g, man, 0.05, [0.88, 0.51], [1.24, 0.55])
         for (let i = 0; i < 22; i++) daub(g, rng, [pal.mid, pal.teal, pal.hill], 0.98 + rng.range(-0.1, 0.12), 1.06 + rng.range(-0.26, 0.26), 1.4, 0.12, 0.035)
         for (let i = 0; i < 10; i++) daub(g, rng, [pal.lemon, pal.yellow], 1.6 + i * 0.05, 1.04 + i * 0.035 + rng.range(-0.05, 0.05), 0.6, 0.05, 0.03)
       },
     },
     {
-      w: 3, h: 1, max: 1,
+      w: 3, h: 1, max: 1, rows: [5, 6],
       draw(g, pal, rng) {
         // Boats, pulled up at Les Saintes-Maries. He was in a hurry: they go out early.
         g.lineCap = 'round'
@@ -1194,12 +1196,13 @@ export const gogh: Realm = {
           line(g, pal.ink, 0.045, [x + 0.06, 0.62], [x + 0.14, 0.02])
           line(g, pal.ink, 0.035, [x - 0.4, 0.34], [x + 0.62, 0.12])
           thick(g, pal, rng, [a, a, b], () => curve(g, [[x - 0.72 * s, 0.44], [x - 0.2, 0.62], [x + 0.36, 0.6], [x + 0.78 * s, 0.32], [x + 0.6 * s, 0.76], [x + 0.2, 0.88], [x - 0.3, 0.88], [x - 0.58 * s, 0.74]], true), [x - 0.8, 0.3, 1.6, 0.6], () => 0.08, 60, 0.2, true)
-          line(g, pal.lemon, 0.035, [x - 0.62 * s, 0.56], [x - 0.2, 0.7], [x + 0.3, 0.69], [x + 0.66 * s, 0.5])
+          curve(g, [[x - 0.68 * s, 0.5], [x - 0.2, 0.7], [x + 0.3, 0.69], [x + 0.72 * s, 0.42]])
+          paint(g, null, pal.lemon, 0.035)
         }
       },
     },
     {
-      w: 2, h: 2, max: 1,
+      w: 2, h: 2, max: 1, rows: [4, 5],
       draw(g, pal, rng) {
         // The church. It has been leaning a little ever since.
         g.lineCap = 'round'
@@ -1215,7 +1218,7 @@ export const gogh: Realm = {
       },
     },
     {
-      w: 2, h: 1, max: 1,
+      w: 2, h: 1, max: 1, rows: [5, 6],
       draw(g, pal, rng) {
         // Stacks, in a field that has just been let off.
         g.lineCap = 'round'
@@ -1225,7 +1228,11 @@ export const gogh: Realm = {
     },
   ],
 }
-function road(g: G, pal: Pal, a: number, b: number, y: number): void {
+/** The near edge of the road, which is all of it there is room for at a machine: under a ball that goes along at `y`. */
+function road(g: G, pal: Pal, a: number, b: number, y = 0): void {
   const rng = makeRng(`road${a}`)
-  for (let i = 0; i < (b - a) * 26; i++) stroke(g, a + rng.next() * (b - a), y + rng.range(-0.05, 0.05), rng.range(-0.1, 0.1), 0.17, 0.045, rng.pick([pal.pale, pal.wheat, pal.lemon, pal.ink]))
+  const coats = new Coats()
+  for (let i = 0; i < (b - a) * 30; i++) coats.add(rng, [pal.pale, pal.wheat, pal.lemon, pal.green, pal.pale], mix(a + 0.08, b - 0.08, rng.next()), y + rng.range(0.22, 0.265), rng.range(-0.08, 0.08), 0.17)
+  coats.lay(g, 0.045)
+  line(g, pal.ink, 0.05, [a, y + 0.31], [b, y + 0.31])
 }

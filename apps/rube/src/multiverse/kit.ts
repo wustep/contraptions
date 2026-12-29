@@ -222,6 +222,10 @@ export interface Contraption<S = unknown> {
   tips?(on: string): Pt[]
   /** It stands on legs, which come down into the cells under it: another machine there is to be avoided as well. */
   legs?: boolean
+  /** Cells that some of the body of it is in without needing them: outside the universe it would be cut off there, so it is stood elsewhere if it can be. */
+  spills?(on: string): Pt[]
+  /** Where it has next to no track of its own: another such end hard up against it leaves a scrap between them, a box in the air, so they are kept apart if they can be. */
+  scraps?: 'in' | 'out' | 'both'
   make(rng: Rng, on: string): Built<S>
   draw(l: Live, s: S): void
   /** What stands in front of the ball. */
@@ -301,8 +305,12 @@ export interface Prop {
   weight?: number
   /** At most this many in a universe. */
   max?: number
+  /** How often its place is left clear after all, of 1. A small one's is nearly every other time. */
+  skip?: number
   /** All line or lettering, with no ground of its own: kept off a side that a neighbour has got over. */
   bare?: boolean
+  /** The first and the last row it may hang from, where the ground is a view of somewhere: a tree is not to stand in the sky. */
+  rows?: [number, number]
   /** What it is a picture of, if a contraption is one too: a universe wants no second of a thing, moving or still. */
   of?: string
   draw(g: G, pal: Pal, rng: Rng, w: number, h: number): void
@@ -341,6 +349,8 @@ export interface Realm {
   /** Plain track. Baked. */
   track(g: G, pal: Pal, run: Run, rng: Rng): void
   props: Prop[]
+  /** Whether the ground has a border of its own along the head and the foot: `bare` pictures keep off that too. */
+  frieze?: true
   /** What moves on its own behind the machines. */
   weather?(g: G, pal: Pal, clock: number, rng: Rng): void
   ball(g: G, b: BallLook, pal: Pal): void

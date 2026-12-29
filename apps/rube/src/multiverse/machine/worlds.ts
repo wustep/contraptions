@@ -5,10 +5,10 @@ import { facing } from '../figures'
 import { belt, bucketWheel, screwLift, vortex, type Hand, type HandOf } from '../works'
 import { borrow, themeOf, type Loan } from './borrow'
 import { claw, crankshaft, frogs, locks } from './fourth'
-import { LW, beamEngine, bees, dipper, greatLight, longcase, merryGoRound, moles, swell, turned, whale } from './great'
+import { LW, beamEngine, bees, dipper, greatLight, longcase, merryGoRound, moles, night, swell, turned, whale, bumble } from './great'
 import { anchor, bandit, barrel, bellows, crabPot, dandelion, escapement, inchworms, pelican, plinko, spider, striker } from './small'
 import { allotment, board, offing, showground } from './scenes'
-import { clown, dodgems, ghosts, gnome, jack, mousetrap, pod, ruler, seal } from './steps'
+import { clown, dodgems, ghosts, gnome, jack, mound, mousetrap, pod, ruler, seal } from './steps'
 import { mends, patches } from './mend'
 import { toy } from './toy'
 
@@ -29,7 +29,7 @@ import { flowerBloom } from '../../pieces/garden/bloom'
 import { footbridge } from '../../pieces/garden/footbridge'
 import { fountain } from '../../pieces/garden/fountain'
 import { gate } from '../../pieces/garden/gate'
-import { waterHue } from '../../pieces/garden/green'
+import { gardenGreen, waterHue } from '../../pieces/garden/green'
 import { hammock } from '../../pieces/garden/hammock'
 import { hose } from '../../pieces/garden/hose'
 import { pond } from '../../pieces/garden/pond'
@@ -47,6 +47,7 @@ import { foosball } from '../../pieces/arcade/foosball'
 import { helter } from '../../pieces/arcade/helter'
 import { hockey } from '../../pieces/arcade/hockey'
 import { mirrors } from '../../pieces/arcade/mirrors'
+import { arcadeWater } from '../../pieces/arcade/neon'
 import { shooter } from '../../pieces/arcade/shooter'
 import { skee } from '../../pieces/arcade/skee'
 
@@ -59,7 +60,6 @@ import { windmill } from '../../../../../src/contraptions/windmill'
 import { bigTop } from '../../../../../src/contraptions/circus/big-top'
 import { highStriker } from '../../../../../src/contraptions/circus/high-striker'
 import { juggler } from '../../../../../src/contraptions/circus/juggler'
-import { lineshaft } from '../../../../../src/contraptions/workshop/lineshaft'
 
 /**
  * Machine's own four worlds, met as universes: the workshop, the garden, the harbour and the arcade at night. They keep
@@ -98,11 +98,10 @@ function rail(g: G, p: Pal, run: Run, kind: 'post' | 'stake' | 'pile' | 'lamp'):
       } else if (kind === 'stake') {
         poly(g, [[c.x - 0.05, y], [c.x + 0.05, y], [c.x + 0.05, c.y + 0.42], [c.x, c.y + 0.5], [c.x - 0.05, c.y + 0.42]])
         paint(g, p.b, p.ink, w * 0.7)
-        for (const s of [-1, 1]) line(g, p.a, w, [c.x + s * 0.18, y], [c.x + s * 0.24, y - 0.12])
       } else if (kind === 'pile') {
         rect(g, c.x - 0.07, y, 0.14, 0.34, p.c, p.ink, w * 0.8)
         curve(g, [[c.x - 0.2, c.y + 0.52], [c.x - 0.1, c.y + 0.48], [c.x, c.y + 0.52], [c.x + 0.1, c.y + 0.48], [c.x + 0.2, c.y + 0.52]])
-        paint(g, null, p.a, w)
+        paint(g, null, p.sea ?? p.a, w)
       } else {
         for (const s of [-0.25, 0.25]) {
           line(g, p.ink, w * 1.2, [c.x + s, y + w * 0.4], [c.x + s, y + 0.08])
@@ -160,7 +159,7 @@ const workshop: Realm = {
     longcase,
     beamEngine,
     crankshaft,
-    screwLift(hand, { name: 'the screw', rail: bit }),
+    screwLift(hand, { name: 'the screw', rail: bit, still: true }),
     belt(hand, { name: 'the belt', weight: 3, rail: bit }),
     bellows,
     escapement,
@@ -169,23 +168,22 @@ const workshop: Realm = {
     ...lend(WORKSHOP[0], [
       [loop, { exit: [2, 0], weight: 11 }],
       [trampoline, { exit: [2, 0], weight: 9 }],
-      [flipper, { exit: [1, -1], wide: 3, weight: 2, hue: (t) => t.colors[1], mend: mends.flipper }],
+      [flipper, { exit: [1, -1], deep: true, wide: 3, weight: 2, hue: (t) => t.colors[1], mend: mends.flipper }],
       [stairs, { exit: [1, 1], wide: 3, weight: 4.5, mend: mends.stairs }],
       [funnel, { exit: [1, 1], wide: 3, weight: 3, mend: mends.funnel }],
-      [switchback, { exit: [1, 2], wide: 2, weight: 4 }],
-      [drop, { exit: [1, 2], wide: 2, weight: 7, mend: mends.drop }],
-      [seesaw, { exit: [1, 0], weight: 0.7, back: [0.7, 2.95] }],
-      [paddle, { exit: [1, 0], leans: [[0, -1]] }],
-      [bell, { exit: [1, 0], from: 0.2, leans: [[0, -1]], mend: mends.bell }],
-      [plunger, { exit: [3, 0], back: [1.1, 3.75], rate: 1.1 }],
-      [inverter, { exit: [3, 0], weight: 0.8, leans: [[1, -1], [2, -1], [3, -1]] }],
+      [switchback, { exit: [1, 2], deep: true, wide: 2, weight: 4 }],
+      [drop, { exit: [1, 2], deep: true, wide: 2, weight: 7, mend: mends.drop }],
+      [seesaw, { exit: [1, 0], weight: 0.7, back: [0.7, 2.95], mend: mends.seesaw }],
+      [paddle, { exit: [1, 0], deep: true, leans: [[0, -1]] }],
+      [bell, { exit: [1, 0], deep: true, from: 0.2, leans: [[0, -1]], mend: mends.bell }],
+      [plunger, { exit: [3, 0], deep: true, back: [1.1, 3.75], rate: 1.1, mend: mends.plunger }],
+      [inverter, { exit: [3, 0], deep: true, weight: 0.8, leans: [[1, -1], [2, -1], [3, -1]] }],
     ]),
   ],
   ground: board,
   track: (g, p, run) => rail(g, p, run, 'post'),
   props: [
     toy(t(orrery), 12, { max: 1 }),
-    toy(t(lineshaft), 6, { max: 1, weight: 0.8, size: 1 }),
     toy(t(gear), 8, { max: 1 }),
     toy(t(metronome), 4, { max: 1, patch: patches.metronome }),
     toy(t(abacus), 8, { max: 1 }),
@@ -247,11 +245,14 @@ const workshop: Realm = {
         const nod = Math.sin(clock * 0.8 + rng.next() * 6) * 0.05
         const elbow1: Pt = [0.42 + nod * 0.6, 1.02]
         const head: Pt = [1.1 + nod, 0.46]
-        g.save()
-        g.globalAlpha *= 0.4
-        poly(g, [[head[0] + 0.0, head[1] + 0.26], [head[0] + 0.34, head[1] + 0.02], [1.92, 1.86], [0.94, 1.86]])
-        paint(g, '#ffd65c')
-        g.restore()
+        // The light of it falls on paper. On a blueprint it would be mud.
+        if (!night(p)) {
+          g.save()
+          g.globalAlpha *= 0.4
+          poly(g, [[head[0] + 0.0, head[1] + 0.26], [head[0] + 0.34, head[1] + 0.02], [1.92, 1.86], [0.94, 1.86]])
+          paint(g, '#ffd65c')
+          g.restore()
+        }
         line(g, p.ink, lw * 1.4, [0.04, 1.9], [1.96, 1.9])
         for (const [a, b] of [[[0.6, 1.8], elbow1], [elbow1, head]] as [Pt, Pt][]) { line(g, p.ink, 0.11, a, b); line(g, p.b, 0.11 - lw * 1.4, a, b) }
         round(g, 0.34, 1.76, 0.52, 0.13, 0.05)
@@ -291,20 +292,29 @@ const workshop: Realm = {
       }
     }),
     stand(1, 2, { max: 1 }, (g, p, lw) => {
-      // The other person's apron.
+      // The other person's apron. It is blue, whatever the rest of the room is.
+      const [blue, spot] = night(p) ? [p.a, p.c] : ['#3f5f7a', p.a]
       line(g, p.ink, lw * 1.6, [0.2, 0.14], [0.8, 0.14])
       for (const x of [0.36, 0.64]) { line(g, p.ink, lw * 1.4, [x, 0.14], [x, 0.24]); disc(g, x, 0.26, 0.03); paint(g, p.ink) }
       g.lineJoin = 'round'
       curve(g, [[0.36, 0.26], [0.42, 0.5], [0.5, 0.56], [0.58, 0.5], [0.64, 0.26]])
       paint(g, null, p.ink, lw)
-      curve(g, [[0.34, 0.5], [0.66, 0.5], [0.7, 0.8], [0.88, 0.96], [0.9, 1.84], [0.1, 1.84], [0.12, 0.96], [0.3, 0.8]], true)
-      paint(g, p.c, p.ink, lw)
+      g.beginPath()
+      g.moveTo(0.34, 0.5)
+      g.lineTo(0.66, 0.5)
+      g.quadraticCurveTo(0.68, 0.86, 0.92, 0.94)
+      g.lineTo(0.92, 1.84)
+      g.lineTo(0.08, 1.84)
+      g.lineTo(0.08, 0.94)
+      g.quadraticCurveTo(0.32, 0.86, 0.34, 0.5)
+      g.closePath()
+      paint(g, blue, p.ink, lw)
       line(g, p.ink, 0.085, [0.38, 1.24], [0.35, 0.96])
       line(g, p.b, 0.085 - lw, [0.38, 1.24], [0.35, 0.96])
       round(g, 0.26, 1.16, 0.48, 0.34, 0.04)
-      paint(g, p.c, p.ink, lw * 0.9)
+      paint(g, blue, p.ink, lw * 0.9)
       line(g, p.ink, lw * 0.7, [0.5, 1.16], [0.5, 1.5])
-      for (const [x, y, hue] of [[0.7, 0.98, p.a], [0.3, 1.66, p.d], [0.66, 1.7, p.b]] as const) { oval(g, x, y, 0.06, 0.04, 0.5); paint(g, hue) }
+      for (const [x, y, hue] of [[0.7, 0.98, spot], [0.3, 1.66, p.d], [0.66, 1.7, p.b]] as const) { oval(g, x, y, 0.06, 0.04, 0.5); paint(g, hue) }
     }),
     {
       // Nearly drinkable.
@@ -363,9 +373,9 @@ function machineBall(g: G, b: Parameters<Realm['ball']>[1], p: Pal): void {
 /* ------------------------------------------------------------------ the garden */
 
 const GARDEN = [
-  pal('#F3F1E4', '#233A1F', ['#5C9E4A', '#C9643B', '#F0B429', '#9A7BC4', '#FBFAF0'], '#5C9E4A'),
-  pal('#E9DCC4', '#3A2B1E', ['#6B8E3D', '#B6452C', '#DDA63A', '#8FBBD9', '#F4EEE2'], '#6B8E3D'),
-  pal('#DCE9DD', '#1F3A3A', ['#4E9A78', '#D9735B', '#F2C75C', '#7FA8C9', '#F7FBF4'], '#1F6A5A'),
+  { ...pal('#F3F1E4', '#233A1F', ['#5C9E4A', '#C9643B', '#F0B429', '#9A7BC4', '#FBFAF0'], '#5C9E4A'), soil: '#a9764c', hollow: '#6b4532' },
+  { ...pal('#E9DCC4', '#3A2B1E', ['#6B8E3D', '#B6452C', '#DDA63A', '#8FBBD9', '#F4EEE2'], '#6B8E3D'), soil: '#97673f', hollow: '#6b4532' },
+  { ...pal('#DCE9DD', '#1F3A3A', ['#4E9A78', '#D9735B', '#F2C75C', '#7FA8C9', '#F7FBF4'], '#1F6A5A'), soil: '#b08867', hollow: '#6b4532' },
 ]
 const leaf = (g: G, p: Pal, x: number, y: number, a: number, l: number, fill: string, lw: number) => {
   g.save()
@@ -395,6 +405,13 @@ const flower = (g: G, p: Pal, x: number, y: number, r: number, fill: string, lw:
   disc(g, x, y, r * 0.36)
   paint(g, p.c === fill ? p.b : p.c, p.ink, lw * 0.8)
 }
+/** What a plant stands on where a machine would have posts: a stalk, out of its own heap of earth, and no floor. */
+function stalk(g: G, h: Hand, a: Pt, b: Pt): void {
+  if (a[1] === b[1]) return
+  line(g, h.ink, 0.15, a, b)
+  line(g, h.a, 0.065, a, b)
+  mound(g, { ink: h.ink, b: h.b, ...(h.soil ? { soil: h.soil } : {}) }, b[0], b[1] + 0.05, h.lw, 0.28)
+}
 const garden: Realm = {
   id: 'garden',
   school: 'Soil, water and bloom',
@@ -404,23 +421,23 @@ const garden: Realm = {
     moles,
     bees,
     frogs,
-    vortex((p) => ({ ...hand(p), a: p.a, b: p.a, pale: p.d }), { name: 'the pitcher plant', rail: bit }),
+    vortex((p) => ({ ...hand(p), a: p.a, b: p.a, pale: p.d, soil: p.soil }), { name: 'the pitcher plant', rail: bit, post: stalk, solid: true }),
     inchworms,
     dandelion,
     spider,
     gnome,
     pod,
     ...lend(GARDEN[0], [
-      [pond, { exit: [3, 0], from: 0, back: [1.2, 2.4], rate: 1.2 }],
-      [toadstools, { exit: [2, -1], wide: 4, weight: 14 }],
-      [fountain, { exit: [1, -1], wide: 3, weight: 4, mend: mends.fountain }],
-      [hammock, { exit: [2, 0], back: [1, 2.14], rate: 1.1 }],
-      [footbridge, { exit: [2, 0], leans: [[1, -1]], mend: mends.footbridge }],
-      [hose, { exit: [2, 0], from: 0.05, leans: [[1, -1]], mend: mends.hose }],
-      [gate, { exit: [2, 0], from: 0.2, leans: [[1, -1], [2, -1]] }],
+      [pond, { exit: [3, 0], deep: true, from: 0, back: [1.2, 2.4], rate: 1.2, hue: gardenGreen }],
+      [toadstools, { exit: [2, -1], deep: true, wide: 4, weight: 14 }],
+      [fountain, { exit: [1, -1], deep: true, wide: 3, weight: 4, mend: mends.fountain }],
+      [hammock, { exit: [2, 0], deep: true, back: [1, 2.14], rate: 1.1 }],
+      [footbridge, { exit: [2, 0], deep: true, leans: [[0, -1], [1, -1], [2, -1]], mend: mends.footbridge }],
+      [hose, { exit: [2, 0], deep: true, from: 0.05, leans: [[1, -1]], mend: mends.hose }],
+      [gate, { exit: [2, 0], deep: true, from: 0.2, leans: [[1, -1], [2, -1]] }],
       [flowerBloom, { exit: [1, 1], wide: 3, weight: 14, mend: mends.bloom }],
       [bamboo, { exit: [-1, 1], dir: -1, lead: 0.4, rate: 1.25, from: 0.2, leans: [[1, -1]] }],
-      [pumpkin, { exit: [1, 1], wide: 3, weight: 6 }],
+      [pumpkin, { exit: [1, 1], wide: 3, weight: 6, mend: mends.pumpkin }],
       [slide, { exit: [1, 1], wide: 3, weight: 5 }],
       [wateringcan, { exit: [1, 0], from: 0.1, back: [1.2, 2.71], rate: 1.2, room: [[0, -1]], hue: waterHue, mend: mends.wateringcan }],
     ]),
@@ -428,29 +445,30 @@ const garden: Realm = {
   ground: allotment,
   track: (g, p, run) => rail(g, p, run, 'stake'),
   props: [
-    toy(t(windmill), 6, { max: 1, size: 2 }),
+    toy(t(windmill), 6, { max: 1, size: 2, rows: [2, 5] }),
     {
       // A sunflower that looks after the ball.
-      w: 1, h: 2.6, max: 1,
+      w: 1, h: 2.6, max: 1, rows: [1, 4],
       draw(g, p) {
         const lw = LW(p)
-        curve(g, [[0.5, 2.6], [0.46, 1.8], [0.54, 1.2], [0.5, 0.62]])
+        curve(g, [[0.5, 2.52], [0.46, 1.8], [0.54, 1.2], [0.5, 0.62]])
         paint(g, null, p.ink, 0.13)
         paint(g, null, p.a, 0.06)
+        mound(g, p, 0.5, 2.57, lw)
         leaf(g, p, 0.49, 1.9, -0.4, 0.46, p.a, lw)
         leaf(g, p, 0.5, 1.5, Math.PI + 0.4, 0.44, p.a, lw)
       },
       live(g, p, clock, rng) { flower(g, p, 0.5, 0.55 + Math.sin(clock * 1.1 + rng.next() * 6) * 0.03, 0.46, p.c, LW(p), 11, Math.sin(clock * 0.7) * 0.16) },
     },
     {
-      w: 1.8, h: 1, max: 1,
+      w: 1.8, h: 1, max: 1, rows: [3, 6],
       draw(g, p, rng) {
         const lw = LW(p)
         for (let i = 0; i < 3; i++) {
           const x = 0.3 + i * 0.6
-          const hgt = 0.35 + rng.next() * 0.25
+          const hgt = 0.26 + rng.next() * 0.14
           line(g, p.ink, lw, [x, 0.62], [x, 0.62 - hgt])
-          flower(g, p, x, 0.62 - hgt, 0.2, [p.b, p.d, p.c][i], lw)
+          flower(g, p, x, 0.62 - hgt, 0.18, [p.b, p.d, p.c][i], lw)
           poly(g, [[x - 0.2, 0.6], [x + 0.2, 0.6], [x + 0.13, 0.96], [x - 0.13, 0.96]])
           paint(g, p.b, p.ink, lw)
         }
@@ -463,22 +481,14 @@ const garden: Realm = {
       live(g, p, clock, rng) {
         const a = clock * 1.4 + rng.next() * 6
         const x = 1 + Math.sin(a) * 0.72
-        const y = 0.5 + Math.sin(a * 2) * 0.28
+        const y = 0.56 + Math.sin(a * 2) * 0.25
         const face = facing(Math.max(-1, Math.min(1, Math.cos(a) * 4)))
-        const lw = LW(p) * 0.8
-        g.save()
-        g.translate(x, y)
-        g.scale(face, 1)
-        const flap = Math.sin(clock * 40) * 0.3
-        for (const s of [0, 0.4]) { oval(g, -0.04, -0.14, 0.07, 0.14, -0.5 - s + flap); paint(g, p.e, p.ink, lw * 0.8) }
-        oval(g, 0, 0, 0.19, 0.12)
-        paint(g, p.c, p.ink, lw)
-        for (const q of [-0.07, 0.03]) line(g, p.ink, lw * 1.4, [q, -0.1], [q, 0.1])
-        g.restore()
+        frame(g, x, y, 0, () => bumble(g, p, LW(p) * 1.2, clock), face * 0.7, 0.7)
       },
     },
-    stand(1, 2, { max: 1 }, (g, p, lw) => {
+    stand(1, 2, { max: 1, rows: [2, 5] }, (g, p, lw) => {
       // The gnome. He has been told about the fish.
+      line(g, p.ink, lw, [0.04, 1.97], [0.96, 1.97])
       for (const x of [0.3, 0.6]) { oval(g, x, 1.88, 0.17, 0.09); paint(g, p.ink) }
       curve(g, [[0.12, 1.84], [0.16, 1.4], [0.3, 1.1], [0.6, 1.1], [0.74, 1.4], [0.78, 1.84]], true)
       paint(g, p.d, p.ink, lw)
@@ -490,8 +500,9 @@ const garden: Realm = {
       line(g, p.ink, lw * 0.5, [0.92, 0.3], [0.96, 1.3])
       disc(g, 0.96, 1.36, 0.05)
       paint(g, p.c, p.ink, lw * 0.6)
-      disc(g, 0.8, 1.52, 0.07)
-      paint(g, '#eab694', p.ink, lw * 0.8)
+      line(g, p.ink, 0.15 + lw, [0.2, 1.36], [0.12, 1.52])
+      line(g, p.d, 0.15 - lw, [0.2, 1.36], [0.12, 1.52])
+      for (const x of [0.12, 0.8]) { disc(g, x, 1.52, 0.07); paint(g, '#eab694', p.ink, lw * 0.8) }
       disc(g, 0.45, 0.92, 0.2)
       paint(g, '#eab694', p.ink, lw)
       curve(g, [[0.22, 0.94], [0.45, 1.02], [0.68, 0.94], [0.66, 1.2], [0.45, 1.46], [0.24, 1.2]], true)
@@ -503,7 +514,7 @@ const garden: Realm = {
       paint(g, p.b, p.ink, lw * 0.6)
       for (const x of [0.37, 0.53]) { disc(g, x, 0.89, 0.02); paint(g, p.ink) }
     }),
-    stand(2, 1, { max: 1 }, (g, p, lw) => {
+    stand(2, 1, { max: 1, rows: [3, 6] }, (g, p, lw) => {
       // Barrow of pumpkins.
       for (const [x, y, r] of [[0.78, 0.3, 0.2], [1.2, 0.26, 0.23], [1.56, 0.34, 0.16]] as const) {
         line(g, p.ink, lw * 1.4, [x, y - r * 0.8], [x + 0.03, y - r * 1.2])
@@ -522,10 +533,11 @@ const garden: Realm = {
       disc(g, 1.62, 0.8, 0.03)
       paint(g, p.ink)
     }),
-    stand(2, 2, { max: 1 }, (g, p, lw) => {
+    stand(2, 2, { max: 1, rows: [2, 5] }, (g, p, lw) => {
       // The scarecrow, and the crow.
-      line(g, p.ink, 0.13, [1, 1.96], [1, 1.2])
-      line(g, p.c, 0.13 - lw * 1.6, [1, 1.96], [1, 1.2])
+      line(g, p.ink, 0.13, [1, 1.9], [1, 1.2])
+      line(g, p.c, 0.13 - lw * 1.6, [1, 1.9], [1, 1.2])
+      mound(g, p, 1, 1.97, lw)
       for (const [x, d] of [[0.14, -1], [1.86, 1]] as const) for (const q of [-0.09, 0, 0.09]) line(g, p.c, lw, [x, 0.84], [x + d * 0.1, 0.84 + q])
       poly(g, [[0.16, 0.72], [0.8, 0.7], [1.2, 0.7], [1.84, 0.72], [1.82, 0.98], [1.28, 0.98], [1.36, 1.6], [1.2, 1.52], [1.1, 1.64], [0.96, 1.54], [0.8, 1.64], [0.64, 1.58], [0.72, 0.98], [0.18, 0.98]])
       g.lineJoin = 'round'
@@ -551,24 +563,21 @@ const garden: Realm = {
       disc(g, 1.66, 0.4, 0.022)
       paint(g, p.e)
     }),
-    stand(1, 2, { max: 1 }, (g, p, lw) => {
+    stand(1, 2, { max: 1, rows: [2, 5] }, (g, p, lw) => {
       // Beans, up canes.
-      const canes: [Pt, Pt][] = [[[0.16, 1.94], [0.62, 0.1]], [[0.84, 1.94], [0.38, 0.1]]]
-      for (const [a, b] of canes) line(g, p.ink, lw * 1.2, a, b)
-      for (let i = 0; i < 10; i++) {
-        const [a, b] = canes[i % 2]
-        const f = 0.12 + Math.floor(i / 2) * 0.155 + (i % 2) * 0.05
-        const [x, y]: Pt = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
-        const s = i % 4 < 2 ? 1 : -1
-        leaf(g, p, x, y, s > 0 ? -0.45 : Math.PI + 0.45, 0.27, p.a, lw * 0.8)
-        if (i % 3 === 0) { disc(g, x, y + 0.03, 0.07); paint(g, p.b, p.ink, lw * 0.7) } else { line(g, p.ink, 0.085, [x - s * 0.05, y + 0.03], [x - s * 0.08, y + 0.27]); line(g, p.c, 0.085 - lw * 1.1, [x - s * 0.05, y + 0.03], [x - s * 0.08, y + 0.27]) }
-      }
-      // Tied where they cross.
-      round(g, 0.42, 0.53, 0.16, 0.1, 0.03)
+      const stem = (...pts: Pt[]) => { curve(g, pts); paint(g, null, p.ink, 0.04 + lw); paint(g, null, p.a, 0.04) }
+      stem([0.8, 1.36], [0.84, 1.27], [0.74, 1.2], [0.5, 1.1], [0.28, 1.02], [0.2, 0.95])
+      for (const [x0, x1] of [[0.5, 0.5], [0.86, 0.42], [0.14, 0.58]]) { line(g, p.ink, 0.04 + lw, [x0, 1.9], [x1, 0.1]); line(g, p.c, 0.04, [x0, 1.9], [x1, 0.1]) }
+      stem([0.1, 1.86], [0.12, 1.66], [0.5, 1.5], [0.76, 1.4], [0.84, 1.3])
+      stem([0.2, 0.95], [0.3, 0.86], [0.5, 0.78], [0.7, 0.66])
+      // Tied at the top.
+      round(g, 0.4, 0.36, 0.2, 0.11, 0.03)
       paint(g, p.e, p.ink, lw * 0.8)
-      line(g, p.ink, lw * 0.6, [0.42, 0.58], [0.58, 0.58])
+      for (const [x, y] of [[0.91, 1.32], [0.12, 1.0]]) { line(g, p.ink, 0.06 + lw, [x, y], [x, y + 0.26]); line(g, p.a, 0.06, [x, y], [x, y + 0.26]) }
+      for (const [x, y, a, r] of [[0.8, 1.32, -0.75, 0.24], [0.25, 0.96, 3.75, 0.27], [0.68, 0.68, -0.7, 0.23]] as const) leaf(g, p, x, y, a, r, p.a, lw * 0.9)
+      mound(g, p, 0.5, 1.97, lw, 0.47)
     }),
-    stand(3, 2, { max: 1 }, (g, p, lw) => {
+    stand(3, 2, { max: 1, rows: [2, 5] }, (g, p, lw) => {
       // The glasshouse. Do not slam the door.
       g.lineJoin = 'round'
       poly(g, [[0.12, 1.92], [0.12, 0.86], [1.5, 0.1], [2.88, 0.86], [2.88, 1.92]])
@@ -592,18 +601,19 @@ const garden: Realm = {
     }),
     {
       // A snail, getting on with it.
-      w: 1, h: 1, max: 1,
+      w: 1, h: 1, max: 1, rows: [3, 6],
       draw() {},
       live(g, p, clock, rng) {
         const lw = LW(p)
         const s = Math.sin(clock * 0.9 + rng.next() * 6)
         const x = 0.44 + Math.sin(clock * 0.05 + rng.next() * 6) * 0.05
+        line(g, p.ink, lw, [0.04, 0.87], [0.96, 0.87])
         for (const d of [0, 0.09]) { line(g, p.ink, lw * 0.7, [x + 0.3 + d * 0.5, 0.62], [x + 0.36 + d + s * 0.02, 0.42 + d * 0.3]); disc(g, x + 0.36 + d + s * 0.02, 0.41 + d * 0.3, 0.025); paint(g, p.ink) }
         curve(g, [[x - 0.36 + s * 0.02, 0.84], [x - 0.1, 0.74], [x + 0.18, 0.74], [x + 0.26, 0.6], [x + 0.38, 0.58], [x + 0.42, 0.7], [x + 0.3 + s * 0.02, 0.84]], true)
         paint(g, p.c, p.ink, lw)
         disc(g, x, 0.56, 0.25)
         paint(g, p.b, p.ink, lw)
-        curve(g, Array.from({ length: 16 }, (_, i): Pt => { const a = i * 0.62; const r = 0.2 * (1 - i / 17); return [x + Math.cos(a) * r, 0.56 + Math.sin(a) * r] }))
+        curve(g, Array.from({ length: 16 }, (_, i): Pt => { const a = i * 0.62; const r = 0.25 * (1 - i / 17); return [x + Math.cos(a) * r, 0.56 + Math.sin(a) * r] }))
         paint(g, null, p.ink, lw * 0.8)
       },
     },
@@ -645,6 +655,24 @@ const HARBOR = [
   pal('#F6E3D3', '#3B2A3A', ['#E0705A', '#F2B34C', '#8C5B8A', '#3D6B8C', '#FFF3E8'], '#8C5B8A'),
   pal('#16344A', '#E9F1F2', ['#2C6B86', '#D9604C', '#E9B44C', '#3E9C8A', '#1F4A62'], '#0B1E2C', '0.9'),
 ]
+// The second of them has its blue and its lamplight in another place than the others.
+Object.assign(HARBOR[1], { sea: '#3D6B8C', shoal: '#6E9DB8', glow: '#F2B34C', gum: '#8C5B8A' })
+/** What a buoy is painted: the reddest there is. */
+const buoyRed = ({ colors }: { colors: string[] }): string => {
+  const red = (hex: string) => parseInt(hex.slice(1, 3), 16) - parseInt(hex.slice(3, 5), 16)
+  return [...colors].sort((p, q) => red(q) - red(p))[0]
+}
+/** The top of the water, in so many small waves. */
+const ripple = (g: G, p: Pal, x0: number, x1: number, y: number, n: number): void => {
+  curve(g, Array.from({ length: n + 1 }, (_, i): Pt => [x0 + ((x1 - x0) * i) / n, y + (i % 2 ? 0.04 : -0.02)]))
+  paint(g, null, p.sea ?? p.a, LW(p))
+}
+/** Draw from here on only what is over that. */
+const above = (g: G, p: Pal, x0: number, x1: number, y: number, n: number): void => {
+  ripple(g, p, x0, x1, y, n)
+  for (const q of [[x1 + 1, y], [x1 + 1, -4], [x0 - 1, -4], [x0 - 1, y]] as Pt[]) g.lineTo(...q)
+  g.clip()
+}
 const harbor: Realm = {
   id: 'harbor',
   school: 'Salt, rope and tide',
@@ -656,11 +684,11 @@ const harbor: Realm = {
     swell,
     locks,
     ...lend(HARBOR[0], [
-      [springboard, { exit: [3, 0], from: 0.25, weight: 1.2 }],
-      [serpent, { exit: [2, 0], from: -0.1, weight: 1.4, mend: mends.serpent }],
-      [funnels, { exit: [2, 0], from: 0.3 }],
-      [blowhole, { exit: [1, -1], wide: 3, from: 0.4, weight: 2.4 }],
-      [buoy, { exit: [1, 0], from: -0.25, back: [0.4, 2.35], rate: 1.2 }],
+      [springboard, { exit: [3, 0], deep: true, from: 0.25, weight: 1.2 }],
+      [serpent, { exit: [2, 0], deep: true, from: -0.1, weight: 1.4, mend: mends.serpent }],
+      [funnels, { exit: [2, 0], deep: true, from: 0.3 }],
+      [blowhole, { exit: [1, -1], kind: 'whale', deep: true, wide: 3, from: 0.4, weight: 2.4 }],
+      [buoy, { exit: [1, 0], deep: true, from: -0.25, back: [0.4, 2.35], rate: 1.2, hue: buoyRed }],
     ]),
     belt(hand, { name: 'the fish belt', weight: 3, rail: bit }),
     crabPot,
@@ -674,17 +702,12 @@ const harbor: Realm = {
   props: [
     {
       // A yacht on its own bit of sea.
-      w: 2.4, h: 2, max: 1,
-      draw(g, p) {
-        for (let k = 0; k < 2; k++) {
-          const pts: Pt[] = []
-          for (let i = 0; i <= 12; i++) pts.push([0.1 + (i / 12) * 2.2, 1.78 + k * 0.14 + (i % 2 ? 0.05 : -0.02)])
-          curve(g, pts)
-          paint(g, null, p.a, LW(p))
-        }
-      },
+      w: 2.4, h: 2, max: 1, rows: [2, 5],
+      draw(g, p) { ripple(g, p, 0.1, 2.3, 1.93, 12) },
       live(g, p, clock, rng) {
         const lw = LW(p)
+        g.save()
+        above(g, p, 0.1, 2.3, 1.79, 12)
         g.translate(1.2, 1.7 + Math.sin(clock * 1.3) * 0.03)
         g.rotate(Math.sin(clock * 1.1 + rng.next() * 6) * 0.06)
         // Main sail on the mast and its boom, and the other from the masthead to the bow.
@@ -697,15 +720,17 @@ const harbor: Realm = {
         g.beginPath()
         g.moveTo(-0.8, -0.2)
         g.lineTo(0.92, -0.2)
-        g.quadraticCurveTo(0.7, 0.14, 0.4, 0.14)
-        g.lineTo(-0.46, 0.14)
+        g.quadraticCurveTo(0.68, 0.18, 0.3, 0.26)
+        g.lineTo(-0.34, 0.26)
         g.closePath()
         paint(g, p.a, p.ink, lw)
+        g.restore()
+        ripple(g, p, 0.1, 2.3, 1.79, 12)
       },
     },
     {
       // Gulls.
-      w: 2, h: 1, max: 1,
+      w: 2, h: 1, max: 1, rows: [0, 3], bare: true,
       draw() {},
       live(g, p, clock, rng) {
         for (let i = 0; i < 3; i++) {
@@ -723,7 +748,7 @@ const harbor: Realm = {
     },
     {
       // The wheel, and nobody at it.
-      w: 2, h: 2, max: 1,
+      w: 2, h: 2, max: 1, rows: [2, 5],
       draw(g, p) {
         const lw = LW(p)
         poly(g, [[0.84, 0.98], [1.16, 0.98], [1.26, 1.9], [0.74, 1.9]])
@@ -772,7 +797,7 @@ const harbor: Realm = {
     }),
     {
       // A mast on the quay, with something to say.
-      w: 1, h: 2, max: 1,
+      w: 1, h: 2, max: 1, rows: [2, 5],
       draw(g, p) {
         const lw = LW(p)
         line(g, p.ink, 0.1, [0.2, 1.96], [0.2, 0.1])
@@ -800,7 +825,7 @@ const harbor: Realm = {
         })
       },
     },
-    stand(2, 1, { max: 1 }, (g, p, lw) => {
+    stand(2, 1, { max: 1, rows: [3, 6] }, (g, p, lw) => {
       // Pots, and what they are for.
       for (const [x, y] of [[0.06, 0.42], [0.98, 0.42], [0.52, 0.0]] as const) {
         g.beginPath()
@@ -821,44 +846,54 @@ const harbor: Realm = {
     }),
     {
       // The tug.
-      w: 2, h: 2, max: 1, of: 'boat in a swell',
-      draw(g, p) { for (let k = 0; k < 2; k++) { curve(g, Array.from({ length: 11 }, (_, i): Pt => [0.08 + i * 0.184, 1.78 + k * 0.13 + (i % 2 ? 0.04 : -0.02)])); paint(g, null, p.a, LW(p)) } },
+      w: 2, h: 2, max: 1, rows: [2, 5], of: 'boat in a swell',
+      draw(g, p) { ripple(g, p, 0.08, 1.92, 1.94, 10) },
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6
-        for (let i = 0; i < 4; i++) { const f = (clock * 0.28 + i / 4 + o) % 1; disc(g, 1.24 - f * 0.7, 0.48 - f * 0.34, 0.17 * Math.sin(Math.sqrt(f) * Math.PI)); paint(g, p.e, p.ink, lw * 0.7) }
+        for (let i = 0; i < 4; i++) {
+          const f = (clock * 0.28 + i / 4 + o) % 1
+          const r = 0.17 * Math.sin(Math.sqrt(f) * Math.PI)
+          if (r < 0.02) continue
+          disc(g, 1.24 - f * 0.7, 0.48 - f * 0.34, r)
+          paint(g, p.e, p.ink, lw * Math.min(0.7, r * 9))
+        }
+        g.save()
+        above(g, p, 0.08, 1.92, 1.82, 10)
         g.translate(1, 1.7 + Math.sin(clock * 1.5 + o) * 0.03)
         g.rotate(Math.sin(clock * 1.2 + o) * 0.05)
         g.lineJoin = 'round'
         poly(g, [[0.08, -0.38], [0.14, -1.24], [0.42, -1.24], [0.48, -0.38]])
         paint(g, p.b, p.ink, lw)
-        line(g, p.ink, lw * 2.6, [0.13, -1.14], [0.43, -1.14])
+        line(g, p.ink, lw * 2.6, [0.13, -1.17], [0.43, -1.17])
         rect(g, -0.44, -0.98, 0.5, 0.66, p.e, p.ink, lw)
         rect(g, -0.5, -1.06, 0.62, 0.09, p.b, p.ink, lw * 0.8)
         for (const x of [-0.3, -0.06]) { disc(g, x, -0.72, 0.085); paint(g, p.c, p.ink, lw * 0.8) }
         rect(g, -0.6, -0.72 + 0.34, 1.24, 0.2, p.e, p.ink, lw)
         curve(g, [[-0.86, -0.36], [-0.5, -0.2], [0.4, -0.2], [0.8, -0.26]])
-        g.lineTo(0.7, 0.14)
-        g.lineTo(-0.64, 0.14)
+        g.lineTo(0.66, 0.3)
+        g.lineTo(-0.57, 0.3)
         g.closePath()
         paint(g, p.d, p.ink, lw)
-        for (const x of [-0.5, -0.1, 0.3]) { disc(g, x, 0.0, 0.1); paint(g, p.ground, p.ink, lw * 1.6) }
+        for (const x of [-0.5, -0.1, 0.3]) { disc(g, x, -0.04, 0.1); paint(g, p.ground, p.ink, lw * 1.6) }
+        g.restore()
+        ripple(g, p, 0.08, 1.92, 1.82, 10)
       },
     },
     {
       // A shoal, of one mind, with the top of the water over it.
-      w: 2, h: 1, max: 1,
-      draw(g, p) { curve(g, Array.from({ length: 13 }, (_, i): Pt => [0.1 + i * 0.15, 0.1 + (i % 2 ? 0.05 : -0.02)])); paint(g, null, p.a, LW(p)) },
+      w: 2, h: 1, max: 1, rows: [3, 6], bare: true,
+      draw(g, p) { ripple(g, p, 0.1, 1.9, 0.1, 12) },
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6
         const hue = rng.pick([p.b, p.c, p.d])
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 6; i++) {
           // One after another, from the front.
-          const at = clock * 0.35 + o - (3 - (i % 4)) * 0.05 - (i > 3 ? 0.03 : 0)
+          const at = clock * 0.35 + o - (2 - (i % 3)) * 0.06 - (i > 2 ? 0.03 : 0)
           const q = Math.max(-1, Math.min(1, Math.cos(at) / 0.18))
-          const x = 0.36 + (i % 4) * 0.4 + (i > 3 ? 0.18 : 0) + Math.sin(at) * 0.12
-          const y = (i > 3 ? 0.66 : 0.32) + Math.sin(clock * 1.4 + i * 0.7) * 0.05
+          const x = 0.36 + (i % 3) * 0.52 + (i > 2 ? 0.24 : 0) + Math.sin(at) * 0.12
+          const y = (i > 2 ? 0.66 : 0.32) + Math.sin(clock * 1.4 + i * 0.7) * 0.05
           const w = Math.sin(clock * 8 + i) * 0.03
           const long = Math.abs(q)
           g.save()
@@ -873,7 +908,7 @@ const harbor: Realm = {
         }
       },
     },
-    stand(3, 2, { max: 1 }, (g, p, lw) => {
+    stand(3, 2, { max: 1, rows: [2, 5] }, (g, p, lw) => {
       // Four huts, no vacancies.
       g.lineJoin = 'round'
       ;[p.c, p.b, p.d, p.c].forEach((hue, i) => {
@@ -900,11 +935,14 @@ const harbor: Realm = {
     }),
     {
       // The bell buoy, which rings when there is nobody to hear it.
-      w: 1, h: 2, max: 1, of: 'buoy',
-      draw(g, p) { curve(g, Array.from({ length: 7 }, (_, i): Pt => [0.06 + i * 0.147, 1.8 + (i % 2 ? 0.04 : -0.02)])); paint(g, null, p.a, LW(p)) },
+      w: 1, h: 2, max: 1, rows: [2, 5], of: 'buoy',
+      draw() {},
       live(g, p, clock, rng) {
         const lw = LW(p)
         const a = Math.sin(clock * 1.3 + rng.next() * 6) * 0.13
+        const red = buoyRed(themeOf(p))
+        g.save()
+        above(g, p, 0.06, 0.94, 1.78, 6)
         g.translate(0.5, 1.72)
         g.rotate(a)
         g.lineJoin = 'round'
@@ -923,14 +961,16 @@ const harbor: Realm = {
         disc(g, 0, -1.3, 0.1)
         paint(g, Math.floor(clock * 0.8) % 3 ? p.e : p.b, p.ink, lw)
         round(g, -0.36, -0.28, 0.72, 0.24, 0.08)
-        paint(g, p.b, p.ink, lw)
-        poly(g, [[-0.32, -0.04], [0.32, -0.04], [0.16, 0.12], [-0.16, 0.12]])
-        paint(g, p.b, p.ink, lw)
+        paint(g, red, p.ink, lw)
+        poly(g, [[-0.32, -0.04], [0.32, -0.04], [0.12, 0.18], [-0.12, 0.18]])
+        paint(g, red, p.ink, lw)
+        g.restore()
+        ripple(g, p, 0.06, 0.94, 1.78, 6)
       },
     },
     {
       // A crab. It will get there.
-      w: 1, h: 1, max: 1,
+      w: 1, h: 1, max: 1, rows: [3, 6],
       draw() {},
       live(g, p, clock, rng) {
         const lw = LW(p)
@@ -977,7 +1017,7 @@ const harbor: Realm = {
       g.lineTo(1.6, 1)
       g.lineTo(0.05, 1)
       g.closePath()
-      paint(g, p.a, p.ink, lw * 0.6)
+      paint(g, p.sea ?? p.a, p.ink, lw * 0.6)
       g.restore()
       glass()
       paint(g, null, p.ink, lw)
@@ -1022,23 +1062,23 @@ const midway: Realm = {
     ghosts,
     ...lend(MIDWAY[0], [
       [helter, { exit: [2, 1], wide: 4, weight: 6, tips: [[1, -1]] }],
-      [hockey, { exit: [3, 0], from: 0.4, rate: 1.1, leans: [[0, -1], [3, -1]], mend: mends.hockey }],
-      [skee, { exit: [2, -1], wide: 4, from: 0, back: [1.3, 3.15], rate: 1.3, weight: 8 }],
+      [hockey, { exit: [3, 0], deep: true, from: 0.4, rate: 1.1, hue: (t) => t.colors[0], leans: [[0, -1], [3, -1]], mend: mends.hockey }],
+      [skee, { exit: [2, -1], deep: true, wide: 4, from: 0, back: [1.3, 3.15], rate: 1.3, weight: 8, room: [[0, 1]] }],
       [shooter, { exit: [1, -2], wide: 2, from: 0.4, rate: 1.2, weight: 2 }],
-      [mirrors, { exit: [3, 0], from: 0, leans: [[0, -1], [1, -1], [2, -1], [3, -1], [4, -1]] }],
-      [foosball, { exit: [2, 0], from: -0.05, back: [0.9, 3.05], leans: [[2, -1]] }],
+      [mirrors, { exit: [3, 0], deep: true, from: 0, hue: (t) => t.colors[0], leans: [[0, -1], [1, -1], [2, -1], [3, -1], [4, -1]] }],
+      [foosball, { exit: [2, 0], deep: true, from: -0.05, back: [0.9, 3.05], leans: [[2, -1]] }],
       [bumper, { exit: [1, 0], from: 0, leans: [[0, -1]] }],
     ]),
   ],
   ground: showground,
   track: (g, p, run) => rail(g, { ...p, tube: p.e }, run, 'lamp'),
   props: [
-    toy(t(bigTop), 8, { max: 1 }),
-    toy(t(juggler), 4, { max: 1 }),
-    toy(t(highStriker), 5, { max: 1, of: 'high striker', patch: patches.striker }),
+    toy(t(bigTop), 8, { max: 1, rows: [3, 4] }),
+    toy(t(juggler), 4, { max: 1, rows: [4, 5] }),
+    toy(t(highStriker), 5, { max: 1, rows: [3, 4], of: 'high striker', patch: patches.striker }),
     {
       // A string of coloured lamps, running.
-      w: 3, h: 1, max: 2,
+      w: 3, h: 1, max: 1, rows: [0, 4], bare: true,
       draw(g, p) {
         curve(g, WIRE)
         paint(g, null, p.ink, LW(p) * 0.7)
@@ -1047,12 +1087,13 @@ const midway: Realm = {
       live(g, p, clock) {
         LAMPS.forEach(([x, y], i) => {
           const on = (i + Math.floor(clock * 4)) % 3 === 0
-          const c = [p.a, p.b, p.c, p.d][i % 4]
-          g.globalAlpha = on ? 1 : 0.5
           disc(g, x, y + 0.135, 0.085)
-          paint(g, c, p.ink, LW(p) * 0.6)
+          paint(g, p.e)
+          g.globalAlpha = on ? 1 : 0.5
+          paint(g, [p.a, p.b, p.c, p.d][i % 4])
+          g.globalAlpha = 1
+          paint(g, null, p.ink, LW(p) * 0.6)
         })
-        g.globalAlpha = 1
       },
     },
     {
@@ -1071,7 +1112,7 @@ const midway: Realm = {
     },
     {
       // Somebody's balloons, or everybody's.
-      w: 1, h: 2, max: 1,
+      w: 1, h: 2, max: 1, rows: [0, 4], skip: 0.5,
       draw() {},
       live(g, p, clock, rng) {
         const lw = LW(p)
@@ -1095,7 +1136,7 @@ const midway: Realm = {
     },
     {
       // Popcorn.
-      w: 2, h: 2, max: 1,
+      w: 2, h: 2, max: 1, rows: [4, 5],
       draw(g, p) {
         const lw = LW(p)
         for (const x of [0.5, 1.5]) { disc(g, x, 1.7, 0.22); paint(g, p.e, p.ink, lw); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4; line(g, p.ink, lw * 0.6, [x - Math.cos(a) * 0.2, 1.7 - Math.sin(a) * 0.2], [x + Math.cos(a) * 0.2, 1.7 + Math.sin(a) * 0.2]) } }
@@ -1114,7 +1155,8 @@ const midway: Realm = {
       },
       live(g, p, clock, rng) {
         const lw = LW(p)
-        const puff = (x: number, y: number, r: number) => { for (const [a, b] of [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.4]]) { disc(g, x + a * r, y + b * r, r * 0.7); paint(g, '#fff4cf', p.ink, lw * 0.4) } disc(g, x, y, r * 0.5); paint(g, '#fff4cf') }
+        // One line round all of it, and none inside.
+        const puff = (x: number, y: number, r: number) => { for (const [c, d] of [[p.ink, 0.2], ['#fff4cf', -0.2]] as const) for (const [a, b] of [[-0.5, 0], [0.5, 0], [0, -0.5], [0, 0.4], [0, 0]]) { disc(g, x + a * r, y + b * r, r * 0.7 + lw * d); paint(g, c) } }
         for (let i = 0; i < 7; i++) { const f = (clock * 0.9 + rng.next()) % 1; const x = 0.6 + rng.next() * 0.8; puff(x + (f - 0.5) * 0.16, 0.98 - Math.sin(f * Math.PI) * (0.18 + rng.next() * 0.16), 0.045) }
         for (let i = 0; i < 9; i++) puff(0.5 + i * 0.125, 1.04 - (i % 2) * 0.05, 0.06)
       },
@@ -1140,9 +1182,8 @@ const midway: Realm = {
           // One of them goes down every time round.
           const down = i === (shot + round1) % 5 && x > 1.4 ? Math.min(1, (x - 1.4) * 5) : 0
           g.save()
-          g.translate(x, 0.72)
+          g.translate(x, 0.72 + down * down * 0.6)
           line(g, p.ink, lw, [0, 0.2], [0, 0])
-          g.scale(1, 1 - down * 0.86)
           curve(g, [[-0.24, -0.2], [-0.12, -0.18], [0.02, -0.2], [0.04, -0.36], [0.14, -0.44], [0.23, -0.35], [0.18, -0.22], [0.16, -0.06], [0, 0.02], [-0.16, -0.02]], true)
           paint(g, p.c, p.ink, lw * 0.9)
           poly(g, [[0.22, -0.37], [0.34, -0.32], [0.21, -0.29]])
@@ -1165,7 +1206,7 @@ const midway: Realm = {
     },
     {
       // A horse, off for the evening.
-      w: 2, h: 2, max: 1, of: 'merry-go-round',
+      w: 2, h: 2, max: 1, rows: [4, 5], of: 'merry-go-round',
       draw() {},
       live(g, p, clock, rng) {
         const lw = LW(p)
@@ -1174,7 +1215,7 @@ const midway: Realm = {
         g.lineJoin = 'round'
         g.save()
         g.translate(0, y)
-        for (const leg of [[[0.52, 1.1], [0.3, 1.26], [0.44, 1.5]], [[0.62, 1.12], [0.6, 1.42], [0.44, 1.56]], [[1.36, 1.08], [1.6, 1.16], [1.56, 1.42]], [[1.28, 1.12], [1.42, 1.36], [1.28, 1.52]]] as Pt[][]) { line(g, p.ink, 0.13, ...leg); line(g, p.e, 0.13 - lw * 1.6, ...leg) }
+        for (const leg of [[[0.52, 1.1], [0.3, 1.26], [0.26, 1.54]], [[0.62, 1.12], [0.6, 1.42], [0.44, 1.56]], [[1.36, 1.08], [1.6, 1.16], [1.56, 1.42]], [[1.28, 1.12], [1.42, 1.36], [1.28, 1.52]]] as Pt[][]) { line(g, p.ink, 0.13, ...leg); line(g, p.e, 0.13 - lw * 1.6, ...leg) }
         curve(g, [[0.44, 0.92], [0.22, 0.9], [0.14, 1.1], [0.24, 1.34], [0.3, 1.1], [0.46, 1.04]], true)
         paint(g, p.a, p.ink, lw)
         curve(g, [[0.4, 0.98], [0.56, 0.82], [0.9, 0.88], [1.16, 0.84], [1.32, 0.56], [1.42, 0.38], [1.52, 0.26], [1.56, 0.38], [1.74, 0.52], [1.78, 0.64], [1.66, 0.68], [1.54, 0.62], [1.5, 0.8], [1.46, 1.08], [1.24, 1.2], [0.8, 1.2], [0.5, 1.18]], true)
@@ -1184,7 +1225,7 @@ const midway: Realm = {
         curve(g, [[0.78, 0.86], [0.74, 0.76], [0.98, 0.84], [1.18, 0.72], [1.22, 0.86], [1.18, 1.04], [0.86, 1.06]], true)
         paint(g, p.b, p.ink, lw)
         line(g, p.ink, lw * 0.7, [1.72, 0.5], [1.56, 0.6], [1.5, 0.42])
-        disc(g, 1.58, 0.45, 0.026)
+        disc(g, 1.575, 0.495, 0.026)
         paint(g, p.ink)
         for (const [x, z] of [[0.62, 1.02], [1.4, 0.92]]) { disc(g, x, z, 0.045); paint(g, p.c, p.ink, lw * 0.6) }
         g.restore()
@@ -1193,7 +1234,7 @@ const midway: Realm = {
     },
     {
       // She knows. It will be another tenpence to find out what.
-      w: 2, h: 2, max: 1,
+      w: 2, h: 2, max: 1, rows: [4, 5],
       draw(g, p) {
         const lw = LW(p)
         rect(g, 0.24, 0.3, 1.52, 1.3, p.e, p.ink, lw)
@@ -1222,15 +1263,11 @@ const midway: Realm = {
         }
         poly(g, [[0.12, 0.3], [0.3, 0.08], [1.7, 0.08], [1.88, 0.3]])
         paint(g, p.d, p.ink, lw)
-      },
-      live(g, p, clock) {
-        const lw = LW(p)
-        const f = 0.5 + 0.5 * Math.sin(clock * 1.7)
         disc(g, 1, 1.38, 0.19)
         paint(g, p.c, p.ink, lw)
-        g.globalAlpha = 0.4 + f * 0.6
-        for (let i = 0; i < 3; i++) { const a = clock * 0.7 + i * 2.1; oval(g, 1 + Math.cos(a) * 0.07, 1.38 + Math.sin(a) * 0.05, 0.07, 0.03, a); paint(g, '#ffffff') }
-        g.globalAlpha = 1
+        g.beginPath()
+        g.arc(1, 1.38, 0.11, Math.PI * 1.05, Math.PI * 1.4)
+        paint(g, null, '#ffffff', lw * 0.6)
       },
     },
     {
@@ -1249,13 +1286,13 @@ const midway: Realm = {
         bag()
         g.clip()
         g.globalAlpha = 0.5
-        rect(g, -0.4, 0.42, 0.8, 0.6, p.b)
+        rect(g, -0.4, 0.42, 0.8, 0.6, arcadeWater(themeOf(p)))
         g.globalAlpha = 1
         // It comes about at either end.
         const q = Math.max(-1, Math.min(1, Math.cos(clock * 0.8) / 0.3))
         const long = Math.abs(q)
         const w = Math.sin(clock * 9) * 0.02
-        g.translate(Math.sin(clock * 0.8) * 0.08, 0.63 + Math.sin(clock * 1.9) * 0.03)
+        g.translate(Math.sin(clock * 0.8) * 0.05, 0.63 + Math.sin(clock * 1.9) * 0.03)
         poly(g, turned(q, [[-0.07, 0], [-0.17, -0.08], [-0.15, 0.08 + w]], [[0, 0], [0, -0.09], [0, 0.08 + w]]))
         g.lineJoin = 'round'
         paint(g, p.a, p.ink, lw * 0.6)
@@ -1268,7 +1305,7 @@ const midway: Realm = {
         line(g, p.c, lw * 1.6, [-0.08, 0.18], [0.08, 0.18])
       },
     },
-    stand(2, 1, { max: 1 }, (g, p, lw) => {
+    stand(2, 1, { max: 1, skip: 0.5 }, (g, p, lw) => {
       // Good for one go on something.
       for (const [x, y, a, hue] of [[0.62, 0.4, -0.14, p.a], [1.36, 0.6, 0.1, p.c]] as const) {
         g.save()

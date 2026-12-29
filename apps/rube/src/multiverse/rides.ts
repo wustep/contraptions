@@ -41,6 +41,8 @@ export function rail(l: Live, pen: Pen, ...points: Pt[]): void {
   const z = points.length - 1
   const stops: Way['stops'] = []
   const laps: [number, number, number][] = []
+  /** Which end the marks are counted from: one that meets the track, or else another machine, or else the first. */
+  let from = -1
   for (const [i, j, age] of [[0, 1, 0], [z, z - 1, 1e9]] as const) {
     const a = Math.atan2(points[i][1] - points[j][1], points[i][0] - points[j][0])
     const mouth = l.at(age)
@@ -48,6 +50,7 @@ export function rail(l: Live, pen: Pen, ...points: Pt[]): void {
     // Another machine hard up against this one has no track there to be run on over.
     const bare = i ? l.last : l.first
     if (met && !bare) laps.push([i, Math.cos(a), Math.sin(a)])
+    if (met && from < 0) from = i
     if (met && i) l.led = true
     if (!met || bare) stops.push([...points[i], a, met && i > 0])
   }
@@ -62,8 +65,8 @@ export function rail(l: Live, pen: Pen, ...points: Pt[]): void {
       poly(g, lapped(on.lap), false)
       on.lap += STEP
     },
-    // The marks are counted off from an end that meets the track, as they are there, and put back on what is lapped.
-    parts: [{ on: (g, by) => void poly(g, laps[0]?.[0] ? lapped(by).reverse() : lapped(by), false), len, unit: 1, mouths: laps.length }],
+    // The marks are counted off from there, as they are on the track, and put back on what is lapped.
+    parts: [{ on: (g, by) => void poly(g, (laps[0]?.[0] ?? from) > 0 ? lapped(by).reverse() : lapped(by), false), len, unit: laps.length > 1 ? len / Math.max(1, Math.round(len)) : 1, mouths: laps.length }],
     stops,
     lap: LAP,
   }
@@ -104,9 +107,8 @@ export function stripe(g: G, ink: string, width: number, ...dash: number[]): voi
 export function edge(g: G, ink: string, width: number, lw: number): void {
   for (const [x, y, a, past] of way?.stops ?? []) {
     // A hair over, or what it closes shows through the last pixel of it.
-    const over = past ? 0 : 0.012
-    const at = past ? lw / 2 : (over - lw) / 2
-    frame(g, x, y, a, () => line(g, ink, lw + over, [at, -width / 2], [at, width / 2]))
+    const at = past ? lw / 2 : 0.012 - lw / 2
+    frame(g, x, y, a, () => line(g, ink, lw, [at, -width / 2], [at, width / 2]))
   }
 }
 export const hand = (lw: number): HandOf => ({ ink, a, b, c, pale }) => ({ ink, a, b, c, pale, lw })

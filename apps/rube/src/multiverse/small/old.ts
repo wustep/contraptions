@@ -1,5 +1,5 @@
 import { clamp } from '../../../../../src/core/ease'
-import { contraption, curve, disc, elbow, even, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, say, smooth, TAU, type G, type Pal, type Pt } from '../kit'
+import { contraption, curve, disc, elbow, even, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, smooth, TAU, type G, type Pal, type Pt } from '../kit'
 import { person, posed, stride, taper } from '../figures'
 
 /** One more thing for a level track, for each of the oldest five. */
@@ -17,6 +17,7 @@ export const drawn = contraption<null>({
   weight: 1.8,
   on: ['RRR'],
   clear: () => row(2, 1),
+  spills: () => [[-1, 1]],
   make() {
     const p = new Path().to(-0.36, 0)
     p.through([[-0.26, -0.02], [0, 0.01], [0.45, 0.065], [0.95, 0.035], [1.3, 0]], 1.36).to(1.5, 0)
@@ -55,14 +56,14 @@ export const drawn = contraption<null>({
         [-0.26, 0.2], [0, 0.22], [0.45, 0.27], [0.95, 0.25], [1.26, 0.24], [1.38, 0.42], [1.34, 0.66], [1.1, 0.82], [0.8, 0.92], [0.4, 0.97], [0.05, 0.9], [-0.1, 0.84], [-0.2, 0.94],
         [-0.24, 1.14], [-0.28, 1.34], [-0.37, 1.38], [-0.43, 1.28], [-0.46, 1.06], [-0.5, 0.86], [-0.46, 0.6], [-0.38, 0.36],
       ]
-      const legs = (d: number, lw: number) => { for (const [x, y, z, q] of [[0.02, 0.92, 0.97, -0.03], [1.08, 0.86, 0.79, 0.1]] as const) { const top = d ? z : y; curve(g, [[x + d, top], [x + d + 0.06, top + 0.18], [x + d + q, 1.18], [x + d + q - 0.03, 1.43]]); paint(g, null, some(pal.ink, 0.95), lw) } }
+      const legs = (d: number, lw: number) => { for (const [x, y, z, q] of [[0.02, 0.92, 0.97, 0.01], [1.08, 0.86, 0.79, 0.1]] as const) { const top = d ? z : y; curve(g, [[x + d, top], [x + d + q, 1.17], [x + d + q - 0.03, 1.43]]); paint(g, null, some(pal.ink, 0.95), lw) } }
       // They come down from the line of its belly, the far ones and the near.
       legs(0.17, 0.08)
       legs(0, 0.11)
       curve(g, body, true)
       paint(g, some(pal.ochre, 0.92), some(pal.ink, 0.95), 0.05)
       // Its mane, its tail, an ear and an eye, and the spots that this kind has.
-      for (let i = 0; i < 9; i++) { poly(g, [[-0.27 - i * 0.026, 0.2 + i * 0.075 - i * i * 0.0012], [-0.19 - i * 0.022, 0.3 + i * 0.075]], false); paint(g, null, some(pal.ink, 1), 0.045) }
+      for (let i = 0; i < 7; i++) { poly(g, [[-0.27 - i * 0.026, 0.2 + i * 0.075 - i * i * 0.0012], [-0.19 - i * 0.022, 0.3 + i * 0.075]], false); paint(g, null, some(pal.ink, 1), 0.045) }
       poly(g, [[-0.47, 0.88], [-0.4, 0.74]], false)
       paint(g, null, some(pal.ink, 1), 0.05)
       disc(g, -0.4, 1.04, 0.026)
@@ -74,7 +75,7 @@ export const drawn = contraption<null>({
       curve(g, back)
       paint(g, null, some(pal.ink, 1), 0.085)
     }
-    // There are two of them at it, turn about: one draws, and one is on the way back for more charcoal.
+    // There are two of them at it, turn about: one draws, and one is on the way back to begin the next.
     const man = (x: number, face: number, hand: Pt, hue: string) => {
       const y = 1.42
       // His steps are of a length that has him standing square at either end of it.
@@ -87,6 +88,7 @@ export const drawn = contraption<null>({
       line(g, hue, 0.04, neck, [neck[0] - face * 0.14, neck[1] + 0.16], [neck[0] - face * 0.08, neck[1] + 0.3])
       const q = elbow(neck, hand, 0.235, 0.235, 1)
       line(g, hue, 0.042, neck, [(neck[0] + hand[0]) / 2 + (q[0] - (neck[0] + hand[0]) / 2) * face, q[1]], hand)
+      line(g, pal.ink, 0.06, [hand[0] - face * 0.01, hand[1] + 0.04], [hand[0] + face * 0.035, hand[1] - 0.07])
       disc(g, neck[0] + face * 0.02, neck[1] - 0.11, 0.075)
       paint(g, hue)
     }
@@ -101,7 +103,6 @@ export const drawn = contraption<null>({
     const y = 0.25
     const spent = smooth(ramp01(u, DONE, Math.min(DONE + 0.3, l.T - EARLY)))
     man(x, 1 - 2 * spent, [at - spent * 0.3, y + 0.06 + spent * 0.71], two[turn])
-    if (u < DONE) { line(g, pal.ink, 0.06, [at - 0.01, y + 0.1], [at + 0.035, y - 0.01]) }
   },
 })
 
@@ -146,6 +147,7 @@ export const winged = contraption<{ on: number; off: number }>({
   weight: 1.8,
   on: ['RRR', 'RRRR'],
   clear: (on) => row(runOf(on), -1),
+  spills: (on) => [[-1, 0], [runOf(on), 0]],
   make(_rng, on) {
     const n = runOf(on)
     const p = new Path().to(0, 0)
@@ -160,17 +162,17 @@ export const winged = contraption<{ on: number; off: number }>({
   },
   draw(l, s) {
     const { g, pal, n } = l
-    // Two papyrus columns, and the river that is in the way.
+    // Two papyrus columns, and the ground they stand on.
+    line(g, pal.ink, 0.04, [-0.44, 0.475], [n - 0.56, 0.475])
     for (const x of [0, n - 1]) {
       const d = x ? 1 : -1
-      poly(g, [[x - 0.1, 0.5], [x - 0.07, 0.36], [x + 0.07, 0.36], [x + 0.1, 0.5]])
+      rect(g, x + d * 0.34 - 0.125, 0.21, 0.25, 0.08, pal.gold, pal.ink, 0.024)
+      poly(g, [[x - 0.1, 0.465], [x - 0.07, 0.36], [x + 0.07, 0.36], [x + 0.1, 0.465]])
       paint(g, pal.gold, pal.ink, 0.024)
       curve(g, [[x - 0.07, 0.38], [x - 0.24, 0.27], [x - 0.27, 0.22], [x, 0.23], [x + 0.27, 0.22], [x + 0.24, 0.27], [x + 0.07, 0.38]], true)
       paint(g, pal.green, pal.ink, 0.028)
       for (const q of [-0.1, 0, 0.1]) line(g, pal.ink, 0.016, [x + q * 0.4, 0.37], [x + q * 1.4, 0.25])
-      line(g, pal.ink, 0.05, [x + d * 0.24, 0.23], [x + d * 0.44, 0.23])
     }
-    for (const y of [0.36, 0.45]) line(g, pal.green, 0.032, ...Array.from({ length: (n - 1) * 9 - 3 }, (_, i) => [0.3 + (i * (n - 1.6)) / ((n - 1) * 9 - 4), y + ((i + Math.floor(l.clock * 2)) % 2 ? -0.028 : 0.028)] as Pt))
     const d = s.off - s.on
     const k = l.since(s.on)
     let [x, y, a, tip] = [0, 0, 0, 0]
@@ -193,8 +195,8 @@ export const winged = contraption<{ on: number; off: number }>({
       tip = -0.12 * Math.sin(Math.PI * f)
     }
     frame(g, x, y, tip, () => {
-      wing(g, pal, -1, a, 1)
-      wing(g, pal, 1, a, 1)
+      wing(g, pal, -1, a, 0.8)
+      wing(g, pal, 1, a, 0.8)
       // The two that look after it.
       for (const q of [-1, 1] as const) cobra(g, pal.gold, pal.ink, [[q * 0.12, 0.2], [q * 0.24, 0.32], [q * 0.36, 0.27], [q * 0.36, 0.1], [q * 0.37, -0.02]], q)
       disc(g, 0, 0, 0.265)
@@ -229,7 +231,7 @@ export const crooks = contraption<{ c: number; hit: number; met: number; go: num
   },
   draw(l, s) {
     const { g, pal, n } = l
-    rect(g, -0.5, 0.21, n, 0.075, pal.ink)
+    rect(g, -0.5, 0.21, n, 0.1, pal.ink)
     const held = l.since(s.met) < s.go - s.met
     const push = held ? Math.sin(l.since(s.met) * TAU * 2.5) * 0.045 : 0
     // How far each crook is from hanging straight down, toward the other. The first is lifted back to let the ball under it,
@@ -243,19 +245,23 @@ export const crooks = contraption<{ c: number; hit: number; met: number; go: num
       const [ux, uy] = [Math.sin(a) * face, Math.cos(a)]
       const at = (q: number, w = 0): Pt => [top[0] + ux * q + uy * face * w, top[1] + uy * q - ux * face * w]
       const hands: [Pt, Pt] = [at(0.0), waits ? [x - face * 0.08, -0.32] : at(0.16)]
-      person(g, { h: 1.16, skin: pal.ink, limb: 0.075, trunk: 0.17 }, { hip, lean: waits ? 0.03 : 0.9 - back * 0.1, hands, feet: waits ? [[x + face * 0.08, 0.19], [x - face * 0.14, 0.19]] : [[x + face * 0.07, 0.19], [x - face * 0.36, 0.19]], face }, (neck, head, r) => {
+      person(g, { h: 1.16, skin: pal.ink, limb: 0.075, trunk: 0.17 }, { hip, lean: waits ? 0.03 : 0.9 - back * 0.1, hands, feet: waits ? [[x, 0.19], [x - face * 0.17, 0.19]] : [[x + face * 0.07, 0.19], [x - face * 0.36, 0.19]], face }, (_neck, head, r) => {
         line(g, hue, 0.032, [head[0] - r, head[1] - 0.02], [head[0] + r, head[1] - 0.03])
-        line(g, pal.ground, 0.016, [hip[0] + face * 0.02, hip[1] - 0.08], [neck[0] - face * 0.04, neck[1] + 0.08])
       })
-      // The crook: down to the ground from his hands, and turned up at the end, toward the ball.
-      curve(g, [at(-0.08), at(0.16), at(0.4), at(0.5, 0.045), at(0.42, 0.11)])
-      paint(g, null, pal.ground, 0.085)
+      // The crook: down to the ground from his hands, and turned up at the end, toward the ball, with a line left round it below them.
+      // One who waits leans on it the other way up.
+      if (waits) curve(g, [at(0.55), at(0.3), at(0), at(-0.1, 0.045), at(-0.02, 0.11)])
+      else {
+        curve(g, [at(0.24), at(0.4), at(0.5, 0.045), at(0.42, 0.11)])
+        paint(g, null, pal.ground, 0.085)
+        curve(g, [at(-0.08), at(0.16), at(0.4), at(0.5, 0.045), at(0.42, 0.11)])
+      }
       paint(g, null, pal.ink, 0.052)
       // And his fingers over it.
       for (const q of waits ? [hands[0]] : hands) { disc(g, ...q, 0.05); paint(g, pal.ink) }
     }
     // The ones who are waiting for a turn, if there is room for them.
-    if (n > 2) for (const q of [-1, 1] as const) man(s.c + q * 1.08, -q as 1 | -1, 0.1, pal.cream, true)
+    if (n > 2) for (const q of [-1, 1] as const) man(s.c + q * 1.1, -q as 1 | -1, -0.05, pal.cream, true)
     man(s.c - 0.5, 1, swung + push * 2, pal.cream)
     man(s.c + 0.5, -1, beaten - push * 2, pal.red)
   },
@@ -289,15 +295,15 @@ export const quintain = contraption<{ c: number; hit: number; whack: number }>({
     const th = k < m ? (1.5 * Math.PI * k) / m : 1.5 * Math.PI + (Math.PI / 2) * Math.sin((Math.min(1, (k - m) / slow) * Math.PI) / 2)
     // It is only sorry to see it coming.
     const glad = smooth(ramp01(k, 0.35, 0.65)) * smooth(ramp01(l.until(s.hit), 0.02, 0.22))
-    const R = 0.52
-    line(g, pal.ink, 0.05, [-0.5, 0.23], [n - 0.5, 0.23])
-    for (let x = -0.4; x < n - 0.5; x += 0.22) line(g, pal.green, 0.022, [x, 0.24], [x + 0.03, 0.33], [x + 0.08, 0.24])
+    // The shield hangs where the ball comes to it, and the sack where it comes to the ball.
+    const R = { shield: 0.34, sack: 0.52 }
+    line(g, pal.ink, 0.05, [-0.42, 0.23], [n - 0.58, 0.23])
     const arm = -0.37
     const far = (z: number): void => {
       for (const [d, what] of [[-1, 'shield'], [1, 'sack']] as const) {
         const depth = -d * Math.sin(th)
         if (depth > 1e-6 !== z > 0) continue
-        const x = s.c + d * R * Math.cos(th)
+        const x = s.c + d * R[what] * Math.cos(th)
         const lag = Math.min(1, k / 0.15) * (1 - smooth(ramp01(k, m, m + slow)))
         const wide = 0.42 + 0.58 * Math.abs(Math.cos(th))
         if (what === 'shield') {
@@ -326,13 +332,13 @@ export const quintain = contraption<{ c: number; hit: number; whack: number }>({
       }
     }
     // Both arms go through the cap on the post, so it is in front of them whichever way round they are.
-    const arms = (): void => { for (const [ink, lw] of [[pal.ink, 0.075], [pal.brown, 0.042]] as const) line(g, ink, lw, [s.c - R * Math.cos(th), arm + Math.sin(th) * 0.02], [s.c + R * Math.cos(th), arm - Math.sin(th) * 0.02]) }
+    const arms = (): void => { for (const [ink, lw] of [[pal.ink, 0.075], [pal.brown, 0.042]] as const) line(g, ink, lw, [s.c - R.shield * Math.cos(th), arm + Math.sin(th) * 0.02], [s.c + R.sack * Math.cos(th), arm - Math.sin(th) * 0.02]) }
     far(-1)
     arms()
     // The post, and a jay on top of it that has the best seat.
-    poly(g, [[s.c - 0.055, arm - 0.03], [s.c + 0.055, arm - 0.03], [s.c + 0.07, 0.5], [s.c - 0.07, 0.5]])
+    poly(g, [[s.c - 0.055, arm - 0.03], [s.c + 0.055, arm - 0.03], [s.c + 0.065, 0.23], [s.c - 0.065, 0.23]])
     paint(g, pal.gold, pal.ink, 0.028)
-    for (let y = arm + 0.12; y < 0.46; y += 0.13) line(g, pal.red, 0.03, [s.c - 0.055, y + 0.05], [s.c + 0.055, y])
+    for (let y = arm + 0.12; y < 0.15; y += 0.13) line(g, pal.red, 0.03, [s.c - 0.055, y + 0.05], [s.c + 0.055, y])
     round(g, s.c - 0.09, arm - 0.075, 0.18, 0.11, 0.03)
     paint(g, pal.red, pal.ink, 0.026)
     far(1)
@@ -399,7 +405,6 @@ export const races = contraption<{ at: number[] }>({
       })
       // The light does not go round with them.
       for (let q = 0; q < 6; q++) if (q % 3) { const a = turn + (q / 6) * TAU; oval(g, i + Math.cos(a) * RACE - 0.04, Math.sin(a) * RACE - 0.05, 0.035, 0.02, -0.7); paint(g, pal.ground) }
-      say(g, 'abc'[i], i + d * 0.4, 0.42 * d, 0.13, 'italic $ Georgia, serif', pal.ink, (-l.flip) as 1 | -1)
     })
   },
 })

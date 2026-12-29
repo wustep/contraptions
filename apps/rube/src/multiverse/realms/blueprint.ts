@@ -1,5 +1,5 @@
-import { H, W } from '../atlas'
-import { BALL, Path, TAU, contraption, corners, disc, elbow, exitOf, flat, frame, line, oval, paint, poly, ramp01, rect, row, runOf, say, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { BEAT, H, W } from '../atlas'
+import { BALL, Path, TAU, V, contraption, corners, disc, elbow, exitOf, flat, frame, line, oval, paint, poly, ramp01, rect, row, runOf, say, smooth, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
 import { around, dot, DOWN, edge, ferry, hand, nooks, rail, shape, stage, stepAt, stripe, track, trip, type Pen } from '../rides'
 import { screwLift } from '../works'
 
@@ -13,12 +13,14 @@ const rule: Pen = (g, p) => {
   stripe(g, p.ink, 0.37)
   stripe(g, p.pale, 0.334)
   stripe(g, p.b, 0.024, 0.21, 0.05, 0.03, 0.05)
-  edge(g, p.ink, 0.37, 0.022)
+  edge(g, p.ink, 0.37, 0.018)
 }
-function measure(g: G, p: Pal, w: number, flip: 1 | -1 = 1): void {
-  line(g, p.b, 0.017, [0, 0.25], [0, -0.12], [0, 0], [w, 0], [w, -0.12], [w, 0.25])
+/** How long a thing is. The number is over the line, or where there is no room for that in a gap in it, so far to either side. */
+function measure(g: G, p: Pal, w: number, flip: 1 | -1 = 1, gap = 0): void {
+  line(g, p.b, 0.017, [0, 0.25], [0, -0.12], [0, 0], [w / 2 - gap, 0])
+  line(g, p.b, 0.017, [w / 2 + gap, 0], [w, 0], [w, -0.12], [w, 0.25])
   for (const d of [1, -1]) frame(g, d === 1 ? 0 : w, 0, 0, () => shape(g, p.ink, [0, 0], [0.18, 0.046], [0.18, -0.046]), d, 1)
-  say(g, String(Math.round(100 * w)), w / 2, -0.16, 0.21, '$ monospace', p.ink, flip)
+  say(g, String(Math.round(100 * w)), w / 2, gap ? 0.017 : -0.16, 0.21, '$ monospace', p.ink, flip)
 }
 function gear(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   frame(g, x, y, a, () => {
@@ -38,7 +40,9 @@ function gear(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
 }
 
 const sweep = (f: number) => Math.PI * (1.5 - 0.5 * Math.cos(Math.PI * f))
-const drawTime = 1.17
+/** Over how much of the way the compass has the ball stop, and start again; and how long it draws, with that taken out of it. */
+const EASE = 0.15
+const drawTime = 1.17 - (2 * EASE) / V
 
 const at = (x: number, y: number, r: number, a: number): Pt => [x + r * Math.cos(a), y + r * Math.sin(a)]
 /** Two short lines that cross, where something turns. */
@@ -50,10 +54,10 @@ const footing = (g: G, p: Pal, x: number, y: number, w: number, a = 0): void => 
   for (let i = 0; i < n; i++) line(g, p.ink, 0.014, [((i + 0.75) / n - 0.5) * w, 0.01], [((i + 0.75) / n - 0.5) * w - 0.045, 0.062])
 })
 /** And the sign for a pivot on it. */
-const mount = (g: G, p: Pal, x: number, y: number, a = 0): void => frame(g, x, y, a, () => {
+const mount = (g: G, p: Pal, x: number, y: number, a = 0, w = 0.27): void => frame(g, x, y, a, () => {
   poly(g, [[0, 0], [0.085, 0.145], [-0.085, 0.145]])
   paint(g, p.ground, p.ink, 0.02)
-  footing(g, p, 0, 0.145, 0.27)
+  footing(g, p, 0, 0.145, w)
 })
 /* ------------------------------------------------------------------ the great ones */
 
@@ -125,7 +129,7 @@ const geneva = contraption<number>({
 const LEVEL = 0.12
 /** It is not. The bubble will tell you so, from whichever end has gone up. */
 const level = contraption<{ on: number; off: number; m: number; h: number }>({
-  name: 'the spirit level', on: ['RRR', 'RRRR'], weight: 1.5,
+  name: 'the spirit level', scraps: 'both', on: ['RRR', 'RRRR'], weight: 1.5,
   make(_rng, on) {
     const n = runOf(on)
     const m = (n - 1) / 2
@@ -149,8 +153,8 @@ const level = contraption<{ on: number; off: number; m: number; h: number }>({
       return u < off - on ? lean(u / (off - on)) : 1 - 2 * smooth(ramp01(u, off - on + 0.05, Math.min(l.T - 0.02, off - on + 0.6)))
     }
     const t = l.since(on)
-    line(g, p.ink, 0.04, [m - 0.3, 0.47], [m + 0.3, 0.47])
-    shape(g, p.ink, [m - 0.16, 0.47], [m + 0.16, 0.47], [m, 0.26])
+    footing(g, p, m, 0.43, 0.6)
+    shape(g, p.ink, [m - 0.16, 0.43], [m + 0.16, 0.43], [m, 0.26])
     frame(g, m, BALL - h * LEVEL, LEVEL * tilt(t), () => {
       rect(g, -h, 0, 2 * h, 0.2, p.a, p.ink, 0.03)
       g.beginPath()
@@ -168,7 +172,8 @@ const lean = (f: number): number => 2 * smooth(ramp01(f, 0.44, 0.74)) - 1
 const WALK = { r: 0.2, beat: 0.4 }
 /** Up, along, down and back, under a row of things that only ever go along. */
 const walking = contraption<{ from: number; k: number; go: number }>({
-  name: 'the walking beam', on: ['RRR', 'RRRR'], firm: true, weight: 1.5,
+  name: 'the walking beam', scraps: 'both', on: ['RRR', 'RRRR'], firm: true, weight: 1.5,
+  spills: (on) => row(runOf(on), 1),
   make(_rng, on) {
     const n = runOf(on)
     const { r, beat } = WALK
@@ -206,13 +211,13 @@ const walking = contraption<{ from: number; k: number; go: number }>({
     // It goes round on two cranks, which turn on the one that stands.
     const cranks = [-1, 1].map((s) => mid + s * (n === 2 ? 0.4 : 0.6))
     for (const c of cranks) {
-      line(g, p.ink, 0.05, [c, 0.245], [c + r * Math.cos(a), 0.245 + y])
-      dot(g, c, 0.245, 0.055, p.ink)
+      line(g, p.ink, 0.05, [c, 0.265], [c + r * Math.cos(a), 0.265 + y])
+      dot(g, c, 0.265, 0.04, p.ink)
     }
-    plate(x, y, k, 0.285)
+    plate(x, y, k, 0.305)
     paint(g, p.a)
     for (const c of cranks) {
-      dot(g, c + r * Math.cos(a), 0.245 + y, 0.045, p.c, p.ink, 0.02)
+      dot(g, c + r * Math.cos(a), 0.265 + y, 0.035, p.c, p.ink, 0.02)
     }
   },
 })
@@ -220,8 +225,9 @@ const walking = contraption<{ from: number; k: number; go: number }>({
 const OVAL = { a: 0.98, b: 0.58 }
 /** Two blocks in a cross, neither of which can go anywhere but straight; and an ellipse. */
 const trammel = contraption<{ on: number; off: number }>({
-  name: 'the trammel', on: ['RRRR'], firm: true, weight: 1.5,
+  name: 'the trammel', scraps: 'both', on: ['RRRR'], firm: true, weight: 1.5,
   clear: (on) => row(runOf(on), -1),
+  spills: () => [[1, 1]],
   make(_rng, on) {
     const path = new Path().to(1 - OVAL.a, 0, 1.2, 'out')
     const start = path.t
@@ -237,7 +243,7 @@ const trammel = contraption<{ on: number; off: number }>({
     rail(l, rule, [1 + a + 0.24, 0], [n - 0.5, 0])
     const t = l.since(on)
     const d = off - on
-    const q = Math.PI * (1 + (t < d ? smooth(t / d) : 1 - smooth(ramp01(t, d + 0.36, l.T - 0.32))))
+    const q = Math.PI * (1 + (t < d ? smooth(t / d) : 1 - smooth(ramp01(t, d + 0.34, l.T - 0.26))))
     g.beginPath()
     g.ellipse(1, 0, a, b, 0, Math.PI, TAU)
     g.setLineDash([0.09, 0.05])
@@ -251,8 +257,8 @@ const trammel = contraption<{ on: number; off: number }>({
     const [ex, ey]: Pt = [1 + a * Math.cos(q), b * Math.sin(q)]
     const across: Pt = [1 + s * Math.cos(q), 0]
     const down: Pt = [1, -s * Math.sin(q)]
-    rect(g, across[0] - 0.1, -0.08, 0.2, 0.16, p.b)
-    rect(g, 0.92, down[1] - 0.09, 0.16, 0.18, p.b)
+    rect(g, across[0] - 0.1, -0.115, 0.2, 0.23, p.b)
+    rect(g, 0.885, down[1] - 0.09, 0.23, 0.18, p.b)
     const turn = Math.atan2(ey - down[1], ex - down[0])
     frame(g, ex, ey, turn, () => {
       line(g, p.a, 0.075, [-0.24, 0], [-a, 0])
@@ -268,7 +274,7 @@ const trammel = contraption<{ on: number; off: number }>({
 
 /** Round and round on the one side, and straight up and down on the other. */
 const yoke = contraption<{ x: number; on: number; off: number }>({
-  name: 'the Scotch yoke', on: ['RURR', 'RRURR'], firm: true, weight: 1.6,
+  name: 'the Scotch yoke', scraps: 'in', on: ['RURR', 'RRURR'], firm: true, weight: 1.6,
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
@@ -286,14 +292,13 @@ const yoke = contraption<{ x: number; on: number; off: number }>({
     const t = l.since(on)
     const d = off - on
     // Up on the far side of the wheel and down on the near one.
-    const a = Math.PI / 2 - Math.PI * (t < d ? t / d : 1 + smooth(ramp01(t, d + 0.02, l.T - 0.5)))
+    const a = Math.PI / 2 - Math.PI * (t < d ? t / d : 1 + smooth(ramp01(t, d + 0.32, l.T - 0.36)))
     const c: Pt = [x + 0.94, -0.12]
     const pin: Pt = [c[0] + 0.5 * Math.cos(a), c[1] + 0.5 * Math.sin(a)]
-    // What keeps the yoke upright hangs from the one track, and has a foot as low as the other.
-    line(g, p.b, 0.03, [x + 0.34, 0.47], [x + 0.34, -0.8])
-    line(g, p.ink, 0.04, [x + 0.22, 0.475], [x + 0.46, 0.475])
+    // What keeps the yoke upright hangs from the track.
+    line(g, p.b, 0.03, [x + 0.34, 0.42], [x + 0.34, -0.8])
     dot(g, ...c, 0.5, p.pale, p.ink, 0.036)
-    centre(g, p, ...c, 0.5)
+    centre(g, p, ...c, 0.47)
     // The slot is as wide as the wheel. The ball's end of it is bent up to where the ball is.
     const y = pin[1]
     g.beginPath()
@@ -335,13 +340,14 @@ const rulers = contraption<{ x: number; on: number; off: number }>({
     rail(l, rule, [-0.5, 0], [from - 0.36, 0])
     rail(l, rule, [x + 0.36, -1], [l.at(1e9).x, -1])
     g.beginPath()
-    g.arc(x, y - 0.24, long, Math.PI + 0.3, Math.PI * 1.5 - 0.25)
+    g.arc(x, y - 0.24, long, Math.PI + RULERS.low, Math.PI * 1.5)
     g.setLineDash([0.09, 0.05])
     paint(g, null, p.b, 0.02)
     g.setLineDash([])
     const top: Pt = [x - long * Math.cos(a), y - long * Math.sin(a)]
-    for (const s of [-0.22, 0.22]) for (const [ink, lw] of [[p.pale, 0.055], [p.ink, 0.034]] as const) line(g, ink, lw, [x + s, y], [top[0] + s, top[1]])
-    for (const [cx, cy] of [[x, y + 0.04], top] as Pt[]) {
+    for (const s of [-0.22, 0.22]) for (const [ink, lw] of [[p.pale, 0.055], [p.ink, 0.034]] as const) line(g, ink, lw, [x + s, y + 0.055], [top[0] + s, top[1] + 0.055])
+    footing(g, p, x, y + 0.09, 0.68)
+    for (const [cx, cy] of [[x, y], top] as Pt[]) {
       rect(g, cx - 0.34, cy - 0.04, 0.68, 0.13, p.a, p.ink, 0.024)
       for (let i = 0; i < 9; i++) line(g, p.pale, 0.016, [cx - 0.28 + i * 0.07, cy - 0.03], [cx - 0.28 + i * 0.07, cy + (i % 4 ? 0.005 : 0.035)])
       for (const s of [-0.22, 0.22]) dot(g, cx + s, cy + 0.055, 0.026, p.ink)
@@ -357,7 +363,7 @@ const dip = (f: number): number => Math.asin((0.5 * (2 * f - 1)) / SNAIL.arm)
 const eased = (t: number): number => (t < SNAIL.fall ? smooth(t / SNAIL.fall) : 1 - smooth(ramp01(t, SNAIL.fall + 0.3, 1.86)))
 /** It takes most of the turn to get the arm up, and lets it down in what is left. */
 const cam = contraption<{ x: number; on: number }>({
-  name: 'the cam', on: ['RRDR', 'RRDRR'], firm: true, weight: 1.8,
+  name: 'the cam', scraps: 'out', on: ['RRDR', 'RRDRR'], firm: true, weight: 1.8,
   clear: nooks,
   make(_rng, on) {
     const { pivot, arm, fall } = SNAIL
@@ -382,7 +388,7 @@ const cam = contraption<{ x: number; on: number }>({
     centre(g, p, SNAIL.x, SNAIL.y, 0.44)
     mount(g, p, SNAIL.x, SNAIL.y)
     dot(g, SNAIL.x, SNAIL.y, 0.05, p.ink)
-    mount(g, p, ...pivot)
+    mount(g, p, ...pivot, Math.PI)
     frame(g, ...pivot, a, () => {
       line(g, p.a, 0.075, [0, 0], [arm, 0])
       dot(g, roll, 0.02, 0.06, p.c, p.ink, 0.024)
@@ -397,7 +403,7 @@ const cam = contraption<{ x: number; on: number }>({
 const pull = (f: number): number => smooth(ramp01(f, 0, 0.56)) + 0.1 * Math.sin(ramp01(f, 0.44, 1) * Math.PI)
 /** One ball weighs exactly one cell. */
 const balance = contraption<{ x: number; on: number; off: number }>({
-  name: 'the spring balance', on: DOWN, weight: 1.6,
+  name: 'the spring balance', scraps: 'both', on: DOWN, weight: 1.6,
   clear: (on) => [...nooks(on), [stepAt(on), -1]],
   make(_rng, on) {
     const x = stepAt(on)
@@ -414,17 +420,20 @@ const balance = contraption<{ x: number; on: number; off: number }>({
     rail(l, rule, [x + 0.4, 1], [l.at(1e9).x, 1])
     const t = l.since(on)
     const d = off - on
-    const back = ramp01(t, d + 0.14, d + 0.4)
-    const y = t < d ? pull(t / d) : 1 - smooth(back) - 0.14 * wobble(Math.max(0, t - d - 0.38), 0.4, 3.5)
-    const tip = 0.3 * smooth(ramp01(t, d - 0.02, d + 0.12)) * (1 - smooth(back))
+    // It stays until the track has the ball, but is up again and has done bobbing before the next one is over it.
+    const up = Math.min(d + 0.66, l.T - 0.4)
+    const bob = Math.min(0.4, l.T - 0.36 - up)
+    const back = smooth(ramp01(t, up - 0.22, up))
+    const y = t < d ? pull(t / d) : 1 - back - 0.35 * bob * wobble(Math.max(0, t - up + 0.02), bob, bob * 8.75)
+    const tip = 0.1 * smooth(ramp01(t, d - 0.02, d + 0.12)) * (1 - back)
     const hook = y - 0.4
     footing(g, p, x, -1.42, 0.6, Math.PI)
     const coil = Array.from({ length: 19 }, (_, i): Pt => [x + (i === 0 || i === 18 ? 0 : i % 2 ? 0.12 : -0.12), -1.36 + (hook - 0.06 + 1.36) * (i / 18)])
     line(g, p.ink, 0.04, [x, -1.42], ...coil, [x, hook])
     // Read it off here.
-    line(g, p.b, 0.022, [x + 0.46, -0.5], [x + 0.46, 0.62])
-    for (let i = 0; i <= 10; i++) line(g, p.b, 0.02, [x + 0.46, -0.4 + i * 0.1], [x + (i % 5 ? 0.53 : 0.6), -0.4 + i * 0.1])
-    line(g, p.c, 0.05, [x, hook], [x + 0.42, hook])
+    line(g, p.b, 0.022, [x + 0.4, -0.5], [x + 0.4, 0.815])
+    for (let i = 0; i <= 10; i++) line(g, p.b, 0.02, [x + 0.4, -0.4 + i * 0.1], [x + (i % 5 ? 0.44 : 0.5), -0.4 + i * 0.1])
+    line(g, p.c, 0.05, [x, hook], [x + 0.36, hook])
     frame(g, x, hook, tip, () => {
       for (const s of [-1, 1]) line(g, p.a, 0.028, [s * 0.32, 0.62], [0, 0])
       rect(g, -0.35, 0.6, 0.7, 0.06, p.a)
@@ -445,11 +454,14 @@ const belts = contraption({
     return { path, s: null }
   },
   draw(l) {
-    const { g, pal: p, n, clock } = l
+    const { g, pal: p, n } = l
     const [y0, y1] = [0.28, 0.72 - n]
     const r = 0.12
+    const out = BALL + 0.02 + r
+    // As far as they have run, which is as far as a ball goes with them.
+    const far = l.clock * (l.T / BEAT) * NIP
     for (const s of [-1, 1]) {
-      const x = s * (BALL + 0.02 + r)
+      const x = s * out
       const long = y0 - y1
       g.beginPath()
       g.arc(x, y1, r, Math.PI, TAU)
@@ -459,23 +471,23 @@ const belts = contraption({
       // Stitches in it: up the inside, over, down the outside and under.
       const half = long + Math.PI * r
       const gap = half / Math.round(half / 0.24)
-      for (let at = (clock * NIP) % gap; at < 2 * half; at += gap) {
+      for (let at = far % gap; at < 2 * half; at += gap) {
         const k = at < half ? 1 : -1
         const on = at % half
         const a = Math.max(0, on - long) / r
         frame(g, x, k > 0 ? y1 : y0, 0, () => frame(g, 0, k * Math.max(0, long - on), s * a, () => line(g, p.ink, 0.022, [-k * s * (r - 0.014), 0], [-k * s * (r + 0.014), 0])))
       }
-      for (const [y, end] of [[y0, 0.49], [y1, 0.51 - n]]) {
-        frame(g, x, y, -s * clock * (NIP / r), () => { dot(g, 0, 0, r - 0.025, p.ground, p.ink, 0.024); line(g, p.ink, 0.022, [-0.09, 0], [0.09, 0]) })
-        // Each of them turns on a bracket from the end of the track.
-        line(g, p.ink, 0.04, [x, y], [x, end], [s * 0.17, end])
-        dot(g, x, y, 0.036, p.ink)
-      }
+      for (const y of [y0, y1]) frame(g, x, y, (s * far) / r, () => { dot(g, 0, 0, r - 0.025, p.ground, p.ink, 0.024); line(g, p.ink, 0.022, [-0.09, 0], [0.09, 0]) })
+    }
+    // What they turn on goes from the one to the other, over the end of the track.
+    for (const [y, end] of [[y0, 0.49], [y1, 0.51 - n]]) {
+      line(g, p.ink, 0.04, [-out, y], [-out, end], [out, end], [out, y])
+      for (const s of [-1, 1]) dot(g, s * out, y, 0.036, p.ink)
     }
   },
 })
 
-const RAM = { x: 0.78, hinge: 0.27, pivot: 0.4, finger: 0.5, lift: 1.2, rise: 0.78 }
+const RAM = { x: 0.78, hinge: 0.35, pivot: 0.28, finger: 0.31, lift: 1.2, rise: 0.78 }
 /** A ball may go up past the finger. It may not come down again. */
 const ram = contraption<{ slip: number; on: number; off: number }>({
   name: 'the telescopic ram', on: ['UUU'], firm: true, weight: 1.6,
@@ -484,11 +496,11 @@ const ram = contraption<{ slip: number; on: number; off: number }>({
     const path = new Path(0, 0.5).to(0, -0.13, 1.2, 'out')
     const slip = path.t
     const rest = RAM.hinge - 0.03 - BALL
-    path.wait(0.02).in(0, rest, 0.11, 'in').wait(0.06)
+    path.in(0, rest, 0.13, 'in').wait(0.04)
     const start = path.t
     path.along((f) => [0, rest - RAM.lift * f ** 1.35], RAM.rise, 34)
     const off = path.t
-    path.to(...exitOf(on), 1.7)
+    path.in(...exitOf(on), 0.22)
     return { path, s: { slip, on: start, off } }
   },
   draw(l, { slip, on, off }) {
@@ -498,14 +510,21 @@ const ram = contraption<{ slip: number; on: number; off: number }>({
     const d = off - on
     const up = lift * (t < d ? (t / d) ** 1.35 : 1 - smooth(ramp01(t, d + 0.08, l.T - on - 0.06)))
     // The stages come out a bit at a time, all together.
-    for (const [w, q, top] of [[0.1, 1, 0.22], [0.17, 2 / 3, 0.17], [0.24, 1 / 3, 0.13], [0.31, 0, 0.09]]) rect(g, x - w / 2, -top - up * q, w, top + 0.47, q === 1 ? p.ink : p.pale, p.ink, 0.03)
-    line(g, p.ink, 0.05, [x - 0.24, 0.475], [x + 0.24, 0.475])
-    line(g, p.a, 0.07, [x + 0.06, -0.21 - up], [pivot + 0.03, -0.21 - up], [pivot + 0.03, hinge - up])
-    // The ball puts the finger up as it comes, and it drops behind it.
-    const lifted = (y: number): number => { const h = hinge - y; const e = Math.hypot(pivot, h); return Math.max(0, Math.asin((BALL + 0.03) / e) + Math.atan2(h, pivot)) }
+    for (const [w, q, top] of [[0.1, 1, 0.22], [0.17, 2 / 3, 0.17], [0.24, 1 / 3, 0.13], [0.31, 0, 0.09]]) rect(g, x - w / 2, -top - up * q, w, top + 0.43, q === 1 ? p.ink : p.pale, p.ink, 0.03)
+    footing(g, p, x, 0.43, 0.48)
+    line(g, p.a, 0.07, [x + 0.06, -0.21 - up], [pivot, -0.21 - up], [pivot, hinge - up])
+    // The ball puts the finger up as it comes, from a little before it is in here, and it drops behind it.
+    const r = BALL + 0.03
+    const lifted = (y: number): number => {
+      const h = hinge - y
+      const e = Math.hypot(pivot, h)
+      // How far out along the finger they touch: no further than the end of it.
+      const out = Math.min(finger, Math.sqrt(e * e - r * r))
+      return Math.max(0, Math.atan2(h, pivot) + Math.acos(Math.min(1, (e * e + out * out - r * r) / (2 * e * out))))
+    }
     const since = l.since(0)
     const top = lifted(l.at(slip).y)
-    const a = since < slip ? lifted(l.at(since).y) : top * (1 - ramp01(since, slip, slip + 0.09) ** 2)
+    const a = since < slip ? lifted(l.at(since).y) : Math.max(top * (1 - ramp01(since, slip, slip + 0.09) ** 2), lifted(0.5 + V * (l.T - since)))
     frame(g, pivot, hinge - up, a, () => line(g, p.a, 0.06, [0, 0], [-finger, 0]))
     dot(g, pivot, hinge - up, 0.055, p.ink)
   },
@@ -535,7 +554,7 @@ const tape = contraption<{ on: number; off: number }>({
     const f = t < d ? (t / d) ** 1.4 : 1 - ramp01(t, d + 0.34, d + 0.52) ** 1.6
     const y = home + out * f
     const jolt = 0.05 * wobble(Math.max(0, t - d - 0.52), 0.35, 4) * (t > d + 0.5 ? 1 : 0)
-    const drop = 1.25 * smooth(ramp01(t, d + 0.02, d + 0.12)) * (1 - smooth(ramp01(t, d + 0.36, d + 0.5)))
+    const drop = 1.57 * smooth(ramp01(t, d + 0.02, d + 0.12)) * (1 - smooth(ramp01(t, d + 0.42, d + 0.56)))
     const sway = t > d ? 0.1 * wobble(Math.max(0, t - d - 0.05), 0.3, 3) * f : 0
     frame(g, x, 0.2, -sway, () => {
       rect(g, -0.065, 0, 0.13, y - 0.16, p.a)
@@ -585,10 +604,10 @@ const flaps = contraption<{ a: number; b: number }>({
     const ear = (c: Pt): Pt => [c[0] + 0.12 * Math.cos(q + 2), c[1] + 0.12 * Math.sin(q + 2)]
     line(g, p.b, 0.034, ear(FLAP.a), ear(FLAP.b))
     for (const [c, s] of [[FLAP.a, 1], [FLAP.b, -1]] as [Pt, 1 | -1][]) {
-      mount(g, p, ...c, Math.PI)
+      mount(g, p, ...c, Math.PI, 0.17)
       line(g, p.ink, 0.045, c, ear(c))
-      dot(g, ...ear(c), 0.035, p.b)
       frame(g, ...c, s > 0 ? q : q - turn, () => line(g, p.a, 0.06, [0, 0], [s * long, 0]))
+      dot(g, ...ear(c), 0.035, p.b)
       dot(g, ...c, 0.06, p.ink)
     }
   },
@@ -608,31 +627,32 @@ export const blueprint: Realm = {
       line(g, c, 0.009, [i / 5, 0], [i / 5, H])
       line(g, c, 0.009, [0, i / 5], [W, i / 5])
     }
-    rect(g, 0.15, 0.15, W - 0.3, H - 0.3, null, p.ink, 0.018)
-    for (let i = 0; i < 6; i++) say(g, 'ABCDEF'[i], 0.28, i + 0.8, 0.16, '$ monospace', p.b)
   },
   kit: [
     contraption({
       name: 'the drawing compass', big: true, firm: true, on: ['RRRRRR'],
       clear: () => [...row(5, -1), ...row(5, -2)],
       make() {
-        const path = new Path().to(0.13, 0)
+        const path = new Path().stop(0.13, 0, V, EASE)
         const start = path.t
-        path.along((f) => [2 + 1.87 * Math.cos(sweep(f)), 1.87 * Math.sin(sweep(f))], drawTime, 54).to(4.5, 0)
+        path.along((f) => [2 + 1.87 * Math.cos(sweep(f)), 1.87 * Math.sin(sweep(f))], drawTime, 54).start(4.5, 0, V, EASE)
         return { path, s: start }
       },
       draw(l, start) {
         const { g, pal: p } = l
         rail(l, rule, [-0.5, 0], [0.13, 0])
         rail(l, rule, [3.87, 0], [4.5, 0])
-        frame(g, 0.13, -2.12, 0, () => measure(g, p, 3.74, l.flip))
+        frame(g, 0.13, -2.25, 0, () => measure(g, p, 3.74, l.flip, 0.26))
         const a = sweep(trip(l, start, drawTime))
         for (let i = 1; i < 18; i++) frame(g, 2, 0, Math.PI + i * Math.PI / 18, () => {
-          line(g, p.ink, 0.017, [1.91, 0], [i % 3 ? 1.98 : 2.055, 0])
+          line(g, p.ink, 0.017, [1.91, 0], [i % 3 ? 1.98 : 2.03, 0])
         })
-        g.beginPath()
-        g.arc(2, 0, 1.87, Math.PI, a)
-        stripe(g, p.a, 0.054)
+        // From the corner of the one track to the corner of the other.
+        if (a > Math.PI + 0.115) {
+          g.beginPath()
+          g.arc(2, 0, 1.87, Math.PI + 0.115, Math.min(a, TAU - 0.115))
+          stripe(g, p.a, 0.054)
+        }
         frame(g, 2, 0, a, () => {
           rect(g, 0, -0.104, 1.87, 0.208, p.a, p.ink, 0.024)
           for (let i = 0; i < 12; i++) line(g, p.pale, 0.021, [0.35 + i * 0.102, -0.1], [0.35 + i * 0.102, i % 5 ? -0.04 : 0.04])
@@ -655,7 +675,7 @@ export const blueprint: Realm = {
         }
         frame(g, ...fixed, Math.PI, () => mount(g, p, 0, 0), 1.7)
         dot(g, ...fixed, 0.14, p.pale, p.ink)
-        dot(g, x, y, 0.3, p.ground, p.a, 0.07)
+        dot(g, x, y, 0.255, p.ground, p.a, 0.07)
       },
     }),
     geneva,
@@ -673,18 +693,17 @@ export const blueprint: Realm = {
       draw(l, { mid, stop }) {
         const { g, pal: p } = l
         rail(l, rule, [-0.5, 0], [l.n - 0.5, 0])
-        // Lower the jaws, take the diameter, then lift clear before letting go.
+        // The jaws take the diameter, and have let go of it before the ball goes on.
         const t = l.since(stop)
-        const down = smooth(ramp01(t, 0, 0.15)) * smooth(ramp01(t, 0.54, 0.39))
-        const close = smooth(ramp01(t, 0.11, 0.22)) * smooth(ramp01(t, 0.43, 0.32))
+        const close = smooth(ramp01(t, 0, 0.2)) * smooth(ramp01(t, 0.54, 0.34))
         const gap = 0.54 - 0.34 * close
         // The beam they slide on stands over the track, and is marked off along the top.
         for (const s of [-1, 1]) line(g, p.ink, 0.04, [mid + s * 0.92, -0.815], [mid + s * 0.92, -0.2])
         rect(g, mid - 0.96, -0.865, 1.92, 0.1, p.pale, p.ink, 0.022)
         for (let i = 1; i < 24; i++) line(g, p.b, 0.014, [mid - 0.96 + i * 0.08, -0.85], [mid - 0.96 + i * 0.08, i % 4 ? -0.825 : -0.8])
-        frame(g, mid - gap, -1.04, 0, () => measure(g, p, 2 * gap, l.flip))
+        frame(g, mid - gap, -1, 0, () => measure(g, p, 2 * gap, l.flip))
         for (const d of [-1, 1]) frame(g, mid + d * gap, 0, 0, () => {
-          rect(g, 0, -0.83, 0.09, 0.47 + 0.43 * down, p.a)
+          rect(g, 0, -0.83, 0.09, 0.9, p.a)
           rect(g, -0.04, -0.88, 0.24, 0.13, p.pale, p.ink, 0.022)
         }, d, 1)
       },
@@ -704,23 +723,28 @@ export const blueprint: Realm = {
   props: [
     { w: 1, h: 2, max: 1, bare: true, draw(g, p) {
       frame(g, 0.32, 1.74, -Math.PI / 2, () => measure(g, p, 1.48))
+      g.save()
+      g.beginPath()
+      g.rect(0.43, 0.26, 0.42, 1.48)
+      g.clip()
+      for (let i = -3; i < 15; i++) line(g, p.b, 0.016, [0.42, 0.67 + i * 0.1], [0.86, 0.25 + i * 0.1])
+      g.restore()
       rect(g, 0.43, 0.26, 0.42, 1.48, null, p.ink, 0.02)
-      for (let i = 0; i < 11; i++) line(g, p.b, 0.016, [0.44, 0.65 + i * 0.1], [0.83, 0.28 + i * 0.1])
     } },
-    { w: 2, h: 1, max: 1, bare: true, draw(g, p) {
+    { w: 2, h: 1, max: 1, bare: true, draw(g, p, rng) {
       for (let i = 0; i < 2; i++) {
         const x = 0.5 + i
         dot(g, x, 0.5, 0.38, p.pale, p.ink, 0.018)
         around(g, x, 0.5, 12, 0, () => line(g, p.ink, 0.013, [0.27, 0], [0.33, 0]))
+        frame(g, x, 0.5, rng.range(-1.4, 1.4), () => line(g, p.a, 0.038, [0, 0.08], [0, -0.23]))
+        dot(g, x, 0.5, 0.042, p.ink)
       }
-    }, live(g, p, t) {
-      for (let i = 0; i < 2; i++) frame(g, 0.5 + i, 0.5, Math.sin(t * 2 + i * 3) * 1.42, () => { line(g, p.a, 0.038, [0, 0.08], [0, -0.23]); dot(g, 0, 0, 0.042, p.ink) })
     } },
-    { w: 1, h: 1, bare: true, draw(g, p) {
+    { w: 1, h: 1, max: 1, bare: true, draw(g, p) {
       line(g, p.ink, 0.029, [0.1, 0.8], [0.88, 0.8], [0.1, 0.14], [0.1, 0.8])
       line(g, p.b, 0.023, [0.23, 0.68], [0.56, 0.68], [0.23, 0.4], [0.23, 0.68])
     } },
-    { w: 2, h: 2, max: 1, draw(g, p) {
+    { w: 2, h: 2, max: 1, bare: true, draw(g, p) {
       frame(g, 0.26, 0.41, 0, () => measure(g, p, 1.48))
       disc(g, 1, 1.21, 0.74)
       stripe(g, p.b, 0.02, 0.12, 0.07)
@@ -730,6 +754,6 @@ export const blueprint: Realm = {
       say(g, 'FIG. ' + rng.int(10, 99), 1, 0.43, 0.33, '$ monospace', p.ink)
       line(g, p.ink, 0.018, [0.3, 0.66], [1.7, 0.66])
     } },
-    { w: 1, h: 1, draw(g, p) { around(g, 0.5, 0.5, 4, 0, () => line(g, p.ink, 0.02, [0, 0], [0.42, 0])); disc(g, 0.5, 0.5, 0.25); paint(g, null, p.b, 0.025) } },
+    { w: 1, h: 1, max: 1, bare: true, draw(g, p) { around(g, 0.5, 0.5, 4, 0, () => line(g, p.ink, 0.02, [0, 0], [0.42, 0])); disc(g, 0.5, 0.5, 0.25); paint(g, null, p.b, 0.025) } },
   ],
 }

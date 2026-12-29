@@ -1,6 +1,6 @@
 import { H, W } from '../atlas'
 import { taper } from '../figures'
-import { BALL, contraption, corners, curve, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, sliver, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
+import { BALL, contraption, corners, curve, disc, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, sliver, smooth, TAU, wobble, type G, type Pal, type Pt, type Realm } from '../kit'
 import { ALONG, dot, DOWN, edge, FALL, LIFT, nooks, rail, shape, stage, stepAt, stripe, track, UP, type Pen } from '../rides'
 import { mixHex } from '../../parts'
 
@@ -20,13 +20,19 @@ function sweet(g: G, p: Pal, x: number, y: number, r: number, c: string): void {
 }
 function swirl(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
   frame(g, x, y, a, () => {
-    dot(g, 0, 0, 1, p.pale, p.ink, 0.07)
+    g.save()
+    dot(g, 0, 0, 1, p.pale)
+    g.clip()
+    // It goes on out under the rim.
     g.beginPath()
-    for (let i = 0; i <= 100; i++) {
-      const t = i * 0.21
-      g.lineTo(Math.cos(t) * i * 0.009, Math.sin(t) * i * 0.009)
+    for (let i = 0; i <= 360; i++) {
+      const t = i * 0.07
+      g.lineTo(Math.cos(t) * i * 0.003, Math.sin(t) * i * 0.003)
     }
     paint(g, null, p.a, 0.145)
+    g.restore()
+    disc(g, 0, 0, 1)
+    paint(g, null, p.ink, 0.07)
   }, r)
 }
 
@@ -34,7 +40,7 @@ function swirl(g: G, p: Pal, x: number, y: number, r: number, a: number): void {
 
 /** Two arms turn against each other and the taffy goes from the one to the other. So does anything that is in it. */
 const taffy = contraption<{ r: number; start: number }>({
-  name: 'the taffy puller', on: ['RRRRR'], big: true, firm: true,
+  name: 'the taffy puller', scraps: 'out', on: ['RRRRR'], big: true, firm: true,
   clear: (on) => stage(on, -1, 1),
   make() {
     // Over the first and under the second, half a turn of each to a ball.
@@ -74,7 +80,7 @@ const taffy = contraption<{ r: number; start: number }>({
 
 /** Three tiers on one pole, and none of them quite level. */
 const cake = contraption<{ on: number[]; off: number[] }>({
-  name: 'the layer cake', on: ['RRDDRRR'], big: true, firm: true,
+  name: 'the layer cake', scraps: 'out', on: ['RRDDRRR'], big: true, firm: true, legs: true,
   clear: (on) => stage(on, -1, 2),
   make(_rng, on) {
     const path = new Path().to(0.58, onTier(0, 0.58, 0)[1])
@@ -99,10 +105,14 @@ const cake = contraption<{ on: number[]; off: number[] }>({
     const { g, pal: p } = l
     rail(l, twist, [-0.5, 0], [0.6, 0])
     rail(l, twist, [3.24, 2], [3.5, 2])
-    rect(g, 1.43, -0.5, 0.14, 2.94, p.pale, p.ink, 0.036)
+    rect(g, 1.43, -0.5, 0.14, 3.12, p.pale, p.ink, 0.036)
+    round(g, 1.04, 2.62, 0.92, 0.07, 0.035)
+    paint(g, p.b, p.ink, 0.036)
     TIERS.forEach(({ y, half }, i) => frame(g, 1.5, y, lean(i, l.since(on[i])) + 0.05 * SIDE[i] * wobble(l.since(off[i]), 0.8, 2), () => {
+      g.save()
       round(g, -half, 0, 2 * half, 0.35, 0.07)
-      paint(g, [p.b, p.c, p.a][i], p.ink, 0.04)
+      paint(g, [p.b, p.c, p.a][i])
+      g.clip()
       // The icing has run a little.
       const n = Math.round(half * 5)
       const w = (2 * half) / n
@@ -112,6 +122,9 @@ const cake = contraption<{ on: number[]; off: number[] }>({
       g.lineTo(half, 0)
       g.closePath()
       paint(g, p.pale, p.ink, 0.026)
+      g.restore()
+      round(g, -half, 0, 2 * half, 0.35, 0.07)
+      paint(g, null, p.ink, 0.04)
     }))
     curve(g, [[1.5, -0.66], [1.54, -0.92], [1.72, -1.08]])
     paint(g, null, p.ink, 0.04)
@@ -126,7 +139,7 @@ const onTier = (i: number, x: number, t: number): Pt => [x, TIERS[i].y + (x - 1.
 
 /** It comes round with the ball in the hollow of it, and turns it out at the top. */
 const scoop = contraption<number>({
-  name: 'the ice cream scoop', on: ['RRURR'], big: true, firm: true,
+  name: 'the ice cream scoop', scraps: 'both', on: ['RRURR'], big: true, firm: true,
   clear: (on) => stage(on, -1, 1),
   make() {
     const path = new Path().to(0, 0).wait(0.06)
@@ -149,9 +162,14 @@ const scoop = contraption<number>({
       g.closePath()
       paint(g, p.b, p.ink, 0.045)
     })
-    shape(g, p.ink, [1.08, 0.62], [1.92, 0.62], [1.5, 1.52])
-    shape(g, p.c, [1.14, 0.65], [1.86, 0.65], [1.5, 1.43])
-    for (const d of [-1, 1]) for (const k of [0.34, 0.67]) line(g, p.ink, 0.026, [1.5 + d * 0.36 * (2 * k - 1), 0.65], [1.5 + d * 0.36 * k, 1.43 - k * 0.78])
+    // The cone stands in a ring, on two legs.
+    round(g, 1.04, 1.38, 0.92, 0.07, 0.035)
+    paint(g, p.b, p.ink, 0.036)
+    for (const x of [1.13, 1.79]) rect(g, x, 0.88, 0.08, 0.5, p.a, p.ink, 0.036)
+    shape(g, p.ink, [1.08, 0.62], [1.92, 0.62], [1.5, 1.37])
+    shape(g, p.c, [1.14, 0.65], [1.86, 0.65], [1.5, 1.29])
+    for (const d of [-1, 1]) for (const k of [0.34, 0.67]) line(g, p.ink, 0.026, [1.5 + d * 0.36 * (2 * k - 1), 0.65], [1.5 + d * 0.36 * k, 1.29 - k * 0.64])
+    rect(g, 1.09, 0.84, 0.82, 0.09, p.a, p.ink, 0.036)
     curve(g, [[1.09, 0.66], [1.08, 0.4], [1.28, 0.14], [1.5, 0.08], [1.72, 0.14], [1.92, 0.4], [1.91, 0.66], [1.76, 0.73], [1.62, 0.65], [1.46, 0.75], [1.3, 0.65], [1.18, 0.74]], true)
     paint(g, p.a, p.ink, 0.045)
   },
@@ -202,7 +220,7 @@ const wrapper = contraption<{ x: number; on: number }>({
 
 /** Both of them go up. One of them is meant to come down in the pan. */
 const pancake = contraption<{ x: number; on: number; up: number }>({
-  name: 'the pancake', on: ALONG, weight: 1.5,
+  name: 'the pancake', scraps: 'in', on: ALONG, weight: 1.5,
   clear: (on) => row(runOf(on), -1),
   make(_rng, on) {
     const x = (runOf(on) - 2) / 2
@@ -248,7 +266,7 @@ const pancake = contraption<{ x: number; on: number; up: number }>({
     if (t >= d && f < 1) {
       const [ax, ay] = inPan(x, PAN.flick)
       const [bx, by] = inPan(x, 0)
-      frame(g, ax + (bx - ax) * f, ay + (by - ay) * f + 0.2 - 3.4 * f * (1 - f), PAN.flick * (1 - f) - Math.PI * 3 * f, () => { oval(g, 0, 0, 0.26, 0.055); paint(g, p.c, p.ink, 0.032) })
+      frame(g, ax + (bx - ax) * f, ay + (by - ay) * f + 0.2 - 3.4 * f * (1 - f), PAN.flick * (1 - f) + Math.PI * 3 * f ** 1.5, () => { oval(g, 0, 0, 0.26, 0.055); paint(g, p.c, p.ink, 0.032) })
     }
   },
 })
@@ -280,7 +298,7 @@ const jelly = contraption<{ off: number; v: number }>({
     l.each(({ x, y }) => { if (x > x0 - 0.1 && x < x1 + 0.1) balls.push([x, y]) })
     // The top gives under a ball, and swells a little either side of it.
     const top = (x: number) => 0.2 + balls.reduce((h, [bx, by]) => { const d = (x - bx) / 0.27; return h + (by + 0.02) * Math.exp(-d * d) * (1 - 0.5 * d * d) }, 0) + 0.05 * wobble(t, 1.1, 3) * Math.sin(((x - x0) / (x1 - x0)) * TAU)
-    const m = n * 10
+    const m = n * 30
     const lid = Array.from({ length: m + 1 }, (_, i): Pt => { const x = x0 + ((x1 - x0) * i) / m; return [x + sway, top(x)] })
     const side = (s: number, x: number): Pt[] => [[x + sway * 0.7 + s * 0.03, 0.55], [x + sway * 0.3 + s * 0.07, 0.9], [x + s * 0.09, 1.2]]
     const body = [...lid, ...side(1, x1), ...side(-1, x0).reverse()]
@@ -299,7 +317,7 @@ const jelly = contraption<{ off: number; v: number }>({
 /** How deep into it a ball is, that far across. */
 const sink = (f: number, n: number): number => 0.15 * smooth(ramp01(f, 0, 0.16)) * smooth(ramp01(1 - f, 0, 0.16)) * (1 + 0.3 * Math.sin(f * TAU * (n - 0.5)))
 
-/** It opens for a filling, and goes over with it to the other end of the shelf. */
+/** It opens for a filling, goes over with it to the other end of the shelf, and rolls home shut. */
 const macaroon = contraption<{ x: number; on: number; off: number }>({
   name: 'the macaroon', on: ALONG, firm: true, weight: 1.4,
   make(_rng, on) {
@@ -311,38 +329,58 @@ const macaroon = contraption<{ x: number; on: number; off: number }>({
     path.wait(0.09).start(...exitOf(on))
     return { path, s: { x, on: start, off } }
   },
-  draw(l, { x, on, off }) {
+  draw(l, { x }) {
     const { g, pal: p, n } = l
     // The shelf hangs from the two rails.
     line(g, p.ink, 0.06, [x - 0.465, 0.1], [x - 0.465, 0.474], [x + 1.465, 0.474], [x + 1.465, 0.1])
     rail(l, twist, [-0.5, 0], [x - 0.44, 0])
     rail(l, twist, [x + 1.44, 0], [n - 0.5, 0])
+  },
+  over(l, { x, on, off }) {
+    const { g, pal: p } = l
     const t = l.since(on)
     const d = off - on
-    const f = t < d ? smooth(t / d) : 1 - smooth(ramp01(t, d + 0.36, l.T - 0.52))
-    // Shut while it is rolling, and open at either end of the shelf.
-    const shut = t < d ? 1 : 1 - smooth(ramp01(t, d, d + 0.08)) + smooth(ramp01(t, d + 0.34, d + 0.44)) - smooth(ramp01(t, l.T - 0.6, l.T - 0.5)) + smooth(ramp01(t, l.T - 0.08, l.T))
-    // The half that is underneath stays on the shelf, and the other lifts off it.
-    frame(g, x + f, -0.08 * (1 - shut), f * Math.PI, () => {
-      for (const s of [-1, 1]) frame(g, 0, s * (0.25 - 0.08 * shut), 0, () => {
-        round(g, -0.31, -0.05, 0.62, 0.1, 0.05)
-        paint(g, p.pale, p.ink, 0.034)
-        // The frill where it met the tray, and the shell over it.
-        for (let i = 0; i < 6; i++) dot(g, -0.325 + i * 0.13, 0.055, 0.062, p.b, p.ink, 0.03)
+    const f = t < d ? smooth(t / d) : 1 - smooth(ramp01(t, d + 0.46, l.T - 0.52))
+    // How far from the middle of it the nearest ball is.
+    let b = 9
+    l.near(0.4, 0.4, ([bx]) => { if (Math.abs(bx - x - f) < Math.abs(b)) b = bx - x - f })
+    // The upper half lies on that, and the end of it that is further off comes down on the lower half.
+    const o = Math.abs(b)
+    const high = 2 * FILL * (1 - ramp01(o, 0.42, 0.78) ** 2)
+    const low = high * (1 - smooth(ramp01(o, 0, 0.42)))
+    const end = low + ((high - low) * 0.8) / (0.4 + Math.min(o, 0.4))
+    const gap = (low + end) / 4
+    const tilt = -Math.sign(b) * Math.atan((end - low) / 0.8)
+    const a = f * Math.PI
+    // With a ball in it, it goes like a wheel. Shut, it is up on its edge half way and down on its back again.
+    frame(g, x + f, (1 - gap / FILL) * (0.03 + 0.134 * Math.abs(Math.cos(a)) ** 3), a, () => {
+      for (const s of [-1, 1]) frame(g, 0, s * gap, s * Math.cos(a) < 0 ? tilt : 0, () => {
         g.beginPath()
-        g.moveTo(-0.38, 0.055)
-        g.bezierCurveTo(-0.38, 0.32, 0.38, 0.32, 0.38, 0.055)
+        g.moveTo(-0.35, 0)
+        g.lineTo(0.35, 0)
+        g.bezierCurveTo(0.405, 0, 0.405, 0.07, 0.36, 0.075)
+        g.bezierCurveTo(0.36, 0.32, -0.36, 0.32, -0.36, 0.075)
+        g.bezierCurveTo(-0.405, 0.07, -0.405, 0, -0.35, 0)
+        g.closePath()
         paint(g, p.b, p.ink, 0.042)
+        // The frill where it met the tray.
+        g.beginPath()
+        for (let i = 0; i < 8; i++) g.ellipse(-0.315 + i * 0.09, 0.085, 0.045, 0.035, 0, Math.PI, 0, true)
+        paint(g, null, p.ink, 0.024)
       }, 1, s)
     })
+    // It is not quite round, and goes a little into the shelf where it is not.
+    line(g, p.ink, 0.06, [x - 0.465, 0.474], [x + 1.465, 0.474])
   },
 })
+/** Half as far as the two halves of it are apart with a ball in it. */
+const FILL = 0.164
 
 /* ------------------------------------------------------------------ up a step */
 
 /** Run, run, as fast as you can, and come down on the other end of the spoon. */
 const spoon = contraption<{ x: number; hit: number }>({
-  name: 'the sugar spoon', on: ['RURR', 'RRURR'], weight: 2,
+  name: 'the sugar spoon', scraps: 'in', on: ['RURR', 'RRURR'], weight: 2,
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
@@ -361,24 +399,24 @@ const spoon = contraption<{ x: number; hit: number }>({
     // Low at the bowl, until somebody lands on the handle.
     const tip = t < 0.1 ? smooth(t / 0.1) : 1 - smooth(ramp01(t, 0.52, 0.72))
     const a = -0.16 + 0.6 * tip + 0.06 * wobble(t - 0.72 > 0 ? t - 0.72 : 9, 0.3, 1.5)
-    poly(g, [[px - 0.2, 0.48], [px + 0.2, 0.48], [px + 0.05, py], [px - 0.05, py]])
+    poly(g, [[px - 0.2, 0.41], [px + 0.2, 0.41], [px + 0.05, py], [px - 0.05, py]])
     paint(g, p.pale, p.ink, 0.036)
-    round(g, x + 0.3, 0.48, 1.18, 0.08, 0.04)
+    round(g, x + 0.3, 0.41, 1.18, 0.07, 0.035)
     paint(g, p.b, p.ink, 0.036)
     frame(g, px, py, a, () => {
       line(g, p.ink, 0.13, [-0.5, 0], [0.42, 0])
       line(g, p.a, 0.06, [-0.5, 0], [0.42, 0])
       g.beginPath()
-      g.moveTo(-0.9, -0.04)
-      g.bezierCurveTo(-0.86, 0.17, -0.44, 0.17, -0.38, -0.04)
+      g.moveTo(-0.9, -0.045)
+      g.bezierCurveTo(-0.86, 0.17, -0.44, 0.17, -0.38, -0.045)
       g.closePath()
       paint(g, p.a, p.ink, 0.04)
     })
     const foot: Pt = [px + 0.4 * Math.cos(a), py + 0.4 * Math.sin(a) - 0.09]
-    const home: Pt = [x + 1.32, 0.42]
+    const home: Pt = [x + 1.22, 0.35]
     const off = ramp01(t, 0.5, 0.78)
     const go = 1 - ramp01(left, 0, 0.36)
-    const at: Pt = t < 0.5 ? foot : off < 1 ? [foot[0] + (home[0] - foot[0]) * off, foot[1] + (home[1] - foot[1]) * off - 0.6 * off * (1 - off)] : go > 0 ? [home[0] + (foot[0] - home[0]) * go, home[1] + (foot[1] - home[1]) * go - 1.6 * go * (1 - go)] : home
+    const at: Pt = t < 0.5 ? foot : off < 1 ? [foot[0] + (home[0] - foot[0]) * off, foot[1] + (home[1] - foot[1]) * off - 0.6 * off * (1 - off)] : go > 0 ? [home[0] + (foot[0] - home[0]) * go, home[1] + (foot[1] - home[1]) * go - 1.25 * go * (1 - go)] : home
     const crouch = smooth(ramp01(left, 0.5, 0.36)) * (left > 0.36 ? 1 : 0) + 0.9 * kick(t, 0.09, 0.3) + kick(t - 0.76, 0.07, 0.28)
     biscuit(g, p, at, 0.8 * Math.min(1, crouch), t < 0.5 ? 0.6 : (go > 0 && go < 1) || (off > 0 && off < 1) ? 1 : 0)
   },
@@ -401,7 +439,7 @@ function biscuit(g: G, p: Pal, [x, y]: Pt, low: number, up: number): void {
 
 /** It rises for as long as nobody opens the oven. */
 const souffle = contraption<{ x: number; on: number }>({
-  name: 'the soufflé', on: UP, weight: 1.6,
+  name: 'the soufflé', scraps: 'both', on: UP, weight: 1.6,
   clear: corners,
   make(_rng, on) {
     const x = stepAt(on)
@@ -424,15 +462,17 @@ const souffle = contraption<{ x: number; on: number }>({
     const side = (s: number): Pt[] => [[x + s * 0.2, y + 0.01], [x + s * (w + lip * 0.8), y + 0.07], [x + s * (w + lip), Math.min(0.3, y + 0.2)], [x + s * w, Math.min(0.34, y + 0.29)], [x + s * w, 0.36]]
     curve(g, [[x, y], ...side(1), ...side(-1).reverse()], true)
     paint(g, p.c, p.ink, 0.042)
-    if (f > 0.25) for (let k = 0; k < 3; k++) { const v = y + 0.36 + (0.28 - y - 0.36) * ((k + 0.5) / 3); curve(g, [[x - 0.13, v], [x, v + 0.035], [x + 0.11, v]]); paint(g, null, p.ink, 0.024) }
+    if (f > 0.25) for (let k = 0; k < 2; k++) { const v = y + 0.36 + (0.28 - y - 0.36) * ((k + 0.5) / 3); curve(g, [[x - 0.13, v], [x, v + 0.035], [x + 0.11, v]]); paint(g, null, p.ink, 0.024) }
     g.beginPath()
     g.moveTo(x - 0.4, 0.2)
     g.lineTo(x + 0.4, 0.2)
-    g.lineTo(x + 0.33, 0.48)
-    g.lineTo(x - 0.33, 0.48)
+    g.lineTo(x + 0.34, 0.41)
+    g.lineTo(x - 0.34, 0.41)
     g.closePath()
     paint(g, p.pale, p.ink, 0.042)
-    for (const d of [-0.18, 0, 0.18]) line(g, p.a, 0.045, [x + d * 1.15, 0.27], [x + d, 0.42])
+    for (const d of [-0.18, 0, 0.18]) line(g, p.a, 0.045, [x + d * 1.12, 0.27], [x + d, 0.35])
+    round(g, x - 0.46, 0.41, 0.92, 0.07, 0.035)
+    paint(g, p.b, p.ink, 0.036)
   },
 })
 
@@ -440,7 +480,7 @@ const souffle = contraption<{ x: number; on: number }>({
 
 /** It lets go in the end, but not of the rail. */
 const toffee = contraption<{ x: number; on: number; off: number }>({
-  name: 'the toffee', on: DOWN, weight: 1.6,
+  name: 'the toffee', scraps: 'both', on: DOWN, weight: 1.6,
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
@@ -471,7 +511,7 @@ const toffee = contraption<{ x: number; on: number; off: number }>({
       paint(g, ink)
       dot(g, ...strand(1), (w(1) + more) / 2, ink)
     }
-    round(g, x - 0.455, -0.225, 0.21, 0.44, 0.08)
+    round(g, x - 0.4575, -0.2275, 0.215, 0.455, 0.0775)
     paint(g, p.c)
     line(g, p.pale, 0.04, [x - 0.41, -0.12], [x - 0.41, 0.06])
   },
@@ -479,7 +519,7 @@ const toffee = contraption<{ x: number; on: number; off: number }>({
 
 /** He does not mind. He goes back into shape. */
 const bear = contraption<{ x: number; on: number; off: number }>({
-  name: 'the gummy bear', on: DOWN, weight: 1.6,
+  name: 'the gummy bear', scraps: 'both', on: DOWN, weight: 1.6,
   clear: nooks,
   make(_rng, on) {
     const x = stepAt(on)
@@ -494,23 +534,25 @@ const bear = contraption<{ x: number; on: number; off: number }>({
     const { g, pal: p } = l
     rail(l, twist, [-0.5, 0], [x - 0.42, 0])
     rail(l, twist, [x + 0.46, 1], [l.at(1e9).x, 1])
+    round(g, x - 0.46, 1.41, 0.92, 0.07, 0.035)
+    paint(g, p.b, p.ink, 0.036)
     const t = l.since(on)
     const d = off - on
     // He stays down until the ball has got off him.
     const s = t - d - Math.min(0.42, l.T - d - 0.44)
     const y = t < d ? l.at(on + t).y : s < 0 ? 1 : 1 - smooth(ramp01(s, 0, 0.17)) - 0.22 * wobble(Math.max(0, s - 0.12), 0.55, 2) * (1 - ramp01(t, l.T - 0.12, l.T))
     // As wide as he is not high.
-    const h = (1.28 - y) / 1.28
-    const w = 0.92 + 0.42 * (1 - h)
-    const at = (u: number, v: number): Pt => [x + u * w, 1.48 - v * 1.28 * h]
+    const h = (1.18 - y) / 1.18
+    const w = 0.92 + 0.36 * (1 - h)
+    const at = (u: number, v: number): Pt => [x + u * w, 1.38 - v * 1.18 * h]
     // One skin round all of him, however flat that is.
     const lumps = [[-0.25, 0.94, 0.085, 0.075], [0.25, 0.94, 0.085, 0.075], [0, 0.36, 0.28, 0.3], [-0.2, 0.12, 0.15, 0.115], [0.2, 0.12, 0.15, 0.115], [-0.3, 0.47, 0.1, 0.085], [0.3, 0.47, 0.1, 0.085], [0, 0.78, 0.27, 0.2]]
-    for (const [ink, more] of [[p.ink, 0.04], [p.a, 0]] as const) for (const [u, v, rx, ry] of lumps) { oval(g, ...at(u, v), rx * w + more, ry * 1.28 * h + more); paint(g, ink) }
+    for (const [ink, more] of [[p.ink, 0.04], [p.a, 0]] as const) for (const [u, v, rx, ry] of lumps) { oval(g, ...at(u, v), rx * w + more, ry * 1.18 * h + more); paint(g, ink) }
     for (const e of [-1, 1]) dot(g, ...at(e * 0.105, 0.82), 0.028, p.ink)
-    oval(g, ...at(0, 0.71), 0.1 * w, 0.065 * 1.28 * h)
+    oval(g, ...at(0, 0.71), 0.1 * w, 0.065 * 1.18 * h)
     paint(g, p.pale)
     dot(g, ...at(0, 0.735), 0.028, p.ink)
-    oval(g, ...at(0, 0.36), 0.13 * w, 0.17 * 1.28 * h)
+    oval(g, ...at(0, 0.36), 0.13 * w, 0.17 * 1.18 * h)
     paint(g, p.pale)
   },
 })
@@ -541,9 +583,9 @@ const dispenser = contraption<{ on: number; off: number }>({
     paint(g, p.a, p.ink, 0.042)
     rect(g, -0.235, top, 0.47, 0.5 - top, p.pale, p.ink, 0.03)
     for (const s of [-1, 1]) { round(g, s < 0 ? -0.46 : 0.2, 0.36, 0.26, 0.13, 0.05); paint(g, p.a, p.ink, 0.036) }
-    // A spring from either side, and two flaps that a ball can come up through and not go down.
-    const coil = Math.max(3, Math.round((0.4 - top) * 6))
-    for (const s of [-1, 1]) line(g, p.b, 0.034, ...Array.from({ length: coil + 1 }, (_, i): Pt => [s * (i % 2 ? 0.12 : 0.21), 0.42 + ((y + 0.02 - 0.42) * i) / coil]))
+    // A spring, and two flaps that a ball can come up through and not go down.
+    const coil = Array.from({ length: 7 }, (_, i): Pt => [i % 6 ? (i % 2 ? 0.15 : -0.15) : 0, 0.47 + ((y + 0.04 - 0.47) * Math.min(5, Math.max(0, i - 0.5))) / 5])
+    for (const [ink, w] of [[p.ink, 0.05], [p.b, 0.02]] as const) line(g, ink, w, ...coil)
     const open = l.until(on) < 0.34 ? Math.sin(Math.PI * ramp01(l.until(on), 0.34, 0.04)) : 0
     for (const s of [-1, 1]) line(g, p.ink, 0.06, [s * 0.215, y], [s * (0.215 - 0.2 * Math.cos(open * 1.3)), y - 0.2 * Math.sin(open * 1.3)])
   },
@@ -551,11 +593,11 @@ const dispenser = contraption<{ on: number; off: number }>({
     const { g, pal: p, n } = l
     const t = l.since(off)
     const back = smooth(1 - ramp01(l.until(off), 0, 0.16)) * (t > 0.85 ? 1 : 0) + (t <= 0.85 ? 1 - smooth(ramp01(t, 0.58, 0.79)) : 0)
-    frame(g, 0.32, 1.17 - n, back * 1.35, () => {
+    frame(g, 0.32, 1.17 - n, back * 1.82, () => {
       round(g, -0.64, -0.12, 0.64, 0.12, 0.04)
       paint(g, p.b, p.ink, 0.04)
-      shape(g, p.ink, [-0.5, -0.5], [-0.84, -0.34], [-0.5, -0.24])
-      shape(g, p.c, [-0.5, -0.45], [-0.75, -0.345], [-0.5, -0.28])
+      shape(g, p.ink, [-0.5, -0.5], [-0.78, -0.34], [-0.5, -0.24])
+      shape(g, p.c, [-0.5, -0.45], [-0.7, -0.345], [-0.5, -0.28])
       curve(g, [[-0.58, -0.12], [-0.6, -0.42], [-0.46, -0.62], [-0.2, -0.65], [-0.04, -0.45], [-0.05, -0.12]], true)
       paint(g, p.b, p.ink, 0.042)
       dot(g, -0.42, -0.42, 0.045, p.ink)
@@ -630,9 +672,10 @@ const tug = (t: number): number => (t < 0.2 ? 0.17 * smooth(t / 0.2) : 0.17 * (1
 function ring(g: G, p: Pal, y: number, i: number, near: boolean): void {
   g.save()
   if (near) {
-    // Only what is this side of the hole.
+    // Only what is this side of the hole, and from a whole pixel on, or the edge of it shows.
+    const m = g.getTransform()
     g.beginPath()
-    g.rect(-1, y, 2, 1)
+    g.rect(-1, (Math.round(m.d * y + m.f) - m.f) / m.d, 2, 1)
     g.clip()
   }
   g.beginPath()
@@ -660,17 +703,17 @@ export const candy: Realm = {
   track: track(twist),
   ground(g, p, rng) {
     rect(g, 0, 0, W, H, mixHex(p.ground, p.pale, 0.35))
-    for (let i = 0; i < 40; i++) frame(g, rng.next() * W, rng.next() * H, rng.next() * TAU, () => line(g, rng.pick([p.a, p.b, p.pale, p.c]), 0.043, [0, 0], [0.117, 0]))
-    for (let i = 0; i < 11; i++) {
-      const y = rng.range(3.6, 5.8)
-      round(g, i - 1, y, 1.58, 4.4, 0.79)
-      paint(g, mixHex(p.pale, i % 2 ? p.b : p.ground, i % 2 ? 0.42 : 0.72))
+    const hills = Array.from({ length: 11 }, () => rng.range(3.6, 5.8))
+    // The pale ones are the further off.
+    for (const odd of [0, 1]) for (let i = odd; i < 11; i += 2) {
+      round(g, i - 1, hills[i], 1.58, 4.4, 0.79)
+      paint(g, mixHex(p.pale, odd ? p.b : p.ground, odd ? 0.42 : 0.72))
     }
     for (let i = 0; i < 24; i++) dot(g, i * 0.41, 7.17, rng.range(0.44, 0.94), p.pale)
   },
   kit: [
     contraption({
-      name: 'the gumdrop springs', big: true, on: ['RRRRRR'],
+      name: 'the gumdrop springs', scraps: 'both', big: true, on: ['RRRRRR'],
       clear: () => [...row(5, -2), ...row(5, -1), ...row(5, 1)],
       make() {
         const path = new Path().to(0, 0)
@@ -698,7 +741,7 @@ export const candy: Realm = {
           const c = [p.a, p.b, p.c, p.b, p.a][i]
           round(g, i - 0.46, y, 0.92, 1.41 - y, 0.44)
           paint(g, c, p.ink, 0.04)
-          for (let j = 0; j < 6; j++) dot(g, i + Math.sin(j * 2.45) * 0.27, y + (1.41 - y) * (0.36 + j * 0.077), 0.031, p.pale)
+          for (let j = 0; j < 6; j++) dot(g, i + (i % 2 ? -1 : 1) * Math.sin(j * 2.45 + i) * 0.27, y + (1.41 - y) * (0.36 + j * 0.077), 0.031, p.pale)
         }
         rect(g, -0.48, 1.31, 4.96, 0.11, p.a, p.ink)
       },
@@ -719,7 +762,7 @@ export const candy: Realm = {
     doughnuts,
   ],
   props: [
-    { w: 1, h: 2, max: 1, draw(g, p) {
+    { w: 1, h: 2, max: 1, of: 'ice cream', draw(g, p) {
       g.beginPath()
       g.moveTo(0.12, 0.8)
       g.lineTo(0.9, 0.8)
@@ -732,7 +775,7 @@ export const candy: Realm = {
       sweet(g, p, 0.51, 0.59, 0.45, p.b)
       sweet(g, p, 0.52, 0.19, 0.13, p.a)
     } },
-    { w: 2, h: 1, max: 1, draw(g, p) {
+    { w: 2, h: 1, max: 1, of: 'wrapper', draw(g, p) {
       for (const d of [-1, 1]) frame(g, 1, 0.5, 0, () => {
         g.beginPath()
         g.moveTo(0.21, 0)
@@ -742,9 +785,15 @@ export const candy: Realm = {
         paint(g, p.b, p.ink, 0.03)
       }, d, 1)
     }, live(g, p, t) { swirl(g, p, 1, 0.5, 0.42, t) } },
-    { w: 1, h: 1, draw(g, p) {
+    { w: 1, h: 1, max: 1, draw(g, p, rng) {
       dot(g, 0.5, 0.5, 0.36, p.c, p.ink)
-      for (let i = 0; i < 7; i++) dot(g, 0.5 + 0.194 * Math.sin(i * 2.3), 0.49 + 0.231 * Math.cos(i * 2.3), 0.039, p.ink)
+      // One about the middle, and six about that.
+      const a = rng.next() * TAU
+      for (let i = 0; i < 7; i++) {
+        const q = a + ((i + rng.range(-0.22, 0.22)) * TAU) / 6
+        const r = i ? rng.range(0.17, 0.25) : 0.05
+        dot(g, 0.5 + r * Math.cos(q), 0.5 + r * Math.sin(q), rng.range(0.032, 0.046), p.ink)
+      }
     } },
     { w: 2, h: 2, max: 1, draw(g, p) { rect(g, 0.94, 1, 0.12, 0.94, p.pale, p.ink) }, live(g, p, t) { swirl(g, p, 1, 0.84, 0.76, t * 0.55) } },
   ],

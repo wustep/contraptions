@@ -226,6 +226,8 @@ interface Shape {
   /** What just the tip of it reaches, and where its legs come down to: another machine there is only to be avoided. */
   tips: number[]
   legs: number[]
+  /** Where the border would cut something off it. */
+  spills: number[]
   /** The cells that a ball comes from and goes to. */
   ends: number[]
   /** The middle of the track it stands on. */
@@ -257,11 +259,12 @@ function shapesOf(c: Contraption<any>): Shape[] {
     const over = (c.leans?.(on) ?? []).flatMap(([x, y]) => [flip * x, y])
     const tips = (c.tips?.(on) ?? []).flatMap(([x, y]) => [flip * x, y])
     const legs = c.legs ? own.flatMap((q) => [q.x, q.y + 1]).filter((_, i, l) => !holds([...all, ...over], l[i & ~1], l[i | 1])) : []
+    const spills = (c.spills?.(on) ?? []).flatMap(([x, y]) => [flip * x, y])
     const reach = [...all, ...ends, ...over, ...tips]
     const xs = reach.filter((_, i) => i % 2 === 0)
     const ys = reach.filter((_, i) => i % 2)
     const mid: Pt = [own.reduce((a, q) => a + q.x, 0) / own.length, own.reduce((a, q) => a + q.y, 0) / own.length]
-    return { c, on, flip, own, clear, all, over, tips, legs, ends, mid, x0: -Math.min(...xs), x1: W - 1 - Math.max(...xs), y0: -Math.min(...ys), y1: H - 1 - Math.max(...ys), dur: timeOf(c.make(makeRng(c.name), on).path.segs) }
+    return { c, on, flip, own, clear, all, over, tips, legs, spills, ends, mid, x0: -Math.min(...xs), x1: W - 1 - Math.max(...xs), y0: -Math.min(...ys), y1: H - 1 - Math.max(...ys), dur: timeOf(c.make(makeRng(c.name), on).path.segs) }
   }))
   shapes.set(c, known)
   return known
@@ -443,6 +446,13 @@ function clearing(taken: Uint8Array): number {
   return best
 }
 
+/** Whether the border goes through the body of a machine; and what that costs a layout, which is more than any one thing in it is worth. */
+const cut = ({ shape: { spills }, x, y }: Stand): boolean => spills.some((v, k) => !(k & 1) && !within(x + v, y + spills[k + 1]))
+const CUT = 60
+/** Whether there is only a scrap of track at an end of a machine: a turn that goes along there for a cell more has a whole cell of it. */
+const scrap = ({ shape: { c, on } }: Stand, end: 'in' | 'out'): boolean => (c.scraps === 'both' || c.scraps === end) && !(/[UD]/.test(on) && (end === 'in' ? on[0] === on[1] : on[on.length - 1] === on[on.length - 2]))
+const SCRAP = 40
+
 /** One end of a way, before it is laid: the cell, and the heading into it or out of it. */
 interface Mouth { cell: Pt; dir: Dir }
 
@@ -557,6 +567,12 @@ function draft(rng: Rng, atlas: Atlas, i: number, j: number, cast: Cast, kit: Sm
     if (strain > STRAIN) sound = false
   })
   if (out.reduce((n, w) => n + w.items.filter(isStand).length, 0) < 2) sound = false
+  for (const { items } of out) items.forEach((o, n) => {
+    if (!isStand(o)) return
+    if (cut(o)) score -= CUT
+    const next = items[n + 1]
+    if (next && isStand(next) && scrap(o, 'out') && scrap(next, 'in')) score -= SCRAP
+  })
   score += Math.min(12, clearing(taken)) * 1.3
   return { ways: out, taken, score, sound, hole }
 }
@@ -738,7 +754,8 @@ export function castOf(atlas: Atlas, i: number, j: number): Cast {
   const big = worksOf(id)
   if (atlas.pin) {
     // All of one realm: every work in turn.
-    c = { pal: pals[Math.floor(hash(atlas.n, i, j, 9) * pals.length)], lead: big[(((i + j * 2) % big.length) + big.length) % big.length], shy: new Set(), without: (i + 2 * j) & 3 }
+    const lead = big[(((i + j * 2) % big.length) + big.length) % big.length]
+    c = { pal: pals[Math.floor(hash(atlas.n, i, j, 9) * pals.length)], lead, shy: new Set([kindOf(lead)]), without: (i + 2 * j) & 3 }
   } else {
     const part = (x: number, y: number) => {
       const [pi, pj] = dealOf(x, y)
@@ -748,7 +765,6 @@ export function castOf(atlas: Atlas, i: number, j: number): Cast {
     const lead = big[own.lead]
     const shy = new Set<string>()
     for (let b = -1; b <= 1; b++) for (let a = -2; a <= 2; a++) {
-      if (!a && !b) continue
       const q = part(i + a, j + b)
       shy.add(kindOf(worksOf(q.id)[q.lead]))
     }
@@ -798,7 +814,7 @@ export function makeUniverse(atlas: Atlas, i: number, j: number, lay?: number): 
   const { pal } = cast
   const name = `${rng.pick(realm.names[0])} ${rng.pick(realm.names[1])}`
 
-  // The small things, less what the last universe of the kind was full of and what the neighbours are known by.
+  // The small things, less what the last universe of the kind was full of and what this one and its neighbours are known by.
   const kit = dealt(realm.id, cast.without).map((s): Small => (cast.shy.has(kindOf(s.c)) ? { ...s, w: s.w * 0.1 } : s))
   let best: Draft | null = null
   let which = lay ?? 0

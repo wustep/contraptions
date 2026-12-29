@@ -62,9 +62,9 @@ export function lay(g: G, atlas: Atlas, u: Universe, scale: number, print?: Prin
 function hang(u: Universe): Hung[] {
   const rng = makeRng(`${u.seed}#hang`)
   const free = [...u.free]
-  // A machine has legs, and what they stand on is not a place to hang a thing.
+  // A machine has legs, and what they stand on is not a place to hang a thing; nor is anywhere else that some of it gets to.
   for (const { placed: p } of u.stands) {
-    const over = (p.c.leans?.(p.on) ?? []).map(([x, y]): Pt => [p.x + p.flip * x, p.y + y])
+    const over = [p.c.leans, p.c.tips, p.c.spills].flatMap((f) => f?.(p.on) ?? []).map(([x, y]): Pt => [p.x + p.flip * x, p.y + y])
     for (const [x, y] of [...p.cells.map(([x, y]): Pt => [x, y + 1]), ...over]) if (x >= 0 && x < W && y >= 0 && y < H) free[y * W + x] = false
   }
   // Nor is a place at the corner of a window.
@@ -79,8 +79,9 @@ function hang(u: Universe): Hung[] {
       if ((count.get(p) ?? 0) >= (p.max ?? 2) || (p.of && has.some((name) => name.includes(p.of!)))) continue
       const cw = Math.ceil(p.w)
       const ch = Math.ceil(p.h)
-      const [right, foot, left, head] = u.crossed.map((c) => (c && p.bare ? 1 : 0))
-      for (let y = head; y + ch <= H - foot; y++) for (let x = left; x + cw <= W - right; x++) {
+      const [right, foot, left, head] = u.crossed.map((c, k) => (p.bare && (c || (k & 1 && u.realm.frieze)) ? 1 : 0))
+      const [top, last] = p.rows ?? [0, H]
+      for (let y = Math.max(head, top); y + ch <= H - foot && y <= last; y++) for (let x = left; x + cw <= W - right; x++) {
         let ok = true
         for (let b = 0; ok && b < ch; b++) for (let a = 0; ok && a < cw; a++) ok = free[(y + b) * W + x + a]
         if (ok) spots.push({ p, x, y })
@@ -96,7 +97,8 @@ function hang(u: Universe): Hung[] {
     const ch = Math.ceil(p.h)
     for (let b = 0; b < ch; b++) for (let a = 0; a < cw; a++) free[(s.y + b) * W + s.x + a] = false
     count.set(p, (count.get(p) ?? 0) + 1)
-    if (p.w * p.h <= 1 && rng.bool(0.45)) continue
+    const skip = p.skip ?? (p.w * p.h <= 1 ? 0.45 : 0)
+    if (skip && rng.bool(skip)) continue
     if (p.of) has.push(p.of)
     out.push({ p, x: s.x + (cw - p.w) / 2, y: s.y + (ch - p.h) / 2, seed: `${u.seed}#hang:${s.x},${s.y}` })
   }
