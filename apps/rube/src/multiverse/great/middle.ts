@@ -1,4 +1,4 @@
-import { BALL, Path, TAU, contraption, curve, disc, elbow, even, frame, kick, line, paint, poly, ramp01, rect, row, smooth, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
+import { BALL, Path, TAU, contraption, curve, curveOn, disc, elbow, even, frame, kick, line, paint, poly, ramp01, rect, row, smooth, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
 import { star, taper } from '../figures'
 import { bucketWheel, cannon, type Hand } from '../works'
 
@@ -207,22 +207,75 @@ export const bombard = cannon((p) => ({ ...brown(p), pale: p.glow }), { name: 't
 
 /* ------------------------------------------------------------------ the print: the wave */
 
-/** What the current that is the track there breaks into, where it stops. */
-export function curls(g: G, pal: Pal): void {
-  for (const [d, r] of [[-0.24, 0.1], [-0.08, 0.13], [0.1, 0.12], [0.25, 0.1]] as const) { disc(g, -0.03, d, r); paint(g, pal.foam, pal.ink, 0.022) }
-  for (const d of [-0.15, 0.02, 0.18]) { disc(g, 0.09, d, 0.05); paint(g, pal.foam, pal.ink, 0.018) }
+/** The lines in the current that is the track there: how far each is to the right of the middle, how wide, and which ink. */
+export const CURRENT: [off: number, w: number, ink: string][] = [[-0.2, 0.05, 'foam'], [-0.1, 0.03, 'pale'], [0.02, 0.06, 'deepsea'], [0.13, 0.03, 'pale'], [0.21, 0.04, 'foam']]
+/** On from the first point of an edge, claw by claw: out along the back of one to its tip, and in again under it. A claw is [tip, how round its back is, where it ends, how hollow it is under there]. */
+type Claw = [tip: Pt, back: number, foot: Pt, hollow: number]
+export function claws(g: G, from: Pt, all: Claw[]): void {
+  let at = from
+  const go = (to: Pt, much: number, f: number) => {
+    const [dx, dy] = [to[0] - at[0], to[1] - at[1]]
+    g.quadraticCurveTo(at[0] + dx * f + dy * much, at[1] + dy * f - dx * much, to[0], to[1])
+    at = to
+  }
+  for (const [tip, back, foot, hollow] of all) { go(tip, back, 0.62); go(foot, -hollow, 0.5) }
 }
-/** The same once more, over whatever comes out from under it: at the way in to a machine, or the way out, for a track that is going `a` there. */
-export function tuck(l: Live, end: 'in' | 'out', a = 0): void {
-  if (end === 'in') return void (l.first || frame(l.g, -Math.cos(a) / 2, -Math.sin(a) / 2, a, () => curls(l.g, l.pal), 1, l.flip))
+/** Half as wide as the current is, to the middle of the line round it. */
+export const HALF = 0.295
+/** How the current ends, going right: in three claws, and each of its lines goes out into one of them. A line bends by way of two points, one to either side of it, to its own tip. */
+type Lip = { claws: Claw[]; lines: [Pt, Pt, Pt][]; mid: [Pt, Pt, Pt, Pt] }
+const LIPS: Record<'level' | 'sheer', Lip> = {
+  // It breaks, all three the one way, over whatever it runs out along.
+  level: {
+    claws: [[[0.26, -0.11], 0.42, [0.09, -0.09], 0.2], [[0.24, 0.08], 0.26, [0.07, 0.1], 0.2], [[0.19, 0.25], 0.26, [0, HALF], -0.12]],
+    lines: [[[0.17, -0.25], [0.25, -0.11], [0.12, -0.17]], [[0.08, -0.1], [0.12, -0.03], [0.08, -0.07]], [[0.08, 0.0], [0.14, 0.075], [0.07, 0.05]], [[0.08, 0.12], [0.13, 0.215], [0.07, 0.16]], [[0.11, 0.18], [0.18, 0.25], [0.09, 0.25]]],
+    mid: [[0.05, -0.07], [0.2, -0.05], [0.235, 0.08], [0.17, 0.01]],
+  },
+  // It hangs, or leaps, the outer two in towards the one in the middle.
+  sheer: {
+    claws: [[[0.2, -0.18], 0.24, [0.07, -0.1], 0.16], [[0.26, 0.02], 0.14, [0.07, 0.11], -0.14], [[0.19, 0.19], -0.16, [0, HALF], -0.24]],
+    lines: [[[0.12, -0.23], [0.19, -0.18], [0.1, -0.15]], [[0.07, -0.1], [0.12, -0.04], [0.06, -0.07]], [[0.08, 0.0], [0.17, 0.02], [0.08, 0.04]], [[0.06, 0.11], [0.12, 0.13], [0.07, 0.15]], [[0.11, 0.16], [0.18, 0.19], [0.12, 0.24]]],
+    mid: [[0.1, -0.03], [0.17, -0.03], [0.25, 0.02], [0.17, 0.05]],
+  },
+}
+/** What the current breaks into where it stops, at (0, 0) and going right. `side` is 1 where what is to the right of it is down the page. */
+export function lip(g: G, pal: Pal, how: keyof typeof LIPS, side: number): void {
+  const { claws: all, lines, mid } = LIPS[how]
+  // It starts a hair back, over the end of the track, and no more: the track may be turning there. The lines start a hair before that.
+  const edge = () => { g.beginPath(); g.moveTo(-0.012, -HALF); g.lineTo(0, -HALF); claws(g, [0, -HALF], all); g.lineTo(-0.012, HALF) }
+  edge()
+  paint(g, pal.sea)
+  const run = (y: number, w: number, [a, tip, b]: [Pt, Pt, Pt], ink: string) => {
+    g.beginPath()
+    g.moveTo(-0.024, y - w / 2)
+    g.lineTo(0, y - w / 2)
+    g.bezierCurveTo(0.07, y - w / 2, a[0], a[1], tip[0], tip[1])
+    g.bezierCurveTo(b[0], b[1], 0.05, y + w / 2, 0, y + w / 2)
+    g.lineTo(-0.024, y + w / 2)
+    paint(g, ink)
+  }
+  const now = side > 0 ? CURRENT : CURRENT.map(([d, w, ink]): [number, number, string] => [-d, w, ink]).reverse()
+  now.forEach(([d, w, ink], i) => run(d, w, lines[i], pal[ink]))
+  g.beginPath()
+  g.moveTo(mid[0][0], mid[0][1])
+  g.quadraticCurveTo(mid[1][0], mid[1][1], mid[2][0], mid[2][1])
+  g.quadraticCurveTo(mid[3][0], mid[3][1], mid[0][0], mid[0][1])
+  paint(g, pal.foam)
+  edge()
+  paint(g, null, pal.ink, 0.03)
+}
+/** The same once more, over whatever comes out from under it: at the way in to a machine, or the way out, for a track that is level there. */
+export function tuck(l: Live, end: 'in' | 'out'): void {
+  const { g, pal, flip } = l
+  if (end === 'in') return void (l.first || frame(g, -0.5, 0, 0, () => lip(g, pal, 'level', flip)))
   const { x, y } = l.at(1e9)
-  if (!l.last) frame(l.g, x, y, a, () => curls(l.g, l.pal), -1, -l.flip)
+  if (!l.last) frame(g, x, y, 0, () => lip(g, pal, 'level', flip), -1, 1)
 }
-/** A shelf of the same water for a ball at `y`: round where it stops by itself, and out from under the curls where the track does. A short one is no more than the end of the track, and is left out where there is none. */
+/** A shelf of the same water for a ball at `y`: round where it stops by itself, and out from under the lowest claw where the track does. A short one is no more than that claw is, and is left out. */
 export function shelf(l: Live, a: number, b: number, y = 0): void {
   const { g, pal } = l
   const [from, to] = [a === -0.5 && !l.first, Math.abs(b - l.at(1e9).x) < 0.01 && !l.last]
-  if (!from && !to && b - a < 0.4) return
+  if (b - a < (from || to ? 0.3 : 0.4)) return
   g.lineCap = 'butt'
   for (const [ink, w] of [[pal.ink, 0.09], [pal.foam, 0.05], [pal.sea, 0.02]] as const) {
     line(g, ink, w, [a, y + 0.24], [b, y + 0.24])
@@ -284,8 +337,8 @@ export const wave: Contraption = contraption<{ in: number; top: number; land: nu
     const slopes = () => curve(g, [[1.5, 0.5], [2.02, 0.02], [2.4, -0.36], [2.72, -0.72], [2.86, -0.74], [3.18, -0.34], [3.44, -0.06], [3.62, 0.08], [3.62, 0.5]], true)
     g.save()
     g.beginPath()
-    g.rect(1.5, -1, 1.8, 1.42)
-    g.rect(3.3, -1, 0.2, 1.33)
+    g.rect(1.5, -1, 1.6, 1.42)
+    g.rect(3.1, -1, 0.28, 1.31)
     g.clip()
     slopes()
     paint(g, pal.pale)
@@ -301,16 +354,16 @@ export const wave: Contraption = contraption<{ in: number; top: number; land: nu
     const heave = Math.sin(t * Math.PI) * 0.03
     g.save()
     g.beginPath()
-    g.moveTo(-0.54, 0.24)
+    g.moveTo(-0.42, 0.25)
     g.bezierCurveTo(0.1, 0.2, 0.46, -0.1, 0.72, -0.7)
     g.bezierCurveTo(0.92, -1.28, 1.02, -1.92, 1.76, -1.92 + heave)
     g.bezierCurveTo(2.14, -1.92 + heave, 2.42, -1.64, 2.38, -1.2 + heave)
     g.bezierCurveTo(2.2, -1.42, 1.96, -1.36, 1.8, -1.08)
     g.bezierCurveTo(1.52, -0.56, 1.7, 0.1, 2.3, 0.34)
-    g.bezierCurveTo(2.8, 0.5, 3.1, 0.36, 3.5, 0.3)
+    g.bezierCurveTo(2.8, 0.5, 3.1, 0.32, 3.42, 0.25)
     paint(g, null, pal.ink, 0.04)
     g.bezierCurveTo(3.2, 0.5, 2.6, 0.72, 1.5, 0.72)
-    g.bezierCurveTo(0.4, 0.72, -0.2, 0.5, -0.54, 0.24)
+    g.bezierCurveTo(0.4, 0.72, -0.2, 0.5, -0.42, 0.25)
     g.closePath()
     paint(g, pal.sea)
     g.clip()
@@ -336,25 +389,21 @@ export const wave: Contraption = contraption<{ in: number; top: number; land: nu
     g.restore()
     // What the ball throws up as it lands, off either end of the boat.
     const k = l.since(s.land)
-    for (const [x, vx, vy, r] of [[1.82, -0.3, 1.5, 0.045], [1.88, -0.06, 1.95, 0.03], [1.78, -0.6, 1.05, 0.026], [2.96, 0.2, 1.65, 0.04], [3.02, 0.44, 1.2, 0.03], [2.92, 0.05, 2.0, 0.024]]) {
+    for (const [x, vx, vy, r] of [[1.82, -0.3, 1.5, 0.05], [1.78, -0.6, 1.05, 0.036], [2.96, 0.2, 1.65, 0.05], [3.02, 0.44, 1.2, 0.036]]) {
       const y = 0.34 - vy * k + 3.2 * k * k
-      if (y < 0.4) { disc(g, x + vx * k, y, r); paint(g, pal.foam, pal.ink, 0.014) }
+      if (y < 0.4) fleck(g, x < 2 ? pal.foam : pal.sea, x + vx * k, y, vx, 6.4 * k - vy, r)
     }
     rowed(l, s.land, (f, brace) => oarsman(g, pal, -0.5, 0.06, f, brace, 'man'))
     tuck(l, 'in')
     tuck(l, 'out')
-    // The far claws of it, that the ball goes off the ends of.
-    claw(l, s.top, 3, 9)
+    crest(l, s.top)
   },
   over(l, s) {
     const { g, pal } = l
-    claw(l, s.top, 0, 3)
-    // Spray, coming down.
-    for (let i = 0; i < 8; i++) {
-      const f = (l.clock * 0.42 + i * 0.137) % 1
-      const x = 1.5 + ((i * 0.37) % 1) * 1.3 + f * 0.3
-      disc(g, x, -2.1 + f * 1.5 + ((i * 0.71) % 1) * 0.3, 0.032 * (1 - f * 0.4))
-      paint(g, pal.foam, pal.ink, 0.012)
+    // Spray, off the ends of the claws.
+    for (const [x, y, late, r] of [[2.44, -0.72, 0, 0.034], [2.14, -0.7, 0.36, 0.04], [1.86, -0.9, 0.7, 0.03]]) {
+      const f = (l.clock * 0.5 + late) % 1
+      fleck(g, pal.sea, x - 0.06 * f, y + 0.12 * f + 0.7 * f * f, -0.06, 0.12 + 1.4 * f, r * Math.min(1, f * 6, (1 - f) * 3))
     }
     // The near side of the boat, with the ball down behind it.
     rowed(l, s.land, (f, brace) => {
@@ -364,17 +413,29 @@ export const wave: Contraption = contraption<{ in: number; top: number; land: nu
     })
     // A lip of sea in front, for the boat to be in and not on.
     g.beginPath()
+    const [from, wide] = [-0.42, 3.84]
     for (let n = 0; n <= 32; n++) {
-      // It comes to nothing under the foam at either end.
+      // It comes to nothing at the foot of the current at either end.
       const f = n / 32
-      const x = -0.47 + f * 3.94
-      g.lineTo(x, 0.34 + Math.min(1, f * 9, (1 - f) * 9) * (0.1 - Math.abs(Math.sin(x * 3.1 + l.clock * 1.2)) * 0.09))
+      const x = from + f * wide
+      const in_ = Math.min(1, f * 9, (1 - f) * 9)
+      g.lineTo(x, 0.285 + in_ * (0.155 - Math.abs(Math.sin(x * 3.1 + l.clock * 1.2)) * 0.09))
     }
-    for (let n = 31; n > 0; n--) { const f = n / 32; g.lineTo(-0.47 + f * 3.94, 0.34 + Math.sin(f * Math.PI) ** 0.7 * 0.42 + Math.min(1, f * 5, (1 - f) * 5) * Math.abs(Math.sin(f * 13)) * 0.05) }
+    for (let n = 31; n > 0; n--) { const f = n / 32; g.lineTo(from + f * wide, 0.285 + Math.sin(f * Math.PI) ** 0.7 * 0.475 + Math.min(1, f * 5, (1 - f) * 5) * Math.abs(Math.sin(f * 13)) * 0.05) }
     g.closePath()
     paint(g, pal.deepsea, pal.ink, 0.028)
   },
 })
+/** A fleck of spray at (x, y), going (vx, vy). */
+function fleck(g: G, ink: string, x: number, y: number, vx: number, vy: number, r: number): void {
+  if (r > 0) frame(g, x, y, Math.atan2(vy, vx), () => {
+    g.beginPath()
+    g.moveTo(-r * 2, 0)
+    g.quadraticCurveTo(r * 0.4, -r * 1.3, r * 1.4, 0)
+    g.quadraticCurveTo(r * 0.4, r * 1.3, -r * 2, 0)
+    paint(g, ink)
+  })
+}
 /** The boat, waiting under it: rowed on with the ball, and backed home in time for the next. `fn` is given how far through a stroke he is, and how braced. */
 function rowed(l: Live, land: number, fn: (f: number, brace: number) => void): void {
   const k = l.since(land)
@@ -382,15 +443,36 @@ function rowed(l: Live, land: number, fn: (f: number, brace: number) => void): v
   const go = k < 0.5 ? smooth(k / 0.5) : 1 - smooth(home)
   frame(l.g, 2.5 + go * 0.5, 0.14 + kick(k, 0.08, 0.6) * 0.04, Math.sin(l.clock * 2.2) * 0.04 + kick(k, 0.1, 0.5) * 0.06, () => fn(k < 0.5 ? smooth(k / 0.5) / 2 : 0.5 - home * 2.5, kick(k, 0.07, 0.4)))
 }
-/** Where each claw of the crest hangs, which way, and how big. */
-const CLAWS: [number, number, number, number][] = [[1.18, -1.72, -0.5, 1.0], [1.44, -1.86, -0.2, 1.2], [1.72, -1.9, 0.05, 1.3], [1.98, -1.82, 0.35, 1.4], [2.2, -1.64, 0.7, 1.45], [2.36, -1.38, 1.1, 1.35], [2.36, -1.16, 1.6, 1.1], [2.1, -1.28, 2.2, 0.9], [1.92, -1.16, 2.4, 0.8]]
-/** Some of them. They close a little as the ball leaves them. */
-function claw({ g, pal, clock, since }: Live, top: number, from: number, to: number): void {
-  const grab = kick(since(top - 0.15), 0.2, 0.7) * 0.28
-  for (const [x, y, a, k] of CLAWS.slice(from, to)) frame(g, x, y + Math.sin(clock * Math.PI) * 0.03, a + grab, () => {
-    curve(g, [[-0.12, 0.05], [-0.13, -0.06], [-0.03, -0.12], [0.09, -0.1], [0.2, -0.05], [0.29, 0.05], [0.19, 0.03], [0.21, 0.13], [0.1, 0.06], [0.09, 0.16], [0.01, 0.07]], true)
-    paint(g, pal.foam, pal.ink, 0.024 / k)
-  }, k)
+/** The foam along the top of it, all in one piece: it lies along the back, which is what the ball rolls over, and at the front it hangs in claws, which close a little as the ball leaves them. Every one of them ends in a line of the water under it. */
+function crest({ g, pal, clock, since }: Live, top: number): void {
+  const grab = kick(since(top - 0.15), 0.2, 0.7)
+  const h = Math.sin(clock * Math.PI) * 0.03
+  // The further out, the more of it goes with the ball.
+  const at = ([x, y]: Pt, much = 0): Pt => [x - 0.1 * grab * much, y + h + 0.05 * grab * much]
+  const shape = () => {
+    g.beginPath()
+    curveOn(g, [[0.98, -1.42], [1.05, -1.57], [1.16, -1.71], [1.3, -1.82], [1.5, -1.91], [1.78, -1.95], [2.08, -1.9], [2.34, -1.75], [2.53, -1.5], [2.6, -1.2]].map(([x, y]): Pt => [x, y + h]))
+    claws(g, at([2.6, -1.2]), [
+      [at([2.5, -0.8], 1), 0.22, at([2.42, -1.12], 0.5), 0.2],
+      [at([2.22, -0.8], 1), 0.32, at([2.2, -1.2], 0.4), 0.2],
+      [at([1.93, -1.0], 0.8), 0.34, at([2.0, -1.4], 0.1), 0.2],
+      [at([1.68, -1.32], 0.3), 0.32, at([1.8, -1.62]), 0.2],
+      [at([1.43, -1.45]), 0.3, at([1.55, -1.71]), 0.2],
+      [at([1.2, -1.42]), 0.28, at([1.28, -1.64]), 0.18],
+      [at([1.0, -1.24]), 0.22, at([0.98, -1.42]), 0.1],
+    ])
+    g.closePath()
+  }
+  shape()
+  paint(g, pal.foam, pal.ink, 0.032)
+  // A fold down each claw.
+  for (const [a, b, c, much] of [[[2.3, -1.6], [2.52, -1.4], [2.52, -1.04], 1], [[2.0, -1.7], [2.32, -1.48], [2.3, -1.06], 1], [[1.8, -1.76], [2.08, -1.6], [2.07, -1.22], 0.7]] as [Pt, Pt, Pt, number][]) {
+    const [p, q, r] = [at(a), at(b, much * 0.4), at(c, much)]
+    g.beginPath()
+    g.moveTo(p[0], p[1])
+    g.quadraticCurveTo(q[0], q[1], r[0], r[1])
+    paint(g, null, pal.pale, 0.035)
+  }
 }
 
 /* ------------------------------------------------------------------ the screen: the ape */

@@ -222,13 +222,13 @@ export const onden = dressed(
         poly(g, pts)
         paint(g, r ? pal.sea : pal.pale, pal.ink, 0.03)
       }
-      // Froth: each lot swells, drifts away on the race, and is gone.
-      for (let i = 0; i < 7; i++) {
-        const f = (t * (0.5 + (i % 3) * 0.11) + i * 0.37) % 1
-        const size = 0.075 * Math.min(1, f * 5) * (1 - f) ** 0.6
-        if (size < 0.012) continue
-        disc(g, WX + 0.72 + ((i * 0.618) % 1) * 0.5 + f * (i % 2 ? 0.34 : -0.3), 1.18 + (i % 3) * 0.035 - Math.sin(f * Math.PI) * 0.03, size)
-        paint(g, pal.foam, pal.ink, 0.02)
+      // The lines in it, as in the current that is the track there.
+      for (const [y, ink, long, late] of [[1.36, pal.foam, 0.9, 0], [1.42, pal.pale, 0.6, 0.45]] as const) {
+        const f = (t * 0.32 + late) % 1
+        const pts: Pt[] = []
+        for (let i = 0; i <= 12; i++) { const x = 0.5 + f * (wide - 1 - long) + (i / 12) * long; pts.push([x0 + x, y - Math.sin((x / wide) * Math.PI) * 0.02 + Math.sin(x * 5 - t * 3) * 0.015]) }
+        curve(g, pts)
+        paint(g, null, ink, 0.034 * Math.min(1, f * 6, (1 - f) * 6))
       }
     },
   },

@@ -1,7 +1,7 @@
 import { H, W } from '../atlas'
 import { BALL, BLUE, clouds, contraption, curve, disc, ends, even, exitOf, frame, inBall, kick, line, oval, paint, Path, poly, ramp01, rect, rim, round, row, runOf, runPath, say, sliver, smooth, TAU, turned, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { about, person, taper } from '../figures'
-import { curls, oarsman, shelf, tuck, wave } from '../great/middle'
+import { CURRENT, HALF, lip, oarsman, shelf, tuck, wave } from '../great/middle'
 import { onden } from '../great/second'
 import { litter } from '../small/middle'
 import { wrestler } from '../small/steps'
@@ -10,13 +10,28 @@ import { wrestler } from '../small/steps'
 
 const mincho = '700 $ "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Songti SC", serif'
 
-/** Foam: a row of claws along a curve. */
-function claws(g: G, pal: Pal, pts: Pt[], s: number, a = 0): void {
-  pts.forEach(([x, y], i) => frame(g, x, y, a + Math.sin(i * 2.1) * 0.35, () => {
-    curve(g, [[0.02, 0.1], [-0.07, 0.02], [-0.04, -0.09], [0.07, -0.1], [0.12, -0.02], [0.19, 0.03], [0.14, 0.05], [0.16, 0.12], [0.09, 0.09]], true)
-    paint(g, pal.foam, pal.ink, 0.024 / s)
-  }, s))
+/** On down the falls from `y0` to `y1`, `q` of the way out from the middle: as wide as the current at either end, where it joins it, and `w` to a side in between. `lap` is how far it goes in under what it joins. */
+function chute(g: G, w: number, y0: number, y1: number, q: number, lap = 0.024): void {
+  const [a, b] = [q * HALF, q * w]
+  g.lineTo(a, y0 - lap)
+  g.lineTo(a, y0)
+  g.bezierCurveTo(a, y0 + 0.16, b, y0 + 0.1, b, y0 + 0.34)
+  g.lineTo(b, y1 - 0.34)
+  g.bezierCurveTo(b, y1 - 0.1, a, y1 - 0.16, a, y1)
+  g.lineTo(a, y1 + lap)
 }
+/** The whole of a falls that wide: the colour of it, and a line down either side. */
+function falls(g: G, pal: Pal, w: number, y0: number, y1: number, fill: string, lap = 0.012): void {
+  const side = (q: number) => { g.beginPath(); chute(g, w, y0, y1, q, lap) }
+  side(1)
+  // The other side is the same from the foot up, turned round.
+  frame(g, 0, y0 + y1, Math.PI, () => chute(g, w, y0, y1, 1, lap))
+  g.closePath()
+  paint(g, fill)
+  for (const q of [-1, 1]) { side(q); paint(g, null, pal.ink, 0.03) }
+}
+/** The threads a falls has of its own, that come in between the lines of the current: where, as those are, and which ink. */
+const THREADS = [[-0.255, 'deepsea'], [-0.15, 'foam'], [-0.04, 'foam'], [0.075, 'foam'], [0.17, 'foam'], [0.255, 'deepsea']] as const
 /** The bed of the water, `x` along `n` cells of it: it comes up to the bank at either end. */
 const bed = (x: number, n: number): number => 0.27 + 0.25 * Math.sin((x / n) * Math.PI) ** 0.5
 /** That water, all but `short` of it at the ends, with its top at `y` or so. */
@@ -46,7 +61,7 @@ function koi(g: G, pal: Pal, t: number): void {
 
 /* ------------------------------------------------------------------ the ferry */
 
-/** When the ball is in the boat, and how long it takes it to get out again and off along the landing. */
+/** When the ball is in the boat, and how long it takes it to get out again and off along the current. */
 const [ABOARD, ASHORE] = [0.58, 0.42]
 /** How far it is from the end of the track to the middle of a boat that is in, and from there to the ball. */
 const [BERTH, SEAT] = [0.66, 0.18]
@@ -85,11 +100,6 @@ const ferry = contraption<{ off: number }>({
   draw(l, s) {
     const { g, pal, n } = l
     swell(g, pal, n, 0.245, l.clock * 1.4, pal.pale)
-    // A landing at either side, from the bank to a post in the water.
-    for (const [a, x] of [[-0.5, -0.32], [n - 0.73, n - 0.68]]) {
-      rect(g, x - 0.03, 0.22, 0.06, bed(0.18, n) - 0.22, WOOD, pal.ink, 0.022)
-      rect(g, a, 0.2, 0.23, 0.055, WOOD, pal.ink, 0.024)
-    }
     for (const b of fleet(l, s.off)) { crew(g, pal, b); if (b.y < 0) hull(g, pal, b) }
     tuck(l, 'in')
     tuck(l, 'out')
@@ -733,11 +743,16 @@ export const ukiyo: Realm = {
     runPath(g, run)
     paint(g, null, pal.ink, 0.62)
     paint(g, null, pal.sea, 0.56)
-    for (const [d, w, ink] of [[-0.2, 0.05, pal.foam], [-0.1, 0.03, pal.pale], [0.02, 0.06, pal.deepsea], [0.13, 0.03, pal.pale], [0.21, 0.04, pal.foam]] as const) {
+    for (const [d, w, ink] of CURRENT) {
       runPath(g, run, d)
-      paint(g, null, ink, w)
+      paint(g, null, pal[ink], w)
     }
-    ends(run, (x, y, a) => frame(g, x, y, a, () => curls(g, pal)))
+    // Along the level it breaks, and going down it hangs. Going up, what it runs into has the end of it in hand.
+    ends(run, (x, y, a, side) => {
+      const [along, down] = [Math.round(Math.cos(a)), Math.round(Math.sin(a))]
+      if (along) frame(g, x, y, 0, () => lip(g, pal, 'level', side * along), along, 1)
+      else if (down > 0) frame(g, x, y, a, () => lip(g, pal, 'sheer', side))
+    })
   },
   kit: [
     wave,
@@ -759,28 +774,33 @@ export const ukiyo: Realm = {
         p.to(0, n - 0.5)
         return { path: p, s: { out } }
       },
-      draw(l) {
+      draw(l, s) {
         const { g, pal, n } = l
-        rect(g, -0.4, -0.5, 0.8, n, pal.sea, pal.ink, 0.03)
-        for (let i = 0; i < 9; i++) {
-          const x = -0.35 + i * 0.0875
-          const at = (((l.clock * (1.3 + (i % 3) * 0.3) + i * 0.37) % 1) + 1) % 1
-          line(g, i % 2 ? pal.foam : pal.deepsea, 0.045, [x, -0.48], [x, n - 0.53])
-          for (let y = at - 1; y < n; y += 1) line(g, i % 2 ? pal.pale : pal.sea, 0.05, [x, Math.max(-0.46, y - 0.5)], [x, Math.min(n - 0.53, Math.max(-0.46, y - 0.2))])
-        }
-        for (const d of [-1, 1]) {
-          curve(g, [[d * 0.38, -0.5], [d * 0.36, -0.2], [d * 0.39, 0.1], [d * 0.34, n / 2 - 0.4], [d * 0.39, n - 1], [d * 0.36, n - 0.5], [d * 0.47, n - 0.5], [d * 0.48, 0], [d * 0.47, -0.5]], true)
-          paint(g, pal.green, pal.ink, 0.028)
-        }
-        tuck(l, 'in', Math.PI / 2)
-        tuck(l, 'out', Math.PI / 2)
+        // The current goes over the edge as it is, lines and all, and opens out between green banks.
+        g.lineCap = 'butt'
+        falls(g, pal, 0.49, -0.5, n - 0.5, pal.green, 0)
+        falls(g, pal, 0.4, -0.5, n - 0.5, pal.sea)
+        for (const [d, w, ink] of CURRENT) { g.beginPath(); chute(g, 0.4, -0.5, n - 0.5, (-d * l.flip) / HALF); paint(g, null, pal[ink], w) }
+        g.lineCap = 'round'
+        // Where it is wide more threads come in, and there is something going down every one of them.
+        THREADS.forEach(([d, ink], i) => {
+          const x = (-d * l.flip * 0.4) / HALF
+          const [y0, y1] = [-0.12 - (i % 2) * 0.05, n - 0.88 + (i % 2) * 0.05]
+          line(g, pal[ink], 0.035, [x, y0], [x, y1])
+          for (let y = y0 - 1 + ((((l.clock * (1.3 + (i % 3) * 0.3) + i * 0.37) % 1) + 1) % 1); y < y1; y++) {
+            const [a, b] = [Math.max(y0, y), Math.min(y1, y + 0.3)]
+            if (b > a) line(g, ink === 'foam' ? pal.pale : pal.sea, 0.04, [x, a], [x, b])
+          }
+        })
+        // At the foot it leaps up, and higher as the ball goes in.
+        frame(g, 0, n - 0.5, -Math.PI / 2, () => lip(g, pal, 'sheer', -l.flip), 1 + 0.4 * kick(l.since(s.out - 0.1), 0.12, 0.6), 1)
       },
-      over(l, s) {
+      over(l) {
         const { g, pal, n } = l
-        // Two threads come down in front, one to either side of the ball.
-        for (const x of [-0.315, 0.315]) line(g, pal.foam, 0.03, [x, -0.4], [x, n - 0.56])
-        const k = kick(l.since(s.out), 0.08, 0.6)
-        claws(g, pal, [[-0.36, n - 0.5], [-0.21, n - 0.55], [-0.05, n - 0.5], [0.11, n - 0.55], [0.26, n - 0.5]], 1 + k * 0.35)
+        // The two white lines at the sides come down in front, one to either side of the ball.
+        g.lineCap = 'butt'
+        for (const [d, w, ink] of [CURRENT[0], CURRENT[4]]) { const x = (-d * l.flip * 0.4) / HALF; line(g, pal[ink], w, [x, -0.16], [x, n - 0.84]) }
+        g.lineCap = 'round'
       },
     }),
     umbrella,
@@ -796,30 +816,27 @@ export const ukiyo: Realm = {
       },
       draw(l) {
         const { g, pal, n } = l
-        rect(g, -0.42, 0.5 - n, 0.84, n - 0.06, pal.deepsea, pal.ink, 0.03)
+        falls(g, pal, 0.42, 0.5 - n, 0.5, pal.deepsea)
         for (let i = 0; i < 8; i++) {
           const x = -0.35 + i * 0.1
           const at = (((l.clock * (1.1 + (i % 3) * 0.25) + i * 0.31) % 1) + 1) % 1
           for (let y = at - 1; y < n; y += 1) {
-            const a = Math.max(0.03, Math.min(n - 0.09, y))
-            const b = Math.max(0.03, Math.min(n - 0.09, y + 0.55))
+            const a = Math.max(0.2, Math.min(n - 0.2, y))
+            const b = Math.max(0.2, Math.min(n - 0.2, y + 0.55))
             if (b > a) line(g, i % 2 ? pal.pale : pal.sea, 0.04, [x, 0.5 - n + a], [x, 0.5 - n + b])
           }
         }
-        // In from under the one foam and out under the other.
+        // In from under the current that it leaves, and out under the one that it comes to.
         g.save()
         g.beginPath()
-        g.rect(-0.7, 0.47 - n, 1.4, n + 0.06)
+        g.rect(-0.7, 0.5 - n, 1.4, n)
         g.clip()
         l.near(0.5, 1.0, ([x, y], age) => frame(g, x, y + 0.2, Math.sin(age * 4) * 0.12, () => koi(g, pal, age)))
         g.restore()
-        tuck(l, 'in', -Math.PI / 2)
-        tuck(l, 'out', -Math.PI / 2)
-      },
-      over(l) {
-        const { g, pal, n } = l
-        claws(g, pal, [[-0.36, 0.42], [-0.2, 0.46], [-0.02, 0.44], [0.16, 0.47], [0.3, 0.42]], 1.05)
-        claws(g, pal, [[-0.4, 0.55 - n], [-0.24, 0.51 - n], [0.24, 0.52 - n], [0.36, 0.55 - n]], 0.9)
+        frame(g, 0, 0.5, -Math.PI / 2, () => lip(g, pal, 'sheer', l.flip))
+        // With no current under it to stand on, it hangs there.
+        if (l.first) frame(g, 0, 0.5, Math.PI / 2, () => lip(g, pal, 'sheer', -l.flip))
+        frame(g, 0, 0.5 - n, Math.PI / 2, () => lip(g, pal, 'sheer', -l.flip))
       },
     }),
     contraption<{ a: number; b: number }>({
