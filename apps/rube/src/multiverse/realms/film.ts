@@ -209,15 +209,19 @@ const tramp = contraption<{ on: number; off: number }>({
     const x = t < d ? gone : far - gone
     const y = jog(gone)
     frame(g, x, y, 0, () => {
-      const [a, b] = stride(0.02, 1.4 - y, gone / PACE, PACE / 2, 0.5)
+      const [a, b] = stride(-0.02, 1.4 - y, gone / PACE, PACE / 2, 0.5)
       // Plant the cane for one step, carry it through with the other. His hand follows the top of the stick.
       const [tip] = stride(0.27, 1.4 - y, (t < d ? gone : far + gone) / PACE, PACE / 2, 0.32)
       const hand: Pt = [0.2, tip[1] - Math.sqrt(0.69 ** 2 - (tip[0] - 0.2) ** 2)]
       const turn = about(l, on, off, 0.2)
-      const cane = (...pts: Pt[]) => { curve(g, pts.map(([u, v]): Pt => [-0.02 + (u + 0.02) * turn, v])); paint(g, null, p.ink, 0.034) }
-      cane(hand, tip)
-      cane(hand, [hand[0] - 0.02, hand[1] - 0.09], [hand[0] - 0.07, hand[1] - 0.125], [hand[0] - 0.12, hand[1] - 0.08])
-      player(g, p, 1.06, { hip: [-0.02, 0.86], lean: 0, hands: [hand, [-0.19, 0.78]], feet: [a, b], turn }, (hx, hy, r) => {
+      // Seen head on, his elbows and feet are apart and the cane passes round the outside of his shoe.
+      const spread = 0.18 * (1 - Math.abs(turn))
+      const grip = (u: number, v: number): Pt => [-0.02 + (u + 0.02) * turn + spread, v]
+      line(g, p.ink, 0.034, grip(...hand), [-0.02 + (tip[0] + 0.02) * turn + 1.8 * spread, tip[1] - 0.25 * spread])
+      curve(g, [grip(...hand), grip(hand[0] - 0.02, hand[1] - 0.09), grip(hand[0] - 0.07, hand[1] - 0.125), grip(hand[0] - 0.12, hand[1] - 0.08)])
+      paint(g, null, p.ink, 0.034)
+      const feet: [Pt, Pt] = (a[0] - b[0]) * turn > 0 ? [b, a] : [a, b]
+      player(g, p, 1.06, { hip: [-0.02, 0.86], lean: 0, hands: [hand, [-0.19, 0.78]], feet, turn, spread }, (hx, hy, r) => {
         rect(g, hx + 0.045 * turn - 0.025, hy + 0.03, 0.05, 0.03, p.ink)
         g.beginPath()
         g.moveTo(hx - 0.115, hy - r * 0.45)
@@ -502,9 +506,11 @@ const net = contraption<{ x: number; on: number }>({
     const mid = x + 0.35
     const dip = Math.max(0, deep) * 0.4
     const y = 0.7 + dip * 0.5
+    const span = 0.4 - 0.23 * deep
     line(g, p.ink, 0.05, [mid - 0.8, 1.45], [mid + 0.8, 1.45])
     for (const s of [-1, 1] as const) {
-      player(g, p, 0.98, { hip: [mid + s * 0.62, 0.93 + dip], lean: -0.12 + dip, face: -s as 1 | -1, hands: [[mid + s * 0.38, y], [mid + s * 0.38, y]], feet: [[mid + s * 0.52, 1.42], [mid + s * 0.7, 1.42]] }, (hx, hy, r) => {
+      const grip: Pt = [mid + s * span, y]
+      player(g, p, 0.98, { hip: [mid + s * 0.62, 0.93 + dip], lean: -0.12 + dip, face: -s as 1 | -1, hands: [grip, grip], feet: [[mid + s * 0.52, 1.42], [mid + s * 0.7, 1.42]] }, (hx, hy, r) => {
         g.beginPath()
         g.arc(hx, hy - 0.05, r + 0.01, Math.PI, TAU)
         g.closePath()
@@ -512,9 +518,10 @@ const net = contraption<{ x: number; on: number }>({
         line(g, p.ink, 0.045, [hx - s * 0.12, hy - 0.06], [hx + s * 0.17, hy - 0.015])
       }, p.c)
     }
-    curve(g, [[mid - 0.4, y], [mid - 0.2, y + deep * 0.75], [mid, y + deep + 0.01], [mid + 0.2, y + deep * 0.75], [mid + 0.4, y]])
+    // Their hands come in as the net stretches. Its middle stays under the ball throughout the catch.
+    const sag = 0.74 + deep - y
+    curve(g, [[mid - span, y], [mid - span / 2, y + sag * 0.75], [mid, y + sag], [mid + span / 2, y + sag * 0.75], [mid + span, y]])
     paint(g, null, p.ink, 0.1)
-    curve(g, [[mid - 0.38, y], [mid - 0.2, y + deep * 0.75], [mid, y + deep + 0.01], [mid + 0.2, y + deep * 0.75], [mid + 0.38, y]])
     paint(g, null, p.pale, 0.04)
   },
 })

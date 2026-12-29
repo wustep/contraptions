@@ -607,17 +607,17 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
     g.quadraticCurveTo(n - 0.58, 0.446, n - 0.51, 0.487)
     g.closePath()
     paint(g, pal.wall, pal.ink, LW)
-    for (let i = 0; i < n * 5 - 1; i++) { const q = -0.32 + i * 0.2; oval(g, q, 0.418 - (i % 3) * 0.008, 0.045 + (i % 2) * 0.015, 0.02); paint(g, [pal.ochre, pal.rose, pal.sea, pal.sand][i % 4], pal.ink, 0.012) }
+    for (let i = 0; i < n * 3; i++) { const q = -0.29 + i * 0.32; oval(g, q, 0.439, 0.045 + (i % 2) * 0.015, 0.02, -0.1); paint(g, [pal.ochre, pal.rose, pal.sea, pal.sand][i % 4], pal.ink, 0.012) }
   }
   frame(g, x, y, 0, () => {
     // A foot that is down stays where it is, whichever way he is going, and the back ones step first.
     const leg = (i: number, at: number, fill: string) => {
-      const [foot] = stride(0.05 + i * 0.13, 0.414 - y, f * (n - 1) * 3 + at - i / 3, (n - 1.02) / (n - 1) / 6, 0.42 * pace)
-      const hip: Pt = [0.08 + i * 0.05, 0.25]
-      for (const [ink, w] of [[pal.ink, 0.075], [fill, 0.042]] as const) limb(g, hip, foot, 0.11, 0.19, -1, ink, w)
+      const [foot] = stride(-0.025 + i * 0.145, 0.42 - y, f * (n - 1) * 3 + at - i / 3, (n - 1.02) / (n - 1) / 6, 0.42 * pace)
+      const hip: Pt = [0.045 + i * 0.065, 0.25]
+      for (const [ink, w] of [[pal.ink, 0.052], [fill, 0.03]] as const) limb(g, hip, foot, 0.085, 0.145, i < 1 ? 1 : -1, ink, w)
     }
     if (!front) {
-      for (const i of [-0.4, 0.7, 1.8]) leg(i, 2.94, pal.rust)
+      for (const i of [0, 1, 2]) leg(i, 0.52, pal.rust)
       if (out > 0.02) {
         // What he would rather nobody saw.
         const wag = Math.sin(l.clock * 11) * 0.03
@@ -630,7 +630,7 @@ function hermit(l: Live, s: { on: number; off: number }, front: 0 | 1): void {
       }
       return
     }
-    for (const i of [0, 1, 2]) leg(i, 2.56, pal.coral)
+    for (const i of [0, 1, 2]) leg(i, 0.02, pal.coral)
     // Head and shoulders of him, out of the front of it.
     curve(g, [[-0.06, 0.2], [0.06, 0.13], [0.2, 0.14], [0.3, 0.23], [0.24, 0.33], [0.06, 0.34], [-0.05, 0.3]], true)
     paint(g, pal.coral, pal.ink, LW)
@@ -720,7 +720,7 @@ function seahorse(l: Live, at: number, y: number, far: number, side: 1 | -1, n: 
     paint(g, pal.peach, pal.ink, 0.014)
     taper(g, at2, thick, 24, true)
     paint(g, fill, pal.ink, LW)
-    for (let i = 1; i < 11; i++) { const f = i * 0.075; const [x, v] = at2(f); const [u, w] = at2(f + 0.02); const d = Math.hypot(u - x, w - v) || 1; const h = thick(f) * 0.42; faint(g, pal.dark, 0.55, 0.014, [x - ((w - v) / d) * h, v + ((u - x) / d) * h], [x + ((w - v) / d) * h, v - ((u - x) / d) * h]) }
+    for (let i = 2; i < 11; i++) { const f = i * 0.075; const [x, v] = at2(f); const [u, w] = at2(f + 0.01); const d = Math.hypot(u - x, w - v) || 1; const h = thick(f) * 0.5 - LW; faint(g, pal.dark, 0.55, 0.014, [x - ((w - v) / d) * h, v + ((u - x) / d) * h], [x + ((w - v) / d) * h, v - ((u - x) / d) * h]) }
     // Head, down over it.
     frame(g, -0.27, -0.52, 0.32 + hold * 0.12, () => {
       for (const a of [-2.3, -1.9, -1.5]) { taper(g, (f) => [Math.cos(a) * (0.07 + f * 0.1), Math.sin(a) * (0.07 + f * 0.1)], (f) => 0.034 * (1 - f) + 0.008, 3); paint(g, fill, pal.ink, 0.013) }

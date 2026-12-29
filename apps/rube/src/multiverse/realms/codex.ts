@@ -442,27 +442,29 @@ export const codex: Realm = {
         line(g, pal.brown, 0.055, [0.3, 0.46], [px, py], [0.92, 0.46])
         rect(g, 0.1, 0.42, 1.02, 0.08, pal.brown, pal.ink, 0.026)
         for (const x of [0.25, 0.96]) { disc(g, x, 0.48, 0.09); paint(g, pal.gold, pal.ink, 0.026) }
+        // On the little one the short arm has to clear the landing dish.
+        const back = n === 2 ? 0.23 : 0.34
         frame(g, px, py, a, () => {
           // A beam, and a cup on the end of it that the ball sits in and is thrown out of.
           for (const [ink, lw] of [[pal.ink, 0.1], [pal.gold, 0.055]] as const) {
-            line(g, ink, lw, [-0.34, 0], [0.54, -0.04])
+            line(g, ink, lw, [-back, 0], [0.54, -0.04])
             g.beginPath()
             g.arc(0.78, 0, BALL + 0.05, Math.PI * 1.08, Math.PI * 1.86)
             paint(g, null, ink, lw)
           }
         })
-        frame(g, px - Math.cos(a) * 0.34, py - Math.sin(a) * 0.34, wobble(k, rest, 2) * 0.6, () => {
+        frame(g, px - Math.cos(a) * back, py - Math.sin(a) * back, wobble(k, rest, 2) * 0.6, () => {
           poly(g, [[-0.13, 0.05], [0.13, 0.05], [0.17, 0.3], [-0.17, 0.3]])
           paint(g, pal.red, pal.ink, 0.028)
           line(g, pal.ink, 0.024, [0, 0], [0, 0.06])
-        })
+        }, back / 0.34, 1)
         disc(g, px, py, 0.045)
         paint(g, pal.ink)
         // The dish goes down with the ball, stays down for as long as that is on it, and springs up behind it.
         const [near, on] = [l.until(s.land), l.since(s.land)]
         const lift = 0.07 * (near < 0.015 ? near / 0.015 : 1 - (1 - ramp01(on, 0.165, 0.75)) ** 2 * Math.cos(Math.max(0, on - 0.165) * 16))
         line(g, pal.ink, 0.05, [n - 0.78, 0.27 - lift], [n - 0.78, 0.57])
-        curve(g, [[n - 0.99, 0.155 - lift], [n - 0.945, 0.22 - lift], [n - 0.86, 0.258 - lift], [n - 0.75, 0.27 - lift], [n - 0.62, 0.26 - lift]])
+        curve(g, [[n - 0.99, 0.155 - lift], [n - 0.945, 0.22 - lift], [n - 0.86, 0.258 - lift], [n - 0.75, 0.27 - lift], [n - 0.54, 0.24 - lift]])
         paint(g, null, pal.ink, 0.07)
         paint(g, null, pal.gold, 0.035)
       },
@@ -587,18 +589,18 @@ export const codex: Realm = {
           const d = i % 2 ? 1 : -1
           const k = l.since(at)
           // Away from the ball first.
-          const a = wobble(k, 1.4, 3) * 0.22
+          const a = wobble(k, 1.4, 3) * 0.29
           // The clapper is a little behind it, and comes up against the side.
           const c = Math.max(-0.42, Math.min(0.42, wobble(Math.max(0, k - 0.1), 1.3, 3) * 0.4 - a))
-          // The lowest has the foot of the frame under it.
-          const y = s.y[i] + 0.02 - (i / (s.at.length - 1)) * 0.16
-          line(g, pal.ink, 0.035, [d * 0.43, y - 0.12], [d * 0.22, y - 0.12])
-          frame(g, d * 0.23, y - 0.12, -a * d, () => {
-            frame(g, 0, 0.06, -c * d, () => { line(g, pal.ink, 0.03, [0, 0], [0, 0.22]); disc(g, 0, 0.235, 0.034); paint(g, pal.ink) })
+          // The ball brushes their shoulders. On the lowest it catches the lip.
+          const y = s.y[i] + (i === s.at.length - 1 ? -0.24 : 0.04)
+          line(g, pal.ink, 0.035, [d * 0.43, y], [d * 0.34, y])
+          frame(g, d * 0.34, y, -a * d, () => {
+            frame(g, 0, 0.06, -c * d, () => { line(g, pal.ink, 0.03, [0, 0], [0, 0.26]); disc(g, 0, 0.27, 0.034); paint(g, pal.ink) })
             curve(g, [[-0.05, 0.02], [-0.09, 0.16], [-0.14, 0.28], [0.14, 0.28], [0.09, 0.16], [0.05, 0.02]], true)
             paint(g, pal.gold, pal.ink, 0.026)
             line(g, pal.red, 0.02, [-0.1, 0.2], [0.1, 0.2])
-          })
+          }, 0.74)
         })
       },
     }),

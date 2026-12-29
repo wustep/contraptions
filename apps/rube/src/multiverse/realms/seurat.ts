@@ -399,7 +399,8 @@ const four = contraption<{ on: number }>({
 /** Where his shoulders are when he has it `f` of the way home. */
 const back = (x: number, f: number): [Pt, Pt, number] => {
   const hip: Pt = [x + (f - 0.5) * 0.17, 0.5]
-  const lean = -0.52 + f * 0.84
+  // Keep his face behind the ball, even at the catch.
+  const lean = -0.14 + f * 0.86
   return [hip, [hip[0] + Math.sin(lean) * 0.42, hip[1] - Math.cos(lean) * 0.42], lean]
 }
 /** One of them, facing the way he has come from: `f` is how far he has got it home. */
@@ -427,13 +428,14 @@ function oar(g: G, x: number, u: number, f: number): void {
   const grip = hands(x, u)
   const lock: Pt = [x - 0.2, 0.57]
   const lift = smooth(ramp01(u, 0.48, 0.58)) * (1 - smooth(ramp01(u, 0.9, 1)))
-  const tip: Pt = [lock[0] - (grip[0] - lock[0]) * 1.5, 1.12 - lift * 0.16]
-  thick(g, wear.straw(g), 0.042, grip, lock, tip)
+  const tip: Pt = [lock[0] + (lock[0] - grip[0]) * 1.5, lock[1] + (lock[1] - grip[1]) * 1.5]
+  thick(g, wear.straw(g), 0.042, grip, tip)
   frame(g, ...tip, Math.atan2(tip[1] - lock[1], tip[0] - lock[0]), () => { oval(g, 0.06, 0, 0.13, 0.026 + 0.04 * (1 - lift)); fill(g, wear.red(g)) })
   thick(g, wear.dark(g), 0.032, [lock[0] - 0.045, lock[1] - 0.05], [lock[0] - 0.03, lock[1] + 0.03], [lock[0] + 0.03, lock[1] + 0.03], [lock[0] + 0.045, lock[1] - 0.05])
   if (u < 0.3) for (const d of [-1, 0, 1]) { disc(g, tip[0] + d * (0.06 + u * 0.4), 1.1 - Math.sin((u / 0.3) * Math.PI) * (0.14 - Math.abs(d) * 0.05), 0.022); fill(g, wear.foam(g)) }
-  thick(g, wear.white(g), 0.085, neck, elbow(neck, grip, 0.27, 0.27, -1))
-  thick(g, wear.skin(g), 0.065, elbow(neck, grip, 0.27, 0.27, -1), grip)
+  const arm = elbow(neck, grip, 0.22, 0.22, -1)
+  thick(g, wear.white(g), 0.085, neck, arm)
+  thick(g, wear.skin(g), 0.065, arm, grip)
   disc(g, ...grip, 0.045)
   fill(g, wear.skin(g))
 }
@@ -446,7 +448,7 @@ function cox(g: G, x: number, u: number): void {
   thick(g, wear.straw(g), 0.04, [x - 0.12 + nod, 0.18], [x + 0.15 + nod, 0.18])
   thick(g, wear.straw(g), 0.07, [x - 0.03 + nod, 0.14], [x + 0.05 + nod, 0.14])
   // Now.
-  const call = u < 0.3 ? 1 : 0.72
+  const call = 0.72 + 0.28 * kick(u, 0.08, 0.32)
   poly(g, [[x + 0.08 + nod, 0.23], [x + 0.08 + 0.2 * call, 0.15], [x + 0.08 + 0.2 * call, 0.33]])
   fill(g, wear.white(g))
   thick(g, wear.skin(g), 0.05, [x + 0.06, 0.4], [x + 0.13, 0.27])

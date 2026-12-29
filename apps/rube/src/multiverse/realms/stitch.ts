@@ -187,8 +187,9 @@ const zip = contraption<number>({
     const t = l.since(on)
     const f = t < ZIP.up ? pulled(t / ZIP.up) : 1 - smooth(ramp01(t, ZIP.up + 0.12, l.T - 0.12))
     const at = f * ZIP.long
-    rail(l, seam, [-0.5, 0], [-0.2, 0])
-    rail(l, seam, [2.2, -1], [2.5, -1])
+    // Tuck the two seams under the ends of the zip, including when the two sides are apart.
+    rail(l, seam, [-0.5, 0], [0.12, 0])
+    rail(l, seam, [1.88, -1], [2.5, -1])
     frame(g, 0.12, 0, ZIP.a, () => {
       const [s0, s1] = [-0.2, 2.12]
       const gap = (s: number) => 0.21 * smooth(ramp01(s, at + 0.1, at + 0.85))

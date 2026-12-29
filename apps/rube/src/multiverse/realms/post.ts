@@ -255,7 +255,7 @@ const dogAtTheDoor = contraption<{ on: number; off: number; x: number }>({
     const wide = Math.sqrt(1 - face * face)
     const lean = 0.055 * face * into + sway
     const lift = 0.19 * wide * into
-    const body = () => curve(g, [[x - 0.17 + lean * 0.7, 0.03 - lift * 0.4], [x + 0.14 + lean * 0.7, 0.01 - lift * 0.4], [x + 0.34, 0.2], [x + 0.42, 0.42], [x + 0.32, 0.46], [x - 0.24, 0.46], [x - 0.18 + lean * 0.35, 0.28]], true)
+    const body = () => curve(g, [[x - 0.17 + lean * 0.7, 0.03 - lift * 0.4], [x + 0.14 + lean * 0.7, 0.01 - lift * 0.4], [x + 0.34, 0.2], [x + 0.42, 0.42], [x + 0.32, 0.46], [x - 0.26, 0.46], [x - 0.27, 0.39], [x - 0.18, 0.36], [x - 0.18 + lean * 0.35, 0.28]], true)
     paint(body(), p.pale)
     // His collar goes round all of his neck, and under the edge of it.
     g.save()
@@ -263,6 +263,7 @@ const dogAtTheDoor = contraption<{ on: number; off: number; x: number }>({
     line(g, p.a, 0.085, [x - 0.24 + lean * 0.6, 0.225 - lift * 0.3], [x + 0.34 + lean * 0.5, 0.15 - lift * 0.3])
     g.restore()
     paint(body(), null, p.ink, 0.04)
+    line(g, p.ink, 0.034, [x - 0.04 + lean * 0.25, 0.29 - lift * 0.2], [x - 0.055, 0.45])
     curve(g, [[x + 0.1, 0.45], [x + 0.08, 0.32], [x + 0.2, 0.23], [x + 0.33, 0.3]])
     paint(g, null, p.ink, 0.034)
     frame(g, x + lean, -0.06 - lift, 0, () => {
@@ -935,7 +936,7 @@ export const post: Realm = {
           g.save()
           g.scale(face, 1)
           g.translate(0.23, 0)
-          poly(g, [[-1.34, 0], [-1.32, -0.59], [-1.01, -0.56], [-0.76, 0]])
+          poly(g, [[-1.34, 0], [-1.32, -0.55], [-1.01, -0.53], [-0.76, 0]])
           paint(g, p.a, p.ink)
           line(g, p.pale, 0.07, [-1.22, -0.26], [-0.97, -0.26])
           curve(g, [[-1.38, 0.01], [0.59, -0.3], [0.88, -0.18], [0.81, 0.21], [0.13, 0.31]], true)
@@ -955,10 +956,10 @@ export const post: Realm = {
           g.restore()
           rect(g, 0.71, -0.25, 0.21, 0.49, p.b, p.ink)
           g.restore()
-          // As much of the front of it as can be seen.
-          if (broad > 0.02) { oval(g, 1.15 * face, 0, 0.25 * broad, 0.25); paint(g, p.a, p.ink) }
           const half = Math.hypot(0.765 * face, 0.9 * broad)
           for (const d of [-1, 1]) line(g, p.ink, 0.049, [0.19 * face + d * half * 0.55, -0.5], [0.19 * face + d * half * 0.48, 0.32])
+          // End on, the cowling comes in front of the struts and sits on the lower wing.
+          if (broad > 0.02) { oval(g, 1.15 * face, 0.02 * broad, 0.29 * broad, 0.25 + 0.04 * broad); paint(g, p.a, p.ink) }
           for (const d of [-1, 1]) {
             round(g, 0.19 * face - half, d * 0.42 - 0.14, 2 * half, 0.136, 0.064)
             paint(g, p.c, p.ink)

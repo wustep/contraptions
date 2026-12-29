@@ -553,10 +553,12 @@ const bear = contraption<{ x: number; on: number; off: number }>({
     // One skin round all of him, however flat that is.
     const lumps = [[-0.25, 0.94, 0.085, 0.075], [0.25, 0.94, 0.085, 0.075], [0, 0.36, 0.28, 0.3], [-0.2, 0.12, 0.15, 0.115], [0.2, 0.12, 0.15, 0.115], [-0.3, 0.47, 0.1, 0.085], [0.3, 0.47, 0.1, 0.085], [0, 0.78, 0.27, 0.2]]
     for (const [ink, more] of [[p.ink, 0.04], [p.a, 0]] as const) for (const [u, v, rx, ry] of lumps) { oval(g, ...at(u, v), rx * w + more, ry * 1.18 * h + more); paint(g, ink) }
-    for (const e of [-1, 1]) dot(g, ...at(e * 0.105, 0.82), 0.028, p.ink)
+    // His eyes squeeze shut with the rest of him. Keep the nose inside the muzzle.
+    for (const e of [-1, 1]) { oval(g, ...at(e * 0.105, 0.82), 0.028, 0.028 * h); paint(g, p.ink) }
     oval(g, ...at(0, 0.71), 0.1 * w, 0.065 * 1.18 * h)
     paint(g, p.pale)
-    dot(g, ...at(0, 0.735), 0.028, p.ink)
+    oval(g, ...at(0, 0.735), 0.028, 0.028 * h)
+    paint(g, p.ink)
     oval(g, ...at(0, 0.36), 0.13 * w, 0.17 * 1.18 * h)
     paint(g, p.pale)
   },

@@ -170,7 +170,7 @@ const nightBoat = contraption<{ on: number }>({
 function boat(g: G, pal: Pal, x: number, clock: number, age: number): void {
   const y = 0.62 + Math.sin(clock * Math.PI) * 0.02
   frame(g, x, y, 0, () => {
-    const man = (at: number, hands: [Pt, Pt], stand: number, lean: number) => person(g, { h: 0.86, skin: pal.skin, limb: 0.055, trunk: 0.13, cloth: pal.white, head: 0.07 }, { hip: [at, -0.02 - stand], hands, feet: [[at + 0.1, 0.16], [at - 0.06, 0.16]], face: 1, lean }, (_n, h, r) => {
+    const man = (at: number, hands: [Pt, Pt], stand: number, lean: number) => person(g, { h: 0.86, skin: pal.skin, limb: 0.055, trunk: 0.13, cloth: pal.white, head: 0.07 }, { hip: [at, -0.02 - stand], hands, feet: [[at + 0.1, 0.16], [at - 0.06, 0.16]], farBend: at === 0 ? -1 : 1, lean }, (_n, h, r) => {
       disc(g, h[0] - r * 0.2, h[1] - r * 0.15, r * 1.12)
       paint(g, pal.ink)
       oval(g, h[0] + r * 0.4, h[1] + r * 0.18, r * 0.55, r * 0.62)
@@ -196,7 +196,7 @@ function boat(g: G, pal: Pal, x: number, clock: number, age: number): void {
     const lift = 0.03 * kick(age + 0.2, 0.14, 0.2) + 0.08 * kick(age - off, 0.08, 0.38)
     const hold = -0.44 + (0.5 - y) * w - lift
     const knees = 0.03 * kick(age, 0.09, 0.45) + 0.035 * kick(age - off + 0.3, 0.2, 0.36) - 0.045 * kick(age - off + 0.03, 0.1, 0.4)
-    man(0, [[0.14, hold], [0.04 - 0.18 * w, hold]], 0.02 - knees, 0.06)
+    man(0, [[0.14, hold], [-0.14, hold]], 0.02 - knees, 0.06)
     // The hull: a bundle of reeds, tied, its ends turned up into flowers.
     curve(g, [[-0.92, -0.62], [-0.85, -0.14], [-0.48, 0.14], [0, 0.18], [0.48, 0.14], [0.85, -0.14], [0.92, -0.62], [1.03, -0.62], [0.97, 0.02], [0.6, 0.36], [0, 0.44], [-0.6, 0.36], [-0.97, 0.02], [-1.03, -0.62]], true)
     paint(g, pal.gold, pal.ink, 0.036)
@@ -483,10 +483,10 @@ export const nile: Realm = {
           const she = i % 2 === 1
           const skin = she ? pal.pale : pal.skin
           person(g, { h: she ? 1.12 : 1.2, skin, limb: 0.07, trunk: 0.17 }, {
-            hip: [i - 0.02, she ? 0.885 + Math.max(0, dip) * 0.3 : 0.94 + dip * 0.6], lean: last ? 0 : -0.14 * pass, hands: [[i + 0.17 + 0.08 * pass, up], [i - 0.17, up + 0.07 * take]], feet: [[i + (she ? 0.1 : 0.17), 1.46], [i - (she ? 0.08 : 0.17), 1.46]], bend: 1,
+            hip: [i - 0.02, she ? 0.89 + Math.max(0, dip) * 0.4 : 0.94 + dip * 0.6], lean: last ? 0 : -0.14 * pass, hands: [[i + 0.17 + 0.08 * pass, up], [i - 0.17, up + 0.07 * take]], feet: [[i + (she ? 0.1 : 0.17), 1.46], [i - (she ? 0.08 : 0.17), 1.46]], farBend: -1,
           }, (neck, h, r) => {
             // Her dress, his kilt; both the same wig and the same collar.
-            if (she) poly(g, [[neck[0] - 0.1, neck[1] + 0.06], [neck[0] + 0.1, neck[1] + 0.06], [i + 0.11, 0.9], [i + 0.14, 1.38], [i - 0.13, 1.38], [i - 0.13, 0.9]])
+            if (she) poly(g, [[neck[0] - 0.1, neck[1] + 0.06], [neck[0] + 0.1, neck[1] + 0.06], [i + 0.11, 0.9], [i + 0.17, 1.38], [i - 0.13, 1.38], [i - 0.13, 0.9]])
             else poly(g, [[i - 0.13, 0.86], [i + 0.11, 0.86], [i + 0.24, 1.16], [i - 0.16, 1.14]])
             paint(g, pal.white, pal.ink, 0.022)
             if (!she) line(g, pal.red, 0.05, [i - 0.13, 0.88], [i + 0.11, 0.88])
@@ -605,6 +605,7 @@ export const nile: Realm = {
         const tilt = k < d ? 0.52 * ramp01(k, 0, 0.42) ** 2 - 0.04 : 0.48 - 0.52 * ramp01(k, d, d + 0.35) + wobble(Math.max(0, k - d - 0.35), Math.min(0.9, l.T - d - 0.36), 2) * 0.12
         const px = 0.55
         const py = -0.34
+        rect(g, -0.465, 0.2, 0.235, 0.08, pal.gold, pal.ink, 0.03)
         // It stands on the floor, or where there is a way out in the way of that, on the end of it.
         const floor = l.at(1e9).x > 1 ? 1.2 : 0.62
         line(g, pal.ink, 0.075, [px, py], [px, floor - 0.04])
@@ -618,10 +619,10 @@ export const nile: Realm = {
         paint(g, pal.red, pal.ink, 0.025)
         for (const e of [-1, 1]) {
           const [x, y] = end(e)
-          // It swings out from under, cords and all.
-          frame(g, x, y, e < 0 && k >= d ? 0.45 * kick(k - d, 0.1, 0.7) : 0, () => {
-            line(g, pal.ink, 0.018, [-0.22, 0.54], [0, 0], [0.22, 0.54])
-            curve(g, [[-0.22, 0.54], [-0.14, 0.63], [0.14, 0.63], [0.22, 0.54]], true)
+          // The pan tips in towards the post, leaving the ball clear to drop.
+          frame(g, x, y, e < 0 ? -0.64 * kick(k - d + 0.06, 0.17, 0.74) : 0, () => {
+            line(g, pal.ink, 0.018, [-0.18, 0.54], [0, 0], [0.18, 0.54])
+            curve(g, [[-0.18, 0.54], [-0.11, 0.63], [0.11, 0.63], [0.18, 0.54]], true)
             paint(g, pal.gold, pal.ink, 0.03)
             if (e > 0) {
               curve(g, [[-0.02, 0.54], [-0.09, 0.3], [0.02, 0.1], [0.08, 0.32]], true)

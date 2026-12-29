@@ -1,7 +1,6 @@
 import { H, W } from '../atlas'
 import { BALL, contraption, corners, disc, ends, exitOf, fit, flat, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, say, sliver, smooth, TAU, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng, under } from '../kit'
 
-import { shuttle } from '../figures'
 import { rings, ruled } from '../great/modern'
 import { twitter } from '../great/third'
 import { cableway } from '../works'
@@ -22,7 +21,7 @@ function gear(g: G, pal: Pal, x: number, y: number, r: number, n: number, a: num
       const s = (i / n) * TAU
       const w = TAU / n
       // A valley on every whole step, for a ball to sit in.
-      for (const [f, q] of [[0.16, r * 0.86], [0.27, r], [0.73, r], [0.84, r * 0.86]] as const) g.lineTo(Math.cos(s + f * w) * q, Math.sin(s + f * w) * q)
+      for (const [f, q] of [[0.16, r * 0.89], [0.35, r], [0.65, r], [0.84, r * 0.89]] as const) g.lineTo(Math.cos(s + f * w) * q, Math.sin(s + f * w) * q)
     }
     g.closePath()
     paint(g, pal.ink)
@@ -304,7 +303,7 @@ export const bauhaus: Realm = {
         const a = k < d ? (s.turn * k) / d : s.turn + (Math.PI - s.turn) * smooth(u) + ((s.turn * rest) / d) * u * (1 - u) * (1 - 2 * u)
         ruled(l, [-0.5, 0.23], [-0.16, 0.23])
         // Half a turn to a ball: it is the other way up for every other one.
-        gear(g, pal, 0, GEAR, GEAR - 0.11, 10, a - Math.PI / 2 + (l.count(s.a) % 2) * Math.PI)
+        gear(g, pal, 0, GEAR, GEAR - 0.13, 10, a - Math.PI / 2 + (l.count(s.a) % 2) * Math.PI)
       },
     }),
     contraption<{ hit: number; swing: number }>({
@@ -537,9 +536,12 @@ export const bauhaus: Realm = {
         ruled(l, [s.x[2] + s.w / 2, -0.77], [l.at(1e9).x, -0.77])
         // Each takes it a third of the way, and is down again when the next one comes.
         s.at.forEach((at, i) => {
-          const f0 = shuttle(l, at, at + s.lift)
-          const f = l.since(at) < s.lift ? smooth(f0) : f0
-          const y = 0.2 - (i + f) / 3
+          // On the short stair the ball overhangs the next bar. Bring the two up together.
+          const start = s.w < 2 * BALL && i ? s.at[i - 1] : at
+          const k = l.since(start)
+          const rise = at + s.lift - start
+          const top = -(i + 1) / 3
+          const y = BALL + (k < rise ? l.at(start + k).y : top + (l.at(start).y - top) * smooth(ramp01(k, rise + 0.15, l.T)))
           rect(g, s.x[i] - s.w / 2, y, s.w + 0.004, 0.5 - y, [pal.ink, pal.red, pal.ochre][i])
           for (let q = 1; q < (i ? 4 : 3); q++) line(g, i ? pal.ink : pal.paper, 0.014, [s.x[i] + s.w * 0.24, y + q * 0.1], [s.x[i] + s.w * 0.5, y + q * 0.1])
         })

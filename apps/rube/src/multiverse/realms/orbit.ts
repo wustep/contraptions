@@ -219,12 +219,13 @@ const spacewalk = contraption<{ on: number; off: number; far: number }>({
     // Flat out over the top of it all the way, and brought up by letting it go.
     const lean = held ? 1.45 - 0.1 * smooth(t / d) : 1.35 + 0.1 * drift - 0.4 * Math.sin(Math.PI * drift)
     const [ux, uy] = [Math.sin(lean), -Math.cos(lean)]
-    const hip: Pt = [bx - 0.05 - 0.273 * ux, by - 0.4 - 0.273 * uy]
-    // It goes in under both hands. One stays before it, and the other drops down behind.
     const shut = held ? smooth(ramp01(t, 0, 0.14)) * (1 - smooth(ramp01(t, d - 0.08, d))) : 0
     const push = held ? smooth(ramp01(t, 0, 0.14)) : 1 - smooth(ramp01(t, d + 0.04, d + 0.3))
-    const [ang, r] = [-2.5 - 0.35 * push, 0.45 - 0.225 * push]
-    const hands: [Pt, Pt] = [[bx + r * Math.cos(ang), by + r * Math.sin(ang)], [bx + 0.3 - 0.15 * shut, by - 0.38 + 0.21 * shut]]
+    // Keep the boots up until the ball has gone under them.
+    const hip: Pt = [bx - 0.05 - 0.273 * ux, by - 0.47 + 0.07 * push - 0.273 * uy]
+    // It goes in under both hands. One stays before it, and the other drops down behind.
+    const [ang, r] = [-2.35 - 0.5 * push, 0.45 - 0.225 * push]
+    const hands: [Pt, Pt] = [[bx + r * Math.cos(ang), by + r * Math.sin(ang)], [bx + 0.26 - 0.11 * shut, by - 0.23 + 0.06 * shut]]
     // A length of truss to be tied to.
     const top = -1.36
     for (const y of [top - 0.07, top + 0.07]) line(g, p.b, 0.03, [-0.4, y], [n - 0.6, y])
@@ -241,7 +242,7 @@ const spacewalk = contraption<{ on: number; off: number; far: number }>({
     // Nothing to stand on, so the legs trail, and go over and back as slowly as you like.
     const foot = (o: number, long: number): Pt => { const a = lean + o; return [hip[0] - long * Math.sin(a), hip[1] + long * Math.cos(a)] }
     const swim = 0.08 * Math.sin(l.clock * 2.4)
-    spaceman(g, p, 0.92, { hip, lean, hands, feet: [foot(0.26 + swim, 0.38), foot(-0.1 - swim, 0.36)] })
+    spaceman(g, p, 0.92, { hip, lean, hands, feet: [foot(0.47 + swim, 0.43), foot(0.08 - 0.18 * push - swim, 0.44 - 0.08 * push)] })
     dot(g, ...ring, 0.04, p.a, p.c, 0.025)
   },
 })

@@ -304,7 +304,7 @@ const yoke = contraption<{ x: number; on: number; off: number }>({
     g.beginPath()
     g.roundRect(x + 0.35, y - 0.1, 1.17, 0.2, 0.1)
     paint(g, null, p.a, 0.06)
-    line(g, p.a, 0.06, [x - 0.24, y - 0.145], [x + 0.26, y - 0.145], [x + 0.26, y], [x + 0.35, y])
+    line(g, p.a, 0.06, [x - 0.29, y - 0.15], [x + 0.26, y - 0.15], [x + 0.26, y], [x + 0.35, y])
     line(g, p.ink, 0.07, c, pin)
     dot(g, ...c, 0.07, p.ink)
     dot(g, ...pin, 0.075, p.c, p.ink, 0.026)
@@ -428,12 +428,13 @@ const balance = contraption<{ x: number; on: number; off: number }>({
     const tip = 0.1 * smooth(ramp01(t, d - 0.02, d + 0.12)) * (1 - back)
     const hook = y - 0.4
     footing(g, p, x, -1.42, 0.6, Math.PI)
-    const coil = Array.from({ length: 19 }, (_, i): Pt => [x + (i === 0 || i === 18 ? 0 : i % 2 ? 0.12 : -0.12), -1.36 + (hook - 0.06 + 1.36) * (i / 18)])
+    // Leave air between turns even when the pan is empty.
+    const coil = Array.from({ length: 13 }, (_, i): Pt => [x + (i === 0 || i === 12 ? 0 : i % 2 ? 0.12 : -0.12), -1.36 + (hook - 0.06 + 1.36) * (i / 12)])
     line(g, p.ink, 0.04, [x, -1.42], ...coil, [x, hook])
     // Read it off here.
     line(g, p.b, 0.022, [x + 0.4, -0.5], [x + 0.4, 0.815])
     for (let i = 0; i <= 10; i++) line(g, p.b, 0.02, [x + 0.4, -0.4 + i * 0.1], [x + (i % 5 ? 0.44 : 0.5), -0.4 + i * 0.1])
-    line(g, p.c, 0.05, [x, hook], [x + 0.36, hook])
+    line(g, p.c, 0.05, [x, hook], [x + 0.38, hook])
     frame(g, x, hook, tip, () => {
       for (const s of [-1, 1]) line(g, p.a, 0.028, [s * 0.32, 0.62], [0, 0])
       rect(g, -0.35, 0.6, 0.7, 0.06, p.a)

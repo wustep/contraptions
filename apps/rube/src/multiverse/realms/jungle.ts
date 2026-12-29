@@ -247,9 +247,11 @@ const gibbon = contraption<number>({
     // An arm: broad at the shoulder, bent softly at the elbow, and narrow at the wrist.
     const arm = (from: Pt, bent: Pt, to: Pt) => { taper(g, even([from, bent, to]), (q) => 0.2 - 0.075 * smooth(q), 22); paint(g, fur, p.ink, 0.045) }
     // The legs trail, and are drawn up.
-    for (const d of [-0.08, 0.1]) {
-      const heel: Pt = [seat[0] + 0.1 * side + d - 0.16 * way, seat[1] + 0.3 + d * 0.5]
-      lank(g, p, fur, 0.13, [[seat[0] + d * 0.5, seat[1]], [seat[0] + 0.25 * side + d, seat[1] + 0.05 + d * 0.6], heel, [heel[0] - 0.12 * side, heel[1] + 0.05]])
+    for (const d of [-1, 1]) {
+      const x = seat[0] + 0.09 * d
+      const knee: Pt = [x + 0.22 * side + 0.055 * d - 0.025 * way, seat[1] + 0.08 + 0.03 * d * side]
+      const heel: Pt = [x + 0.065 * side - 0.15 * way + 0.03 * d, seat[1] + 0.255 + 0.04 * d * side]
+      lank(g, p, fur, 0.13, [[x, seat[1]], knee, heel, [heel[0] - 0.105 * side - 0.06 * way + 0.02 * d, heel[1] + 0.055]])
     }
     // The one he hangs by has nothing to do but be pulled straight.
     arm([s[0] - 0.02 * side, s[1] + 0.1], [(s[0] + hold[0]) / 2 + 0.05 * Math.cos(a), (s[1] + hold[1]) / 2 - 0.05 * Math.sin(a)], [hold[0], hold[1] + 0.06])

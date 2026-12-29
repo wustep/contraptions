@@ -100,12 +100,15 @@ const stilts = contraption<{ on: number; off: number }>({
       for (const s of [-1, 1]) dot(g, 0.09 * face + s * 0.055 * wide, -0.69, 0.028, p.c)
     })
     // Both arms out, and the tray off the ends of them.
-    const grip: Pt = [x, -0.98]
-    const shoulder: Pt = [hip[0] + 0.04, hip[1] - 0.44]
-    limb(g, shoulder, grip, 0.4, 0.4, 1, p.ink, 0.07)
-    line(g, p.ink, 0.045, [x - 0.24, grip[1]], [x + 0.24, grip[1]])
+    const bar = -0.98
+    for (const s of [-1, 1]) {
+      const grip: Pt = [x + s * 0.12, bar]
+      limb(g, [hip[0] + 0.04 + s * 0.045, hip[1] - 0.44], grip, 0.4, 0.4, 1, p.ink, 0.07)
+      dot(g, ...grip, 0.052, p.ink)
+    }
+    line(g, p.ink, 0.045, [x - 0.24, bar], [x + 0.24, bar])
     const lag = t < d ? 0 : 0.06 * Math.sin(ramp01(t, d + 0.1, l.T) * TAU)
-    for (const s of [-1, 1]) line(g, p.ink, 0.022, [x + s * 0.24, grip[1]], [x + s * 0.27 + lag, 0.2])
+    for (const s of [-1, 1]) line(g, p.ink, 0.022, [x + s * 0.24, bar], [x + s * 0.27 + lag, 0.2])
     line(g, p.ink, 0.075, [x - 0.3 + lag, 0.24], [x + 0.3 + lag, 0.24])
   },
 })
@@ -208,7 +211,11 @@ const juggler = contraption<{ take: number; give: number }>({
     const clubs = [0, 1, 2].map((i) => {
       const u = (((b - 0.11 / l.T - 0.25 + inLeft / 2 - i / 2) % 1.5) + 1.5) % 1.5
       if (u < inLeft) { const q = u / inLeft; return { x: a[0] - 0.09 * Math.sin(q * Math.PI), y: a[1] + 0.14 * Math.sin(q * Math.PI), spin: 0, left: Math.sin(q * Math.PI), right: 0 } }
-      if (u < inLeft + high) { const q = (u - inLeft) / high; return { x: a[0] + (c[0] - a[0]) * q, y: a[1] + (c[1] - a[1]) * q - 4.4 * q * (1 - q), spin: q * TAU * 2, left: 0, right: 0 } }
+      if (u < inLeft + high) {
+        // Keep the spinning ends clear of the bells on his hat.
+        const q = (u - inLeft) / high
+        return { x: a[0] + (c[0] - a[0]) * q - 0.28 * Math.sin(q * TAU), y: a[1] + (c[1] - a[1]) * q - 4.9 * q * (1 - q), spin: q * TAU * 2, left: 0, right: 0 }
+      }
       if (u < inLeft + high + inRight) { const q = (u - inLeft - high) / inRight; return { x: c[0] + 0.07 * Math.sin(q * Math.PI), y: c[1] + 0.14 * Math.sin(q * Math.PI), spin: 0, left: 0, right: Math.sin(q * Math.PI) } }
       const q = (u - inLeft - high - inRight) / (1.5 - inLeft - high - inRight)
       return { x: c[0] + (a[0] - c[0]) * q, y: c[1] + (a[1] - c[1]) * q - 0.5 * q * (1 - q), spin: -q * TAU, left: 0, right: 0 }
@@ -229,11 +236,12 @@ const juggler = contraption<{ take: number; give: number }>({
     const folded: Pt = [hip[0] + 0.01, hip[1] - 0.356]
     cutout(g, p, 1.2, { hip, hands: [folded, folded], feet: [[1.06, 0.42], [1.5, 0.42]] }, (x, y, r) => {
       // Two horns with a bell on each, and they are late for everything.
-      const lag = 0.05 * Math.sin(b * TAU * 2)
+      const lag = 0.032 * Math.sin(b * TAU * 2)
       for (const s of [-1, 1]) {
-        curve(g, [[x - s * r * 0.8, y - r * 0.5], [x + s * r * 0.4, y - r * 1.9], [x + s * (r * 2.3 + lag), y - r * 1.5 + lag], [x + s * (r * 2.4 + lag), y - r * 0.6], [x + s * r * 1.5, y - r * 1.1], [x + s * r * 0.8, y - r * 0.2]], true)
+        const tip = x + s * (r * 2 + lag)
+        curve(g, [[x - s * r * 0.8, y - r * 0.5], [x + s * r * 0.4, y - r * 1.9], [tip - s * r * 0.1, y - r * 1.5 + lag], [tip, y - r * 0.6], [x + s * r * 1.3, y - r * 1.1], [x + s * r * 0.8, y - r * 0.2]], true)
         paint(g, p.ink)
-        dot(g, x + s * (r * 2.4 + lag), y - r * 0.4, 0.05, p.c)
+        dot(g, tip, y - r * 0.4, 0.05, p.c)
       }
     })
     for (const { x, y, spin } of clubs) frame(g, x, y, spin, () => {

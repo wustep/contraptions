@@ -93,6 +93,7 @@ const horses = contraption<{ at: number[] }>({
   draw(l, s) {
     const { g, pal } = l
     fingers(g, pal, -0.5, 0.18)
+    fingers(g, pal, 4.27, 4.5)
     // Each has its nose over the neck of the one in front.
     for (let i = 0; i < 4; i++) {
       const k = l.since(s.at[i])
@@ -107,15 +108,12 @@ const horses = contraption<{ at: number[] }>({
         f.addColorStop(0, ink)
         f.addColorStop(0.42, [pal.ochre, pal.dark, pal.ochre, pal.dark][i])
         f.addColorStop(1, 'rgba(60,30,14,0)')
+        // A short, upright mane, behind the ear and tapering into the neck.
+        curve(g, [[0.58, -0.62], [0.66, -0.78], [0.68, -0.73], [0.79, -0.77], [0.78, -0.71], [0.97, -0.65], [0.94, -0.59], [1.05, -0.57], [1.17, -0.43], [1.12, -0.42], [1.25, -0.26], [1.32, 0.2], [1.14, -0.24], [0.86, -0.54]])
+        paint(g, pal.ink)
         // One long line, left open at the bottom.
         curve(g, [...HEAD.slice(11), ...HEAD.slice(0, 11)])
         paint(g, f, pal.ink, 0.05)
-        // The mane stands straight up, as it did on those.
-        for (let n = 0; n < 12; n++) {
-          const q = n / 14
-          const [mx, my] = [0.44 + q * 0.92, -0.68 + q * q * 0.94 + Math.sin(q * Math.PI) * -0.02]
-          line(g, pal.ink, 0.052, [mx, my + 0.05], [mx + 0.1 + q * 0.04, my - 0.13 + (n % 3) * 0.02])
-        }
         for (const [u, v, r] of [[0.34, -0.36, 0.032]] as const) { disc(g, u, v, r + 0.02); paint(g, pal.ink); disc(g, u - 0.006, v - 0.006, r * 0.6); paint(g, pal.white) }
         disc(g, 0.03, 0.02, 0.022)
         paint(g, pal.ink)
@@ -123,8 +121,6 @@ const horses = contraption<{ at: number[] }>({
         const open = i === 2 ? 0.05 + toss * 0.05 : toss * 0.03
         poly(g, [[-0.02, 0.1], [0.17, 0.1 - 0.02], [0.02, 0.12 + open]])
         paint(g, pal.ink)
-        g.globalAlpha *= 0.5
-        for (let n = 0; n < 5; n++) line(g, pal.ink, 0.03, [0.5 + n * 0.13, -0.18 + n * 0.06], [0.62 + n * 0.13, 0.16 + n * 0.09])
       })
     }
   },

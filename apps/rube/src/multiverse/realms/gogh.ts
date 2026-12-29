@@ -820,7 +820,9 @@ export const gogh: Realm = {
         g.lineCap = 'round'
         const k = l.since(s.a)
         const d = s.b - s.a
-        const a = k < d ? (s.turn * k) / d : s.turn + (Math.PI - s.turn) * smooth(ramp01(k, d, l.T))
+        // Carry the speed of the loaded sail through release. Make up the rest of the half turn on the empty side.
+        const speed = s.turn / d
+        const a = speed * k + (Math.PI - speed * l.T) * smooth(ramp01(k, d, l.T))
         const rng = makeRng('mill')
         road(g, pal, -0.5, -0.1)
         poly(g, [[-0.19, 0.9], [0.19, 0.9], [0.36, 1.64], [-0.36, 1.64]])

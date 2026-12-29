@@ -444,10 +444,9 @@ export const attic: Realm = {
         rect(g, -0.5, 0.21, 0.12, 0.1, pal.ink)
         rect(g, -0.35, 0.44, 0.8, 0.07, pal.ink)
         // The far end is a column to come down on.
-        const dip = kick(l.since(s.land), 0.06, 0.4) * 0.05
-        rect(g, n - 1.1, 0.2 + dip, 0.6, 0.08, pal.ink)
-        rect(g, n - 1.02, 0.28 + dip, 0.44, 0.05, pal.red)
-        for (let i = 0; i < 4; i++) rect(g, n - 0.98 + i * 0.105, 0.33 + dip, 0.05, 0.18 - dip, pal.ink)
+        rect(g, n - 1.1, 0.2, 0.6, 0.08, pal.ink)
+        rect(g, n - 1.02, 0.28, 0.44, 0.05, pal.red)
+        for (let i = 0; i < 4; i++) rect(g, n - 0.98 + i * 0.105, 0.33, 0.05, 0.18, pal.ink)
         rect(g, n - 1.08, 0.44, 0.56, 0.07, pal.ink)
         // His arm swings from the shoulder, down past his knees and up; follows through; and goes back the way it came.
         const k = l.since(s.grab)
@@ -455,14 +454,17 @@ export const attic: Realm = {
         const done = Math.min(d + 1, l.T - 0.02)
         const a = k < d ? Math.PI - (k / d) ** 2 * (Math.PI + 0.75) : posed(k, [[d, -0.75], [d + 0.14, -1], [d + 0.24, -1], [done, Math.PI]])[0]
         const low = Math.max(0, Math.sin(a))
-        const over = k < d ? smooth(k / d) : 1 - smooth(ramp01(k, d + 0.24, done))
+        // His weight follows the cast so his face stays clear.
+        const over = kick(k - d, 0.22, done - d)
         const hip: Pt = [-0.03 + over * 0.1, 0.02 + low * 0.07]
-        const lean = 0.03 + low * 0.16 + kick(k - d, 0.25, 0.75) * 0.18
+        const lean = 0.03 + low * 0.16 + over * 0.18
         const from: Pt = [hip[0] + Math.sin(lean) * 0.312, hip[1] - Math.cos(lean) * 0.312]
         // At arm's length once it has gone, and drawn in again on the way back.
         const [hx, hy] = swung(a, 0.36 + 0.4 * smooth(ramp01(k, d, d + 0.08)) * (1 - smooth(ramp01(k, d + 0.24, done))))
-        const [dx, dy] = [hx - from[0], hy - from[1]]
-        const reach = Math.min(0.43, Math.hypot(dx, dy) - 0.14) / Math.hypot(dx, dy)
+        // His palm comes round underneath for the last part of the swing.
+        const grip = Math.atan2(hy - from[1], hx - from[0]) - kick(k - d + 0.11, 0.11, 0.26) * 1.12
+        const [dx, dy] = [hx - from[0] - 0.215 * Math.cos(grip), hy - from[1] - 0.215 * Math.sin(grip)]
+        const reach = Math.min(1, 0.43 / Math.hypot(dx, dy))
         person(g, { ...blackFigure, h: 1.05 }, { hip, lean, hands: [[from[0] + dx * reach, from[1] + dy * reach], [from[0] - Math.cos(a) * 0.33, from[1] + 0.26]], feet: [[-0.16, 0.44], [0.24, 0.44]] }, (_neck, head, r) => {
           oval(g, head[0] - 0.02, head[1] - r * 0.5, r * 1.1, r * 0.7)
           paint(g, pal.red)
@@ -653,20 +655,20 @@ export const attic: Realm = {
         const hit = l.since(s.off)
         const ring = hit < 1 ? Math.sin(hit * 34) * Math.exp(-hit * 4) * 0.1 : 0
         const ex = l.at(1e9).x
-        if (s.cx) rect(g, -0.5, 0.21, s.cx - 0.02, 0.1, pal.ink)
+        rect(g, -0.5, 0.21, s.cx + 0.16, 0.1, pal.ink)
         if (ex > s.cx + 0.6) rect(g, s.cx + 0.5, 1.21, ex - s.cx - 0.5, 0.1, pal.ink)
         frame(g, s.cx, 0, 0, () => {
           // A stand, a dish to hit, and on the very top a plate that will not stay there.
           poly(g, [[-0.32, 1.48], [-0.09, 1.36], [0.01, 1.36], [0.24, 1.48]])
           paint(g, pal.ink)
-          line(g, pal.ink, 0.06, [-0.04, 1.4], [-0.04, 0.33])
+          line(g, pal.ink, 0.06, [-0.04, 1.4], [-0.04, 0.235])
           for (const y of [0.56, 0.86]) { oval(g, -0.04, y, 0.07, 0.04); paint(g, pal.red, pal.ink, 0.02) }
           frame(g, -0.04, 1.208, ring, () => {
             curve(g, [[-0.4, -0.05], [-0.2, 0.06], [0.2, 0.06], [0.42, -0.05], [0.2, 0.0], [-0.2, 0.0]], true)
             paint(g, pal.ink, pal.ink, 0.03)
             for (let i = 0; i < 6; i++) { disc(g, -0.25 + i * 0.1, 0.024, 0.016); paint(g, pal.ground) }
           })
-          frame(g, -0.04, 0.28, tip, () => {
+          frame(g, -0.04, 0.23 - tip * 0.05, tip, () => {
             curve(g, [[-0.27, -0.03], [-0.12, 0.03], [0.12, 0.03], [0.27, -0.03]])
             paint(g, null, pal.ink, 0.075)
             line(g, pal.red, 0.024, [-0.12, 0.03], [0.12, 0.03])

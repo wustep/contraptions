@@ -92,7 +92,12 @@ const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
     g.clip()
     for (let i = 0; i < 3; i++) {
       const x = 2.56 + i * 0.3
-      dot(g, x, 0.3, 0.085, p.pale, p.ink, 0.024)
+      // They follow the landing, then put up their cards.
+      const nod = kick(t, 0.12, 0.46)
+      const y = 0.245 + 0.032 * nod
+      dot(g, x, 0.4, 0.086, p.ink)
+      dot(g, x, y, 0.079, p.pale, p.ink, 0.024)
+      dot(g, x - 0.034, y + 0.008 + 0.016 * nod, 0.016, p.ink)
       // The cards are under the sill, on sticks. A hand puts each of them up beside the head it belongs to.
       const up = smooth(ramp01(t, 0.12 + i * 0.13, 0.26 + i * 0.13)) - smooth(ramp01(t, 1.1, 1.3))
       if (up <= 0) continue

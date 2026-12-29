@@ -398,16 +398,19 @@ export const striker: Contraption = contraption<{ hit: number; ding: number }>({
     // The bell, on a corner of it, at the top.
     frame(g, -0.345, 0.54 - n, wobble(l.since(s.ding), 0.8, 5) * 0.2, () => { g.beginPath(); g.arc(0, 0.12, 0.08, Math.PI, TAU); g.lineTo(0.1, 0.19); g.lineTo(-0.1, 0.19); g.closePath(); paint(g, pal.c, pal.ink, w) })
     // The pad, and a mallet nobody is holding.
-    const press = k < 0.12 ? 0.07 * (1 - k / 0.12) : 0
-    line(g, pal.ink, w * 1.4, [-1.29, 0.55], [-0.43, 0.55])
-    rect(g, -0.64, 0.45, 0.3, 0.1, pal.ink)
+    const press = kick(k, 0.045, 0.17)
+    line(g, pal.ink, w * 1.4, [-1.29, 0.55], [-0.4, 0.55])
+    rect(g, -0.44, 0.45, 0.18, 0.1, pal.ink)
     poly(g, [[-1.26, 0.54], [-1.15, 0.3], [-1.04, 0.54]])
     g.lineJoin = 'round'
     paint(g, pal.b, pal.ink, w)
-    round(g, -0.74, 0.36 + press, 0.96, 0.09, 0.04)
-    paint(g, pal.b, pal.ink, w)
+    // The struck end dips with the mallet while the other kicks up under the ball.
+    frame(g, -0.35, 0.45, -0.18 * press, () => {
+      round(g, -0.39, -0.09, 0.96, 0.09, 0.04)
+      paint(g, pal.b, pal.ink, w)
+    })
     const u = l.until(s.hit)
-    const a = u < 0.16 ? -1.25 * (u / 0.16) ** 0.7 : k < 0.14 ? 0 : -1.25 * smooth(ramp01(k, 0.2, 0.75))
+    const a = u < 0.2 ? -1.25 * (1 - (1 - u / 0.2) ** 2) : 0.06 * press - 1.25 * smooth(ramp01(k, 0.15, 0.75))
     frame(g, -1.15, 0.31, a, () => {
       line(g, pal.ink, 0.085, [0, 0], [0.59, -0.13])
       line(g, pal.c, 0.085 - w * 1.4, [0, 0], [0.59, -0.13])
@@ -536,7 +539,7 @@ export const bandit: Contraption = contraption<{ pull: number; pay: number; out:
     g.clip()
     REELS.forEach(({ x, n, dur }, i) => {
       const o = c * n + past(i, t) + (t > dur ? Math.sin((t - dur) * 34) * Math.exp((dur - t) * 14) * 0.12 : 0) * (i === 1 ? 0 : 1)
-      const fast = 1 + Math.max(0, 1 - t / dur) * 0.5
+      const fast = 1 + smooth(ramp01(t, 0, 0.09)) * Math.max(0, 1 - t / dur) * 0.5
       for (let j = Math.floor(o) - 2; j <= Math.floor(o) + 2; j++) {
         const k = ((j % 5) + 5) % 5
         if (i === 1 && k === 0) continue
@@ -709,6 +712,17 @@ export const anchor: Contraption = contraption<{ on: number; top: number }>({
   },
 })
 
+/** One length of rope. Keep both bridles and the two halves of the sling on it through the recoil. */
+function hoist(l: Live, s: { on: number; off: number }) {
+  const k = l.since(s.on)
+  const d = s.off - s.on
+  const q = k / d
+  const spare = l.T - d
+  const f = k < d ? q * q * (1.9 - 0.9 * q) : 1 - smooth(ramp01(k, d + Math.min(0.12, spare / 4), l.T - Math.min(0.14, spare / 6)))
+  const fall = (l.n - 0.78) * f
+  return { k, d, fall, y: 0.02 + fall }
+}
+
 /** One goes down as the other goes up. It weighs more than the barrel until it gets off. */
 export const barrel: Contraption = contraption<{ on: number; off: number }>({
   name: 'the ball and the barrel',
@@ -728,37 +742,31 @@ export const barrel: Contraption = contraption<{ on: number; off: number }>({
   draw(l, s) {
     const { g, pal, n } = l
     const w = LW(pal)
-    const k = l.since(s.on)
-    const d = s.off - s.on
-    const far = n - 0.78
-    const f = k < d ? (() => { const q = k / d; return q * q * (1.9 - 0.9 * q) })() : 1 - smooth(ramp01(k, d + Math.min(0.12, (l.T - d) / 4), l.T - Math.min(0.14, (l.T - d) / 6)))
-    const jolt = k > d && k < d + 0.3 ? Math.sin(((k - d) / 0.3) * Math.PI) * 0.03 : 0
-    const [ax, ay] = [-0.1, 0.02 + far * f + jolt]
-    const [bx, by] = [0.33, 0.12 + far * (1 - f)]
+    const { fall, y: ay } = hoist(l, s)
+    const ax = -0.1
+    const [bx, by] = [0.35, n - 0.74 - fall]
+    const hub = (ax + bx) / 2
+    const r = (bx - ax) / 2
     // A beam, a wheel, one rope.
     rect(g, -0.5, -0.5, 1, 0.07, pal.c, pal.ink, w)
-    disc(g, 0.115, -0.31, 0.215)
+    disc(g, hub, -0.31, r)
     paint(g, pal.e, pal.ink, w)
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU - (f * far) / 0.215; line(g, pal.ink, w * 0.8, [0.115, -0.31], [0.115 + Math.cos(a) * 0.17, -0.31 + Math.sin(a) * 0.17]) }
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU - fall / r; line(g, pal.ink, w * 0.8, [hub, -0.31], [hub + Math.cos(a) * r, -0.31 + Math.sin(a) * r]) }
     line(g, pal.ink, w * 0.9, [ax, ay - 0.24], [ax, -0.31])
-    line(g, pal.ink, w * 0.9, [bx, by - 0.2], [bx, -0.31])
-    disc(g, 0.115, -0.31, 0.05)
+    line(g, pal.ink, w * 0.9, [bx, by - 0.18], [bx, -0.31])
+    disc(g, hub, -0.31, 0.05)
     paint(g, pal.b, pal.ink, w * 0.8)
     // The barrel it is up against.
-    for (const e of [-1, 1]) line(g, pal.ink, w * 0.7, [bx, by - 0.22], [bx + e * 0.1, by - 0.1])
-    curve(g, [[bx - 0.11, by - 0.12], [bx - 0.155, by + 0.04], [bx - 0.11, by + 0.2], [bx + 0.11, by + 0.2], [bx + 0.155, by + 0.04], [bx + 0.11, by - 0.12]], true)
+    for (const e of [-1, 1]) line(g, pal.ink, w * 0.7, [bx, by - 0.18], [bx + e * 0.08, by - 0.08])
+    curve(g, [[bx - 0.095, by - 0.1], [bx - 0.13, by + 0.02], [bx - 0.095, by + 0.14], [bx + 0.095, by + 0.14], [bx + 0.13, by + 0.02], [bx + 0.095, by - 0.1]], true)
     paint(g, pal.c, pal.ink, w)
-    for (const e of [-0.05, 0.11]) line(g, pal.a, w * 1.3, [bx - 0.13, by + e], [bx + 0.13, by + e])
+    for (const e of [-0.035, 0.075]) line(g, pal.a, w, [bx - 0.105, by + e], [bx + 0.105, by + e])
     for (const e of [-1, 1]) line(g, pal.ink, w * 0.7, [ax, ay - 0.26], [ax + e * 0.235, ay + 0.03])
   },
   over(l, s) {
-    const { g, pal, n } = l
+    const { g, pal } = l
     const w = LW(pal)
-    const k = l.since(s.on)
-    const d = s.off - s.on
-    const far = n - 0.78
-    const f = k < d ? (() => { const q = k / d; return q * q * (1.9 - 0.9 * q) })() : 1 - smooth(ramp01(k, d + Math.min(0.12, (l.T - d) / 4), l.T - Math.min(0.14, (l.T - d) / 6)))
-    const y = 0.02 + far * f
+    const { k, d, y } = hoist(l, s)
     const open = smooth(ramp01(k, d, d + 0.08)) * (1 - smooth(ramp01(k, d + Math.min(0.3, (l.T - d) / 2), Math.min(d + 0.6, l.T)))) * 1.5
     // A canvas sling that lets go at the bottom: its two halves drop, and swing out of the way.
     for (const e of [-1, 1]) frame(g, -0.1 + e * 0.235, y + 0.03, -e * open, () => {

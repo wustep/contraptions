@@ -735,18 +735,20 @@ const ringer = contraption<{ on: number; off: number }>({
     const q = t < d ? ((t / d) * PULLS) % 1 : 0
     came(g, p, p.c, 0.08, [0.3, top], [1.38, top], [1.38, 0.44])
     came(g, p, p.c, 0.06, [0.8, 0.44], [1.42, 0.44])
-    // The bell swings with every pull.
-    frame(g, (up + down) / 2, top, 0.42 * Math.sin((t < d ? (t / d) * PULLS : PULLS) * TAU) * (t < d ? 1 : 0) + 0.35 * wobble(Math.max(0, t - d), 0.5, 1), () => {
+    // The bell swings past the clapper on each pull.
+    const swing = t < d ? 0.42 * Math.sin(q * TAU) : 0.35 * wobble(t - d, 0.5, 1)
+    frame(g, (up + down) / 2, top, swing, () => {
       curve(g, [[-0.1, 0.02], [-0.17, 0.2], [-0.19, 0.4], [-0.32, 0.56], [0.32, 0.56], [0.19, 0.4], [0.17, 0.2], [0.1, 0.02]], true)
       paint(g, p.c, p.ink, 0.05)
       line(g, p.a, 0.05, [-0.14, 0.38], [0.14, 0.38])
-      dot(g, 0, 0.6, 0.06, p.pale, p.ink, 0.03)
+      dot(g, 0.5 * swing, 0.58, 0.06, p.pale, p.ink, 0.03)
     })
     dot(g, (up + down) / 2, top, r, p.b, p.ink, 0.045)
     around(g, (up + down) / 2, top, 5, f * far / r, () => line(g, p.ink, 0.03, [0, 0], [r, 0]))
     // The rope: up one side and down the other.
     const foot = 0.39
-    const grab = -0.3 + 0.44 * (smooth(ramp01(q, 0, 0.78)) - smooth(ramp01(q, 0.78, 1)))
+    const pull = smooth(ramp01(q, 0, 0.78)) - smooth(ramp01(q, 0.78, 1))
+    const grab = -0.3 + 0.41 * pull
     g.beginPath()
     g.moveTo(up, y + 0.28)
     g.arc((up + down) / 2, top, r, Math.PI, TAU)
@@ -759,7 +761,7 @@ const ringer = contraption<{ on: number; off: number }>({
     const hang = gone * ((1 - under) * Math.PI / 2 + under * 2.75 * (l.at(Math.max(0, on - left)).y - 0.16)) - (1 - gone) * 0.42 * smooth(ramp01(t, d, d + 0.1))
     frame(g, up + 0.03, y + 0.27, -hang, () => came(g, p, p.c, 0.07, [0, 0], [-0.56, 0]))
     came(g, p, p.c, 0.07, [up + 0.03, y + 0.02], [up + 0.03, y + 0.27])
-    friar(g, p, 1.1, foot, 0.84, p.a, -1, t < d ? [[down, grab], [down, grab + 0.12]] : [[down, -0.3], [down, -0.18]], t < d ? 0.2 * Math.sin(q * Math.PI) : 0)
+    friar(g, p, 1.1, foot, 0.84, p.a, -1, [[down, grab + 0.14], [down, grab]], 0.16 * Math.sin(q * Math.PI), 0.07 * pull)
   },
 })
 const PULLS = 3

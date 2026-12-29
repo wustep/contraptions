@@ -370,9 +370,11 @@ export const arcade: Realm = {
         const k = l.since(s.hit)
         const u = l.until(s.hit)
         const h = snap(u < 0.1 ? 0.05 + u : k < 0.07 ? 0.05 + (k / 0.07) * 0.13 : k < 0.14 ? 0.25 : k < 0.5 ? 0.2 : 0.15)
-        // What it stands on goes back to where the ball came from.
-        if (s.ex > 0) { girder(g, pal, -0.5, 0.2, s.ex + 0.15); px(g, s.ex - 0.4, 0.35, 0.05, 0.15, pal.green) }
-        const from = s.ex > 0 ? s.ex - 0.4 : -0.5
+        // One pixel down to meet the pad. Leave its whole width free to travel.
+        if (s.ex > 0) girder(g, pal, -0.5, 0.2, 0.6)
+        const from = s.ex > 0 ? 0.1 : -0.5
+        girder(g, pal, from, 0.25, s.ex - 0.25 - from)
+        px(g, s.ex - 0.3, 0.4, Q, Q, pal.green)
         px(g, from, 0.45, s.ex + 0.25 - from, 0.05, pal.green)
         for (let i = 0; i < Math.round(h / Q); i++) px(g, s.ex + (i % 4 === 1 ? 0.1 : -0.15), 0.4 - i * Q, i % 2 ? 0.05 : 0.3, 0.05, pal.say)
         px(g, s.ex - 0.25, 0.4 - h, 0.5, 0.05, pal.orange)

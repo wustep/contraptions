@@ -600,8 +600,11 @@ export const matisse: Realm = {
         const { g, pal, n } = l
         const k = l.since(s.a)
         const d = s.b - s.a
-        const t = k < d ? -s.w * Math.cos((k / d) * Math.PI) : s.w * Math.cos(Math.min(1, (k - d) / Math.max(0.1, l.T - d)) * Math.PI)
-        const speed = k < d ? Math.sin((k / d) * Math.PI) : -Math.sin(Math.min(1, (k - d) / Math.max(0.1, l.T - d)) * Math.PI)
+        // On the longer run the hands meet it a little way into a wider swing.
+        const swing = s.w * (n > 2 ? 1.1 : 1)
+        const phase = (k < d ? k / d : 1 + (k - d) / (l.T - d)) * Math.PI
+        const t = -swing * Math.cos(phase)
+        const speed = Math.sin(phase)
         const [c, q] = [Math.cos(t), Math.sin(t)]
         for (const e of [-0.17, 0.17]) line(g, pal.ink, 0.026, [n / 2 - 0.5 + e * 0.8, -1.4], [n / 2 - 0.5 + e * c + 0.38 * q, -1.36 - e * q + 0.38 * c])
         if (n > 2) for (const x of [-0.5, 1.45]) cut(g, pal.ink, () => poly(g, [[x, 0.22], [x + 1.05, 0.22], [x + 1.05, 0.29], [x, 0.29]]))
@@ -610,17 +613,17 @@ export const matisse: Realm = {
         const open = 1 - smooth(ramp01(u, 0, 0.16)) * (1 - smooth(ramp01(u, d - 2 * s.late + 0.16, d - 2 * s.late + 0.36)))
         frame(g, n / 2 - 0.5, -1.36, -t, () => {
           // Hung by the knees and seen from the side: up with the thighs, over the bar, and down behind with the shins, which trail.
-          const legs = [0.17, -0.1].map((o, i): [Pt, Pt] => { const a = 0.85 + o - speed * 0.28; const x = 0.035 - i * 0.05; return [[x, 0.33], [x + Math.sin(a) * 0.31, 0.35 + Math.cos(a) * 0.31]] })
+          const legs = [0.2, -0.12].map((o, i): [Pt, Pt] => { const a = 0.85 + o - speed * 0.28; const x = 0.06 - i * 0.09; return [[x, 0.33], [x + Math.sin(a) * 0.31, 0.35 + Math.cos(a) * 0.31]] })
           const shins = legs.map(([knee, foot]) => () => limbOn(g, [knee, [(knee[0] + foot[0]) / 2 + 0.018, (knee[1] + foot[1]) / 2 - 0.014], foot], [0.042, 0.046, 0.02]))
           const feet = legs.map(([knee, foot]) => () => { const a = Math.atan2(foot[1] - knee[1], foot[0] - knee[0]) - 0.5; limbOn(g, [[foot[0] - Math.cos(a) * 0.02, foot[1] - Math.sin(a) * 0.02], [foot[0] + Math.cos(a) * 0.05, foot[1] + Math.sin(a) * 0.05], [foot[0] + Math.cos(a) * 0.1, foot[1] + Math.sin(a) * 0.1]], [0.022, 0.024, 0.012]) })
           whole(g, pal.ink, [...shins, ...feet])
           cut(g, pal.yellow, () => { g.beginPath(); g.rect(-0.21, 0.36, 0.42, 0.055) })
           whole(g, pal.ink, [
             ...legs.map(([knee], i) => () => limbOn(g, [[0.02 - i * 0.03, 0.72], [knee[0] - 0.03, 0.52], [knee[0], 0.325]], [0.08, 0.062, 0.042])),
-            () => limbOn(g, [[0.005, 0.66], [0.02, 0.86], [0, 1.06]], [0.088, 0.062, 0.1]),
-            ...[-1, 1].map((e) => () => limbOn(g, [[e * 0.055, 1.03], [e * (0.255 + open * 0.05), 1.22], [e * (0.2 + open * 0.1), 1.45]], [0.05, 0.042, 0.034])),
-            () => limbOn(g, [[0, 1.02], [0, 1.08], [0, 1.14]], [0.05, 0.034, 0.034]),
-            () => { g.moveTo(0.07, 1.18); g.ellipse(0, 1.18, 0.07, 0.092, 0, 0, TAU) },
+            () => limbOn(g, [[0.005, 0.66], [0.02, 0.82], [0, 0.98]], [0.088, 0.062, 0.1]),
+            ...[-1, 1].map((e) => () => limbOn(g, [[e * 0.055, 0.95], [e * (0.255 + open * 0.05), 1.19], [e * (0.2 + open * 0.1), 1.45]], [0.05, 0.042, 0.034])),
+            () => limbOn(g, [[0, 0.94], [0, 1.0], [0, 1.06]], [0.05, 0.034, 0.034]),
+            () => { g.moveTo(0.07, 1.1); g.ellipse(0, 1.1, 0.07, 0.092, 0, 0, TAU) },
           ])
         })
         cut(g, pal.ink, () => { g.beginPath(); g.rect(n / 2 - 0.85, -1.44, 0.7, 0.07) })

@@ -225,7 +225,7 @@ export const gnome: Contraption = contraption<{ on: number; off: number; cx: num
     const d = s.off - s.on
     const f = k < d ? (k / d) ** 2 : k < d + 0.2 ? 1 + 0.18 * Math.sin(((k - d) / 0.2) * Math.PI) : 1 - smooth(ramp01(k, d + 0.24, d + 0.85))
     const dig = kick(k - d - 0.85, 0.08, 0.4) * 0.05
-    if (s.cx) shelf(g, pal, -0.5, s.cx - 0.42)
+    shelf(g, pal, -0.5, s.cx - 0.32)
     shelf(g, pal, s.cx + 0.36, ex, -1)
     frame(g, s.cx, 0, 0, () => {
       // Turf, and a hole in it that he is getting on with.
@@ -247,21 +247,15 @@ export const gnome: Contraption = contraption<{ on: number; off: number; cx: num
           rect(g, -0.05, -0.135, 0.09, 0.07, pal.c, pal.ink, w * 0.7)
           curve(g, [[-0.15, -0.4], [-0.17, -0.26], [-0.06, -0.12], [0.06, -0.14], [0.15, -0.26], [0.15, -0.4]], true)
           paint(g, pal.e, pal.ink, w)
-          oval(g, 0.0, -0.41, 0.13, 0.075)
+          oval(g, 0, -0.415, 0.135, 0.105)
           paint(g, '#eab694', pal.ink, w * 0.8)
-          poly(g, [[-0.18, -0.43], [0.18, -0.43], [-0.18, -0.75]])
+          poly(g, [[-0.18, -0.48], [0.18, -0.48], [-0.18, -0.75]])
           g.lineJoin = 'round'
           paint(g, pal.b, pal.ink, w)
-          disc(g, -0.05, -0.37, 0.045)
+          disc(g, -0.05, -0.348, 0.045)
           paint(g, '#eab694', pal.ink, w * 0.7)
-          for (const e of [-0.1, 0.02]) { disc(g, e, -0.415, 0.014); paint(g, pal.ink) }
+          for (const e of [-0.08, 0.02]) { disc(g, e, -0.42, 0.016); paint(g, pal.ink) }
         })
-      }
-      // Some of the garden goes with it, and comes down again.
-      const up = k - d
-      if (up > 0) for (const [vx, vy, r] of [[-0.42, -1.2, 0.022], [-0.2, -1.6, 0.032], [0.06, -1.35, 0.018], [0.24, -1.75, 0.026], [0.5, -1.3, 0.02]]) {
-        const y = heaped(1)[1] + 0.12 + vy * up + 3.4 * up * up
-        if (y < 0.34) { disc(g, heaped(1)[0] + vx * (up + 0.1), y, r); paint(g, pal.soil ?? pal.b, pal.ink, w * 0.5) }
       }
       const arm = (q: Pt, from: Pt) => { line(g, pal.ink, 0.085 + w, from, q); line(g, pal.d, 0.085, from, q) }
       const hand = (q: Pt) => { disc(g, q[0], q[1], 0.05); paint(g, '#eab694', pal.ink, w * 0.7) }

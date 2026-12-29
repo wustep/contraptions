@@ -541,12 +541,16 @@ export const haring: Realm = {
         ledge(l, -0.5, -0.06, 0.27)
         ledge(l, 3.1, 3.5, 0.27)
         floor(g, pal, 0.15, 2.85, 0.46)
-        // It gets down to a kick, as it has to.
-        const kl = at(s.kick)
-        const kr = at(s.foot)
+        // The foot is already out when the ball changes course.
+        const kl = kick(l.since(s.kick - 0.14), 0.14, 0.5)
+        const kr = kick(l.since(s.foot - 0.14), 0.14, 0.5)
         const down = 1 - (1 - kl) * (1 - kr)
         const hip: Pt = [1.5, -0.545 + (bob + nod * 0.6) * (1 - down) + down * 0.18]
-        dancer(g, pal, pal.a, hip, 2.05, [[0.6, -1.44 - at(s.left) * 0.08 + down * 0.08], [2.4, -1.44 - at(s.right) * 0.08 + down * 0.08]], [[1.04 - kl * 0.32, 0.327 - kl * 0.06], [1.96 + kr * 0.32, 0.327 - kr * 0.06]])
+        // Fold the left arm in to let the ball up, and the right one to let it down.
+        const tuck = (k: number) => 0.41 * smooth(ramp01(k, 0, 0.23)) * (1 - smooth(ramp01(k, 0.42, 0.58)))
+        const left: Pt = [0.6 + tuck(l.since(s.left - 0.5)), -1.42 - at(s.left) * 0.08 + down * 0.04]
+        const right: Pt = [2.4 - tuck(l.until(s.right + 0.5)), -1.42 - at(s.right) * 0.08 + down * 0.04]
+        dancer(g, pal, pal.a, hip, 2.05, [left, right], [[1.04 - kl * 0.27, 0.327 - kl * 0.06], [1.96 + kr * 0.31, 0.327 - kr * 0.06]])
         // Its heart, which jumps when the ball is on its head.
         const beat = 0.66 + nod + Math.abs(Math.sin(l.clock * Math.PI * 2)) * 0.06
         frame(g, 1.5, hip[1] - 0.48, 0, () => { curve(g, [[0, 0.17], [-0.17, 0], [-0.14, -0.14], [-0.04, -0.13], [0, -0.06], [0.04, -0.13], [0.14, -0.14], [0.17, 0]], true); paint(g, pal.c, pal.ink, 0.045) }, beat)

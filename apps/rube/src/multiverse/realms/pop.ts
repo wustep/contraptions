@@ -941,8 +941,8 @@ export const pop: Realm = {
         const { g, pal } = l
         const k = l.since(s.hit)
         const u = l.until(s.hit)
-        // It comes down on the ball just as the ball goes.
-        const curl = u < 0.05 ? u / 0.05 : u < 0.35 ? smooth((0.35 - u) / 0.3) : 0
+        // Draw it back while the ball rolls in, then flick once.
+        const curl = u < 0.05 ? u / 0.05 : smooth(ramp01(u, 1.02, 0.54))
         const x = curl * -0.1 + kick(k, 0.05, 0.4) * 0.1
         // The arm is in the pipe. Where there is no pipe there is no more of it than a cuff, and the end of the rail is behind the hand.
         ledge(l, l.first ? -0.155 : -0.5, 1.5)

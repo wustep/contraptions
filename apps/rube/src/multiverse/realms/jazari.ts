@@ -38,13 +38,13 @@ function arch(g: G, x: number, y: number, w: number, h: number): G {
   return g
 }
 
-interface Dress { robe: string; trim?: string; cap?: string; beard?: boolean; sit?: boolean }
+interface Dress { robe: string; trim?: string; cap?: string; beard?: boolean; sit?: boolean; bow?: number }
 /** A hand of theirs: drawn again over whatever it has hold of. */
 const fist = (g: G, pal: Pal, [x, y]: Pt, h: number): void => { disc(g, x, y, h * 0.045); paint(g, pal.skin, pal.ink, LW * 0.6) }
 /** Somebody out of the miniatures, `h` high, standing or sitting on (x, y), with the hands where they are wanted. */
 function figure(g: G, pal: Pal, x: number, y: number, h: number, d: Dress, hands: [Pt, Pt], lean = 0, face: 1 | -1 = 1): void {
   const trim = d.trim ?? pal.gold
-  const top = y - h * (d.sit ? 0.56 : 0.68)
+  const top = y - h * (d.sit ? 0.56 - (d.bow ?? 0) : 0.68)
   const neck: Pt = [x + lean * h, top]
   const head: Pt = [neck[0] + face * h * 0.02 + lean * h * 0.3, top - h * (d.sit ? 0.2 : 0.15)]
   const r = h * (d.sit ? 0.13 : 0.1)
@@ -57,12 +57,13 @@ function figure(g: G, pal: Pal, x: number, y: number, h: number, d: Dress, hands
     for (const [ink, w] of [[pal.ink, h * 0.12 + LW], [d.robe, h * 0.12]] as const) { curve(g, [from, mid, hand]); paint(g, null, ink, w) }
     // A band on the upper arm, with writing on it if one could get near enough. There is no seeing it on a folded one.
     const far = Math.hypot(mid[0] - from[0], mid[1] - from[1])
-    if (far > h * 0.13) {
+    const band = smooth(ramp01(far / h, 0.11, 0.16))
+    if (band > 0) {
       const [ux, uy] = [(mid[0] - from[0]) / far, (mid[1] - from[1]) / far]
       const [ax, ay] = [from[0] + ux * far * 0.6, from[1] + uy * far * 0.6]
       g.lineCap = 'butt'
-      line(g, pal.ink, h * 0.05 + LW * 0.8, [ax - uy * h * 0.06, ay + ux * h * 0.06], [ax + uy * h * 0.06, ay - ux * h * 0.06])
-      line(g, trim, h * 0.05, [ax - uy * h * 0.06, ay + ux * h * 0.06], [ax + uy * h * 0.06, ay - ux * h * 0.06])
+      line(g, pal.ink, (h * 0.05 + LW * 0.8) * band, [ax - uy * h * 0.06, ay + ux * h * 0.06], [ax + uy * h * 0.06, ay - ux * h * 0.06])
+      line(g, trim, h * 0.05 * band, [ax - uy * h * 0.06, ay + ux * h * 0.06], [ax + uy * h * 0.06, ay - ux * h * 0.06])
       g.lineCap = 'round'
     }
     fist(g, pal, hand, h)
@@ -227,7 +228,10 @@ const elephant: Contraption = contraption<{ drop: number; bite: number; gone: nu
     beam(g, pal, -0.5, 1.62, 0.2)
     const turn = Math.cos(l.clock * Math.PI)
     line(g, pal.ink, 0.04, [1.02, -0.2], [1.02, -0.34])
-    frame(g, 1.02, -0.32, 0, () => { curve(g, [[-0.13, -0.06], [0.02, 0.0], [0.1, -0.06], [0.14, -0.13], [0.06, -0.11], [-0.02, -0.07]], true); paint(g, pal.red, pal.ink, LW * 0.7) }, Math.abs(turn) < 0.15 ? 0.15 : turn, 1)
+    frame(g, 1.02, -0.32, 0, () => {
+      curve(g, [[-0.13 * turn, -0.06], [0.02 * turn, 0], [0.1 * turn, -0.06], [0.14 * turn, -0.13], [0.06 * turn, -0.11], [-0.02 * turn, -0.07]], true)
+      paint(g, pal.red, pal.ink, LW * 0.7)
+    })
     mouth(g, l.since(s.gong), (r) => { oval(g, 0, 0, 0.05, r); paint(g, pal.plum, pal.ink, LW) })
   },
   over(l, s) {
@@ -591,13 +595,14 @@ const boat: Contraption = contraption<{ drum: number; pipe: number; harp: number
       rect(g, 0.7, -0.93, 2.62, 0.07, pal.gold, pal.ink, LW * 0.8)
       disc(g, 2.01, -1.35, 0.05)
       paint(g, pal.gold, pal.ink, LW * 0.8)
-      const figures: [number, string, string, boolean][] = [[0.36, pal.red, pal.gold, true], [1.42, pal.white, pal.red, false], [2.5, pal.saffron, pal.red, true], [3.44, pal.leaf, pal.gold, false]]
       const H1 = 1.12
       const hit = (t: number, up = 0.1) => { const u = l.until(t); const k = l.since(t); return u < up ? smooth(1 - u / up) : Math.max(0, 1 - k / 0.3) }
       // Kettledrums.
       const d = hit(s.drum)
       const beat = Math.abs(Math.sin(l.clock * Math.PI * 2)) * 0.09
-      figure(g, pal, figures[0][0] - 0.22, 0.66, H1, { robe: figures[0][1], trim: figures[0][2], sit: true, beard: true }, [[0.36, 0.12 + beat + d * 0.06], [0.5, 0.2 - beat]])
+      // Duck under the incoming ball on the downstroke.
+      const duck = kick(l.since(s.drum - 0.62), 0.29, 0.62)
+      figure(g, pal, 0.11, 0.66, H1, { robe: pal.red, trim: pal.gold, sit: true, beard: true, bow: 0.18 * duck }, [[0.36, 0.12 + beat + d * 0.06], [0.5, 0.2 - beat]], 0.08 * duck - 0.06 * d)
       for (const [x, y, r] of [[0.62, 0.36, 0.25]] as const) {
         g.beginPath()
         g.moveTo(x - r, y - 0.05)
@@ -610,21 +615,31 @@ const boat: Contraption = contraption<{ drum: number; pipe: number; harp: number
       }
       for (const [x, y, u, v] of [[0.36, 0.12 + beat + d * 0.06, 0.54, Math.min(0.3, 0.2 + beat * 1.1 + d * 0.06)], [0.5, 0.2 - beat, 0.71, 0.3 - beat * 1.1]] as const) { line(g, pal.ink, 0.03, [x, y], [u, v]); disc(g, u, v, 0.026); paint(g, pal.ink) }
       // The pipe.
-      const holes: [Pt, Pt] = [[1.7, 0.12], [1.62, 0.02]]
-      figure(g, pal, 1.42, 0.66, H1, { robe: figures[1][1], trim: figures[1][2], sit: true, cap: pal.green }, holes, 0.02)
-      frame(g, 1.53, -0.09, 0.88, () => { round(g, 0, -0.03, 0.36, 0.06, 0.02); paint(g, pal.umber, pal.ink, LW * 0.8); poly(g, [[0.34, -0.035], [0.44, -0.07], [0.44, 0.07], [0.34, 0.035]]); paint(g, pal.gold, pal.ink, LW * 0.8) })
+      const holes: [Pt, Pt] = [[1.57, 0.08], [1.46, -0.006]]
+      figure(g, pal, 1.33, 0.66, H1, { robe: pal.white, trim: pal.red, sit: true, cap: pal.green }, holes, -0.035)
+      frame(g, 1.35, -0.09, 0.66, () => { round(g, 0, -0.03, 0.36, 0.06, 0.02); paint(g, pal.umber, pal.ink, LW * 0.8); poly(g, [[0.34, -0.035], [0.44, -0.07], [0.44, 0.07], [0.34, 0.035]]); paint(g, pal.gold, pal.ink, LW * 0.8) })
       for (const at of holes) fist(g, pal, at, H1)
       // The harp.
       const pluck = l.since(s.harp)
-      figure(g, pal, 2.36, 0.66, H1, { robe: figures[2][1], trim: figures[2][2], sit: true, beard: true }, [[2.56, 0.24 + Math.sin(l.clock * TAU * 1.5) * 0.03], [2.66, 0.36 - Math.sin(l.clock * TAU * 1.5) * 0.03]], -0.01)
+      const finger = Math.sin(l.clock * TAU * 1.5) * 0.03
+      const hands: [Pt, Pt] = [[2.59, 0.22 + finger], [2.69, 0.34 - finger]]
+      figure(g, pal, 2.28, 0.66, H1, { robe: pal.saffron, trim: pal.red, sit: true, beard: true }, hands, -0.015)
       curve(g, [[2.42, 0.5], [2.4, 0.2], [2.44, -0.1], [2.56, -0.24], [2.64, -0.2], [2.54, -0.06], [2.5, 0.2], [2.52, 0.48]], true)
       paint(g, pal.plum, pal.ink, LW)
       poly(g, [[2.42, 0.48], [3.02, 0.4], [3.04, 0.48], [2.44, 0.57]])
       paint(g, pal.gold, pal.ink, LW)
-      for (let i = 0; i < 6; i++) { const [a, b]: [Pt, Pt] = [[2.52, 0.3 - i * 0.09], [2.62 + i * 0.075, 0.45 - i * 0.012]]; const m: Pt = [(a[0] + b[0]) / 2 + wobble(pluck, 0.7, 7) * 0.05, (a[1] + b[1]) / 2 + wobble(pluck + 0.02 * i, 0.7, 7) * 0.05]; curve(g, [a, m, b]); paint(g, null, pal.white, 0.014) }
-      // And the tambourine, which sees it off.
+      for (let i = 0; i < 6; i++) {
+        const a: Pt = [2.48 + 0.02 * Math.max(0, i - 2), 0.3 - i * 0.09]
+        const b: Pt = [2.62 + i * 0.075, 0.45 - i * 0.01]
+        const m: Pt = [(a[0] + b[0]) / 2 + wobble(pluck, 0.7, 7) * 0.05, (a[1] + b[1]) / 2 + wobble(pluck + 0.02 * i, 0.7, 7) * 0.05]
+        curve(g, [a, m, b])
+        paint(g, null, pal.white, 0.014)
+      }
+      fist(g, pal, hands[0], H1)
+      // And the tambourine, which sees it off. Keep the near hand around the rim as it tilts.
       const t = hit(s.tap, 0.16)
-      figure(g, pal, 3.38, 0.66, H1, { robe: figures[3][1], trim: figures[3][2], sit: true, cap: pal.red }, [[3.52 + t * 0.06, 0.16 - t * 0.04], [3.6, 0.3]], 0.02 * t)
+      const grip: Pt = [3.45 + t * 0.02, 0.24 - t * 0.1]
+      figure(g, pal, 3.31, 0.66, H1, { robe: pal.leaf, trim: pal.gold, sit: true, cap: pal.red }, [grip, [3.6, 0.3 - t * 0.06]], -0.05 * t)
       frame(g, 3.68 + t * 0.03, 0.2 - t * 0.04, -0.35 + t * 0.3, () => {
         oval(g, 0, 0, 0.27, 0.085)
         paint(g, pal.white, pal.ink, LW)
@@ -632,6 +647,7 @@ const boat: Contraption = contraption<{ drum: number; pipe: number; harp: number
         paint(g, null, pal.red, 0.035)
         for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.2; disc(g, Math.cos(a) * 0.27, Math.sin(a) * 0.085, 0.026 + (l.since(s.tap) < 0.3 ? 0.008 * Math.sin(l.clock * 60 + i) : 0)); paint(g, pal.gold, pal.ink, 0.012) }
       })
+      fist(g, pal, grip, H1)
       // The hull, with somebody's head on both ends of it.
       curve(g, [[-0.32, 0.34], [-0.2, 0.62], [0.3, 0.66], [2, 0.68], [3.8, 0.66], [4.16, 0.6], [4.24, 0.36], [4.32, 0.42], [4.24, 0.84], [3.7, 1.12], [2, 1.18], [0.4, 1.12], [-0.24, 0.86], [-0.38, 0.44]], true)
       paint(g, pal.red, pal.ink, LW * 1.1)

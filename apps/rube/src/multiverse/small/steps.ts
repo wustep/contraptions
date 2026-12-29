@@ -394,8 +394,8 @@ function pounding(l: Live, s: { hit: number; cx: number }): void {
   // Up it goes while the snail goes round under it; and then there is no more snail, and it is down on the end of the plank and takes that with it.
   const f = k > l.T - FALLS ? 1 : k / (l.T - FALLS)
   const high = k < 0.05 ? -0.1 - k : lifted(f) * (1 - down) - 0.1 * down
-  if (s.cx) timber(g, pal, [-1.464, 0.25], [-0.36, 0.25], 0.07)
-  if (ex > 1) timber(g, pal, [0.35, -0.75], [ex - 0.036, -0.75], 0.07)
+  timber(g, pal, [-0.464 - s.cx, 0.25], [-0.28, 0.25], 0.07)
+  timber(g, pal, [0.34, -0.75], [ex - 0.036, -0.75], 0.07)
   timber(g, pal, [1.5, 1.46], [HANGER[0], -0.16], 0.09)
   timber(g, pal, [0.62, 1.46], [0.62, 0.62], 0.08)
   timber(g, pal, [0.33, 0.595], [0.68, 0.595], 0.07)
@@ -427,7 +427,7 @@ function pounding(l: Live, s: { hit: number; cx: number }): void {
   paint(g, pal.wash, pal.ink, 0.024)
   frame(g, 0.46, 0.33, tip, () => {
     timber(g, pal, [-0.58, -0.02], [0.3, 0.02], 0.07)
-    curve(g, [[-0.74, -0.14], [-0.68, -0.05], [-0.54, -0.03], [-0.4, -0.05], [-0.34, -0.14]])
+    curve(g, [[-0.74, -0.085], [-0.68, -0.054], [-0.54, -0.03], [-0.4, -0.05], [-0.34, -0.14]])
     paint(g, null, pal.ink, 0.05)
   })
 }

@@ -126,19 +126,19 @@ export const dragon: Contraption = contraption<{ fire: number }>({
     wing(2.86, -0.6, -0.72 - Math.sin(l.clock * 3) * 0.16, 1.1)
     // The head, that looks down at it and lets go.
     const blow = kick(l.since(s.fire - 0.12), 0.14, 0.75)
-    if (l.since(s.fire) < 0.75) {
-      // Out as far as it goes, and in again to nothing at the lips.
-      const f = l.since(s.fire) / 0.75
-      frame(g, 3.72, -1.02, 0.96, () => {
-        for (const [ink, w, len] of [[pal.red, 0.3, 1.3], [pal.gold, 0.19, 1.05], [pal.white, 0.08, 0.7]] as const) {
-          const n = len * Math.min(1, f * 4)
-          const wag = Math.sin(l.clock * 24) * 0.05
-          curve(g, [[0, -0.04], [n * 0.35, -w * 0.7], [n * 0.6, -w * 0.4 + wag], [n * 0.75, -w], [n * 0.88, -w * 0.2], [n * 1.05, wag], [n * 0.86, w * 0.3], [n * 0.74, w * 0.9], [n * 0.5, w * 0.4 - wag], [n * 0.3, w * 0.6], [0, 0.04]], true)
-          paint(g, ink, ink === pal.white ? null : pal.ink, 0.022)
-        }
-      }, 1 - 0.99 * smooth(ramp01(f, 0.5, 1)))
-    }
-    frame(g, 3.46, -1.32 + beat, 0.42 + blow * 0.16, () => {
+    const nod = 0.42 + blow * 0.16
+    frame(g, 3.46, -1.32 + beat, nod, () => {
+      if (l.since(s.fire) < 0.75) {
+        // Out as far as it goes, and in again to nothing at the lips.
+        const f = l.since(s.fire) / 0.75
+        frame(g, 0.34, 0.09, 0.96 - nod, () => {
+          for (const [ink, w, n] of [[pal.red, 0.3, 1.3], [pal.gold, 0.19, 1.05], [pal.white, 0.08, 0.7]] as const) {
+            const wag = Math.sin(l.clock * 24) * 0.05
+            curve(g, [[0, -0.04], [n * 0.35, -w * 0.7], [n * 0.6, -w * 0.4 + wag], [n * 0.75, -w], [n * 0.88, -w * 0.2], [n * 1.05, wag], [n * 0.86, w * 0.3], [n * 0.74, w * 0.9], [n * 0.5, w * 0.4 - wag], [n * 0.3, w * 0.6], [0, 0.04]], true)
+            paint(g, ink, ink === pal.white ? null : pal.ink, 0.022)
+          }
+        }, Math.min(1, f * 4) * (1 - smooth(ramp01(f, 0.5, 1))))
+      }
       for (const d of [-0.16, 0]) { curve(g, [[-0.06 + d, -0.12], [-0.24 + d, -0.28], [-0.2 + d, -0.5]]); paint(g, null, pal.ink, 0.09); paint(g, null, pal.gold, 0.045) }
       frame(g, 0.02, 0.1, blow * 0.5, () => { curve(g, [[0.18, 0.08], [0.12, 0.2], [0.2, 0.27]]); paint(g, null, pal.ink, 0.075); paint(g, null, pal.red, 0.035); curve(g, [[-0.1, -0.04], [0.2, -0.05], [0.42, 0.0], [0.36, 0.1], [0.06, 0.12]], true); paint(g, pal.green, pal.ink, 0.028); for (let i = 0; i < 4; i++) { poly(g, [[0.12 + i * 0.07, -0.03], [0.15 + i * 0.07, -0.1], [0.18 + i * 0.07, -0.02]]); paint(g, pal.white, pal.ink, 0.01) } })
       curve(g, [[-0.22, 0.14], [-0.24, -0.14], [0, -0.24], [0.26, -0.16], [0.46, -0.16], [0.54, -0.04], [0.42, 0.04], [0.14, 0.06], [-0.02, 0.16]], true)

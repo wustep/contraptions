@@ -1,5 +1,5 @@
 import { BEAT, H, W } from '../atlas'
-import { contraption, curve, disc, ends, even, exitOf, fit, flat, frame, kick, limb, line, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, said, say, sliver, smooth, TAU, V, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
+import { contraption, curve, disc, elbow, ends, even, exitOf, fit, flat, frame, kick, line, paint, Path, poly, ramp01, rect, round, row, runMarks, runOf, runPath, said, say, sliver, smooth, TAU, V, wobble, type G, type Live, type Pal, type Pt, type Realm } from '../kit'
 import { person, posed, shuttle, star } from '../figures'
 import { banner } from '../small/modern'
 
@@ -100,13 +100,14 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     const { g, pal } = l
     const paper = pal.paper
     const red = second(pal)
-    const roll = -l.clock * Math.PI
+    const travel = l.clock * 1.75
+    const roll = -travel / 0.5
     floor(l, -0.5, -0.1)
     rect(g, -0.16, 0.26, 0.06, 0.18, pal.ink)
     floor(l, 3.88, 4.5)
     // Track, going away behind it.
     rect(g, -0.4, 1.36, 4.8, 0.08, pal.ink)
-    for (let i = 0; i < 10; i++) { const x = -0.6 + ((((i * 0.5 - l.clock * 1.75) % 5) + 5) % 5); const a = Math.max(-0.4, x); rect(g, a, 1.43, Math.max(0, Math.min(x + 0.22, 4.4) - a), 0.07, edge(pal) ?? pal.red) }
+    for (let i = 0; i < 10; i++) { const x = -0.6 + ((((i * 0.5 - travel) % 5) + 5) % 5); const a = Math.max(-0.4, x); rect(g, a, 1.43, Math.max(0, Math.min(x + 0.22, 4.4) - a), 0.07, edge(pal) ?? pal.red) }
     // Smoke, which comes up out of the funnel, and goes back over it in blocks.
     for (let i = 0; i < 7; i++) {
       const f = (l.clock * 0.5 + i / 7) % 1
@@ -154,10 +155,12 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     }
     const pin = (x: number): Pt => [x - Math.cos(roll) * 0.26, 0.86 + Math.sin(roll) * 0.26]
     const [pa, pb] = [pin(1.42), pin(2.46)]
-    line(g, pal.ink, 0.14, pb, [3.1, 0.78])
+    // The connecting rod keeps its length as the piston slides in the cylinder.
+    const slide: Pt = [pb[0] + Math.sqrt(0.65 ** 2 - (pb[1] - 0.78) ** 2), 0.78]
+    line(g, pal.ink, 0.14, pb, slide, [3.45, 0.78])
     line(g, pal.ink, 0.2, pa, pb)
     line(g, paper, 0.08, pa, pb)
-    line(g, paper, 0.05, pb, [3.1, 0.78])
+    line(g, paper, 0.05, pb, slide, [3.45, 0.78])
     // The rod goes in at the end of it.
     rect(g, 3.0, 0.62, 0.62, 0.3, pal.ink, paper, 0.03)
     for (const q of [pa, pb]) { disc(g, ...q, 0.07); paint(g, red, pal.ink, 0.035) }
@@ -190,8 +193,14 @@ const engine = contraption<{ scoop: number; fire: number; out: number }>({
     const w = 0.13 + Math.abs(c) * 0.05
     poly(g, [[blade[0] - w, blade[1]], [blade[0] + w, blade[1]], [blade[0] + w * 0.75, blade[1] + 0.07], [blade[0] - w * 0.75, blade[1] + 0.07]])
     paint(g, pal.mid, pal.ink, 0.045)
-    // Whichever side he has it, one elbow is over the handle and the other under it.
-    for (const [hand, side] of [[butt, c > 0 ? -1 : 1], [hold, c > 0 ? 1 : -1]] as const) { limb(g, neck, hand, 0.27, 0.27, side, pal.ink, 0.1); disc(g, ...hand, 0.065); paint(g, pal.ink) }
+    // As he turns to face us each elbow comes into line with its wrist.
+    const reach = (1 - c) / 2
+    for (const [hand, side] of [[butt, -1], [hold, 1]] as const) {
+      const [x, y] = elbow(neck, hand, 0.27, 0.27, side)
+      line(g, pal.ink, 0.1, neck, [x * c + (neck[0] + hand[0]) * reach, y * c + (neck[1] + hand[1]) * reach], hand)
+      disc(g, ...hand, 0.065)
+      paint(g, pal.ink)
+    }
   },
   over(l, s) {
     // It comes up from inside the funnel, as far as that goes above the boiler.
