@@ -1,173 +1,266 @@
-import { hash } from './atlas'
-import type { RealmId } from './atlas'
-import type { Universe } from './plan'
+import recording from './goldberg-ishizaka.m4a'
 
 /**
- * What it all sounds like, if it is asked for.
+ * What it all sounds like.
  *
- * Every universe goes round once a beat, so every universe is a loop two seconds long: a note for each machine, when a
- * ball gets to it. They are all on one clock and in one key, so any two of them can be heard at once, and going from
- * one to the next is a crossfade. The key moves on under them, four bars round.
+ * The Goldberg Variations, played on the piano by Kimiko Ishizaka (the Open Goldberg Variations, CC0): the Aria, then
+ * Variatio 1 and Variatio 4, joined into one recording of about eight minutes that plays round and round
+ * (`goldberg-ishizaka.m4a`, `ATTRIBUTION.txt`).
+ *
+ * It is one audio element. Sound is on unless whoever is here turned it off before, which is kept in localStorage.
+ * It begins to load after the first picture is painted, and tries to play at once. Where the browser will not let it
+ * play without a hand on the page, the first touch or key anywhere starts it. A phone may stop it later without being
+ * asked: the page goes to the background, a call or another app takes the sound, the screen locks. So whenever the page
+ * is looked at again, and on every later touch or key, it is started again if it should be playing and is not. It plays
+ * while it is on and the multiverse is not paused.
  */
 
-const LOOP = 2
-/** Notes fall on sixteenths of the loop. */
-const GRID = LOOP / 16
-/** Four chords, as notes over the root, from the bottom up. */
-const CHORDS = [
-  [0, 7, 12, 14, 16, 19, 24, 26],
-  [-3, 4, 9, 12, 16, 19, 21, 24],
-  [-7, 5, 9, 12, 14, 17, 21, 24],
-  [-5, 2, 7, 11, 14, 19, 23, 26],
-]
-const ROOT = 196
+/** How loud the recording is played, of its own level. */
+const LEVEL = 0.9
+/** Seconds it takes to come in, and to go. */
+const FADE_IN = 1.2
+const FADE_OUT = 0.25
+const KEPT = 'multiverse:sound'
+/**
+ * What may be taken for a hand on the page. A phone may allow none of the beginnings of a touch, only its end; a wheel
+ * is hardly ever allowed, but is tried as well.
+ */
+const FIRST = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown', 'wheel'] as const
+/** Later touches and keys, for when the phone has stopped it. */
+const LATER = ['pointerup', 'touchend', 'keydown'] as const
 
-/** A voice: what it is made of, how long it rings, how bright it is, what brings it level with the rest, and an octave up or down. */
-interface Voice { wave: OscillatorType; ratio: number; depth: number; ring: number; bright: number; loud: number; octave?: number; soft?: number }
-const VOICES: Record<RealmId, Voice> = {
-  cave: { wave: 'sine', ratio: 0.5, depth: 1.6, ring: 0.5, bright: 700, loud: 0.9, octave: -1 },
-  nile: { wave: 'triangle', ratio: 1, depth: 0.6, ring: 0.9, bright: 1900, loud: 1 },
-  attic: { wave: 'triangle', ratio: 2, depth: 0.5, ring: 0.7, bright: 2400, loud: 1.05 },
-  codex: { wave: 'sine', ratio: 3.5, depth: 1.4, ring: 1.6, bright: 5200, loud: 0.57 },
-  vinci: { wave: 'triangle', ratio: 1, depth: 0.2, ring: 0.45, bright: 1700, loud: 1.25 },
-  ukiyo: { wave: 'triangle', ratio: 3, depth: 0.9, ring: 0.8, bright: 3000, loud: 1 },
-  arcade: { wave: 'square', ratio: 1, depth: 0, ring: 0.16, bright: 3600, loud: 2.4, octave: 1 },
-  pop: { wave: 'sawtooth', ratio: 1, depth: 0, ring: 0.3, bright: 1800, loud: 3 },
-  mobile: { wave: 'sine', ratio: 2.76, depth: 1.8, ring: 2.2, bright: 6000, loud: 0.55 },
-  stijl: { wave: 'square', ratio: 1, depth: 0, ring: 0.24, bright: 1300, loud: 2.1 },
-  bauhaus: { wave: 'triangle', ratio: 1.5, depth: 0.7, ring: 0.5, bright: 2200, loud: 1.25 },
-  seurat: { wave: 'sine', ratio: 4, depth: 0.5, ring: 1.1, bright: 4200, loud: 0.65, octave: 1 },
-  haring: { wave: 'square', ratio: 0.5, depth: 0.5, ring: 0.2, bright: 1600, loud: 2.3 },
-  op: { wave: 'sine', ratio: 1.01, depth: 2.4, ring: 0.7, bright: 2600, loud: 0.85 },
-  matisse: { wave: 'sine', ratio: 2, depth: 1.1, ring: 0.5, bright: 2600, loud: 1 },
-  agit: { wave: 'sawtooth', ratio: 0.5, depth: 0.4, ring: 0.34, bright: 1100, loud: 3, octave: -1 },
-  klimt: { wave: 'sine', ratio: 5.2, depth: 0.9, ring: 2.4, bright: 6000, loud: 0.46 },
-  gogh: { wave: 'sawtooth', ratio: 1.005, depth: 0.5, ring: 1.5, bright: 1200, loud: 1.6, soft: 0.09 },
-  workshop: { wave: 'triangle', ratio: 7, depth: 0.7, ring: 0.35, bright: 3600, loud: 1.45 },
-  garden: { wave: 'sine', ratio: 3, depth: 0.7, ring: 0.8, bright: 3200, loud: 0.9, octave: 1 },
-  harbor: { wave: 'sine', ratio: 1.41, depth: 1.5, ring: 1.4, bright: 2800, loud: 0.65 },
-  midway: { wave: 'square', ratio: 2, depth: 0.3, ring: 0.3, bright: 2400, loud: 2.2, octave: 1 },
-  deep: { wave: 'sine', ratio: 1.41, depth: 0.7, ring: 1.6, bright: 900, loud: 0.9 },
-  jazari: { wave: 'triangle', ratio: 2.76, depth: 1.1, ring: 1.1, bright: 2600, loud: 0.8 },
-  alpine: { wave: 'triangle', ratio: 3.02, depth: 1.3, ring: 1.4, bright: 3400, loud: 0.76 },
-  vitrail: { wave: 'sine', ratio: 2.01, depth: 0.65, ring: 2.6, bright: 3600, loud: 0.5, soft: 0.05 },
-  stitch: { wave: 'triangle', ratio: 2, depth: 0.1, ring: 0.24, bright: 1400, loud: 1.8 },
-  orbit: { wave: 'sine', ratio: 1.5, depth: 2.8, ring: 1.9, bright: 2200, loud: 0.65, soft: 0.08 },
-  willow: { wave: 'sine', ratio: 4.16, depth: 0.8, ring: 1.3, bright: 5100, loud: 0.59, octave: 1 },
-  shadow: { wave: 'triangle', ratio: 0.5, depth: 1.4, ring: 1.2, bright: 1100, loud: 1.1, octave: -1 },
-  blueprint: { wave: 'square', ratio: 2, depth: 0.2, ring: 0.21, bright: 2000, loud: 2 },
-  candy: { wave: 'sine', ratio: 1.98, depth: 2, ring: 0.42, bright: 3700, loud: 1.2, octave: 1 },
-  film: { wave: 'triangle', ratio: 2.02, depth: 0.65, ring: 0.6, bright: 2000, loud: 1.2 },
-  jungle: { wave: 'sine', ratio: 3.01, depth: 1.8, ring: 0.52, bright: 1700, loud: 1.1, octave: -1 },
-  post: { wave: 'sawtooth', ratio: 1, depth: 0.1, ring: 0.56, bright: 1400, loud: 2, soft: 0.035 },
-  deco: { wave: 'triangle', ratio: 5, depth: 0.5, ring: 1.6, bright: 2500, loud: 0.72, soft: 0.04 },
-}
-
-/** One universe being heard: how loudly, and how far to a side. */
-export interface Heard { u: Universe; gain: number; pan: number }
-
-const loops = new WeakMap<Universe, { at: number; tone: number; big: boolean }[]>()
-function loopOf(u: Universe): { at: number; tone: number; big: boolean }[] {
-  let l = loops.get(u)
-  if (!l) {
-    l = u.stands.map(({ placed: p, track }, n) => ({
-      at: ((Math.round((track.phase + p.start + Math.min(p.dur / p.rate, 1.2) * 0.4) / GRID) * GRID) % LOOP + LOOP) % LOOP,
-      tone: p.c.big ? 0 : 1 + Math.floor(hash(u.i * 31 + u.j, p.x, p.y, 70 + n) * 7),
-      big: !!p.c.big,
-    }))
-    loops.set(u, l)
+function kept(): boolean {
+  try {
+    return localStorage.getItem(KEPT) !== 'off'
+  } catch {
+    // Nowhere to have written it.
+    return true
   }
-  return l
 }
 
 export class Sound {
-  private ctx: AudioContext | null = null
-  private out: GainNode | null = null
-  private wet: ConvolverNode | null = null
-  /** The time on the plane up to which every note has been sent. */
-  private sent = 0
-  on = false
+  on = kept()
+  /** The browser would not play it, and it waits for a touch or a key. */
+  blocked = false
+  private audio: HTMLAudioElement | null = null
+  private held = false
+  /** Where the fade has got to, 0 to 1, and when it was last moved on. */
+  private level = 0
+  private faded = 0
+  private fading = 0
+  /** A play that was refused, so it is not asked for again on every frame, only on a gesture or a return. */
+  private refused = false
+  private waiting = false
+  private asked = 0
+  private initial = true
 
-  toggle(t: number): boolean {
-    this.on = !this.on
-    if (this.on && !this.ctx) this.build()
-    if (this.ctx && this.out) {
-      void this.ctx.resume()
-      this.out.gain.setTargetAtTime(this.on ? 1.15 : 0, this.ctx.currentTime, 0.08)
+  constructor() {
+    const again = () => {
+      if (!this.audio && this.on && !this.initial) this.make()
+      this.refused = false
+      this.settle()
     }
-    this.sent = t
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') again()
+      // Gone to the background: some phones stop the sound without saying so until later.
+    })
+    addEventListener('pageshow', again)
+    addEventListener('focus', again)
+    // Any later touch or key is a gesture a phone will let sound start on.
+    for (const type of LATER) addEventListener(type, (e) => {
+      if (this.waiting || this.turnsOff(e)) return
+      this.gesture()
+    }, { passive: true, capture: true })
+
+    if (this.on) this.wait()
+    // The first picture and the opening come first; the recording is fetched after them.
+    requestAnimationFrame(() => setTimeout(() => {
+      this.initial = false
+      if (this.on && !this.audio) {
+        this.make()
+        this.settle()
+      }
+    }, 0))
+  }
+
+  /** Sound on or off. Called from the tap or key that asked, so the play is inside that gesture. Remembered for the next visit. */
+  toggle(): boolean {
+    this.on = !this.on
+    try {
+      localStorage.setItem(KEPT, this.on ? 'on' : 'off')
+    } catch {
+      // Then it is only for now.
+    }
+    this.refused = false
+    this.blocked = false
+    if (this.on) {
+      this.make()
+      this.wait()
+      // Turned on again before the fade out was over.
+      const audio = this.audio!
+      if (!audio.paused && this.wanted()) {
+        if (this.pending) this.play()
+        else this.started()
+      }
+    } else {
+      this.asked++
+      this.done()
+    }
+    this.settle()
     return this.on
   }
 
-  private build(): void {
-    const ctx = (this.ctx = new AudioContext())
-    const squeeze = ctx.createDynamicsCompressor()
-    squeeze.connect(ctx.destination)
-    this.out = ctx.createGain()
-    this.out.gain.value = 0
-    this.out.connect(squeeze)
-    // A room: noise, dying away.
-    const n = Math.floor(ctx.sampleRate * 2.2)
-    const room = ctx.createBuffer(2, n, ctx.sampleRate)
-    for (let c = 0; c < 2; c++) {
-      const d = room.getChannelData(c)
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2
-    }
-    this.wet = ctx.createConvolver()
-    this.wet.buffer = room
-    const send = ctx.createGain()
-    send.gain.value = 0.3
-    this.wet.connect(send).connect(this.out)
+  /** The play button on the opening: start the music, inside the tap. */
+  start(): void {
+    if (!this.on) return
+    this.gesture()
   }
 
-  /** Send what is due between now and a little after it. */
-  play(t: number, heard: Heard[]): void {
-    if (!this.on || !this.ctx) return
-    const ahead = t + 0.14
-    // The clock was moved, or the page was away.
-    if (this.sent > ahead || this.sent < t - 0.3) this.sent = t
-    for (const h of heard) for (const note of loopOf(h.u)) {
-      const due = Math.ceil((this.sent - note.at) / LOOP) * LOOP + note.at
-      if (due < this.sent || due >= ahead) continue
-      const bar = Math.floor(due / (LOOP * 4)) % CHORDS.length
-      this.note(VOICES[h.u.realm.id], CHORDS[(bar + CHORDS.length) % CHORDS.length][note.tone], note.big, h.gain, h.pan, this.ctx.currentTime + Math.max(0.005, due - t))
-    }
-    this.sent = ahead
+  /** Whether the multiverse is paused: the music waits with it. */
+  hold(paused: boolean): void {
+    if (paused === this.held) return
+    this.held = paused
+    this.refused = false
+    this.settle()
   }
 
-  private note(v: Voice, tone: number, big: boolean, gain: number, pan: number, at: number): void {
-    const ctx = this.ctx!
-    const f = ROOT * 2 ** (tone / 12 + (big ? -1 : (v.octave ?? 0)))
-    const ring = v.ring * (big ? 1.7 : 1)
-    const amp = ctx.createGain()
-    const peak = gain * v.loud * (big ? 0.34 : 0.22) * (v.wave === 'square' || v.wave === 'sawtooth' ? 0.42 : 1)
-    amp.gain.setValueAtTime(0.0001, at)
-    amp.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), at + (v.soft ?? 0.005))
-    amp.gain.exponentialRampToValueAtTime(0.0001, at + (v.soft ?? 0) + ring)
-    const dull = ctx.createBiquadFilter()
-    dull.type = 'lowpass'
-    dull.frequency.setValueAtTime(v.bright * 1.4, at)
-    dull.frequency.exponentialRampToValueAtTime(Math.max(200, v.bright * 0.35), at + ring)
-    const side = ctx.createStereoPanner()
-    side.pan.value = pan
-    const osc = ctx.createOscillator()
-    osc.type = v.wave
-    osc.frequency.value = f
-    osc.connect(dull).connect(amp).connect(side)
-    side.connect(this.out!)
-    side.connect(this.wet!)
-    const stop = at + ring + 0.15
-    if (v.depth) {
-      const mod = ctx.createOscillator()
-      const much = ctx.createGain()
-      mod.frequency.value = f * v.ratio
-      much.gain.setValueAtTime(f * v.depth, at)
-      much.gain.exponentialRampToValueAtTime(Math.max(0.01, f * v.depth * 0.04), at + ring * 0.6)
-      mod.connect(much).connect(osc.frequency)
-      mod.start(at)
-      mod.stop(stop)
+  private readonly first = (e: Event): void => {
+    if (!this.on || this.turnsOff(e)) return
+    this.gesture()
+  }
+
+  /** A hand that is about to turn sound off should not start it first. During the opening it only hurries the opening on. */
+  private turnsOff(e: Event): boolean {
+    if (!this.on || document.documentElement.classList.contains('opening')) return false
+    if (e instanceof KeyboardEvent) return !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'm'
+    return e.target instanceof Element && !!e.target.closest('[data-key="m"]')
+  }
+
+  private gesture(): void {
+    if (!this.wanted()) return
+    this.make()
+    this.refused = false
+    const audio = this.audio!
+    // A touch that began before may have left a play waiting, which the phone will refuse; the end of the touch is asked again.
+    if (this.waiting && this.blocked && audio.paused === false && this.pending) this.play()
+    this.settle()
+  }
+
+  private pending = false
+
+  private wait(): void {
+    if (this.waiting) return
+    this.waiting = true
+    // Before the canvas and anything else hear of it.
+    for (const type of FIRST) window.addEventListener(type, this.first, { passive: true, capture: true })
+  }
+
+  private done(): void {
+    if (!this.waiting) return
+    this.waiting = false
+    for (const type of FIRST) window.removeEventListener(type, this.first, { capture: true })
+  }
+
+  private started(): void {
+    const audio = this.audio
+    if (!audio || audio.paused || !this.wanted()) return
+    this.pending = false
+    this.refused = false
+    this.blocked = false
+    this.done()
+    this.fade()
+  }
+
+  private make(): void {
+    if (this.audio) return
+    // Play it as music, even with the iPhone's silent switch on, as a music player would.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) {
+      try {
+        session.type = 'playback'
+      } catch {
+        // Then it is whatever the browser makes it.
+      }
     }
-    osc.start(at)
-    osc.stop(stop)
+    const audio = new Audio()
+    audio.preload = 'auto'
+    audio.loop = true
+    audio.setAttribute('playsinline', '')
+    audio.hidden = true
+    audio.volume = 0
+    audio.src = recording
+    document.body.append(audio)
+    // Stopped by the phone rather than by us: try again when it can be.
+    audio.addEventListener('pause', () => {
+      if (this.wanted() && !document.hidden) setTimeout(() => this.settle(), 50)
+    })
+    audio.addEventListener('playing', () => this.started())
+    this.audio = audio
+  }
+
+
+  private wanted(): boolean {
+    return this.on && !this.held
+  }
+
+  private play(): void {
+    const audio = this.audio!
+    const id = ++this.asked
+    this.pending = true
+    const no = (error: unknown) => {
+      if (id !== this.asked) return
+      this.pending = false
+      this.refused = true
+      if (!this.on) return
+      this.blocked = this.blocked || (error instanceof DOMException && error.name === 'NotAllowedError') || !this.everPlayed
+      this.wait()
+    }
+    try {
+      const p = audio.play()
+      if (p) p.then(() => {
+        if (id !== this.asked) return
+        this.everPlayed = true
+        this.started()
+      }, no)
+    } catch (error) {
+      no(error)
+    }
+  }
+
+  private everPlayed = false
+
+  /** Start or stop the element to match what is wanted, and fade to it. */
+  private settle(): void {
+    const audio = this.audio
+    if (!audio) return
+    if (this.wanted()) {
+      if (audio.paused && !this.refused) this.play()
+    }
+    this.fade()
+  }
+
+  private fade(): void {
+    if (this.fading) return
+    this.faded = performance.now()
+    const tick = () => {
+      const audio = this.audio!
+      const now = performance.now()
+      const dt = Math.min(0.1, (now - this.faded) / 1000)
+      this.faded = now
+      const up = this.wanted() && !audio.paused
+      this.level = up ? Math.min(1, this.level + dt / FADE_IN) : Math.max(0, this.level - dt / FADE_OUT)
+      audio.volume = LEVEL * this.level * this.level * (3 - 2 * this.level)
+      if (!up && this.level === 0) {
+        this.fading = 0
+        if (!audio.paused) audio.pause()
+        return
+      }
+      if (up && this.level === 1) {
+        this.fading = 0
+        return
+      }
+      this.fading = requestAnimationFrame(tick)
+    }
+    this.fading = requestAnimationFrame(tick)
   }
 }
