@@ -1,7 +1,7 @@
 import './style.css'
 import { clamp, easeInOutCubic, lerp } from '../../../../src/core/ease'
 import { randomSeed } from '../../../../src/core/seed'
-import { Atlas, EVERY, H, PH, PW, W, type RealmId } from './atlas'
+import { Atlas, EVERY, H, PH, PW, SHORT, W, type RealmId } from './atlas'
 import { ctxOf } from './kit'
 import { HOLE, boarded, ballsOn, next, trackAt, type Rider } from './plan'
 import { CALLED, REALMS } from './realms'
@@ -84,8 +84,8 @@ function ride(r: Rider | null): void {
 /** With the panel open the ball is kept in the middle of what is left above it. */
 const lift = () => (panel.hidden ? 0 : Math.max(0, size().h - panel.offsetTop) / 2)
 
-/** The ball nearest a point of the plane, within `reach` cells; or `far`, the one of them with the longest way to go. */
-function ballNear(x: number, y: number, reach: number, far = false): Rider | null {
+/** The ball nearest a point of the plane, within `reach` cells; or the nearest that is not back in under `far` universes. */
+function ballNear(x: number, y: number, reach: number, far = 0): Rider | null {
   let best: Rider | null = null
   let least = reach
   const i0 = Math.floor((x - reach) / W)
@@ -95,17 +95,14 @@ function ballNear(x: number, y: number, reach: number, far = false): Rider | nul
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const u = stage.make(i, j)
     u.tracks.forEach((track, n) => {
-      // Nearer by a cell for every dozen universes its way is longer.
-      const bonus = far ? (atlas.circuit(i, j, track.from?.side ?? null, 240) ?? 240) / 12 : 0
       for (const b of ballsOn(track, t)) {
         const p = trackAt(track, b.age)
         const away = Math.hypot(i * W + p.x + 0.5 - x, j * H + p.y + 0.5 - y)
-        if (away >= reach || (far && track.dur - b.age < 2)) continue
-        const d = away - bonus
-        if (d < least) {
-          least = d
-          best = { i, j, track: n, n: b.n }
-        }
+        if (away >= least) continue
+        // Nor one that is as good as gone.
+        if (far && (track.dur - b.age < 2 || atlas.circuit(i, j, track.from?.side ?? null, far - 1))) continue
+        least = away
+        best = { i, j, track: n, n: b.n }
       }
     })
   }
@@ -404,7 +401,8 @@ addEventListener('blur', () => down.clear())
 
 function rideNearest(): void {
   if (rider) return ride(null)
-  ride(ballNear(cam.x, cam.y, 9, true) ?? ballNear(cam.x, cam.y, 9))
+  // One with no end in sight if there is one, and one that would soon be back only if there is no other.
+  ride(ballNear(cam.x, cam.y, 9, 240) ?? ballNear(cam.x, cam.y, 9, SHORT) ?? ballNear(cam.x, cam.y, 9))
 }
 function whole(): void {
   // Out to the wall of pictures, or back in from it.

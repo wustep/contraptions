@@ -46,9 +46,11 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 ## How it holds together
 
-**The seam is the contract.** Each border has one door. Where it is, which way the balls go through, and on which part of the beat are a hash of that border and nothing else (`atlas.ts`). A universe is made from its own four doors, so it can be made at any time, in any order, on any thread, and it will meet its neighbours. Nothing is stored and there is no edge.
+**The seam is the contract.** Each border has one door. Where it is, which way the balls go through, and on which part of the beat come from hashes of the place and nothing else (`atlas.ts`). A universe is made from its own four doors, so it can be made at any time, in any order, on any thread, and it will meet its neighbours. Nothing is stored and there is no edge.
 
-**No ball is lost, by construction.** Each corner of the lattice has a height, and the balls crossing a border are the difference between its two ends. That always comes to two in and two out. A ball's whole way can be worked out from the atlas without building anything (`Atlas.circuit`): some come round in four universes, some have no end in sight.
+**No ball is lost, by construction.** Each corner of the lattice has a height, and the balls crossing a border are the difference between its two ends. That always comes to two in and two out. A ball's whole way can be worked out from the atlas without building anything (`Atlas.circuit`).
+
+**Next to none goes round in circles.** Left to the hashes, three balls in ten would be back within a dozen universes, and see nothing new from then on. So a way that comes round in under 24 of them (`SHORT`, three and a half minutes) is opened: in one of its universes the two tracks are joined the other way, which makes one way of it and its neighbour. Round a corner with none of its height about it, or a pair, no joining would help, so those take the other height first. Every universe works this out for itself, from the hashes round about. Wormholes aside, it only ever joins ways and never cuts one, so next to no new short ones come of it. Nine balls in ten now have no end within a thousand universes. About one in a hundred is still back within 24, and the camera does not pick those.
 
 **Everything is a function of the clock.** Balls are two seconds apart on every track. A track is run a little fast or slow so that it lands on its far door's part of the beat (`plan.ts`), and layouts that would need more than about 40% are thrown out.
 
@@ -91,4 +93,4 @@ What holds something up should touch it, and what stops should have an end. The 
 
 It should come in and go out at about the speed of the track (`V`), and nothing should take it from that to a standstill at once, or from a standstill to that. `Path` has a word for each way of changing: `stop` and `start` for what is going to hold it, `ramp` and `run` for what hurries it or slows it down, `fall` for a drop. `hop` is for what throws it, and should leave it room to land and roll before the way out.
 
-`npm run check:multiverse` holds the rest of it to the above: 19,200 universes for their seams, 972 built and walked, every contraption's ends and that each is really to be found on the plane, what is near what, twelve long rides, and the opening on twelve planes from end to end.
+`npm run check:multiverse` holds the rest of it to the above: 19,200 universes for their seams and for how soon a ball is back, 972 built and walked, every contraption's ends and that each is really to be found on the plane, what is near what, twelve long rides, and the opening on twelve planes from end to end.

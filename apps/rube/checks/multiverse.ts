@@ -5,7 +5,7 @@
  *
  *   npm run check:multiverse
  */
-import { Atlas, BEAT, DX, DY, EVERY, H, PH, PICTURE, PW, W, back, type Dir } from '../src/multiverse/atlas'
+import { Atlas, BEAT, DX, DY, EVERY, H, PH, PICTURE, PW, SHORT, W, back, type Dir } from '../src/multiverse/atlas'
 import { exitOf } from '../src/multiverse/kit'
 import { Opening } from '../src/multiverse/opening'
 import { boarded, castOf, makeUniverse, next, trackAt, type Rider, type Universe } from '../src/multiverse/plan'
@@ -63,9 +63,45 @@ console.log('\nthe atlas')
   all('its two tracks need never cross', crossed, n)
   all('every wormhole leads back', lonely, holes)
   all('and never to another of the same school', same, holes)
+  // All of one realm, so there is nothing to deal, and a new atlas for every universe costs next to nothing.
+  const other: string[] = []
+  const rest = new Atlas('multiverse', 'cave')
+  let one = 0
+  for (let j = -40; j < 40; j++) for (let i = -40; i < 40; i++) {
+    one++
+    const alone = new Atlas('multiverse', 'cave')
+    if (JSON.stringify([alone.routes(i, j), alone.doors(i, j)]) !== JSON.stringify([rest.routes(i, j), rest.doors(i, j)])) other.push(`${i},${j}`)
+  }
+  all('a universe made by itself is the one that is there among the rest', other, one)
   const atlas = new Atlas('multiverse')
   check('home has a complete deal in shelf order', EVERY.length === PW * PH && EVERY.every((id, k) => atlas.realm(k % PW, Math.floor(k / PW)) === id))
   check('home is the picture, in its order', PICTURE.every((id, k) => atlas.realm(k % PW, Math.floor(k / PW)) === id))
+}
+
+/* ------------------------------------------------------------------ how soon a ball is back */
+
+console.log('\nhow soon a ball is back')
+{
+  let n = 0
+  let dozen = 0
+  let short = 0
+  for (const seed of SEEDS) {
+    const atlas = new Atlas(seed)
+    for (let j = -40; j < 40; j++) for (let i = -40; i < 40; i++) {
+      const [a, b] = atlas.routes(i, j)
+      for (const side of atlas.wormhole(i, j) ? [a.from, null, b.from] : [a.from, b.from]) {
+        n++
+        const legs = atlas.circuit(i, j, side, SHORT - 1)
+        if (!legs) continue
+        short++
+        if (legs < 12) dozen++
+      }
+    }
+  }
+  // With nothing done about it these are 29 and 42 in a hundred.
+  const share = (k: number) => `${((k / n) * 100).toFixed(2)}% of ${n.toLocaleString('en')}`
+  check(`next to none is on a way of under a dozen universes (${share(dozen)})`, dozen < n * 0.001)
+  check(`and hardly any on one of under ${SHORT} (${share(short)})`, short < n * 0.025)
 }
 
 /* ------------------------------------------------------------------ what is near what */
@@ -266,8 +302,12 @@ console.log('\na long ride')
       return u
     }
     let r: Rider = { i: 0, j: 0, track: 0, n: 0 }
+    const says = () => atlas.circuit(r.i, r.j, make(r.i, r.j).tracks[r.track].from?.side ?? null, LEGS)
+    // Hardly any comes round by itself, so every other ride is on the first ball that will.
+    const picked = s % 2 > 0
+    for (let k = 1; picked && !says() && k < 400; k++) r = { i: k >> 1, j: 0, track: k & 1, n: 0 }
     const start = { ...r }
-    const said = atlas.circuit(0, 0, make(0, 0).tracks[0].from?.side ?? null, LEGS)
+    const said = says()
     let took: number | null = null
     const kinds = new Set<string>()
     for (let leg = 0; leg < LEGS; leg++) {
@@ -288,12 +328,12 @@ console.log('\na long ride')
       far = Math.max(far, Math.hypot(r.i, r.j))
       if (r.i === start.i && r.j === start.j && r.track === start.track) { loops.push((took = leg + 1)); break }
     }
-    if (took !== said) wrong.push(`ride ${s}: ${took}, not ${said}`)
-    schools += kinds.size
+    if (took !== said || (picked && !took)) wrong.push(`ride ${s}: ${took}, not ${said}`)
+    if (!picked) schools += kinds.size
   }
   all('the ball that leaves is the ball that arrives, in place and in time', lost, RIDES)
   all('and it comes round when the atlas says it will, or not at all', wrong, RIDES)
-  console.log(`       ${loops.length} of ${RIDES} rides came round (after ${loops.join(', ') || '—'}); the rest were still going at ${LEGS}; farthest ${far.toFixed(0)} universes from home; ${hops} wormholes; ${(schools / RIDES).toFixed(1)} schools a ride`)
+  console.log(`       ${loops.length} of ${RIDES} rides came round (after ${loops.join(', ') || '—'}), ${RIDES / 2} of them picked for it; the rest were still going at ${LEGS}; farthest ${far.toFixed(0)} universes from home; ${hops} wormholes; ${(schools / (RIDES / 2)).toFixed(1)} schools a ride of those not picked`)
 }
 
 /* ------------------------------------------------------------------ the opening */
@@ -304,6 +344,7 @@ console.log('\nthe opening')
   const lost: string[] = []
   const jerks: string[] = []
   const adrift: string[] = []
+  const soon: string[] = []
   let n = 0
   for (let j = -3; j < 3; j++) for (let i = -3; i < 3; i++) {
     n++
@@ -326,12 +367,12 @@ console.log('\nthe opening')
       return u
     }
     // All that is wanted of a stage here is to be told where the camera is.
-    type Seen = { cam: Camera; x: number; y: number }
+    type Seen = { cam: Camera; x: number; y: number; r: Rider }
     let seen: Seen | null = null
     const draw = (cam: Camera, t: number, _clock: number, _dive: null, r: Rider) => {
       const u = make(r.i, r.j)
       const p = trackAt(u.tracks[r.track], t - boarded(u, r))
-      seen = { cam, x: (r.i * W + p.x + 0.5 - cam.x) * cam.k, y: (r.j * H + p.y + 0.5 - cam.y) * cam.k }
+      seen = { cam, x: (r.i * W + p.x + 0.5 - cam.x) * cam.k, y: (r.j * H + p.y + 0.5 - cam.y) * cam.k, r }
     }
     const size = SIZES[s % SIZES.length]
     const opening = new Opening({ atlas, make, dpr: 1, act: null, cards: null, imprint() {}, alone() {}, draw } as unknown as Stage, () => 80, false)
@@ -350,11 +391,13 @@ console.log('\nthe opening')
         speed = zoom
         was = now
       }
+      if (was && atlas.circuit(was.r.i, was.r.j, make(was.r.i, was.r.j).tracks[was.r.track].from?.side ?? null, SHORT - 1)) soon.push(seed)
     } catch (e) {
       lost.push(`${seed}: ${(e as Error).message}`)
     }
   }
   all('there is a ball for the name to be about', lost, PLANES)
+  all('and it is not soon back where it was, for it is ridden from then on', soon, PLANES)
   all('and it is never out of the picture', adrift, PLANES)
   all('and the camera goes from one end to the other without a jerk', jerks, PLANES)
 }
