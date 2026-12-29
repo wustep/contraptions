@@ -1,5 +1,6 @@
 import { makeRng } from '../../../../../src/core/rng'
 import { contraption, curve, curveOn, disc, even, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, smooth, TAU, wobble, type Contraption, type G, type Pal, type Pt } from '../kit'
+import { bone, curveTo, eye, FACE, figure, foot, whole } from '../canon'
 import { person, shuttle, star, taper } from '../figures'
 
 /**
@@ -168,6 +169,26 @@ export const mammoth: Contraption = contraption<{ up: number; top: number; off: 
 
 /* ------------------------------------------------------------------ the tomb: the sky, and the sun going over her */
 
+/** The ground they are all on. */
+const SOLE = 0.36
+/** The night she has on. This is up the back of the nearer leg and along her back, a ball's width in from its way over her. */
+const BACK: Pt[] = [[0.292, 0.09], [0.252, -0.12], [0.238, -0.34], [0.29, -0.68], [0.264, -0.98], [0.248, -1.32], [0.252, -1.6], [0.28, -1.727], [0.336, -1.814], [0.44, -1.85], [0.58, -1.866], [0.84, -1.866], [1.4, -1.866], [2.24, -1.866]]
+/** And home again, by the breast, the waist, the belly and the knee. */
+const FRONT: Pt[] = [[2.19, -1.475], [2.06, -1.445], [1.92, -1.47], [1.76, -1.55], [1.42, -1.612], [1.1, -1.588], [0.86, -1.495], [0.71, -1.33], [0.63, -1.04], [0.556, -0.79], [0.524, -0.67], [0.472, -0.42], [0.438, -0.16], [0.402, 0.09]]
+/** Her shoulder, and her arm down from it, and her hand at the end of that: flat, along to the track, with the thumb on top. */
+const ARM: Pt[] = [
+  [1.9, -1.8], [2.2, -1.862], [2.46, -1.866], [2.59, -1.844], [2.682, -1.8], [2.748, -1.72], [2.784, -1.62], [2.798, -1.4], [2.801, -1.14], [2.797, -0.93], [2.818, -0.68], [2.824, -0.3], [2.846, -0.17], [2.9, -0.055], [2.968, 0.052], [3.05, 0.13], [3.15, 0.172], [3.196, 0.206],
+  [3.34, 0.216], [3.43, 0.224], [3.452, 0.242], [3.463, 0.268], [3.458, 0.296], [3.436, 0.322], [3.38, 0.346], [3.26, 0.358], [3.08, 0.342], [2.95, 0.286], [2.84, 0.19], [2.765, 0.06], [2.722, -0.1],
+  [2.69, -0.36], [2.664, -0.66], [2.674, -0.92], [2.65, -1.14], [2.632, -1.3], [2.57, -1.415], [2.45, -1.46], [2.26, -1.462], [2.1, -1.52], [1.9, -1.65],
+]
+/** The other arm, a little way in from it and straight down, so that its hand is there to be seen as well. */
+const OTHER: Pt[] = [
+  ...ARM.slice(0, 12).map(([x, y]): Pt => [x - 0.14, y]), [2.75, -0.1], [2.86, 0.06], [2.96, 0.17], [3.06, 0.22], [3.09, 0.28], [3.0, 0.345], [2.86, 0.358], [2.74, 0.34], [2.655, 0.28], [2.612, 0.18], [2.59, 0.04],
+  ...ARM.slice(30).map(([x, y]): Pt => [x - 0.14, y]),
+]
+/** She is all stars: these are the ones that show. */
+const STARS: Pt[] = [[0.36, -0.2], [0.33, -0.47], [0.44, -0.72], [0.35, -0.94], [0.5, -1.13], [0.36, -1.36], [0.54, -1.52], [0.44, -1.72], [0.72, -1.71], [0.9, -1.6], [1.07, -1.77], [1.25, -1.67], [1.43, -1.78], [1.61, -1.67], [1.79, -1.78], [1.96, -1.62], [2.12, -1.76]]
+
 export const nut: Contraption = contraption<{ up: number; top: number }>({
   name: 'the sky, who swallows the sun',
   big: true,
@@ -184,100 +205,110 @@ export const nut: Contraption = contraption<{ up: number; top: number }>({
   },
   draw(l, s) {
     const { g, pal } = l
+    const { ink, deep, pale, gold } = pal
+    const UP = -Math.PI / 2
+    line(g, ink, 0.05, [0.06, SOLE + 0.025], [3.48, SOLE + 0.025])
+    const ring = (y: number, a: number, b: number) => { for (const [hue, d] of [[ink, 0.08], [gold, 0.038]] as const) line(g, hue, d, [a, y], [b, y - 0.006]) }
+    const fingers = (x: number) => { for (const [y, a, b] of [[0.255, 3.13, 3.45], [0.288, 3.09, 3.455], [0.322, 3.1, 3.42]]) line(g, ink, 0.013, [x + a, y - 0.012], [x + b, y]) }
+    const ankle: Pt = [0.346, SOLE - 0.127]
+    const step = () => { bone(g, [ankle[0], 0.04], ankle, 0.052, 0.057); foot(g, ankle, 0.48) }
+    // The arm and the leg on her far side, a little way in from the others.
+    whole(g, pale, ink, 0.03, () => curveOn(g, OTHER, true))
+    ring(-0.035, 2.6, 2.74)
+    fingers(-0.36)
+    frame(g, 0.145, 0, 0, () => {
+      whole(g, pale, ink, 0.03, step)
+      whole(g, deep, ink, 0.034, () => { curveOn(g, [...BACK.slice(0, 7), [0.42, -1.72], [0.7, -1.6], ...FRONT.slice(7)]); g.closePath() })
+      // A lighter tone than the nearer one, as is done for whoever is behind somebody.
+      g.globalAlpha = 0.2
+      paint(g, pale)
+      g.globalAlpha = 1
+      ring(0.085, 0.295, 0.4)
+    })
     // Shu, who has held her up since there was a morning.
-    line(g, pal.ink, 0.05, [0.07, 0.42], [3.5, 0.42])
-    const push = kick(l.since(s.top + 0.5), 0.3, 1.2) * 0.04
-    person(g, { h: 1.66, skin: pal.skin, limb: 0.1, trunk: 0.23 }, { hip: [1.52, -0.37 - push], hands: [[1.88, -1.387 - push], [1.16, -1.387 - push]], feet: [[1.74, 0.38], [1.3, 0.38]], farBend: -1 }, (neck, h, r) => {
-      poly(g, [[1.33, -0.49 - push], [1.71, -0.49 - push], [1.9, -0.05], [1.29, -0.09]])
-      paint(g, pal.white, pal.ink, 0.028)
-      line(g, pal.gold, 0.06, [1.34, -0.455 - push], [1.71, -0.455 - push])
-      curve(g, [[h[0] + r * 0.5, h[1] - r], [h[0] - r * 0.6, h[1] - r * 1.1], [h[0] - r * 1.5, h[1]], [h[0] - r * 1.3, h[1] + r * 2.2], [h[0] - r * 0.3, h[1] + r * 2], [h[0] + r * 0.05, h[1] - r * 0.1]], true)
-      paint(g, pal.ink)
-      line(g, pal.gold, 0.045, [h[0] - r * 1.2, h[1] - r * 0.4], [h[0] + r * 0.7, h[1] - r * 0.6])
-      oval(g, h[0] + r * 0.45, h[1], r * 0.26, r * 0.14)
-      paint(g, pal.white)
-      disc(g, h[0] + r * 0.5, h[1], r * 0.12)
-      paint(g, pal.ink)
-      curve(g, [[h[0] - 0.02, h[1] - r], [h[0] - 0.06, h[1] - r * 1.4], [h[0] + 0.0, h[1] - r * 1.84], [h[0] + 0.045, h[1] - r * 1.66], [h[0] + 0.03, h[1] - r * 1.25]], true)
-      paint(g, pal.green, pal.ink, 0.024)
-      line(g, pal.green, 0.07, [neck[0] - 0.14, neck[1] + 0.07], [neck[0] + 0.14, neck[1] + 0.07])
+    const push = kick(l.since(s.top + 0.5), 0.3, 1.2) * 0.03
+    const x = 1.45
+    figure(g, { h: 1.72, skin: pal.skin, ink, lw: 0.024, kilt: pal.white, sash: gold, collar: [pal.green, gold, pal.green], hair: 'long', band: gold, eye: pal.white }, {
+      hip: [x, SOLE - 0.852 - push], hands: [[x - 0.45, -1.455 - push], [x + 0.42, -1.45 - push]], open: [Math.PI + 0.16, -0.12], thumbs: [-1, 1], elbows: [-1, 1], feet: [[x - 0.19, SOLE], [x + 0.17, SOLE]],
+    }, (_up, [hx, hy], r) => {
+      // The feather that is his name.
+      curve(g, [[hx - r * 0.35, hy - r * 0.95], [hx - r * 0.75, hy - r * 1.9], [hx - r * 0.55, hy - r * 2.75], [hx + r * 0.1, hy - r * 2.95], [hx + r * 0.3, hy - r * 2.5], [hx, hy - r * 1.8], [hx - r * 0.1, hy - r * 1.0]], true)
+      paint(g, pal.white, ink, 0.012)
     })
     // Two small ones, praising.
-    for (const [x, d] of [[0.82, 1], [2.4, -1]] as const) {
-      person(g, { h: 0.8, skin: pal.pale, limb: 0.055, trunk: 0.13, cloth: pal.white }, { hip: [x, 0.02], hands: [[x + d * 0.24, -0.34], [x + d * 0.18, -0.46]], feet: [[x + d * 0.14, 0.4], [x - d * 0.1, 0.4]], face: d as 1 | -1, lean: 0.1 }, (_n, h, r) => {
-        curve(g, [[h[0] + d * r * 0.6, h[1] - r], [h[0] - d * r * 0.6, h[1] - r * 1.15], [h[0] - d * r * 1.5, h[1]], [h[0] - d * r * 1.3, h[1] + r * 2.1], [h[0] - d * r * 0.3, h[1] + r * 1.8], [h[0] + d * r * 0.1, h[1] - r * 0.2]], true)
-        paint(g, pal.ink)
-        disc(g, h[0] + d * r * 0.55, h[1] + r * 0.05, r * 0.2)
-        paint(g, pal.ink)
+    for (const [x, d] of [[0.965, 1], [2.06, -1]] as const) {
+      figure(g, { h: 0.8, skin: pale, ink, lw: 0.018, stout: 1.08, gown: pal.white, hair: 'long', band: pal.red }, {
+        hip: [x, SOLE - 0.395], face: d, lean: 0.04, hands: [[x + d * 0.15, -0.37], [x + d * 0.225, -0.4]], open: [UP + d * 0.1, UP + d * 0.1], thumbs: [-1, -1], feet: [[x - d * 0.03, SOLE], [x + d * 0.05, SOLE]],
       })
     }
-    // She goes over it all on toes and fingertips, and her dress is the night.
-    const she: Pt[] = [[0.24, 0.36], [0.28, -0.41], [0.22, -0.95], [0.34, -1.44], [0.7, -1.66], [1.6, -1.67], [2.4, -1.67], [2.7, -1.54], [2.84, -1.04], [2.82, -0.32], [2.84, 0.2]]
-    for (const [ink, w] of [[pal.ink, 0], [pal.pale, 0.065]] as const) {
-      curve(g, she.slice(7))
-      paint(g, null, ink, 0.2 - w)
-      line(g, ink, 0.18 - w, [2.72, -1.39], [2.64, -1.21])
-      // Her hand, flat, along to the track.
-      curve(g, [[2.84, -0.12], [2.893, 0.02], [2.925, 0.12], [3.02, 0.2], [3.2, 0.232], [3.42, 0.235], [3.455, 0.262], [3.42, 0.29], [3.24, 0.31], [3.08, 0.36], [2.88, 0.37], [2.79, 0.32], [2.772, 0.1]], true)
-      paint(g, ink, w ? null : ink, 0.065)
-    }
-    curve(g, [[2.95, 0.24], [3.06, 0.262], [3.17, 0.318], [3.2, 0.36], [3.14, 0.372], [3.03, 0.342], [2.95, 0.32]])
-    paint(g, pal.pale, pal.ink, 0.024)
-    for (const y of [0.253, 0.272]) line(g, pal.ink, 0.012, [3.28, y], [3.43, y])
-    // Her feet, out from under the hem of it.
-    curve(g, [[0.1, 0.12], [0.06, 0.34], [0.12, 0.4], [0.5, 0.4], [0.57, 0.36], [0.46, 0.29], [0.38, 0.12]], true)
-    paint(g, pal.pale, pal.ink, 0.04)
-    g.save()
+    whole(g, pale, ink, 0.03, step)
+    // Her neck and her shoulder and her arm are one piece.
+    whole(g, pale, ink, 0.034, () => { curveOn(g, ARM, true); bone(g, [2.37, -1.56], [2.27, -1.2], 0.13, 0.08) })
+    ring(-0.035, 2.75, 2.886)
+    curve(g, [[2.603, -1.362], [2.572, -1.47], [2.565, -1.62]])
+    paint(g, null, ink, 0.02)
+    fingers(0)
+    line(g, ink, 0.016, [3.09, 0.198], [3.196, 0.214])
+    // Her head hangs from it between them, looking down at her hands, and her hair hangs the way that hair does.
+    frame(g, 2.26, -1.09, 0.55, () => {
+      whole(g, pale, ink, 0.15, () => curveOn(g, FACE, true))
+      eye(g, ink, pal.white)
+      curve(g, [[0.1, -0.42], [0.45, -0.52], [0.78, -0.4]])
+      paint(g, null, ink, 0.09)
+      line(g, ink, 0.06, [0.72, 0.5], [0.95, 0.48])
+    }, 0.18)
     g.beginPath()
-    g.rect(-0.5, -3, 4.5, 3.16)
-    g.clip()
-    curve(g, she.slice(0, 8))
-    paint(g, null, pal.ink, 0.46)
-    paint(g, null, pal.deep, 0.37)
-    g.restore()
-    line(g, pal.ink, 0.045, [0.046, 0.16], [0.462, 0.16])
-    for (let i = 1; i < 17; i++) {
-      const f = i / 17
-      const k = Math.floor(f * 7)
-      const u = f * 7 - k
-      const x = she[k][0] + (she[k + 1][0] - she[k][0]) * u + (i % 2 ? 0.06 : -0.05)
-      const y = she[k][1] + (she[k + 1][1] - she[k][1]) * u + (i % 3 ? 0.05 : -0.05)
-      const tw = 0.75 + 0.25 * Math.sin(l.clock * 3 + i * 2.1)
-      star(g, x, y, 0.02 * tw, 0.062 * tw, 5, -Math.PI / 2)
-      paint(g, pal.gold)
-    }
-    // Her face, looking down the far side, and her hair, which falls the way that hair does.
-    curve(g, [[2.6, -1.41], [2.47, -1.31], [2.42, -1.09], [2.45, -0.85], [2.56, -0.83], [2.6, -0.99], [2.68, -1.19]], true)
-    paint(g, pal.ink)
-    frame(g, 2.63, -1.13, 0.5, () => {
-      curve(g, [[-0.13, -0.08], [0, -0.15], [0.11, -0.12], [0.14, -0.05], [0.2, 0.02], [0.145, 0.045], [0.16, 0.085], [0.12, 0.155], [0.02, 0.16], [-0.1, 0.1]], true)
-      paint(g, pal.pale, pal.ink, 0.028)
-      curve(g, [[-0.15, 0.13], [-0.18, -0.06], [-0.06, -0.2], [0.09, -0.17], [0.1, -0.1], [0.0, -0.08], [-0.04, 0.04], [-0.06, 0.14]], true)
-      paint(g, pal.ink)
-      oval(g, 0.075, -0.035, 0.042, 0.024, 0.1)
-      paint(g, pal.white, pal.ink, 0.014)
-      disc(g, 0.085, -0.032, 0.016)
-      paint(g, pal.ink)
-      line(g, pal.ink, 0.016, [0.105, 0.09], [0.15, 0.085])
+    curveOn(g, [[2.38, -1.17], [2.385, -1.26], [2.27, -1.315], [2.14, -1.28], [2.05, -1.14], [2.02, -0.92], [2.02, -0.62]])
+    g.lineTo(2.205, -0.6)
+    for (const q of [[2.21, -0.84, 2.21, -1.0], [2.25, -1.14, 2.38, -1.17]]) g.quadraticCurveTo(q[0], q[1], q[2], q[3])
+    paint(g, ink)
+    // Her dress is the night.
+    whole(g, deep, ink, 0.034, () => {
+      curveOn(g, BACK)
+      g.quadraticCurveTo(2.3, -1.67, ...FRONT[0])
+      curveTo(g, FRONT)
+      g.closePath()
     })
+    for (const [hue, d] of [[gold, 0.06], [ink, 0.016]] as const) {
+      g.beginPath()
+      g.moveTo(2.22, -1.85)
+      g.quadraticCurveTo(2.275, -1.67, 2.17, -1.49)
+      paint(g, null, hue, d)
+    }
+    ring(0.085, 0.295, 0.4)
+    for (const [i, [x, y]] of STARS.entries()) {
+      star(g, x, y, 0.02, 0.056, 5, -Math.PI / 2 + (i % 2 ? 0.16 : -0.1))
+      paint(g, gold)
+    }
     // The beetle, that pushes the sun up of a morning.
     const f = shuttle(l, s.up, s.top)
     const y = -1.72 * smooth(f) + 0.02
     const [k, rise] = [l.since(s.up), s.top - s.up]
     // Beating on the way up, and held out all the way down.
-    const flap = -0.1 + (Math.sin(l.clock * 22) * 0.24 + 0.1) * (k < rise ? Math.min(1, k / 0.14) : 1 - ramp01(k, rise, rise + 0.2))
-    for (const d of [-1, 1]) {
-      frame(g, d * 0.08, y + 0.3, d * (0.1 + flap), () => {
-        curve(g, [[0, 0], [d * 0.24, -0.16], [d * 0.56, -0.12], [d * 0.4, 0.06], [d * 0.1, 0.1]], true)
-        paint(g, pal.gold, pal.ink, 0.03)
-        for (let i = 1; i < 4; i++) line(g, i % 2 ? pal.red : pal.green, 0.03, [d * i * 0.11, 0.05], [d * (i * 0.13 + 0.03), -0.1])
-      }, 0.85)
-    }
-    oval(g, 0, y + 0.36, 0.15, 0.19)
-    paint(g, pal.green, pal.ink, 0.03)
-    line(g, pal.ink, 0.02, [0, y + 0.24], [0, y + 0.54])
-    for (const d of [-1, 1]) line(g, pal.ink, 0.035, [d * 0.08, y + 0.24], [d * 0.18, y + 0.14], [d * 0.15, y + 0.05])
-
+    const flap = Math.sin(l.clock * 22) * 0.2 * (k < rise ? Math.min(1, k / 0.14) : 1 - ramp01(k, rise, rise + 0.2))
+    frame(g, 0, y + 0.36, 0, () => {
+      for (const d of [-1, 1]) {
+        for (const [a, b, c] of [[[0.1, 0.02], [0.2, 0.06], [0.18, 0.15]], [[0.08, 0.1], [0.15, 0.17], [0.11, 0.24]]] as Pt[][]) line(g, ink, 0.03, [d * a[0], a[1]], [d * b[0], b[1]], [d * c[0], c[1]])
+        frame(g, d * 0.09, -0.05, d * (-0.3 - flap), () => {
+          curve(g, [[-0.02, -0.04], [0.16, -0.09], [0.36, -0.07], [0.47, 0.0], [0.42, 0.06], [0.33, 0.1], [0.23, 0.12], [0.12, 0.11], [0, 0.05]], true)
+          paint(g, gold, ink, 0.028)
+          for (const [x0, y0, x1, y1] of [[0.15, 0.0, 0.17, 0.11], [0.25, -0.01, 0.28, 0.1], [0.35, -0.01, 0.375, 0.07]]) line(g, ink, 0.016, [x0, y0], [x1, y1])
+          curve(g, [[0, -0.03], [0.16, -0.075], [0.34, -0.055], [0.42, -0.005], [0.24, -0.012], [0.02, 0.015]], true)
+          paint(g, pal.red)
+          line(g, ink, 0.016, [0.02, 0.018], [0.24, -0.01], [0.42, -0.003])
+        }, d, 1)
+        // It has hold of the sun with the two in front.
+        line(g, ink, 0.034, [d * 0.07, -0.13], [d * 0.185, -0.2], [d * 0.17, -0.3])
+      }
+      // The two halves of its back, its shoulders, and its head, that has teeth to it.
+      oval(g, 0, 0.05, 0.135, 0.165)
+      paint(g, pal.green, ink, 0.028)
+      line(g, ink, 0.02, [0, -0.04], [0, 0.2])
+      curve(g, [[-0.128, -0.02], [-0.115, -0.1], [0, -0.135], [0.115, -0.1], [0.128, -0.02], [0, -0.045]], true)
+      paint(g, pal.green, ink, 0.028)
+      poly(g, [[-0.07, -0.125], [-0.075, -0.165], [-0.04, -0.158], [-0.022, -0.19], [0, -0.168], [0.022, -0.19], [0.04, -0.158], [0.075, -0.165], [0.07, -0.125]])
+      paint(g, pal.green, ink, 0.022)
+    })
   },
 })
 
