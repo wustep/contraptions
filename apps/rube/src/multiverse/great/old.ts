@@ -33,9 +33,10 @@ function shag(g: G, ink: string, pts: Pt[], len: number, n: number, sway: number
     const k = Math.min(pts.length - 2, Math.floor(f))
     const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * (f - k)
     const y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * (f - k)
-    const l = len * (0.7 + 0.3 * Math.sin(i * 2.7) ** 2)
-    curve(g, [[x, y], [x + 0.03, y + l * 0.5], [x - 0.02 + sway + Math.sin(i * 1.9) * 0.03, y + l]])
-    paint(g, null, ink, 0.035)
+    const l = len * (0.72 + 0.28 * Math.sin(i * 2.7) ** 2)
+    const lean = sway + Math.sin(i * 1.9) * 0.021
+    curve(g, [[x, y], [x + 0.016, y + l * 0.5], [x + lean, y + l]])
+    paint(g, null, ink, 0.032)
   }
 }
 
@@ -63,84 +64,84 @@ export const mammoth: Contraption = contraption<{ up: number; top: number; off: 
     const { g, pal } = l
     const breath = Math.sin(l.clock * 1.5) * 0.014
     const ink = pal.ink
-    const legs: [number, number][] = [[1.02, 0], [1.62, 0.04], [2.34, 0.02], [2.8, 0]]
+    const legs = [1.02, 1.62, 2.32, 2.8]
     // Far legs, then the bulk of it.
-    for (const [x, d] of [legs[1], legs[2]]) {
-      poly(g, [[x - 0.17, -0.6], [x + 0.17, -0.6], [x + 0.13, 0.4 + d], [x + 0.17, 0.5], [x - 0.17, 0.5], [x - 0.14, 0.4 + d]])
+    for (const x of [legs[1], legs[2]]) {
+      curve(g, [[x - 0.17, -0.56], [x + 0.17, -0.56], [x + 0.14, 0.06], [x + 0.13, 0.33], [x + 0.14, 0.46], [x - 0.18, 0.46], [x - 0.15, 0.33], [x - 0.16, 0.02]], true)
       paint(g, ink)
     }
-    const f = g.createLinearGradient(0, -1.8, 0.5, 0.3)
+    const f = g.createLinearGradient(0, -1.8, 0.28, 0.46)
     f.addColorStop(0, pal.dark)
-    f.addColorStop(0.45, pal.red)
-    f.addColorStop(0.75, pal.dark)
-    f.addColorStop(1, ink)
-    const body: Pt[] = [[1.36, -1.54], [1.62, -1.62], [1.92, -1.74 - breath], [2.18, -1.68 - breath], [2.5, -1.4], [2.78, -1.0], [2.94, -0.5], [2.94, -0.1], [2.62, -0.24], [2.1, -0.08 + breath], [1.5, -0.1 + breath], [1.1, -0.3], [1.0, -0.9]]
+    f.addColorStop(0.42, pal.red)
+    f.addColorStop(0.68, pal.dark)
+    f.addColorStop(0.83, ink)
+    f.addColorStop(1, pal.dark)
+    // One continuous contour over the shoulder, down the hind leg and back under the belly.
+    const leg = (x: number): Pt[] => [[x - 0.17, -0.06], [x - 0.155, 0.29], [x - 0.2, 0.4], [x - 0.17, 0.466], [x + 0.13, 0.466], [x + 0.15, 0.38], [x + 0.14, 0.23], [x + 0.15, -0.06]]
+    const body: Pt[] = [
+      [1.36, -1.54], [1.62, -1.665], [1.92, -1.74 - breath], [2.18, -1.68 - breath], [2.5, -1.4], [2.78, -1.0], [2.94, -0.5],
+      ...leg(legs[3]).reverse(), [2.58, -0.21], [2.1, -0.08 + breath], [1.5, -0.1 + breath], [1.24, -0.2],
+      ...leg(legs[0]).reverse(), [0.84, -0.35], [1, -0.9],
+    ]
     curve(g, body, true)
     paint(g, f, ink, 0.05)
-    for (const [x, d] of [legs[0], legs[3]]) {
-      // It comes down out of the bulk of it: no line across the top.
-      const [front, back] = x < 2 ? [[1.0, -0.74], [1.24, -0.2]] : [[2.62, -0.24], [2.95, -0.5]]
-      const down = x < 2 ? g.createLinearGradient(0, -0.8, 0, -0.42) : g.createLinearGradient(0, -0.6, 0, -0.14)
-      down.addColorStop(0, pal.dark + '00')
-      down.addColorStop(1, pal.dark)
-      const leg: Pt[] = [front as Pt, [x - 0.17, x < 2 ? -0.32 : -0.06], [x - 0.15, 0.38 + d], [x - 0.2, 0.5], [x + 0.18, 0.5], [x + 0.13, 0.38 + d], [x + 0.15, -0.06], back as Pt]
-      poly(g, leg)
-      paint(g, down)
-      poly(g, leg, false)
-      paint(g, null, ink, 0.045)
-      for (const q of [-0.09, 0, 0.09]) line(g, pal.white, 0.03, [x + q, 0.44], [x + q, 0.49])
+    for (const x of [legs[0], legs[3]]) {
+      for (const q of [-0.115, -0.03, 0.055]) {
+        curve(g, [[x + q - 0.017, 0.451], [x + q - 0.012, 0.416], [x + q + 0.01, 0.414], [x + q + 0.019, 0.451]])
+        paint(g, pal.white)
+      }
     }
     const sway = Math.sin(l.clock * 1.5) * 0.025
     g.globalAlpha *= 0.75
-    shag(g, ink, [[1.1, -0.45], [1.6, -0.25], [2.2, -0.22], [2.8, -0.35]], 0.42, 26, sway)
-    shag(g, ink, [[1.4, -1.5], [1.9, -1.7], [2.4, -1.45], [2.75, -1.0]], 0.34, 22, sway * 0.5)
+    shag(g, ink, [[1.24, -0.31], [1.6, -0.19 + breath], [2.2, -0.18 + breath], [2.59, -0.31]], 0.29, 17, sway)
+    shag(g, ink, [[1.44, -1.47], [1.9, -1.65 - breath], [2.27, -1.52], [2.62, -1.06]], 0.29, 16, sway * 0.5)
     g.globalAlpha /= 0.75
     const tail = wobble(l.since(s.off), 1.3, 2) * 0.14
-    curve(g, [[2.78, -1.02], [2.96, -0.84], [3.03, -0.52], [2.98 + tail, -0.1]])
-    paint(g, null, ink, 0.06)
+    curve(g, [[2.76, -1.04], [2.96, -0.84], [3.055, -0.52], [3.09 + tail, -0.1]])
+    paint(g, null, ink, 0.048)
     fingers(g, pal, -0.5, -0.16)
     fingers(g, pal, 3.16, 3.5)
 
     // The head, that goes up as the trunk does.
-    const lift = l.since(s.up) < s.top - s.up ? smooth(l.since(s.up) / (s.top - s.up)) : 1 - smooth(Math.min(1, (l.since(s.up) - (s.top - s.up)) / (l.T - (s.top - s.up))))
+    const k = l.since(s.up)
+    const rise = s.top - s.up
+    const reach = k < rise ? k / rise : 1 - ramp01(k, rise, l.T - 0.15)
+    const lift = smooth(reach)
     frame(g, 1.2, -1.2, -0.1 + lift * 0.12, () => {
       curve(g, [[-0.1, -0.72], [0.12, -0.63], [0.3, -0.2], [0.24, 0.26], [0.02, 0.5], [-0.28, 0.46], [-0.5, 0.2], [-0.48, -0.2], [-0.38, -0.64]], true)
       paint(g, pal.dark, ink, 0.05)
       g.globalAlpha *= 0.7
-      shag(g, ink, [[-0.36, -0.64], [-0.1, -0.71], [0.17, -0.54]], 0.36, 9, sway)
+      shag(g, ink, [[-0.335, -0.585], [-0.1, -0.645], [0.15, -0.52]], 0.28, 7, sway)
       g.globalAlpha /= 0.7
       // The ear, and an eye that has seen it all before.
       curve(g, [[0.12, -0.22], [0.36, -0.2], [0.4, 0.1], [0.24, 0.24], [0.1, 0.06]], true)
       paint(g, pal.red, ink, 0.035)
-      const shut = l.clock % 4.6 < 0.14
-      if (shut) line(g, pal.white, 0.03, [-0.27, -0.14], [-0.15, -0.14])
-      else {
-        disc(g, -0.21, -0.14, 0.055)
-        paint(g, pal.white)
-        disc(g, -0.225, -0.13, 0.028)
-        paint(g, ink)
-      }
+      const shut = kick(l.clock % 4.6, 0.074, 0.21)
+      oval(g, -0.21, -0.14, 0.055, 0.055 - shut * 0.043)
+      paint(g, pal.white)
+      oval(g, -0.225, -0.13 - 0.01 * shut, 0.028 * (1 - shut), 0.028 * (1 - shut))
+      paint(g, ink)
     })
     // The trunk: from between the tusks to under the ball, or back down for the next.
     const a = Math.PI * (0.74 + 0.75 * lift)
-    const tip: Pt = [0.8 + Math.cos(a) * 1.24, -0.82 + Math.sin(a) * (1.24 + 0.05 * lift)]
+    const tip = l.at(s.up + reach * rise)
     const from: Pt = [0.82, -0.92]
     const mid = a - 0.5
-    const pts: Pt[] = [from, [0.72 + Math.cos(mid) * 0.5, -0.86 + Math.sin(mid) * 0.52], [0.78 + Math.cos(a - 0.24) * 1.12, -0.84 + Math.sin(a - 0.24) * 1.14]]
-    const hold: Pt = [tip[0] + Math.cos(a) * 0.12 + Math.cos(a - 1.6) * 0.2, tip[1] + Math.sin(a) * 0.12 + Math.sin(a - 1.6) * 0.2]
-    const curl: Pt = [tip[0] + Math.cos(a) * 0.27, tip[1] + Math.sin(a) * 0.27]
-    const all = [...pts, hold, curl]
+    const bend: Pt = [0.72 + Math.cos(mid) * 0.5, -0.86 + Math.sin(mid) * 0.52]
+    // Open to receive it. The inside of the curl follows the ball all the way to the crown.
+    const open = 1 - smooth(ramp01(reach, 0, 0.22))
+    const around = (angle: number, r: number): Pt => [tip.x + Math.cos(a - angle) * r, tip.y + Math.sin(a - angle) * r]
+    const all = [from, bend, around(1.68, 0.32), around(0.96 + open * 0.26, 0.307), around(0.24 + open * 0.53, 0.294)]
     const tusk = (d: number, w: number) => {
-      const way = even([[0.92 + d, -0.74], [0.66 + d, -0.26], [0.2 + d, -0.14], [-0.07 + d, -0.42], [-0.02 + d, -0.7]])
-      taper(g, way, (f) => w * (1 - f * f * 0.62), 22, true)
+      const way = even([[0.92 + d, -0.74], [0.66 + d, -0.26 + d * 0.6], [0.2 + d, -0.14 + d * 0.94], [-0.07 + d, -0.42], [-0.02 + d, -0.7 + d * 0.58]])
+      // Even the far point has a sliver of ivory inside the two edges.
+      taper(g, way, (f) => w - (w - 0.063) * f * f, 22, true)
       paint(g, pal.white, ink, 0.04)
     }
     // The far one, then the trunk out of the middle of the face, then the near one.
-    tusk(0.16, 0.11)
+    tusk(0.18, 0.11)
     const trunk = even([[1.0, -0.98], ...all])
     const thick = (f: number) => 0.36 - f * 0.2
-    taper(g, trunk, thick, 26, true)
-    paint(g, pal.dark)
     // Its edge, from a crease in the face to the end of it and back up to the lip.
     const side = (from: number, d: 1 | -1): Pt[] => Array.from({ length: 25 }, (_, i) => {
       const f = from + (i / 24) * (1 - from)
@@ -148,7 +149,13 @@ export const mammoth: Contraption = contraption<{ up: number; top: number; off: 
       const w = (thick(f) / 2) * d / Math.hypot(bx - ax, by - ay)
       return [x - (by - ay) * w, y + (bx - ax) * w]
     })
-    curve(g, [...side(0.04 + lift * 0.08, 1), ...side(0.09, -1).reverse()])
+    const [x, y] = trunk(1)
+    const [px, py] = trunk(0.98)
+    const tangent = Math.atan2(y - py, x - px)
+    const end: Pt = [x + 0.057 * Math.cos(tangent), y + 0.057 * Math.sin(tangent)]
+    curve(g, [...side(0, 1), end, ...side(0, -1).reverse()])
+    paint(g, pal.dark)
+    curve(g, [...side(0.04 + lift * 0.08, 1), end, ...side(0.09, -1).reverse()])
     paint(g, null, ink, 0.045)
     tusk(0, 0.14)
     // The lip, over the roots of them.

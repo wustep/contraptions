@@ -229,23 +229,14 @@ const gibbon = contraption<number>({
   },
   draw(l, start) {
     const { g, pal: p } = l
-    bough(g, p, [[-0.2, 0], [-0.32, -0.8], [-0.3, -1.7], [0, -2.24], [0.6, -2.38], [2, -2.36], [3.5, -2.3]])
-    rail(l, vine, [-0.5, 0], [0.3, 0])
-    rail(l, vine, [3.7, 0], [4.5, 0])
-    for (const [x, a] of [[0.9, -1.9], [3.3, 2.1], [2.7, 0.9 + Math.PI / 2]]) leaf(g, p, x, -2.3, a, 0.62, p.b)
-    const t = l.since(start)
-    const f = t < SWUNG ? (1 - Math.cos((Math.PI * t) / SWUNG)) / 2 : (1 + Math.cos(Math.PI * ramp01(t, SWUNG, l.T))) / 2
-    const way = t < SWUNG ? Math.sin((Math.PI * t) / SWUNG) : -Math.sin(Math.PI * ramp01(t, SWUNG, l.T))
-    const [bx, by] = grasp(f)
-    const a = HANG.a * (2 * f - 1) * 0.92
-    const up = 1.34 - 0.12 * Math.sin(Math.PI * f)
-    const s: Pt = [HANG.x + up * Math.sin(a), HANG.y + up * Math.cos(a)]
-    const hold: Pt = [HANG.x, HANG.y - 0.1]
+    const { s, seat, side, way, a, shoulder, bent, wrist } = swing(l, start)
     const fur = p.c
-    const side = 1 - 2 * f
-    const seat: Pt = [s[0] + 0.4 * Math.sin(a * 0.5) - 0.12 * way, s[1] + 0.56]
-    // An arm: broad at the shoulder, bent softly at the elbow, and narrow at the wrist.
-    const arm = (from: Pt, bent: Pt, to: Pt) => { taper(g, even([from, bent, to]), (q) => 0.2 - 0.075 * smooth(q), 22); paint(g, fur, p.ink, 0.045) }
+    // A rounded elbow between two tapered halves, and a narrow wrist.
+    const arm = (from: Pt, e: Pt, to: Pt) => {
+      const near = ([x, y]: Pt): Pt => [e[0] * 0.57 + x * 0.43, e[1] * 0.57 + y * 0.43]
+      const at = even([from, near(from), e, near(to), to])
+      taper(g, at, (q) => 0.19 - 0.08 * q + 0.014 * Math.sin(3 * Math.PI * q), 32, true)
+    }
     // The legs trail, and are drawn up.
     for (const d of [-1, 1]) {
       const x = seat[0] + 0.09 * d
@@ -253,31 +244,30 @@ const gibbon = contraption<number>({
       const heel: Pt = [x + 0.065 * side - 0.15 * way + 0.03 * d, seat[1] + 0.255 + 0.04 * d * side]
       lank(g, p, fur, 0.13, [[x, seat[1]], knee, heel, [heel[0] - 0.105 * side - 0.06 * way + 0.02 * d, heel[1] + 0.055]])
     }
-    // The one he hangs by has nothing to do but be pulled straight.
-    arm([s[0] - 0.02 * side, s[1] + 0.1], [(s[0] + hold[0]) / 2 + 0.05 * Math.cos(a), (s[1] + hold[1]) / 2 - 0.05 * Math.sin(a)], [hold[0], hold[1] + 0.06])
-    curve(g, [[s[0] - 0.17, s[1] + 0.02], [s[0] + 0.03, s[1] - 0.1], [s[0] + 0.2, s[1] + 0.04], [(s[0] + seat[0]) / 2 + 0.2, (s[1] + seat[1]) / 2], [seat[0] + 0.19, seat[1] + 0.04], [seat[0], seat[1] + 0.15], [seat[0] - 0.19, seat[1] + 0.04], [(s[0] + seat[0]) / 2 - 0.19, (s[1] + seat[1]) / 2]], true)
-    paint(g, fur, p.ink, 0.045)
-    const grip: Pt = [bx + (s[0] - bx) * 0.14, by - 0.17]
-    // It goes over from the one side of him to the other as he does, and is kept off his chest on both.
-    const [e0, e1] = [elbow(s, grip, 0.622, 0.622, 1), elbow(s, grip, 0.622, 0.622, -1)]
-    const over = smooth(ramp01(f, 0.35, 0.65))
-    const e: Pt = [e0[0] + (e1[0] - e0[0]) * over, e0[1] + (e1[1] - e0[1]) * over]
-    // Long fingers: round it while he has one, and hanging from the wrist when he has not.
-    const has = smooth(1 - ramp01(l.until(start), 0.02, 0.14)) * (l.until(start) < 0.14 ? 1 : 0) + (t < SWUNG ? 1 : 1 - smooth(ramp01(t, SWUNG, SWUNG + 0.12)))
-    const q = Math.atan2(grip[1] - by, grip[0] - bx)
-    const r = Math.atan2(grip[1] - e[1], grip[0] - e[0])
-    for (const d of [-1, -0.35, 0.35, 1]) {
-      const [near, far]: Pt[] = [[bx + 0.25 * Math.cos(q + d * 0.55), by + 0.25 * Math.sin(q + d * 0.55)], [bx + 0.235 * Math.cos(q + d * 1.25), by + 0.235 * Math.sin(q + d * 1.25)]]
-      const loose = (k: number, a: number): Pt => [grip[0] + k * Math.cos(r + a), grip[1] + k * Math.sin(r + a)]
-      const mix = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * has, a[1] + (b[1] - a[1]) * has]
-      lank(g, p, fur, 0.04, [grip, mix(loose(0.13, d * 0.6), near), mix(loose(0.25, d * 0.32), far)])
-    }
-    arm([s[0] + 0.02 * side, s[1] + 0.06], e, grip)
-    // The hand is one with the arm, and so is the shoulder with the chest.
-    dot(g, ...grip, 0.04, fur)
-    dot(g, s[0] + 0.02 * side, s[1] + 0.09, 0.088, fur)
+    // His weight hangs from the far shoulder. The palm is behind the branch.
+    const far: Pt = [s[0] - 0.06, s[1] + 0.064]
+    const raised: Pt = [s[0] - 0.5 + 0.11 * side, s[1] - 0.59 - 0.11 * side]
+    whole(g, p, fur, 0.022,
+      () => arm(far, raised, [HANG.x, HANG.y - 0.044]),
+      () => oval(g, HANG.x, HANG.y - 0.104, 0.107, 0.147),
+      () => curve(g, [[s[0] - 0.17, s[1] + 0.02], [s[0] + 0.03, s[1] - 0.1], [s[0] + 0.2, s[1] + 0.04], [(s[0] + seat[0]) / 2 + 0.2, (s[1] + seat[1]) / 2], [seat[0] + 0.19, seat[1] + 0.04], [seat[0], seat[1] + 0.15], [seat[0] - 0.19, seat[1] + 0.04], [(s[0] + seat[0]) / 2 - 0.19, (s[1] + seat[1]) / 2]], true))
+    bough(g, p, [[-0.2, 0], [-0.32, -0.8], [-0.3, -1.7], [0, -2.24], [0.6, -2.38], [2, -2.36], [3.5, -2.3]])
+    rail(l, vine, [-0.5, 0], [0.3, 0])
+    rail(l, vine, [3.7, 0], [4.5, 0])
+    for (const [x, a] of [[0.9, -1.9], [3.3, 2.1], [2.7, 0.9 + Math.PI / 2]]) leaf(g, p, x, -2.3, a, 0.62, p.b)
+    // The fingers hook over the top, the thumb locks under them.
+    frame(g, HANG.x, HANG.y, 0.04, () => {
+      curve(g, [[-0.127, -0.201], [-0.095, -0.256], [-0.054, -0.258], [-0.01, -0.277], [0.038, -0.26], [0.085, -0.258], [0.12, -0.215], [0.107, -0.134], [0.047, -0.124], [0, -0.105], [-0.05, -0.113], [-0.103, -0.118]], true)
+      paint(g, fur, p.ink, 0.036)
+      for (const x of [-0.041, 0.04]) line(g, p.ink, 0.021, [x, -0.199], [x, -0.117])
+      curve(g, [[0.084, -0.014], [0.14, -0.052], [0.154, -0.106], [0.121, -0.14], [0.061, -0.141], [0.045, -0.11], [0.078, -0.08]])
+      paint(g, fur, p.ink, 0.037)
+    })
+    arm(shoulder, bent, wrist)
+    paint(g, fur, p.ink, 0.044)
+    dot(g, ...shoulder, 0.098, fur)
     const face = 0.05 * way
-    frame(g, s[0] + 0.05 * side + face, s[1] - 0.2, a * 0.3, () => {
+    frame(g, s[0] + 0.068 + 0.03 * side + face, s[1] - 0.2, a * 0.3, () => {
       for (const d of [-1, 1]) dot(g, d * 0.2 - face, 0.01, 0.06, fur, p.ink, 0.035)
       dot(g, 0, 0, 0.215, fur, p.ink, 0.042)
       oval(g, face, 0.035, 0.145, 0.13)
@@ -286,10 +276,54 @@ const gibbon = contraption<number>({
       curve(g, [[face * 1.4 - 0.05, 0.09], [face * 1.4, 0.11], [face * 1.4 + 0.05, 0.09]])
       paint(g, null, p.ink, 0.025)
     })
-    // And up over the branch with the other lot.
-    for (const d of [-0.085, 0, 0.085]) lank(g, p, fur, 0.04, [[hold[0] + d * 0.7, hold[1] + 0.05], [hold[0] + d, hold[1] - 0.08], [hold[0] + d, hold[1] - 0.18]])
+  },
+  over(l, start) {
+    const { g, pal: p } = l
+    const { wrist, angle, curl } = swing(l, start)
+    // His thumb goes down one side. The other fingers close across the face of the ball.
+    frame(g, ...wrist, angle, () => {
+      const fingers: Pt[][] = [[[-0.043, 0.046], [-0.118 - 0.034 * curl, 0.068], [-0.147 - 0.058 * curl, 0.159], [-0.127 - 0.074 * curl, 0.183]]]
+      for (const d of [-1, 0, 1]) {
+        const x = 0.019 + d * 0.073
+        const y = 0.25 - d * d * 0.025 - 0.083 * curl + d * 0.01 * curl
+        fingers.push([[x * 0.79, 0.052], [x + 0.052 * curl, y * 0.57], [x + 0.057 * curl, y - 0.033], [x - 0.014 + 0.057 * curl, y]])
+      }
+      for (const [ink, width] of [[p.ink, 0.102], [p.c, 0.063]] as const) {
+        for (const finger of fingers) { curve(g, finger); paint(g, null, ink, width) }
+        line(g, ink, width + 0.039, [-0.025, 0.036], [0.045, 0.039])
+      }
+      for (const x of [-0.018, 0.055]) {
+        const y = 0.23 - 0.083 * curl
+        line(g, p.ink, 0.016, [x + 0.046 * curl, y - 0.063], [x + 0.057 * curl, y - 0.015], [x - 0.014 + 0.057 * curl, y + 0.015])
+      }
+      dot(g, 0, 0, 0.066, p.c)
+    })
   },
 })
+
+/** The swinging shoulder carries the load. On the way back the hand opens and trails the wrist. */
+function swing(l: Live, start: number) {
+  const t = l.since(start)
+  const q = Math.PI * (t < SWUNG ? t / SWUNG : 1 + (t - SWUNG) / (l.T - SWUNG))
+  const side = Math.cos(q)
+  const way = Math.sin(q)
+  const f = (1 - side) / 2
+  const [bx, by] = grasp(f)
+  const a = -HANG.a * side * 0.92
+  const up = 1.34 - 0.12 * Math.sin(Math.PI * f)
+  const s: Pt = [HANG.x + 0.052 + up * Math.sin(a), HANG.y + up * Math.cos(a)]
+  const seat: Pt = [s[0] + 0.4 * Math.sin(a * 0.5) - 0.12 * way, s[1] + 0.56]
+  const shoulder: Pt = [s[0] + 0.067 - 0.069 * side, s[1] + 0.088]
+  const curl = t < SWUNG ? 1 : 1 - smooth(ramp01(t, SWUNG, SWUNG + 0.15)) + smooth(ramp01(t, l.T - 0.18, l.T))
+  const wrist: Pt = [bx + (s[0] - bx) * 0.153 + 0.134 * (1 - curl), by - 0.226 + 0.053 * (1 - curl)]
+  const u = elbow(shoulder, wrist, 0.63, 0.621, 1)
+  const v = elbow(shoulder, wrist, 0.63, 0.621, -1)
+  const turn = smooth(ramp01(f, 0.18, 0.47))
+  const bent: Pt = [u[0] + (v[0] - u[0]) * turn, u[1] + (v[1] - u[1]) * turn]
+  const along = Math.atan2(bent[0] - wrist[0], wrist[1] - bent[1])
+  const angle = 0.62 * along * (1 - curl) + curl * Math.atan2(wrist[0] - bx, by - wrist[1])
+  return { s, seat, side, way, a, shoulder, bent, wrist, angle, curl }
+}
 const SWUNG = 0.98
 const HANG = { x: 2, y: -2.2, a: Math.atan2(1.65, 2.2) }
 /** Where his other hand has it: at arm's length on either side, and tucked up on the way by. */
@@ -565,7 +599,9 @@ const elephant = contraption<{ x: number; on: number }>({
       whole(g, p, p.pale, 0.036, () => leg(0.86), () => leg(1.22), () => oval(g, 1.08, 0.02, 0.36, 0.27))
       // The trunk, under the ball all the way up.
       const at = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * f - 0.12 * Math.sin(Math.PI * f) * (a[0] < 0.3 ? 1 : 0.4), a[1] + (b[1] - a[1]) * f]
-      const way = even([at([0.7, -0.06], [0.7, -0.14]), at([0.52, 0.2], [0.5, -0.38]), at([0.3, 0.34], [0.32, -0.6]), at([0.02, 0.285], [0.05, -0.715]), at([-0.19, 0.2], [-0.17, -0.79]), at([-0.27, 0.04], [-0.27, -0.94])])
+      // Keep the tip low for the roll in, then curl it up behind the ball.
+      const curl = t < 0.68 ? 1 : smooth(ramp01(l.until(on), 0.31, 0.08))
+      const way = even([at([0.7, -0.06], [0.7, -0.14]), at([0.52, 0.2], [0.5, -0.38]), at([0.3, 0.34], [0.32, -0.6]), at([0.02, 0.285], [0.05, -0.715]), at([-0.19, 0.28 - 0.08 * curl], [-0.17, -0.79]), at([-0.27, 0.26 - 0.22 * curl], [-0.27, -0.94])])
       whole(g, p, p.pale, 0.036, () => taper(g, way, (q) => 0.26 - 0.17 * smooth(Math.min(1, q * 1.15)), 26, true), () => oval(g, 0.78, -0.13, 0.235, 0.235))
       // The tusk is let into the cheek, behind the trunk.
       const tip: Pt = [0.47, 0.17 - 0.1 * f]
@@ -754,7 +790,9 @@ const sloths = contraption<number[]>({
     const fur = mixHex(p.pale, p.ink, 0.35)
     const claw = (...way: Pt[]) => { taper(g, even(way), (q) => 0.05 - 0.036 * q * q, 12); paint(g, null, p.ink, 0.06); paint(g, p.pale) }
     // Their post comes out of the one end of the track and goes in at the other.
-    lank(g, p, p.b, 0.06, [[0.2, 0.52], [0.34, 0.5], [0.43, 0.38], ...Array.from({ length: 2 * n }, (_, i): Pt => [0.43, 0.2 - (i * (n - 0.6)) / (2 * n - 1)]), [0.43, 0.62 - n], [0.34, 0.5 - n], [0.2, 0.48 - n]])
+    const start: Pt = l.first ? [0, 0.54] : [0.15, 0.53]
+    const end: Pt = l.last ? [0, 0.46 - n] : [0.15, 0.47 - n]
+    lank(g, p, p.b, 0.06, [start, [0.34, 0.5], [0.43, 0.38], ...Array.from({ length: 2 * n }, (_, i): Pt => [0.43, 0.2 - (i * (n - 0.6)) / (2 * n - 1)]), [0.43, 0.62 - n], [0.34, 0.5 - n], end])
     at.forEach((when, i) => {
       const t = l.since(when)
       const f = t < HEAVE ? smooth(t / HEAVE) : 1 - smooth(ramp01(t, HEAVE + 0.12, Math.min(l.T - 0.08, HEAVE + 1)))
@@ -784,7 +822,7 @@ const sloths = contraption<number[]>({
           claw(h, hook(0.5), hook(1))
         }
         lank(g, p, fur, 0.08, [s, e, h])
-        frame(g, 0.3, -0.13, -0.12 + 0.24 * f, () => {
+        frame(g, 0.3 + 0.04 * f, -0.13 + 0.025 * f, -0.12 + 0.24 * f, () => {
           dot(g, 0, 0, 0.16, fur, p.ink, 0.04)
           oval(g, -0.03, 0.01, 0.118, 0.108)
           paint(g, p.pale)

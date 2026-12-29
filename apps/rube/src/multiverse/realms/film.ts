@@ -459,7 +459,7 @@ const crane = contraption<{ x: number; on: number }>({
     rail(l, strip, [-0.5, 0], [x - 0.42, 0])
     rail(l, strip, [x + 0.36, -1], [l.at(1e9).x, -1])
     const t = l.since(on)
-    const f = t < 0.74 ? smooth(t / 0.74) : 1 - smooth(ramp01(t, 0.82, 1.12))
+    const f = t < 0.74 ? smooth(t / 0.74) : 1 - smooth(ramp01(t, 0.95, 1.34))
     const [cx, cy] = boom(x, f)
     const pin: Pt = [x + BOOM.dx, -0.1]
     const foot: Pt = [cx, cy + 0.4]
@@ -474,6 +474,8 @@ const crane = contraption<{ x: number; on: number }>({
     curve(g, [[bag[0], bag[1] + 0.07], [bag[0] + 0.12, bag[1] + 0.17], [bag[0] + 0.085, bag[1] + 0.28], [bag[0] - 0.085, bag[1] + 0.28], [bag[0] - 0.12, bag[1] + 0.17]], true)
     paint(g, p.a, p.ink, 0.036)
     frame(g, cx, cy, 0, () => {
+      // The top plate docks with either strip before the camera swings away.
+      line(g, p.ink, 0.046, [x - cx - 0.4, 0.22], [0.34, 0.22])
       shape(g, p.ink, [0.16, 0.33], [0.36, 0.23], [0.36, 0.43])
       round(g, -0.2, 0.22, 0.41, 0.26, 0.04)
       paint(g, p.c, p.ink, 0.04)
@@ -631,7 +633,7 @@ const lighter = contraption<{ x: number; on: number; off: number }>({
   draw(l, { x, on, off }) {
     const { g, pal: p } = l
     rail(l, strip, [-0.5, 0], [x - 0.36, 0])
-    rail(l, strip, [x + 0.4, 1], [l.at(1e9).x, 1])
+    rail(l, strip, [x + 0.35, 1], [l.at(1e9).x, 1])
     const t = l.since(on)
     const d = off - on
     const f = t < d ? l.at(on + t).y : 1 - smooth(ramp01(t, d + 0.22, d + 0.56)) + 0.04 * wobble(Math.max(0, t - d), 0.2, 1)
@@ -642,7 +644,7 @@ const lighter = contraption<{ x: number; on: number; off: number }>({
     const mx = x + 0.72
     const grip = 0.06 - f
     line(g, p.ink, 0.034, [px - r, py], [x, f - 0.36])
-    line(g, p.ink, 0.034, [px + r, py], [px + r, grip + 0.3])
+    line(g, p.ink, 0.034, [px + r, py], [px + r, grip + 0.21])
     frame(g, px, py, -f / r, () => {
       dot(g, 0, 0, r, p.b, p.ink, 0.042)
       around(g, 0, 0, 3, 0, () => line(g, p.ink, 0.034, [-r + 0.02, 0], [r - 0.02, 0]))
@@ -654,10 +656,13 @@ const lighter = contraption<{ x: number; on: number; off: number }>({
     line(g, p.ink, 0.06, [mx - 0.24, 0.69], [mx + 0.28, 0.69])
     for (const e of [-0.18, 0.22]) line(g, p.ink, 0.06, [mx + e, 0.69], [mx + e, 0.77])
     const up = smooth(ramp01(f, 0.05, 0.35))
-    const land = kick(t - (d + 0.56) > 0 ? t - (d + 0.56) : 9, 0.06, 0.26)
-    const lash = up * 0.13 * Math.sin(t * 16)
+    const land = kick(t - d - 0.56, 0.06, 0.26)
+    const scissor = up * (0.5 + 0.5 * Math.sin(t * 16))
     const hip = 0.22 - f + 0.08 * land + 0.05 * up
-    player(g, p, 0.86, { hip: [mx, hip], hands: [[px + r, grip], [px + r, grip + 0.1]], feet: [[mx - 0.09 - lash, hip + 0.42 - 0.08 * land - 0.07 * up], [mx + 0.09 + lash, hip + 0.42 - 0.08 * land - 0.02 * up]], face: -1 }, (hx, hy, r2) => {
+    // He kicks one knee up and lets the other leg trail. Both shoes settle on the step.
+    const sole = hip + 0.42 - 0.08 * land
+    const feet: [Pt, Pt] = [[mx - 0.09 - 0.11 * scissor, sole - 0.12 * up + 0.05 * scissor], [mx + 0.09 + 0.11 * scissor, sole - 0.026 * scissor]]
+    player(g, p, 0.86, { hip: [mx, hip], lean: -0.11 * up, hands: [[px + r, grip], [px + r, grip + 0.115]], feet, face: -1 }, (hx, hy, r2) => {
       rect(g, hx - 0.075, hy - r2 - 0.12, 0.15, 0.14, p.ink)
       line(g, p.ink, 0.036, [hx - 0.14, hy - r2 * 0.6], [hx + 0.14, hy - r2 * 0.6])
     }, p.a)

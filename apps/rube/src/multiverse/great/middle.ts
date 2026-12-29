@@ -7,29 +7,48 @@ import { bucketWheel, cannon, type Hand } from '../works'
 /* ------------------------------------------------------------------ the margin: the dragon */
 
 /** The curl that ties a vine off, under the end of it, where it has got as far as it was going. */
-export function curl(g: G, ink: string, lw: number): void {
-  curve(g, [[-0.2, 0], [0, 0.02], [0.02, 0.2], [-0.13, 0.24], [-0.17, 0.13], [-0.08, 0.11]])
-  paint(g, null, ink, lw)
+export function curl(g: G, ink: string, lw: number, thin: number): void {
+  // Take the tangent at the very end. The first quarter turn narrows from the width of the stem.
+  const r = thin / 2
+  const base = lw / 2
+  g.beginPath()
+  g.moveTo(0, -base)
+  g.bezierCurveTo(0.085, -base, 0.06 + r, 0.038, 0.06 + r, 0.13)
+  g.lineTo(0.06 - r, 0.13)
+  g.bezierCurveTo(0.06 - r, 0.076, 0.014, base, 0, base)
+  g.closePath()
+  paint(g, ink)
+  coil(g, ink, thin)
+}
+function coil(g: G, ink: string, thin: number): void {
+  g.beginPath()
+  g.moveTo(0.06, 0.13)
+  g.bezierCurveTo(0.06, 0.207, -0.008, 0.27, -0.08, 0.27)
+  g.bezierCurveTo(-0.147, 0.27, -0.19, 0.229, -0.19, 0.184)
+  g.bezierCurveTo(-0.19, 0.15, -0.146, 0.13, -0.11, 0.157)
+  paint(g, null, ink, thin)
 }
 /**
- * The stem that is the track there, brought to where it is wanted. Cut square where it meets the track, so that it grows out of the curl that ties
- * that off, with a curl of its own where it is another machine that is next, and round where it stops by itself.
+ * The stem that is the track there, brought to where it is wanted. Square where it runs straight on, round where
+ * it comes out of a curl, and with a curl of its own where it is another machine that is next.
  */
 export function stem(l: Live, ...on: Pt[]): void {
   const { g, pal } = l
   const edge = (v: number) => Math.abs(v) % 1 === 0.5
-  for (const [ink, lw, thin, lap] of [[pal.ink, 0.13, 0.1, 0.015], [pal.green, 0.075, 0.05, 0.027]] as const) {
+  const ends = [[0, -1, l.first], [on.length - 1, 1, l.last]] as const
+  for (const [ink, lw, thin, lap] of [[pal.ink, 0.13, 0.088, 0.015], [pal.green, 0.075, 0.044, 0.027]] as const) {
     const to = [...on]
     const stops: [Pt, number, number][] = []
-    for (const [i, d, bare] of [[0, -1, l.first], [on.length - 1, 1, l.last]] as const) {
+    for (const [i, d, bare] of ends) {
       const [x, y] = on[i]
       const up = edge(y)
       if (!up && !edge(x)) stops.push([[x, y], 0, 0])
       else {
-        // A hair over the end of the track, and the green a hair more, or there would be a seam. With no track, as far short of there as the curl is thick.
-        const by = bare ? -0.07 : lap
-        to[i] = up ? [x, y - d * by] : [x + d * by, y]
+        // A hair over the end of the track. With no track, leave room for the curl.
+        const by = bare ? -0.1 : up ? lap : lap - lw / 2
+        to[i] = up ? [x, y - d * by] : [x + d * by, y + (bare ? 0 : 0.014)]
         if (bare) stops.push([to[i], up ? (-d * Math.PI) / 2 : d > 0 ? 0 : Math.PI, d])
+        else if (!up) stops.push([to[i], 0, 0])
       }
     }
     g.lineCap = 'butt'
@@ -39,7 +58,12 @@ export function stem(l: Live, ...on: Pt[]): void {
     for (const [q, a, d] of stops) {
       disc(g, ...q, lw / 2)
       paint(g, ink)
-      if (d) frame(g, ...q, a, () => curl(g, ink, thin), 1, d)
+      if (d) frame(g, ...q, a, () => curl(g, ink, lw, thin), 1, d)
+    }
+    // The rail grows out of the curl's lower turn. Carry the green through its outline at that fork.
+    if (ink === pal.green) for (const [i, d, bare] of ends) {
+      const [x, y] = on[i]
+      if (!bare && edge(x) && !edge(y)) frame(g, x, y - 0.225, 0, () => coil(g, ink, thin), -d, 1)
     }
   }
 }
@@ -181,11 +205,17 @@ export function beam(g: G, pal: Pal, a: Pt, b: Pt, w = 0.09): void {
 }
 
 const brown = (p: Pal): Hand => ({ ink: p.ink, lw: 0.03, a: p.wood, b: p.wash, c: p.red, pale: p.wood })
-const plank = ({ g, pal }: Live, a: Pt, b: Pt): void => beam(g, pal, [a[0], a[1] + 0.25], [b[0], b[1] + 0.25], 0.08)
-/** What the wheel and the gun stand on. A post stops at the upper side of what it holds up, and at the lower side of what it stands on. */
+/** The wheel and the gun. The sawn end of the beam projects 0.05, the end board another 0.01. */
+const plank = ({ g, pal, first, last }: Live, a: Pt, b: Pt): void => {
+  const start = a[0] === -0.5 ? a[0] + (first ? 0.05 : 0.06) : a[0]
+  const end = b[0] % 1 === 0.5 ? b[0] - (last ? 0.05 : 0.06) : b[0]
+  beam(g, pal, [start, a[1] + 0.25], [end, b[1] + 0.25], 0.08)
+}
+/** The upright rests on the sill. The two diagonal struts go behind it. */
 const post = (g: G, h: Hand, a: Pt, b: Pt): void => {
   const wood = { ink: h.ink, wood: h.a }
-  if (a[1] === b[1]) beam(g, wood, [a[0] + 0.04, a[1]], [b[0] - 0.04, b[1]], 0.08)
+  if (a[1] === b[1]) beam(g, wood, [a[0] + 0.04, a[1]], [Math.min(b[0], 4.46) - 0.04, b[1]], 0.08)
+  else if (a[0] === b[0]) beam(g, wood, [a[0], a[1] + 0.05], [b[0], b[1] - 0.09], 0.08)
   else beam(g, wood, [a[0], a[1] + 0.05], [b[0], b[1] - 0.01], 0.08)
 }
 export const perpetual = bucketWheel(brown, {
@@ -203,7 +233,14 @@ export const perpetual = bucketWheel(brown, {
     paint(g, h.ink)
   },
 })
-export const bombard = cannon((p) => ({ ...brown(p), pale: p.glow }), { name: 'the bombard', weight: 0.8, rail: plank, post })
+export const bombard = cannon((p) => ({ ...brown(p), pale: p.glow }), {
+  name: 'the bombard', weight: 0.8, post,
+  rail(l, a, b) {
+    // The last short board runs in behind the gun carriage.
+    plank(l, [-0.5, 0], [-0.108, 0])
+    plank(l, a, b)
+  },
+})
 
 /* ------------------------------------------------------------------ the print: the wave */
 

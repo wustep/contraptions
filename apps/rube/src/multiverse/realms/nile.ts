@@ -234,20 +234,26 @@ const cat = contraption<{ bat: number; land: number; flick: number }>({
     rect(g, 0.5, 1.36, 3.3, 0.11, pal.red, pal.ink, 0.032)
     for (let i = 0; i < 16; i++) rect(g, 0.54 + i * 0.203, 1.39, 0.12, 0.05, [pal.gold, pal.white, pal.green][i % 3])
     const coat = pal.pale
-    const swat = kick(l.since(s.bat - 0.09), 0.1, 0.62)
-    const flick = kick(l.since(s.flick - 0.04), 0.1, 0.6)
+    const swat = kick(l.since(s.bat - 0.155), 0.175, 0.69)
+    const flick = kick(l.since(s.flick), 0.1, 0.56)
     const give = kick(l.since(s.land), 0.08, 0.4) * 0.03
     // The tail, which has its own opinion.
     const lash = Math.sin(l.clock * Math.PI) * 0.05
-    const tail: Pt[] = [[2.6, 1.17], [3.1, 1.25], [3.5, 1.2], [3.78, 1.07 - flick * 0.36], [3.96, 0.9 - flick * 0.62 + lash], [3.9, 0.7 - flick * 0.7 + lash]]
+    const tail: Pt[] = [[2.6, 1.17], [3.1, 1.16], [3.5, 1.23], [3.78, 1.17 - flick * 0.28], [3.98, 1.07 - flick * 0.43], [4.035 - flick * 0.13, 0.89 - flick * 0.54 + lash]]
     curve(g, tail)
     paint(g, null, pal.ink, 0.24)
     paint(g, null, coat, 0.17)
-    for (let i = 1; i < 5; i++) { const [a, b] = [tail[i], tail[i + 1] ?? tail[i]]; line(g, pal.skin, 0.045, [(a[0] + b[0]) / 2 - 0.02, (a[1] + b[1]) / 2 - 0.08], [(a[0] + b[0]) / 2 + 0.03, (a[1] + b[1]) / 2 + 0.07]) }
+    // Each stripe goes across the tail, even when the tip is pointing up.
+    const along = even(tail)
+    for (const t of [0.39, 0.57, 0.75, 0.93]) {
+      const [x, y] = along(t)
+      const [u, v] = along(t + 0.01)
+      frame(g, x, y, Math.atan2(v - y, u - x), () => line(g, pal.skin, 0.045, [0, -0.055], [0, 0.055]))
+    }
     // The leg it is not using.
-    curve(g, [[1.4, 0.3], [1.36, 0.8], [1.35, 1.18], [1.22, 1.28], [1.2, 1.36], [1.4, 1.375], [1.54, 1.36], [1.55, 1.16], [1.58, 0.8], [1.76, 0.4]], true)
+    curve(g, [[1.4, 0.3], [1.36, 0.8], [1.35, 1.18], [1.22, 1.26], [1.2, 1.34], [1.4, 1.35], [1.54, 1.34], [1.55, 1.16], [1.58, 0.8], [1.76, 0.4]], true)
     paint(g, coat, pal.ink, 0.034)
-    for (const q of [1.26, 1.33]) line(g, pal.ink, 0.018, [q, 1.3], [q - 0.01, 1.365])
+    for (const q of [1.26, 1.33]) line(g, pal.ink, 0.018, [q, 1.29], [q - 0.01, 1.34])
     curve(g, [[1.28, 0.3], [1.12, -0.12], [1.22, -0.56], [1.4, -0.86], [1.82, -0.86], [2.06, -0.66], [2.46, -0.3 + give], [2.8, 0.24], [3.02, 0.84], [2.98, 1.24], [2.76, 1.38], [2.1, 1.38], [2.0, 1.3], [2.26, 1.22], [2.0, 0.86], [1.7, 0.7], [1.42, 0.74]], true)
     paint(g, coat, pal.ink, 0.038)
     // Haunch, ribs and stripes.
@@ -255,17 +261,20 @@ const cat = contraption<{ bat: number; land: number; flick: number }>({
     paint(g, null, pal.ink, 0.028)
     for (const [a, b] of [[[2.2, -0.42], [2.02, -0.06]], [[2.44, -0.2], [2.2, 0.2]], [[2.64, 0.06], [2.42, 0.42]], [[2.8, 0.36], [2.62, 0.66]], [[2.92, 0.7], [2.72, 0.92]], [[1.2, -0.3], [1.42, -0.22]], [[1.16, -0.06], [1.42, 0.04]]] as [Pt, Pt][]) line(g, pal.skin, 0.05, a, b)
     // The paw.
-    const at: Pt = [1.02 - swat * 0.44, 1.26 - swat * 1.08]
+    const at: Pt = [1.02 - swat * 0.34, 1.23 - swat * 1.035]
     const hip: Pt = [1.34, 0.3]
     // Its elbow is at the back, up or down, and the shoulder of it is all one with the rest.
     const knee = elbow(hip, at, 0.56, 0.58, -1)
-    line(g, pal.ink, 0.27, hip, knee, at)
-    line(g, coat, 0.2, hip, knee, at)
+    const wrist: Pt = [at[0] + swat * 0.038, at[1] + swat * 0.068]
+    line(g, pal.ink, 0.27, hip, knee, wrist)
+    line(g, coat, 0.2, hip, knee, wrist)
     disc(g, hip[0] + 0.05, hip[1] - 0.04, 0.155)
     paint(g, coat)
-    oval(g, at[0] - 0.05, at[1] + 0.02 - swat * 0.03, 0.17, 0.1, swat * -0.7)
-    paint(g, coat, pal.ink, 0.034)
-    for (const q of [-0.1, -0.02]) line(g, pal.ink, 0.018, [at[0] + q - 0.02, at[1] - 0.03], [at[0] + q - 0.04, at[1] + 0.06])
+    frame(g, at[0] - 0.05, at[1] + 0.02 - swat * 0.02, swat * 0.35, () => {
+      oval(g, 0, 0, 0.17, 0.1)
+      paint(g, coat, pal.ink, 0.034)
+      for (const q of [-0.09, -0.025]) line(g, pal.ink, 0.018, [q, 0.016], [q - 0.02, 0.09])
+    })
   },
   over(l, s) {
     const { g, pal } = l
@@ -426,20 +435,23 @@ export const nile: Realm = {
         g.rect(-0.27, -0.5, n - 0.46, 1)
         g.clip()
         l.near(0.1, 0.6, ([px]) => {
-          const x = px - 0.36
-          const w = px * 9
-          for (let i = 0; i < 3; i++) for (const d of [-1, 1]) {
-            const s = Math.sin(w + i * 2 + d) * 0.05
-            line(g, pal.ink, 0.03, [x - 0.1 + i * 0.08, 0.1], [x - 0.16 + i * 0.12 + s, 0.21])
+          const x = px - 0.425
+          // Three legs in profile. The middle foot plants while the other two come forward.
+          for (const i of [-1, 0, 1]) {
+            const a = px / 0.25 * TAU + i * Math.PI
+            const lift = Math.max(0, Math.cos(a)) ** 2 * 0.046
+            const foot = x - 0.065 + i * 0.155 + Math.sin(a) * 0.04
+            line(g, pal.ink, 0.03, [x - 0.05 + i * 0.09, 0.07], [foot + 0.032, 0.135 - lift], [foot, 0.2 - lift])
           }
-          oval(g, x - 0.05, 0.03, 0.2, 0.15, -0.18)
+          oval(g, x - 0.05, -0.015, 0.2, 0.135, -0.18)
           paint(g, pal.green, pal.ink, 0.03)
-          line(g, pal.ink, 0.022, [x - 0.24, 0.02], [x + 0.1, -0.03])
-          line(g, pal.gold, 0.02, [x - 0.18, -0.05], [x + 0.06, -0.08])
-          disc(g, x + 0.13, 0.03, 0.085)
+          line(g, pal.ink, 0.022, [x - 0.24, -0.02], [x + 0.1, -0.07])
+          line(g, pal.gold, 0.02, [x - 0.18, -0.08], [x + 0.06, -0.11])
+          for (const d of [-1, 1]) line(g, pal.ink, 0.03, [x + 0.14, 0], [x + 0.24, d * 0.095])
+          disc(g, x + 0.13, 0, 0.08)
           paint(g, pal.gold, pal.ink, 0.028)
-          line(g, pal.ink, 0.035, [x + 0.14, -0.03], [x + 0.2, -0.12])
-          line(g, pal.ink, 0.035, [x + 0.16, 0.06], [x + 0.21, 0.1])
+          disc(g, x + 0.15, -0.015, 0.021)
+          paint(g, pal.ink)
         })
         g.restore()
       },

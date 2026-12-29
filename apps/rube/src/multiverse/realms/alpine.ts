@@ -42,10 +42,10 @@ function coach(g: G, p: Pal, x: number, y: number, w: number): void {
 /* ------------------------------------------------------------------ the great one */
 
 /** Down the tower, off the end of it, and a long way through the air. The judges have seen better. */
-const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
+const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[]; cards: string[] }>({
   name: 'the ski jump', scraps: 'out', on: ['RRDDRRR'], big: true,
   clear: (on) => stage(on, -1, 2),
-  make() {
+  make(rng) {
     const run = even([[-0.1, 0], [0.32, 0.2], [0.78, 0.62], [1.14, 0.84], [1.46, 0.84]])
     const out = even([[2.5, 1.48], [2.86, 1.8], [3.2, 1.98], [3.5, 2]])
     // The knoll: from under the lip, and round into the slope they come down on.
@@ -55,9 +55,12 @@ const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
     path.hop(2.5, 1.48, 0.44, 0.24)
     const land = path.t
     path.run(out, 3.4, 1.7)
-    return { path, s: { way, land, hill: bed([...Array.from({ length: 12 }, (_, i) => knoll(i / 12)), ...Array.from({ length: 13 }, (_, i) => out(i / 12))]) } }
+    // Deal a full set of distinct verdicts before repeating, without drawing from the other machines' stream.
+    const marks = [6, 7, 8, 9]
+    const cards = rng.fork('judges').shuffle(marks.flatMap(a => marks.flatMap(b => marks.map(c => `${a}${b}${c}`))))
+    return { path, s: { way, land, cards, hill: bed([...Array.from({ length: 12 }, (_, i) => knoll(i / 12)), ...Array.from({ length: 13 }, (_, i) => out(i / 12))]) } }
   },
-  draw(l, { way, land, hill }) {
+  draw(l, { way, land, hill, cards }) {
     const { g, pal: p } = l
     rail(l, rack, [-0.5, 0], [-0.1, 0])
     // The tower: posts under the run, braced.
@@ -86,6 +89,8 @@ const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
     rect(g, 2.42, 0.02, 1, 0.46, p.b, p.ink, 0.04)
     shape(g, p.a, [2.32, 0.04], [2.92, -0.2], [3.52, 0.04])
     const t = l.since(land)
+    const cycle = l.count(land, 'playback')
+    const scores = cards[((cycle % cards.length) + cards.length) % cards.length]
     g.save()
     g.beginPath()
     g.rect(2, -1, 2, 1.4)
@@ -106,7 +111,7 @@ const skiJump = contraption<{ way: Pt[]; land: number; hill: Pt[] }>({
         line(g, p.ink, 0.03, [0, 0.12], [0, 0.4])
         dot(g, 0, 0.35, 0.036, p.pale, p.ink, 0.02)
         rect(g, -0.12, -0.13, 0.24, 0.26, p.pale, p.ink, 0.026)
-        say(g, ['8', '9', '6'][i], 0, 0.01, 0.23, 'bold $ sans-serif', p.ink, l.flip)
+        say(g, scores[i], 0, 0.01, 0.23, 'bold $ sans-serif', p.ink, l.flip)
       })
     }
     g.restore()
@@ -348,20 +353,21 @@ const cow = contraption<{ x: number; on: number; down: number }>({
     frame(g, x - 0.6, 0.78, 0, () => {
       line(g, p.b, 0.05, [-0.7, 0.81], [1.4, 0.81])
       const sway = 0.05 * Math.sin(l.clock * Math.PI)
-      for (const lx of [-0.32, 0.12]) rect(g, lx - 0.05, 0.16, 0.1, 0.63, p.b, p.ink, 0.04)
+      for (const lx of [-0.25, 0.16]) rect(g, lx - 0.05, 0.11, 0.1, 0.68, p.b, p.ink, 0.04)
       line(g, p.ink, 0.04, [-0.53, -0.12], [-0.64, 0.1], [-0.62 + sway, 0.36])
       dot(g, -0.62 + sway, 0.4, 0.05, p.ink)
       // Her head is square under the ball all the way. Her neck goes to it from the shoulders, which go down with it a little.
       const [bx, by] = [0.98 * Math.cos(q), 0.98 * Math.sin(q)]
       const dip = 0.09 * f
-      const [root, poll] = [[0.06 + dip * 0.6, 0.04 + dip], [bx - 0.05, by + 0.36]] as Pt[]
+      const tuck = 0.15 * smooth(ramp01(f, 0.17, 0.5))
+      const [root, poll] = [[0.06 + dip * 0.6, 0.04 + dip], [bx - 0.05 - tuck, by + 0.36]] as Pt[]
       const [ux, uy] = [poll[0] - root[0], poll[1] - root[1]]
       const neck = (o: number): Pt => [root[0] + ux * o, root[1] + uy * o + 0.05 * Math.sin(Math.PI * o) * (1 - 2 * f)]
       const wide = (o: number) => 0.36 - 0.14 * o
       // One hide over all of it, with the line round the outside only.
       const hide = (ink: string | null) => {
         const skin = () => paint(g, ink ? null : p.pale, ink, 0.09)
-        for (const lx of [-0.44, 0]) { rect(g, lx - 0.04, 0.1, 0.08, 0.68, null); skin() }
+        for (const lx of [-0.44, -0.03]) { rect(g, lx - 0.04, 0.1, 0.08, 0.64, null); skin() }
         curve(g, [[-0.52, -0.17], [-0.2, -0.2], [0.14, -0.22 + dip * 0.7], [0.28, 0 + dip], [0.16, 0.23 + dip * 0.6], [-0.2, 0.3], [-0.48, 0.23]], true)
         skin()
         taper(g, neck, wide)
@@ -369,6 +375,7 @@ const cow = contraption<{ x: number; on: number; down: number }>({
       }
       hide(p.ink)
       hide(null)
+      for (const lx of [-0.44, -0.03]) line(g, p.ink, 0.065, [lx - 0.05, 0.76], [lx + 0.06, 0.76])
       curve(g, [[-0.42, -0.17], [-0.22, -0.18], [-0.17, 0.04], [-0.32, 0.12], [-0.45, 0.02]], true)
       paint(g, p.ink)
       // The collar goes square round it, and the bell hangs from the under side.
@@ -381,10 +388,14 @@ const cow = contraption<{ x: number; on: number; down: number }>({
         shape(g, p.c, [-0.06, 0.03], [0.06, 0.03], [0.09, 0.17], [-0.09, 0.17])
       })
       frame(g, bx, by, -0.14 * Math.sin(Math.PI * f), () => {
-        for (const s of [-1, 1]) { curve(g, [[s * 0.13, 0.23], [s * 0.27, 0.17], [s * 0.27, 0.02]]); paint(g, null, p.ink, 0.055) }
-        curve(g, [[-0.17, 0.22], [0.17, 0.22], [0.16, 0.37], [0.19, 0.5], [0.05, 0.55], [-0.12, 0.5], [-0.13, 0.37]], true)
+        // The horns hold the ball level while she tucks her nose clear of the rack.
+        for (const s of [-1, 1]) { curve(g, [[s * 0.13 - tuck, 0.23], [s * 0.25, 0.17], [s * 0.25, 0.02]]); paint(g, null, p.ink, 0.055) }
+        g.translate(-tuck, 0.22)
+        g.rotate(tuck)
+        g.translate(0, -0.22)
+        curve(g, [[-0.17, 0.22], [0.17, 0.22], [0.16, 0.37], [0.19, 0.47], [0.05, 0.52], [-0.12, 0.47], [-0.13, 0.37]], true)
         paint(g, p.pale, p.ink, 0.042)
-        curve(g, [[-0.11, 0.45], [0.05, 0.42], [0.19, 0.46], [0.17, 0.53], [0.04, 0.55], [-0.1, 0.51]], true)
+        curve(g, [[-0.11, 0.42], [0.05, 0.39], [0.19, 0.43], [0.17, 0.5], [0.04, 0.52], [-0.1, 0.48]], true)
         paint(g, p.ink)
         for (const e of [-0.07, 0.1]) dot(g, e, 0.34, 0.024, p.ink)
       })

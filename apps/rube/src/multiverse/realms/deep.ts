@@ -1124,24 +1124,35 @@ export const deep: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) shelf(l, -0.5, s.cx - 0.36, 0.2)
-        if (ex > s.cx + 0.6) shelf(l, s.cx + 0.3, ex, -0.8)
+        shelf(l, -0.5, s.cx - 0.34, 0.2)
+        shelf(l, s.cx + 0.3, ex, -0.8)
         const k = l.since(s.at)
         const d = s.top - s.at
         const y = k < d ? l.at(s.at + k).y : 0
         const up = k < d ? -y : 1 - smooth(ramp01(k, d + 0.14, Math.min(l.T - 0.12, d + 0.8)))
         const f = Math.max(0, up)
-        const breath = f < 0.05 ? Math.sin(l.clock * 3) * 0.008 : 0
+        const breath = (1 - smooth(ramp01(f, 0, 0.1))) * Math.sin(l.clock * 3) * 0.008
         const top = 0.2 - f + breath
         const ry = (0.47 - top) / 2
         // In a cell of its own it has less room to do it in.
-        const rx = 0.33 + (s.cx ? 0.17 : 0.1) * Math.sqrt(f)
+        const rx = 0.33 + (s.cx ? 0.16 : 0.06) * Math.sqrt(f)
         frame(g, s.cx - 0.02, 0.47 - ry, 0, () => {
-          const fan = Math.sin(l.clock * 9) * 0.2
-          // Spines: flat along it until they are wanted, and no further down than the floor.
-          for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU + 0.14; if (Math.abs(a - Math.PI * 1.5) < 0.42 && f > 0.02) continue; const [cx, cy] = [Math.cos(a), Math.sin(a)]; const r = Math.min(0.03 + f * 0.1, cy > 0 ? (ry + 0.03) / cy - ry : 1); taper(g, (q) => [cx * (rx + q * r), cy * (ry + q * r)], (q) => 0.05 * (1 - q) + 0.006, 3); paint(g, pal.ink) }
-          // It folds its fins to do it.
-          for (const e of [-1, 1]) frame(g, e * rx * 0.92, ry * 0.12, e * (0.2 + fan * 0.6), () => { const w = e * (1 - f * 0.5); curve(g, [[0, -0.08], [w * 0.17, -0.13], [w * 0.21, 0.0], [w * 0.15, 0.1], [0, 0.07]], true); paint(g, pal.coral, pal.ink, 0.02); for (const q of [-0.05, 0, 0.05]) faint(g, pal.ink, 0.7, 0.012, [w * 0.03, q * 0.6], [w * 0.17, q * 1.5]) })
+          // Leave a saddle for the ball, and fold the side spines clear of the tube.
+          for (let i = 0; i < 22; i++) {
+            const a = (i / 22) * TAU + 0.14
+            if (Math.abs(a - Math.PI * 1.5) < 0.42) continue
+            const [cx, cy] = [Math.cos(a), Math.sin(a)]
+            const r = Math.min(0.03 + f * 0.1, cy > 0 ? (ry + 0.03) / cy - ry : 1, !s.cx && cx < 0 ? 0.46 / -cx - rx : 1)
+            taper(g, (q) => [cx * (rx + q * r), cy * (ry + q * r)], (q) => 0.05 * (1 - q) + 0.006, 3)
+            paint(g, pal.ink)
+          }
+          const fan = Math.sin(l.clock * 9) * 0.12
+          for (const e of [-1, 1]) frame(g, e * rx * 0.87, ry * 0.12, e * (0.2 + fan), () => {
+            const w = e * (s.cx ? 0.22 - f * 0.1 : 0.157 - f * 0.044)
+            curve(g, [[0, -0.08], [w * 0.8, -0.11], [w, 0], [w * 0.75, 0.1], [0, 0.07]], true)
+            paint(g, pal.coral, pal.ink, 0.02)
+            for (const q of [-0.045, 0, 0.045]) faint(g, pal.ink, 0.7, 0.012, [w * 0.15, q * 0.6], [w * 0.82, q * 1.5])
+          })
           oval(g, 0, 0, rx, ry)
           paint(g, pal.ochre)
           g.save()
@@ -1149,12 +1160,13 @@ export const deep: Realm = {
           g.clip()
           oval(g, 0, ry * 0.72, rx * 0.92, ry * 0.62)
           paint(g, pal.sand)
-          for (const [x, v] of [[-0.62, -0.5], [-0.24, -0.76], [0.2, -0.72], [0.6, -0.46], [0, -0.42]] as const) { oval(g, x * rx, v * ry, 0.05 + f * 0.03, Math.min(0.05 + f * 0.03, ry * 0.17)); wash(g, pal.rust, 0.7) }
+          for (const [x, v] of [[-0.6, -0.51], [-0.23, -0.73], [0.21, -0.71], [0.59, -0.5], [0, -0.42]] as const) { oval(g, x * rx, v * ry, 0.05 + f * 0.03, Math.min(0.05 + f * 0.03, ry * 0.15)); wash(g, pal.rust, 0.7) }
           g.restore()
           oval(g, 0, 0, rx, ry)
           paint(g, null, pal.ink, LW)
           // It would rather not.
-          for (const e of [-1, 1]) { disc(g, e * rx * 0.5, -ry * 0.12, 0.075 + f * 0.03); paint(g, pal.ink, pal.dark, 0.014); disc(g, e * rx * 0.5 + (f > 0.4 ? 0 : -0.02), -ry * 0.12 - f * 0.03, 0.036); paint(g, pal.dark) }
+          const look = -0.02 * (1 - smooth(ramp01(f, 0.2, 0.6)))
+          for (const e of [-1, 1]) { disc(g, e * rx * 0.5, -ry * 0.12, 0.075 + f * 0.03); paint(g, pal.ink, pal.dark, 0.014); disc(g, e * rx * 0.5 + look, -ry * 0.12 - f * 0.03, 0.036); paint(g, pal.dark) }
           oval(g, 0, ry * 0.3, 0.045 + f * 0.012, 0.03 + f * 0.03)
           paint(g, pal.rust, pal.dark, 0.016)
         })

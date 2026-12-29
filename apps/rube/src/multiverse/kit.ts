@@ -191,7 +191,7 @@ export interface Live {
   /** Where a ball is `age` seconds in. */
   at(age: number): LanePoint
   /** How many have reached `at` by now, from some number: so that what goes round by a notch a beat keeps its colours. */
-  count(at: number): number
+  count(at: number, by?: 'playback'): number
 }
 
 export interface Built<S> {
@@ -260,7 +260,7 @@ export const row = (n: number, dy: number, from = 0): Pt[] => Array.from({ lengt
 export const corners = (on: string): Pt[] => [...(on.startsWith('RR') ? [[0, -1] as Pt] : []), ...(on.endsWith('RR') ? [[on.startsWith('RR') ? 2 : 1, 0] as Pt] : [])]
 export const runOf = (on: string): number => on.length - 1
 
-export function live(g: G, pal: Pal, segs: Seg[], dur: number, T: number, tau: number, n: number, flip: 1 | -1, clock: number, first = false, last = false): Live {
+export function live(g: G, pal: Pal, segs: Seg[], dur: number, T: number, tau: number, n: number, flip: 1 | -1, clock: number, first = false, last = false, playback = clock): Live {
   const lane = { segs, fire: 0 }
   const m = (v: number) => ((v % T) + T) % T
   return {
@@ -283,7 +283,8 @@ export function live(g: G, pal: Pal, segs: Seg[], dur: number, T: number, tau: n
       }
     },
     at: (age) => laneAt(lane, age),
-    count: (at) => Math.floor(clock / BEAT - m(tau - at) / T + 1e-6),
+    // A score belongs to a particular ball, even while the ambient clock runs through a pause.
+    count: (at, by) => Math.floor((by === 'playback' ? playback : clock) / BEAT - m(tau - at) / T + 1e-6),
   }
 }
 export const timeOf = (segs: Seg[]): number => laneTime({ segs, fire: 0 })

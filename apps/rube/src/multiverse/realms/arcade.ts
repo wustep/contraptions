@@ -53,7 +53,7 @@ function letters(g: G, text: string, x: number, y: number, q: number, ink: strin
 }
 
 const BALL_ROWS = ['..BBBB..', '.BBBBBB.', 'BBWWBBBB', 'BBWBBBBB', 'BBBBBBBD', 'BBBBBBDD', '.BBBBDD.', '..DDDD..']
-const HERO = ['.S......S.', 'SS......SS', 'S.SSSSSS.S', 'S.SKSSKS.S', 'S..SSSS..S', 'SSSRRRRSSS', '...RRRR...', '...RRRR...', '...RRRR...']
+const HERO = ['.SS....SS.', 'SS......SS', 'S.SSSSSS.S', 'S.SKSSKS.S', 'S..SSSS..S', 'SSSRRRRSSS', '...RRRR...', '...RRRR...', '...RRRR...']
 const INVADER = ['..X.....X..', '...X...X...', '..XXXXXXX..', '.XX.XXX.XX.', 'XXXXXXXXXXX', 'X.XXXXXXX.X', 'X.X.....X.X', '...XX.XX...']
 const GHOST = ['...XXXX...', '.XXXXXXXX.', '.XXXXXXXX.', 'XXWWXXWWXX', 'XXWKXXWKXX', 'XXXXXXXXXX', 'XXXXXXXXXX', 'XXXXXXXXXX', 'XX.XXXX.XX', 'X...XX...X']
 const COIN = [['..YY..', '.YYYY.', '.YWYY.', '.YWYY.', '.YYYY.', '..YY..'], ['..YY..', '..YY..', '..WY..', '..WY..', '..YY..', '..YY..'], ['...Y..', '...Y..', '...Y..', '...Y..', '...Y..', '...Y..']]
@@ -157,9 +157,9 @@ const bricks = contraption<{ up: number; hits: number[]; bat: number }>({
       px(g, x, y, 0.45, Q, pal.white)
     }
     // Ledges for it to come in on and go out by, and the bat.
-    px(g, -0.5, 0.2, 1.15, 0.1, pal.green)
+    px(g, -0.5, 0.2, 1.15, 0.15, pal.green)
     px(g, -0.5, 0.2, 1.15, Q, pal.leaf)
-    px(g, 3.2, 0.2, 1.3, 0.1, pal.green)
+    px(g, 3.2, 0.2, 1.3, 0.15, pal.green)
     px(g, 3.2, 0.2, 1.3, Q, pal.leaf)
     const x = (BATS[0] + BATS[1]) / 2 - ((BATS[1] - BATS[0]) / 2) * Math.cos(l.since(s.bat) * Math.PI)
     px(g, x - 0.35, 1.15, 0.7, 0.15, pal.white)
@@ -307,11 +307,15 @@ export const arcade: Realm = {
             const left = m - hip - 0.15
             const foot = snap(left < 0.2 ? m : m - (left - 0.2) * 2)
             const [x, knee] = [side < 0 ? -0.1 : 0.05, snap(Math.min(hip + 0.15, foot - 0.1))]
-            const bent = foot - hip < 0.27
-            px(g, x, hip, 0.05, knee - hip, pal.pink)
-            px(g, x + (bent ? side * 0.05 : 0), knee - 0.05, 0.05, 0.05, pal.pink)
-            px(g, x + (bent ? side * 0.05 : 0), knee, 0.05, foot - 0.05 - knee, pal.pink)
-            px(g, x + (side < 0 ? -0.05 : 0) + (bent ? side * 0.05 : 0), foot - 0.05, 0.1, 0.05, pal.gold)
+            // The shoe swings out only between rungs. Keep the bent knee one solid sprite.
+            const shin = left > 0.21 && left < 0.39 ? x + side * Q : x
+            g.beginPath()
+            g.rect(x, hip - Q, Q, knee - hip + Q)
+            g.rect(Math.min(x, shin), knee - Q, Q + Math.abs(shin - x), Q)
+            g.rect(shin, knee, Q, foot - Q - knee)
+            g.fillStyle = pal.pink
+            g.fill()
+            px(g, shin + (side < 0 ? -Q : 0), foot - Q, 0.1, Q, pal.gold)
           }
         })
         g.restore()

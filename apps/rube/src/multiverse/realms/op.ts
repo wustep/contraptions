@@ -1,4 +1,4 @@
-import { H, W } from '../atlas'
+import { BEAT, H, W } from '../atlas'
 import { BALL, contraption, corners, ctxOf, disc, ends, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, V, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
 import { theWell } from '../great/second'
 import { mixHex } from '../../parts'
@@ -488,7 +488,8 @@ export const op: Realm = {
         g.clip()
         g.fillStyle = pal.black
         const gap = 0.34
-        const s = (l.clock * 1.5) % gap
+        // Keep the screw and the ball together even on a quicker or slower lane.
+        const s = (l.clock * (l.T / BEAT) * 1.5) % gap
         for (let y = -n - 1; y < 2; y += gap) {
           g.beginPath()
           for (let i = 0; i <= 12; i++) { const a = -Math.PI / 2 + (i / 12) * Math.PI; g.lineTo(Math.sin(a) * w, y - s - a * 0.17) }
@@ -608,11 +609,15 @@ export const op: Realm = {
         g.save()
         g.clip()
         // Cubes, or holes for cubes: look again.
-        const cube = (x: number, y: number, q: number) => {
-          const w = q * 0.866
-          poly(g, [[x, y], [x + w, y + q / 2], [x, y + q], [x - w, y + q / 2]])
+        // Meet the frame with the last face, including the corners of the cubes above and below it.
+        const edge = (x: number) => Math.abs(x + 0.5) < 0.04 ? -0.5 : x
+        const cube = (cx: number, y: number, q: number) => {
+          const x = edge(cx)
+          const left = edge(cx - q * 0.866)
+          const w = edge(cx + q * 0.866) - x
+          poly(g, [[x, y], [x + w, y + q / 2], [x, y + q], [left, y + q / 2]])
           paint(g, pal.white, pal.black, 0.02)
-          poly(g, [[x - w, y + q / 2], [x, y + q], [x, y + q * 2], [x - w, y + q * 1.5]])
+          poly(g, [[left, y + q / 2], [x, y + q], [x, y + q * 2], [left, y + q * 1.5]])
           paint(g, pal.black, pal.black, 0.02)
           poly(g, [[x + w, y + q / 2], [x, y + q], [x, y + q * 2], [x + w, y + q * 1.5]])
           paint(g, pal.white, pal.black, 0.02)

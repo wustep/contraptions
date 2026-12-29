@@ -457,7 +457,7 @@ export const wrestler = contraption<{ on: number; hit: number; cx: number }>({
     if (s.cx) shelf(l, -0.5, s.cx - 0.36)
     shelf(l, s.cx + 0.3, ex, -1)
     // Up, a good look round, and down.
-    const up = u < 0.62 ? smooth(1 - Math.max(0, u - 0.07) / 0.55) * (u < 0.07 ? (u / 0.07) ** 0.6 : 1) : 0
+    const up = smooth(ramp01(0.62 - u, 0, 0.52)) * (1 - ramp01(0.1 - u, 0, 0.1) ** 2)
     const thud = kick(k, 0.06, 0.4)
     frame(g, s.cx, 0, 0, () => {
       // The drum, on its trestle; it jumps as well.
@@ -470,17 +470,20 @@ export const wrestler = contraption<{ on: number; hit: number; cx: number }>({
       curve(g, [[-0.05, 0.5 + y], [0.02, 0.42 + y], [0.09, 0.5 + y], [0.02, 0.57 + y]], true)
       paint(g, null, pal.foam, 0.024)
       line(g, pal.ink, 0.045, [-0.4, 1.45], [1.5, 1.45])
-      const sway = up * 0.14
-      const [bx, by] = [0.98 + sway, 0.62 + up * 0.02 + thud * 0.05]
+      // Shift onto the planted foot first and let the weight follow the stamp.
+      const weight = smooth(ramp01(0.62 - u, 0, 0.44)) * smooth(ramp01(u, 0, 0.14))
+      const sway = weight * 0.12
+      const [bx, by] = [0.98 + sway, 0.62 - weight * 0.02 + thud * 0.05]
       const flesh = pal.foam
       const limb = (w: number, ...pts: Pt[]) => { curve(g, pts); paint(g, null, pal.ink, w + 0.06); curve(g, pts); paint(g, null, flesh, w) }
       // One leg like a post, and the other wherever he wants it.
       const ankle: Pt = [0.65 - up * 0.07, 1.27 - up * 0.36]
-      const knees: [Pt, Pt] = [[0.62 - up * 0.02, 1.04 - up * 0.36], [1.3 + sway * 0.4, 1.02]]
-      limb(0.2, [bx + 0.12, by + 0.26], knees[1], [1.31, 1.27])
+      const knees: [Pt, Pt] = [[0.62 - up * 0.02, 1.04 - up * 0.36], [1.27 + sway * 0.15, 1.02 + thud * 0.03]]
+      const planted: Pt = [1.27, 1.27]
+      limb(0.2, [bx + 0.12, by + 0.26], knees[1], planted)
       limb(0.2, [bx - 0.12, by + 0.26], knees[0], ankle)
       // A foot is flat along the bottom, and has a heel under the leg and toes out in front.
-      for (const [q, d, a] of [[ankle, -1, up * 0.5], [[1.31, 1.27], 1, 0]] as [Pt, 1 | -1, number][]) frame(g, q[0], q[1], a, () => {
+      for (const [q, d, a] of [[ankle, -1, up * 0.5], [planted, 1, 0]] as [Pt, 1 | -1, number][]) frame(g, q[0], q[1], a, () => {
         curve(g, [[-0.1, 0.04], [-0.09, 0.14], [0.0, 0.155], [0.14, 0.155], [0.19, 0.12], [0.15, 0.07], [0.09, 0.0]])
         paint(g, flesh, pal.ink, 0.03)
         poly(g, [[-0.085, 0.045], [-0.08, -0.03], [0.085, -0.03], [0.08, 0.03]])
@@ -516,7 +519,9 @@ export const wrestler = contraption<{ on: number; hit: number; cx: number }>({
         const [c, n] = [Math.cos(up * 0.2), Math.sin(up * 0.2)]
         const from: Pt = [bx + e * 0.25 * c + 0.2 * n, by + e * 0.25 * n - 0.2 * c]
         const hand: Pt = [kx + e * 0.01, ky - 0.1]
-        limb(0.12, from, elbow(from, hand, 0.29, 0.29, e < 0 ? 1 : -1), hand)
+        // The supporting arm is seen almost head-on. Its elbow stays over the planted foot.
+        const bend: Pt = e < 0 ? elbow(from, hand, 0.29, 0.29, 1) : [1.39, (from[1] + hand[1]) * 0.5 + weight * 0.04]
+        limb(0.12, from, bend, hand)
         for (const [ink, w] of [[pal.ink, 0.062], [flesh, 0.032]] as const) for (const q of [-0.9, -0.3, 0.3, 0.9]) line(g, ink, w, hand, [hand[0] + Math.sin(q) * 0.105, hand[1] + Math.cos(q) * 0.105])
         disc(g, ...hand, 0.054)
         paint(g, flesh)

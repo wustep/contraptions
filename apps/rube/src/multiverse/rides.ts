@@ -100,6 +100,22 @@ export function stripe(g: G, ink: string, width: number, ...dash: number[]): voi
   }
   g.setLineDash([])
 }
+/** Whole, evenly spaced bands, including on the short lengths cut to fit a machine. */
+export function bands(g: G, ink: string, width: number, perCell: number): void {
+  if (!way) return
+  for (const { on, len } of way.parts) {
+    const n = Math.round(len * perCell)
+    if (!n) continue
+    const pitch = len / n
+    // Start and finish in the middle of a gap. The overlap onto a plain run is already painted.
+    g.setLineDash([pitch * 0.54, pitch * 0.46])
+    g.lineDashOffset = -pitch * 0.23
+    on(g, 0)
+    paint(g, null, ink, width)
+  }
+  g.lineDashOffset = 0
+  g.setLineDash([])
+}
 /**
  * The line across the end of a track that stops: as wide as it is, and as thick as the line down its side. It goes just
  * past the end where there may be a rail to go on from there, which is then drawn over it.

@@ -397,7 +397,10 @@ const marshaller = contraption<{ up: number; down: number }>({
     const left = l.T - t
     const lift = left < 0.21 ? l.at(up - left).y : -0.1 - 0.16 * kick(t, 0.07, 0.42) + 0.1 * smooth(ramp01(t, 0.1, 0.5))
     const s = l.since(down)
-    const drop = s < 0.2 ? l.at(down + s).y : 0.03 * wobble(s - 0.2, 0.5, 1)
+    // The catching hand comes up to meet it, then gives with the ball.
+    const approach = 0.26 - l.until(down)
+    const ready = 0.02 * smooth(ramp01(approach, 0, 0.17)) + 0.07 * kick(approach, 0.17, 0.26)
+    const drop = s < 0.2 ? l.at(down + s).y : 0.03 * wobble(s - 0.2, 0.5, 1) - ready
     const look = t < down - up ? -0.6 + 1.2 * ramp01(t, 0, down - up) : 0.6 - 1.2 * smooth(ramp01(t, down - up + 0.15, l.T - 0.2))
     // His knees take the weight.
     const give = 0.9 * Math.max(0, lift, drop)
@@ -412,10 +415,14 @@ const marshaller = contraption<{ up: number; down: number }>({
     line(g, p.c, 0.18, hip, neck)
     rect(g, mid + 0.014 * look - 0.09, -0.065 + give, 0.18, 0.05, p.a)
     for (const [d, at] of [[-1, [mid - 0.56, lift + BALL]], [1, [mid + 0.56, drop + BALL]]] as [1 | -1, Pt][]) {
-      const grip: Pt = [at[0] - d * 0.24, at[1] + 0.03]
-      const shoulder: Pt = [neck[0] + d * 0.1, neck[1] + 0.03]
-      line(g, p.ink, 0.075, shoulder, elbow(shoulder, grip, 0.225, 0.225, d), grip)
+      const grip: Pt = [at[0] - d * 0.255, at[1] + 0.04]
+      const shoulder: Pt = [neck[0] + d * 0.1, neck[1] + 0.045]
+      const joint = elbow(shoulder, grip, 0.22, 0.22, d)
+      // In the follow-through the elbow stays outside his vest.
+      joint[0] = mid + d * Math.max(0.16, (joint[0] - mid) * d)
+      line(g, p.ink, 0.075, shoulder, joint, grip)
       line(g, p.ink, 0.05, grip, at)
+      dot(g, ...grip, 0.046, p.ink)
       oval(g, at[0], at[1] + 0.035, 0.21, 0.042)
       paint(g, p.a, p.ink, 0.03)
     }

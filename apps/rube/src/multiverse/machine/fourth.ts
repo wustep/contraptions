@@ -247,9 +247,10 @@ function frog({ g, pal: p }: Live, x: number, y: number, w: number, m: Mood): vo
     g.bezierCurveTo(-0.42 * fat, -0.08, -0.24 * fat, -0.24 - open * 0.05, 0, -0.21 - open * 0.05)
     g.closePath()
     paint(g, m.coat, p.ink, w)
-    const bag = 0.17 + croak * 0.13 + full * 0.12
-    oval(g, 0, 0.24 + bag * 0.35, 0.2 + croak * 0.1 + full * 0.09, bag)
-    paint(g, p.e, p.ink, w * 0.6)
+    // Keep the pale patch inside the belly, even at the fullest part of a swallow.
+    const bag = 0.17 + croak * 0.05 + full * 0.04
+    oval(g, 0, 0.24 + bag * 0.35, 0.2 + croak * 0.08 + full * 0.065, bag)
+    paint(g, p.e)
     for (const q of [-1, 1]) {
       // Hands in front of it.
       curve(g, [[q * 0.24, 0.26], [q * 0.2, 0.42], [q * 0.17, 0.55]])
@@ -327,8 +328,12 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
     g.restore()
     // The two that the balls come down on, who get used to it.
     LAP.forEach(([x, y], i) => {
-      const give = kick(l.since(i ? s.grab[1] - 0.36 : s.grab[0] - 0.12), 0.07, 0.42) * 0.09
-      frame(g, x, y + BALL + 0.52, 0, () => plush(g, p, i ? 'bun' : 'bear', 0, 0, 1, i ? p.d : p.a, w), 1 + give, 1 - give)
+      const rest = i ? 0.36 : 0.12
+      const land = s.grab[i] - rest
+      const give = kick(l.since(land), 0.07, 0.42) * 0.075
+      // The ears fold out of the way of the ball and come up as the claw lifts it.
+      const duck = 1 - smooth(Math.min(ramp01(l.until(land), 0, 0.24), ramp01(l.since(land) - rest, GRIP, GRIP + HAUL)))
+      frame(g, x, y + BALL + 0.49 + duck * 0.07, 0, () => plush(g, p, i ? 'bun' : 'bear', 0, 0, 0.86, i ? p.d : p.a, w, duck), 1 + give, 1 - give)
     })
     // The chute, with a flap at the foot of it.
     rect(g, 2.98, 0.2, 0.96, 0.68, p.ground, p.ink, w)
@@ -366,8 +371,8 @@ export const claw: Contraption = contraption<{ grab: number[]; land: number }>({
       const t = l.since(s.grab[i])
       const [x, y, open, a] = hangs(c, t)
       const cart = cartAt(c, t)
-      // A cart, a cable, and three fingers with a will of their own.
-      line(g, p.ink, w * 0.8, [cart, RAIL], [x - Math.sin(a) * 0.36, y - 0.4])
+      // A cart, a cable, and two fingers with a will of their own.
+      line(g, p.ink, w * 0.8, [cart, RAIL], [x - Math.sin(a) * 0.4, y - Math.cos(a) * 0.4])
       round(g, cart - 0.2, RAIL - 0.09, 0.4, 0.2, 0.05)
       paint(g, p.a, p.ink, w)
       frame(g, x, y, -a, () => {
@@ -410,7 +415,7 @@ function hangs(c: Rig, t: number): [number, number, number, number] {
   return [cartAt(c, t) + lag, y, open, lag * 0.8]
 }
 /** Something stuffed, sitting on its own foot. */
-function plush(g: G, p: Pal, kind: 'bear' | 'bun' | 'duck' | 'star', x: number, y: number, k: number, coat: string, w: number): void {
+function plush(g: G, p: Pal, kind: 'bear' | 'bun' | 'duck' | 'star', x: number, y: number, k: number, coat: string, w: number, duck = 0): void {
   const eyes = (d: number, up: number) => { for (const q of [-d, d]) { disc(g, q, up, 0.026); paint(g, '#15131f') } }
   frame(g, x, y, 0, () => {
     const lw = w / k
@@ -437,7 +442,11 @@ function plush(g: G, p: Pal, kind: 'bear' | 'bun' | 'duck' | 'star', x: number, 
     oval(g, 0, -0.19, 0.25, 0.22)
     paint(g, coat, p.ink, lw)
     for (const q of [-1, 1]) {
-      if (kind === 'bun') { oval(g, q * 0.1, -0.7, 0.062, 0.2, q * 0.16); paint(g, coat, p.ink, lw) } else { disc(g, q * 0.17, -0.6, 0.085); paint(g, coat, p.ink, lw) }
+      if (kind === 'bun') {
+        const a = 0.16 + duck * 1.12
+        oval(g, q * (0.09 + 0.17 * Math.sin(a)), -0.54 - 0.17 * Math.cos(a), 0.062, 0.2, q * a)
+      } else disc(g, q * (0.17 + 0.026 * duck), -0.6 + 0.05 * duck, 0.085)
+      paint(g, coat, p.ink, lw)
       oval(g, q * 0.24, -0.05, 0.1, 0.085)
       paint(g, coat, p.ink, lw)
     }

@@ -555,16 +555,16 @@ const hat = contraption<{ x: number; on: number; up: number; off: number }>({
     const t = l.since(up)
     const y = rabbitAt(l, up, off)
     const d = off - up
-    if (y > 0.2) return
+    if (y >= 0.26) return
     g.save()
     g.beginPath()
-    g.rect(x - 0.5, -1.5, 1, 1.56)
+    g.rect(x - 0.5, -1.5, 1, 1.5)
     g.clip()
     frame(g, x, y, 0, () => {
       // One ear goes down to let it by.
       const flop = smooth(ramp01(t, d - 0.04, d + 0.1)) * (1 - smooth(ramp01(t, d + 0.36, d + 0.5)))
       for (const s of [-1, 1]) frame(g, s * 0.14, 0.26, s * (0.34 + (s > 0 ? 1.25 * flop : 0)), () => {
-        if (s > 0) g.scale(1, 1 - 0.4 * flop)
+        if (s > 0) g.scale(1, 1 - 0.59 * Math.sin(flop * Math.PI / 2))
         oval(g, 0, -0.24, 0.085, 0.28)
         paint(g, p.ink)
         oval(g, 0, -0.24, 0.035, 0.19)

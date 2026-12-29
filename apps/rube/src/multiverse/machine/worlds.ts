@@ -1,6 +1,6 @@
 import { makeRng } from '../../../../../src/core/rng'
 import type { Contraption as Toy } from '../../../../../src/core/types'
-import { TAU, curve, disc, even, flat, frame, line, oval, paint, poly, rect, round, runPath, say, type Contraption, type G, type Live, type Pal, type Prop, type Pt, type Realm, type Run } from '../kit'
+import { TAU, curve, disc, even, flat, frame, line, oval, paint, poly, rect, round, ramp01, runPath, say, smooth, type Contraption, type G, type Live, type Pal, type Prop, type Pt, type Realm, type Run } from '../kit'
 import { belt, bucketWheel, screwLift, vortex, type Hand, type HandOf } from '../works'
 import { borrow, themeOf, type Loan } from './borrow'
 import { claw, crankshaft, frogs, locks } from './fourth'
@@ -28,10 +28,10 @@ import { flowerBloom } from '../../pieces/garden/bloom'
 import { footbridge } from '../../pieces/garden/footbridge'
 import { fountain } from '../../pieces/garden/fountain'
 import { gate } from '../../pieces/garden/gate'
-import { gardenGreen, waterHue } from '../../pieces/garden/green'
+import { gardenGreen } from '../../pieces/garden/green'
 import { hammock } from '../../pieces/garden/hammock'
 import { hose } from '../../pieces/garden/hose'
-import { pond } from '../../pieces/garden/pond'
+import { raisedPond } from '../../pieces/garden/pond'
 import { pumpkin } from '../../pieces/garden/pumpkin'
 import { slide } from '../../pieces/garden/slide'
 import { toadstools } from '../../pieces/garden/toadstools'
@@ -350,14 +350,33 @@ const workshop: Realm = {
         curve(g, [[0.44, 0.9], [0.4, 0.64], [0.62, 0.46 - up], [1.1, 0.36 - up * 1.5], [1.5, 0.5 - up], [1.64, 0.78], [1.56, 0.9]])
         g.closePath()
         paint(g, p.a, p.ink, lw)
-        for (const [x, y] of [[1.04, 0.37], [1.2, 0.38], [1.36, 0.43]] as const) { curve(g, [[x, y - up], [x + 0.03, y + 0.1], [x, y + 0.18]]); paint(g, null, p.ink, lw * 0.8) }
+        g.save()
+        g.clip()
+        for (const [x, y] of [[1.04, 0.36], [1.2, 0.37], [1.36, 0.42]] as const) {
+          curve(g, [[x, y - 0.05 - up], [x + 0.03, y + 0.08 - up], [x, y + 0.17 - up]])
+          paint(g, null, p.ink, lw * 0.8)
+        }
+        g.restore()
         g.lineJoin = 'round'
-        poly(g, [[0.24, 0.5], [0.26, 0.32], [0.38, 0.42], [0.54, 0.42], [0.66, 0.32], [0.68, 0.52], [0.66, 0.72], [0.46, 0.82], [0.26, 0.72]])
+        // Its chin rests on the near paw.
+        g.beginPath()
+        g.moveTo(0.24, 0.56)
+        g.lineTo(0.26, 0.34)
+        g.lineTo(0.38, 0.44)
+        g.quadraticCurveTo(0.46, 0.42, 0.54, 0.44)
+        g.lineTo(0.66, 0.34)
+        g.lineTo(0.68, 0.56)
+        g.bezierCurveTo(0.72, 0.9, 0.2, 0.9, 0.24, 0.56)
+        g.closePath()
         paint(g, p.a, p.ink, lw)
-        for (const s of [-1, 1]) { curve(g, [[0.46 + s * 0.05, 0.58], [0.46 + s * 0.1, 0.61], [0.46 + s * 0.15, 0.58]]); paint(g, null, p.ink, lw * 0.7); line(g, p.ink, lw * 0.4, [0.46 + s * 0.1, 0.68], [0.46 + s * 0.3, 0.66]) }
+        for (const s of [-1, 1]) {
+          curve(g, [[0.46 + s * 0.05, 0.58], [0.46 + s * 0.1, 0.61], [0.46 + s * 0.15, 0.58]])
+          paint(g, null, p.ink, lw * 0.64)
+          for (const d of [-1, 1]) line(g, p.ink, lw * 0.36, [0.46 + s * 0.105, 0.675 + d * 0.02], [0.46 + s * 0.302, 0.68 + d * 0.05])
+        }
         poly(g, [[0.43, 0.65], [0.49, 0.65], [0.46, 0.69]])
         paint(g, p.ink)
-        for (const x of [0.52, 0.76]) { oval(g, x, 0.87, 0.12, 0.055); paint(g, p.e, p.ink, lw * 0.8) }
+        for (const x of [0.44, 0.68]) { oval(g, x, 0.86, 0.12, 0.06); paint(g, p.e, p.ink, lw * 0.8) }
       },
     },
   ],
@@ -412,6 +431,46 @@ function stalk(g: G, h: Hand, a: Pt, b: Pt): void {
   line(g, h.a, 0.065, a, b)
   mound(g, { ink: h.ink, b: h.b, ...(h.soil ? { soil: h.soil } : {}) }, b[0], b[1] + 0.05, h.lw, 0.28)
 }
+/** A one-cell game of croquet. Borrow the can's rolling lane for the
+ * hesitation on the mark and the push off it, with a mallet on a pivot. */
+const mallet: typeof wateringcan = {
+  name: 'croquet mallet',
+  weight: 1,
+  place: wateringcan.place,
+  draw(p, _, { k, ink, weight, theme, since }) {
+    const g: G = p.drawingContext
+    const [green, red, yellow, , cream] = theme.colors
+    const w = weight / k
+    const seat = 0.02
+    const height = 0.46
+    // At the strike the face is tangent to the ball. Drive it through
+    // the first part of its roll, then draw the hammer up for the next.
+    const reach = 0.13 + 0.1 + w * 0.4
+    const contact = Math.asin(reach / height)
+    const arm = Math.sqrt(height ** 2 - reach ** 2)
+    const angle = since < 0
+      ? Math.PI / 2 + (contact - Math.PI / 2) * smooth(ramp01(since, -0.22, 0))
+      : contact - (contact + 0.35) * smooth(ramp01(since, 0, 0.264)) + (0.35 + Math.PI / 2) * smooth(ramp01(since, 0.285, 0.99))
+    frame(g, 0, 0, 0, () => {
+      line(g, ink, w, [-0.5, 0.13], [0.5, 0.13])
+      const stem: Pt[] = [[0.35, 0.105], [0.35, -height], [seat, -height]]
+      line(g, ink, w * 2.6, ...stem)
+      line(g, green, w, ...stem)
+      const colors = pal(theme.bg, ink, theme.colors)
+      leaf(g, colors, 0.35, -height, -0.86, 0.186, green, w * 0.74)
+      leaf(g, colors, 0.35, -height, -2.15, 0.15, green, w * 0.74)
+      frame(g, seat, -height, angle, () => {
+        line(g, ink, w * 2.2, [0, 0], [0, arm])
+        line(g, yellow, w * 0.7, [0, 0], [0, arm])
+        round(g, -0.1, arm - 0.058, 0.2, 0.116, 0.018)
+        paint(g, red, ink, w * 0.8)
+        for (const d of [-0.054, 0.054]) rect(g, d - 0.012, arm - 0.044, 0.024, 0.088, cream)
+      })
+      flower(g, colors, seat, -height, 0.117, cream, w * 0.68)
+    }, k)
+  },
+}
+
 const garden: Realm = {
   id: 'garden',
   school: 'Soil, water and bloom',
@@ -428,7 +487,7 @@ const garden: Realm = {
     gnome,
     pod,
     ...lend(GARDEN[0], [
-      [pond, { exit: [3, 0], deep: true, from: 0, back: [1.2, 2.4], rate: 1.2, hue: gardenGreen }],
+      [raisedPond, { exit: [3, 0], deep: true, from: 0, back: [1.2, 2.4], rate: 1.2, hue: gardenGreen }],
       [toadstools, { exit: [2, -1], deep: true, wide: 4, weight: 14, back: [1.5, 2.45] }],
       [fountain, { exit: [1, -1], deep: true, wide: 3, weight: 4, back: [1.04, 1.94], mend: mends.fountain }],
       [hammock, { exit: [2, 0], deep: true, back: [1, 2.14], rate: 1.1 }],
@@ -439,7 +498,7 @@ const garden: Realm = {
       [bamboo, { exit: [-1, 1], dir: -1, lead: 0.4, rate: 1.25, from: 0.2, leans: [[1, -1]] }],
       [pumpkin, { exit: [1, 1], wide: 3, weight: 6, mend: mends.pumpkin }],
       [slide, { exit: [1, 1], wide: 3, weight: 5 }],
-      [wateringcan, { exit: [1, 0], from: 0.1, back: [1.2, 2.71], rate: 1.2, room: [[0, -1]], hue: waterHue, mend: mends.wateringcan }],
+      [mallet, { exit: [1, 0], rate: 1.2, room: [[0, -1]] }],
     ]),
   ],
   ground: allotment,
@@ -851,17 +910,17 @@ const harbor: Realm = {
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6
-        for (let i = 0; i < 4; i++) {
-          const f = (clock * 0.28 + i / 4 + o) % 1
-          const r = 0.17 * Math.sin(Math.sqrt(f) * Math.PI)
-          if (r < 0.02) continue
-          disc(g, 1.24 - f * 0.7, 0.48 - f * 0.34, r)
-          paint(g, p.e, p.ink, lw * Math.min(0.7, r * 9))
-        }
         g.save()
         above(g, p, 0.08, 1.92, 1.82, 10)
         g.translate(1, 1.7 + Math.sin(clock * 1.5 + o) * 0.03)
         g.rotate(Math.sin(clock * 1.2 + o) * 0.05)
+        // Start at the moving stack, with daylight between the puffs.
+        for (let i = 0; i < 3; i++) {
+          const f = (clock * 0.28 + i / 3 + o) % 1
+          const r = 0.109 * Math.sin(Math.sqrt(f) * Math.PI)
+          disc(g, 0.28 - f * 0.82, -1.24 - f * 0.36, r)
+          paint(g, p.e, p.ink, lw * Math.min(0.7, r * 9))
+        }
         g.lineJoin = 'round'
         poly(g, [[0.08, -0.38], [0.14, -1.24], [0.42, -1.24], [0.48, -0.38]])
         paint(g, p.b, p.ink, lw)
@@ -1037,10 +1096,11 @@ const harbor: Realm = {
 
 /* ------------------------------------------------------------------ the arcade at night */
 
+// Warm outlines on the rides, a quieter edge on the long runs of tube.
 const MIDWAY = [
-  pal('#15132A', '#DCD6EE', ['#EF5A86', '#3FC4D2', '#EBD457', '#8DD983', '#2A2650'], '#0a0918', '0.9'),
-  pal('#0F1B15', '#C4DCC8', ['#63DB95', '#E88585', '#DEDD80', '#78C6E6', '#1d3328'], '#07100b', '0.9'),
-  pal('#2A1020', '#F6DDE0', ['#FF7A59', '#F2B84B', '#7FD6C2', '#C78BF0', '#4a2038'], '#14060f', '0.9'),
+  { ...pal('#15132A', '#FFEBCD', ['#D93166', '#11B4AE', '#FFBA39', '#68BC84', '#35245A'], '#0C071F', '0.9'), sky: '#191033', rail: '#C6B6D9' },
+  { ...pal('#0F1B15', '#FFE9BB', ['#0CA187', '#F14B4B', '#FFBD37', '#79CED2', '#103E46'], '#041116', '0.9'), sky: '#071C24', rail: '#A4CDC3' },
+  { ...pal('#2A1020', '#FFECD3', ['#E4413C', '#FFAB34', '#20B8A6', '#CA81BD', '#50203E'], '#13081A', '0.9'), sky: '#270E27', rail: '#E7B9A3' },
 ]
 /** The wire the lamps hang from, and how far along it each of them is. */
 const WIRE: Pt[] = [[0, 0.12], [0.75, 0.5], [1.5, 0.12], [2.25, 0.5], [3, 0.12]]
@@ -1072,8 +1132,10 @@ const midway: Realm = {
       [bumper, { exit: [1, 0], from: 0, leans: [[0, -1]] }],
     ]),
   ],
-  ground: showground,
-  track: (g, p, run) => rail(g, { ...p, tube: p.e }, run, 'lamp'),
+  // The atlas weighs nearby worlds by ground colour. Keep its choices
+  // stable and give the fair its own sky in the drawing.
+  ground: (g, p, rng, on) => showground(g, { ...p, ground: p.sky }, rng, on),
+  track: (g, p, run) => rail(g, { ...p, ink: p.rail }, run, 'lamp'),
   props: [
     toy(t(bigTop), 8, { max: 1, rows: [3, 4] }),
     toy(t(juggler), 4, { max: 1, rows: [4, 5] }),
@@ -1226,8 +1288,8 @@ const midway: Realm = {
         paint(g, p.a, p.ink, lw * 0.8)
         curve(g, [[0.78, 0.86], [0.74, 0.76], [0.98, 0.84], [1.18, 0.72], [1.22, 0.86], [1.18, 1.04], [0.86, 1.06]], true)
         paint(g, p.b, p.ink, lw)
-        line(g, p.ink, lw * 0.7, [1.72, 0.5], [1.56, 0.6], [1.5, 0.42])
-        disc(g, 1.575, 0.495, 0.026)
+        line(g, p.ink, lw * 0.7, [1.725, 0.51], [1.55, 0.62], [1.47, 0.43])
+        disc(g, 1.565, 0.492, 0.028)
         paint(g, p.ink)
         for (const [x, z] of [[0.62, 1.02], [1.4, 0.92]]) { disc(g, x, z, 0.045); paint(g, p.c, p.ink, lw * 0.6) }
         g.restore()

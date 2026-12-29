@@ -785,7 +785,10 @@ const monks = contraption<{ at: number[]; dur: number }>({
   draw(l, { at, dur }) {
     const { g, pal: p, n } = l
     for (const d of [-0.165, 0.165]) came(g, p, p.c, 0.05, [d, 0.44], [d, 0.56 - n])
-    for (let i = 0; i < n * 4; i++) line(g, p.c, 0.045, [-0.165, 0.36 - i * 0.25], [0.165, 0.36 - i * 0.25])
+    for (let i = 0; i < n * 4; i++) {
+      const half = i % 4 === 0 ? 0.23 : 0.165
+      line(g, p.c, 0.045, [-half, 0.36 - i * 0.25], [half, 0.36 - i * 0.25])
+    }
     at.forEach((on, i) => {
       const s = i % 2 ? 1 : -1
       const t = l.since(on)
@@ -798,8 +801,10 @@ const monks = contraption<{ at: number[]; dur: number }>({
       // They stand on a rung, and go down at the knees as far as they have to, or up on their toes.
       const rung = 0.36 - i
       const bow = Math.min(0.27, Math.max(0, y - rung + 0.25)) - 0.06 * smooth(ramp01(y - rung, -0.45, -0.75))
-      for (const d of [0.2, 0.13]) came(g, p, p.pale, 0.045, [s * (d + 0.06), rung - 0.1], [s * (d + 0.03), rung - 0.045], [s * (d - 0.03), rung - 0.045])
-      friar(g, p, s * 0.28, rung - 0.07, 0.74, i % 2 ? p.b : p.a, -s as 1 | -1, [[x, y], [x + s * 0.06, y - 0.03]], 0.06 + 0.5 * bow, bow)
+      for (const d of [0.2, 0.13]) came(g, p, p.pale, 0.045, [s * (d + 0.06), rung - 0.11], [s * (d + 0.03), rung - 0.065], [s * (d - 0.03), rung - 0.065])
+      // Lean out from the ladder to let the ball pass his hood.
+      const lean = 0.25 * bow - 0.09 * smooth(ramp01(y - rung, -0.1, -0.46))
+      friar(g, p, s * 0.28, rung - 0.09, 0.74, i % 2 ? p.b : p.a, -s as 1 | -1, [[x, y], [x + s * 0.06, y - 0.03]], lean, bow)
     })
   },
 })

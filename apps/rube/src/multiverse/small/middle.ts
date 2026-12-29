@@ -107,10 +107,10 @@ export const litter = contraption<{ on: number; off: number }>({
 /** One of them, standing at (0, 0) and looking right: `peck` is from 0, with its head up, to 1, with it on the ball. */
 function hen(g: G, pal: Pal, peck: number, pale: boolean, t: number): void {
   const [coat, spot] = pale ? [pal.ivory, pal.dark] : [pal.dark, pal.ivory]
-  for (const x of [-0.13, -0.02]) { line(g, pal.umber, 0.036, [x, -0.14], [x + 0.03, 0]); line(g, pal.umber, 0.026, [x - 0.04, 0], [x + 0.1, 0]) }
+  for (const x of [-0.14, -0.01]) line(g, pal.umber, 0.029, [x, -0.14], [x - 0.01, -0.085], [x + 0.02, -0.012], [x + 0.082, -0.012])
   const tip = peck * 0.3
-  const hx = 0.13 + peck * 0.05
-  const hy = -0.5 + peck * 0.16 + Math.sin(t) * 0.01
+  const hx = 0.13 + peck * 0.06
+  const hy = -0.5 + peck * 0.16 + Math.sin(t) * 0.01 * (1 - peck)
   const body = () => curve(g, [[-0.23, -0.1], [-0.05, -0.12], [0.13, -0.18], [0.2, -0.06], [0.13, 0.08], [-0.04, 0.13], [-0.2, 0.06]], true)
   const neck = () => taper(g, (f) => [0.05 + (hx - 0.05) * f + Math.sin(f * Math.PI) * 0.03, -0.24 + (hy + 0.24) * f], (f) => 0.12 - f * 0.06, 8)
   // The line round the two of them, and then the two.
@@ -122,7 +122,7 @@ function hen(g: G, pal: Pal, peck: number, pale: boolean, t: number): void {
     paint(g, coat, pal.umber, 0.036)
     body()
     paint(g, coat)
-    for (const [x, y, r] of [[-0.12, -0.03, 0.03], [-0.03, -0.06, 0.026], [-0.06, 0.05, 0.028], [0.04, 0.03, 0.026], [0.12, -0.01, 0.022], [-0.16, 0.04, 0.02]] as const) { disc(g, x, y, r); paint(g, null, spot, 0.018) }
+    for (const [x, y, r] of [[-0.18, -0.045, 0.023], [-0.16, 0.022, 0.02], [-0.11, 0.072, 0.017], [0.085, 0.063, 0.019], [0.14, 0, 0.021]] as const) { disc(g, x, y, r); paint(g, null, spot, 0.018) }
     // The wing, that is a whorl, as everything is here.
     const w: Pt[] = []
     for (let i = 0; i <= 16; i++) { const a = i * 0.55; const r = 0.085 * (1 - i / 19); w.push([-0.03 + Math.cos(a) * r * 1.35, -0.01 + Math.sin(a) * r]) }

@@ -1,6 +1,6 @@
 import { clamp } from '../../../../../src/core/ease'
 import { contraption, curve, disc, even, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, smooth, TAU, type G, type Pal, type Pt } from '../kit'
-import { person, posed, stride, taper } from '../figures'
+import { person, posed, taper } from '../figures'
 
 /** One more thing for a level track, for each of the oldest five. */
 
@@ -29,6 +29,10 @@ export const drawn = contraption<null>({
     const u = k < l.T - EARLY ? k : k - l.T
     const rubbed = Math.max(1.56, l.T - EARLY - 0.02)
     const at = -0.5 + 2 * ramp01(u, -EARLY, DONE)
+    const back = (u: number): Pt[] => {
+      const sag = kick(Math.max(0, u - 0.62), 0.2, 0.8) * 0.02
+      return [[-0.52, 0.22], [-0.26, 0.19], [0, 0.22 + sag], [0.45, 0.27 + sag], [0.95, 0.24 + sag], [1.3, 0.22], [1.52, 0.22]]
+    }
     // Where the balls come quickly the next one is begun while this one is still under the last of them.
     for (const u of [k + l.T, k, k - l.T]) if (u > -EARLY && u < rubbed) {
       const at = -0.5 + 2 * ramp01(u, -EARLY, DONE)
@@ -49,62 +53,65 @@ export const drawn = contraption<null>({
         f.addColorStop(s(at + 0.07), thin(ink, a * done))
         return f
       }
-      const sag = kick(Math.max(0, u - 0.62), 0.2, 0.8) * 0.02
-      const back: Pt[] = [[-0.52, 0.22], [-0.26, 0.19], [0, 0.22 + sag], [0.45, 0.27 + sag], [0.95, 0.24 + sag], [1.3, 0.22], [1.52, 0.22]]
+      const ridge = back(u)
       // It has its head down, and is nothing to do with any of this.
       const body: Pt[] = [
-        [-0.26, 0.2], [0, 0.22], [0.45, 0.27], [0.95, 0.25], [1.26, 0.24], [1.38, 0.42], [1.34, 0.66], [1.1, 0.82], [0.8, 0.92], [0.4, 0.97], [0.05, 0.9], [-0.1, 0.84], [-0.2, 0.94],
-        [-0.24, 1.14], [-0.28, 1.34], [-0.37, 1.38], [-0.43, 1.28], [-0.46, 1.06], [-0.5, 0.86], [-0.46, 0.6], [-0.38, 0.36],
+        [-0.08, 0.211], ...ridge.slice(2, 4), [0.83, 0.27], [0.963, 0.32], [1, 0.5], [0.94, 0.68], [0.788, 0.831], [0.47, 0.88], [0.207, 0.806], [0.069, 0.698], [-0.01, 0.864],
+        [-0.081, 0.962], [-0.206, 1.142], [-0.314, 1.102], [-0.343, 1.016], [-0.291, 0.864], [-0.254, 0.651], [-0.218, 0.436], [-0.16, 0.285],
       ]
-      const legs = (d: number, lw: number) => { for (const [x, y, z, q] of [[0.02, 0.92, 0.97, 0.01], [1.08, 0.86, 0.79, 0.1]] as const) { const top = d ? z : y; curve(g, [[x + d, top], [x + d + q, 1.17], [x + d + q - 0.03, 1.43]]); paint(g, null, some(pal.ink, 0.95), lw) } }
-      // They come down from the line of its belly, the far ones and the near.
-      legs(0.17, 0.08)
-      legs(0, 0.11)
+      // The legs in two pairs, open at the knees. A short turn for each hoof.
+      for (const [x, y, knee, foot, width] of [[0.129, 0.74, 0.142, 0.046, 0.066], [0.261, 0.808, 0.265, 0.308, 0.051], [0.744, 0.8, 0.797, 0.685, 0.074], [0.881, 0.696, 0.968, 0.927, 0.052]]) {
+        curve(g, [[x, y], [knee, 1.028], [foot, 1.271]])
+        g.lineTo(foot - 0.035, 1.292)
+        paint(g, null, some(pal.ink, 0.95), width)
+      }
       curve(g, body, true)
       paint(g, some(pal.ochre, 0.92), some(pal.ink, 0.95), 0.05)
       // Its mane, its tail, an ear and an eye, and the spots that this kind has.
-      for (let i = 0; i < 7; i++) { poly(g, [[-0.27 - i * 0.026, 0.2 + i * 0.075 - i * i * 0.0012], [-0.19 - i * 0.022, 0.3 + i * 0.075]], false); paint(g, null, some(pal.ink, 1), 0.045) }
-      poly(g, [[-0.47, 0.88], [-0.4, 0.74]], false)
-      paint(g, null, some(pal.ink, 1), 0.05)
-      disc(g, -0.4, 1.04, 0.026)
+      g.beginPath()
+      for (let i = 0; i < 5; i++) {
+        g.moveTo(-0.11 - i * 0.02, 0.263 + i * 0.074)
+        g.lineTo(-0.042 - i * 0.02, 0.341 + i * 0.069)
+      }
+      paint(g, null, some(pal.ink, 1), 0.036)
+      poly(g, [[-0.277, 0.74], [-0.361, 0.566], [-0.237, 0.635]])
+      paint(g, some(pal.ochre, 0.92), some(pal.ink, 1), 0.039)
+      disc(g, -0.198, 0.801, 0.028)
       paint(g, some(pal.ink, 1))
-      curve(g, [[1.34, 0.27], [1.47, 0.46], [1.42, 0.92]])
-      paint(g, null, some(pal.ink, 0.95), 0.075)
-      for (const [x, y] of [[0.24, 0.52], [0.5, 0.68], [0.7, 0.46], [0.96, 0.6], [0.1, 0.7]] as const) { disc(g, x, y, 0.045); paint(g, some(pal.dark, 0.8)) }
+      disc(g, -0.277, 1.04, 0.018)
+      paint(g, some(pal.ink, 1))
+      curve(g, [[0.947, 0.351], [1.069, 0.542], [1.031, 0.786], [1.086, 0.951]])
+      paint(g, null, some(pal.ink, 0.95), 0.055)
+      for (const [x, y] of [[0.143, 0.463], [0.358, 0.575], [0.562, 0.482], [0.766, 0.552]] as const) { disc(g, x, y, 0.035); paint(g, some(pal.dark, 0.8)) }
       // The line itself is heavier than the rest, since it has something to carry.
-      curve(g, back)
+      curve(g, ridge)
       paint(g, null, some(pal.ink, 1), 0.085)
     }
-    // There are two of them at it, turn about: one draws, and one is on the way back to begin the next.
-    const man = (x: number, face: number, hue: string) => {
-      const y = 1.42
-      // His steps are of a length that has him standing square at either end of it.
-      const step = (x + 0.68) * 1.75
-      const bob = Math.abs(Math.sin(step * TAU)) * 0.02
-      const hip: Pt = [x, y - 0.33 - bob]
-      const neck: Pt = [x + face * 0.035, y - 0.66 - bob]
-      const [a, b] = stride(x, y, step, 2 / 7, 0.5)
-      line(g, hue, 0.05, a, [(a[0] + hip[0]) / 2 + face * 0.05, (a[1] + hip[1]) / 2], hip, [(b[0] + hip[0]) / 2 + face * 0.05, (b[1] + hip[1]) / 2], b)
-      line(g, hue, 0.075, hip, neck)
-      line(g, hue, 0.04, neck, [neck[0] - face * 0.14, neck[1] + 0.16], [neck[0] - face * 0.08, neck[1] + 0.3])
-      // The elbow comes out as he lowers the charcoal past his face.
-      const out = 1 - face * face
-      const hand: Pt = [x + 0.03 + 0.15 * face + 0.14 * out, 0.665 - 0.355 * face]
-      line(g, hue, 0.042, neck, [x + face * 0.2 + out * 0.2, (neck[1] + hand[1]) / 2 + out * 0.12], hand)
-      line(g, pal.ink, 0.06, [hand[0] - face * 0.01, hand[1] + 0.04], [hand[0] + face * 0.035, hand[1] - 0.07])
-      disc(g, neck[0] + face * 0.02, neck[1] - 0.1, 0.075)
-      paint(g, hue)
+    // Paint from either side. The reeds meet above the withers, leaving
+    // the faces, the curve of the belly and all four legs clear.
+    const painter = (side: number, reach: number, ink: string) => {
+      const x = side > 0 ? -0.621 : 1.352
+      const hip: Pt = [x + side * 0.035 * reach, 1.08 - 0.056 * reach]
+      const shoulder: Pt = [x + side * (0.025 + 0.105 * reach), hip[1] - 0.286]
+      const head: Pt = [shoulder[0] + side * 0.017, shoulder[1] - 0.086]
+      for (const d of [-1, 1]) {
+        const foot = x + d * 0.12
+        line(g, ink, 0.045, hip, [(hip[0] + foot) / 2 + side * 0.04, 1.244], [foot, 1.408], [foot + 0.053 * side, 1.408])
+      }
+      line(g, ink, 0.065, hip, shoulder)
+      line(g, ink, 0.04, shoulder, [x - side * 0.122, 0.981 - 0.064 * reach], hip)
+      disc(g, ...head, 0.07)
+      paint(g, ink)
+      const to = side > 0 ? -0.5 + 0.9 * reach : 1.5 - 1.1 * reach
+      const [, top] = even(back(u))((to + 0.52) / 2.04)
+      const hand: Pt = [shoulder[0] + side * (0.109 + 0.341 * reach), shoulder[1] - 0.154 - 0.063 * reach]
+      line(g, ink, 0.043, shoulder, [shoulder[0] + side * (0.141 + 0.148 * reach), shoulder[1] + 0.05 - 0.075 * reach], hand)
+      line(g, pal.ink, 0.031, hand, [to, top])
+      disc(g, ...hand, 0.035)
+      paint(g, ink)
     }
-    const two = [pal.red, pal.dark]
-    const turn = l.count(l.T - EARLY) & 1
-    const w = ramp01(u, -EARLY, l.T - EARLY)
-    // On the way back: the whole of the next one's turn to do it in, and then he turns round and puts his hand up.
-    const x1 = 1.32 - 2 * smooth(ramp01(w, 0, 0.88))
-    const up = smooth(ramp01(w, 0.86, 1))
-    man(x1, 2 * up - 1, two[turn ^ 1])
-    const x = at - 0.18
-    const spent = smooth(ramp01(u, DONE, Math.min(DONE + 0.3, l.T - EARLY)))
-    man(x, 1 - 2 * spent, two[turn])
+    painter(1, ramp01(at, -0.5, 0.4) * (1 - smooth(ramp01(at, 0.4, 0.99))), pal.red)
+    painter(-1, smooth(ramp01(at, -0.4, 0.4)) * (1 - ramp01(at, 0.4, 1.5)), pal.dark)
   },
 })
 
@@ -234,20 +241,22 @@ export const crooks = contraption<{ c: number; hit: number; met: number; go: num
   draw(l, s) {
     const { g, pal, n } = l
     rect(g, -0.5, 0.21, n, 0.1, pal.ink)
-    const held = l.since(s.met) < s.go - s.met
-    const push = held ? Math.sin(l.since(s.met) * TAU * 2.5) * 0.045 : 0
+    // Both hooks follow the short tugs of the ball, including the pause before it goes.
+    const k = l.since(s.met)
+    const push = k < s.go - s.met ? l.at(s.met + k).x - s.c
+      : 0.05 * (1 - smooth(ramp01(l.until(s.met), 0, 0.13))) + 0.03 * (1 - smooth(ramp01(l.since(s.go), 0, 0.15)))
     // How far each crook is from hanging straight down, toward the other. The first is lifted back to let the ball under it,
     // and comes down behind it; and the second is knocked back by it when it goes.
-    const [swung] = posed(l.since(s.hit - 0.12), [[0, -1.2], [0.25, 0.2], [0.7, 0.2], [0.8, 0.45], [l.T - 0.52, 0.2], [l.T - 0.2, -1.2], [l.T, -1.2]])
-    const [beaten] = posed(l.since(s.go), [[0, 0.2], [0.17, -1.2], [0.5, -1.2], [1, 0.2], [9, 0.2]])
+    const [swung] = posed(l.since(s.hit - 0.12), [[0, -1.2], [0.25, 0.09], [0.7, 0.09], [0.8, 0.45], [l.T - 0.52, 0.09], [l.T - 0.2, -1.2], [l.T, -1.2]])
+    const [beaten] = posed(l.since(s.go), [[0, 0.09], [0.17, -1.2], [0.5, -1.2], [1, 0.09], [9, 0.09]])
     const man = (x: number, face: 1 | -1, a: number, hue: string, waits = false) => {
-      const back = ramp01(0.2 - a, 0, 1.4)
+      const back = ramp01(0.09 - a, 0, 1.29)
       const hip: Pt = [x - face * (waits ? 0.05 : 0.16), waits ? -0.4 : -0.36]
-      const top: Pt = waits ? [x + face * 0.17, -0.36] : [x + face * (0.13 + 0.1 * back), -0.35 - 0.08 * back]
+      const top: Pt = waits ? [x + face * 0.17, -0.36] : [x + face * (0.13 + 0.1 * back) + push, -0.35 - 0.08 * back]
       const [ux, uy] = [Math.sin(a) * face, Math.cos(a)]
       const at = (q: number, w = 0): Pt => [top[0] + ux * q + uy * face * w, top[1] + uy * q - ux * face * w]
       const hands: [Pt, Pt] = [at(0.0), waits ? [x - face * 0.08, -0.32] : at(0.16)]
-      person(g, { h: 1.16, skin: pal.ink, limb: 0.075, trunk: 0.17 }, { hip, lean: waits ? 0.03 : 0.9 - back * 0.1, hands, feet: waits ? [[x, 0.19], [x - face * 0.17, 0.19]] : [[x + face * 0.07, 0.19], [x - face * 0.36, 0.19]], face }, (_neck, head, r) => {
+      person(g, { h: 1.16, skin: pal.ink, limb: 0.075, trunk: 0.17 }, { hip, lean: waits ? 0.03 : 0.9 - back * 0.1 + face * push, hands, feet: waits ? [[x, 0.19], [x - face * 0.17, 0.19]] : [[x + face * 0.07, 0.19], [x - face * 0.36, 0.19]], face, farBend: waits ? face : -face as 1 | -1 }, (_neck, head, r) => {
         line(g, hue, 0.032, [head[0] - r, head[1] - 0.02], [head[0] + r, head[1] - 0.03])
       })
       // The crook: down to the ground from his hands, and turned up at the end, toward the ball, with a line left round it below them.
@@ -264,8 +273,8 @@ export const crooks = contraption<{ c: number; hit: number; met: number; go: num
     }
     // The ones who are waiting for a turn, if there is room for them.
     if (n > 2) for (const q of [-1, 1] as const) man(s.c + q * 1.1, -q as 1 | -1, -0.05, pal.cream, true)
-    man(s.c - 0.5, 1, swung + push * 2, pal.cream)
-    man(s.c + 0.5, -1, beaten - push * 2, pal.red)
+    man(s.c - 0.5, 1, swung, pal.cream)
+    man(s.c + 0.5, -1, beaten, pal.red)
   },
 })
 const V0 = 1.7

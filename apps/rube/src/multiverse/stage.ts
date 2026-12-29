@@ -672,7 +672,7 @@ export class Stage {
       if (p.x < box.x0 - 6 || p.x > box.x1 + 6 || p.y < box.y0 - 5 || p.y > box.y1 + 5) continue
       const { tau, T } = beatOf(track, p, t)
       const led = going[going.length - 1]
-      const l = live(g, pal, p.segs, p.dur, T, tau, p.n, p.flip, clock, !!p.prev && !(led?.p === p.prev && led.l.led), p.next)
+      const l = live(g, pal, p.segs, p.dur, T, tau, p.n, p.flip, clock, !!p.prev && !(led?.p === p.prev && led.l.led), p.next, t)
       going.push({ p, l })
       g.save()
       g.translate(p.x, p.y)

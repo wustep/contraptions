@@ -334,11 +334,12 @@ const rulers = contraption<{ x: number; on: number; off: number }>({
     const t = l.since(on)
     const d = off - on
     const f0 = t / d
-    const f = t < d ? (f0 < 0.6 ? 0.5 * (f0 / 0.6) ** 2 : 0.5 + 0.5 * (1 - (1 - (f0 - 0.6) / 0.4) ** 1.25)) : 1 - smooth(ramp01(t, d + 0.04, l.T - 0.52))
+    // Wait until the ball has rolled off the raised ruler before swinging it back.
+    const f = t < d ? (f0 < 0.6 ? 0.5 * (f0 / 0.6) ** 2 : 0.5 + 0.5 * (1 - (1 - (f0 - 0.6) / 0.4) ** 1.25)) : 1 - smooth(ramp01(t, d + 0.24, l.T - 0.39))
     const a = swung(f)
     const from = x - long * Math.cos(swung(0))
-    rail(l, rule, [-0.5, 0], [from - 0.36, 0])
-    rail(l, rule, [x + 0.36, -1], [l.at(1e9).x, -1])
+    rail(l, rule, [-0.5, 0], [from - 0.34, 0])
+    rail(l, rule, [x + 0.34, -1], [l.at(1e9).x, -1])
     g.beginPath()
     g.arc(x, y - 0.24, long, Math.PI + RULERS.low, Math.PI * 1.5)
     g.setLineDash([0.09, 0.05])
@@ -348,7 +349,7 @@ const rulers = contraption<{ x: number; on: number; off: number }>({
     for (const s of [-0.22, 0.22]) for (const [ink, lw] of [[p.pale, 0.055], [p.ink, 0.034]] as const) line(g, ink, lw, [x + s, y + 0.055], [top[0] + s, top[1] + 0.055])
     footing(g, p, x, y + 0.09, 0.68)
     for (const [cx, cy] of [[x, y], top] as Pt[]) {
-      rect(g, cx - 0.34, cy - 0.04, 0.68, 0.13, p.a, p.ink, 0.024)
+      rect(g, cx - 0.34, cy - 0.05, 0.68, 0.14, p.a, p.ink, 0.024)
       for (let i = 0; i < 9; i++) line(g, p.pale, 0.016, [cx - 0.28 + i * 0.07, cy - 0.03], [cx - 0.28 + i * 0.07, cy + (i % 4 ? 0.005 : 0.035)])
       for (const s of [-0.22, 0.22]) dot(g, cx + s, cy + 0.055, 0.026, p.ink)
     }
@@ -394,7 +395,9 @@ const cam = contraption<{ x: number; on: number }>({
       dot(g, roll, 0.02, 0.06, p.c, p.ink, 0.024)
     })
     const end: Pt = [pivot[0] + arm * Math.cos(a), pivot[1] + arm * Math.sin(a)]
-    line(g, p.a, 0.065, [end[0] - 0.25, end[1]], [end[0] + 0.25, end[1]])
+    // The pin slides along the tray so its lips clear the rails through the whole stroke.
+    const y = end[1]
+    line(g, p.a, 0.065, [x - 0.27, y - 0.03], [x - 0.23, y], [x + 0.27, y], [x + 0.31, y - 0.03])
     dot(g, ...end, 0.045, p.ink)
     dot(g, ...pivot, 0.065, p.ink)
   },

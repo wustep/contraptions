@@ -1,6 +1,6 @@
 import { makeRng } from '../../../../../src/core/rng'
 import { H, W } from '../atlas'
-import { clouds, contraption, crack, curve, disc, elbow, even, exitOf, flat, frame, kick, limb, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, sliver, smooth, TAU, V, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
+import { bend, clouds, contraption, crack, curve, disc, elbow, even, exitOf, flat, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, runOf, sliver, smooth, TAU, V, wobble, type G, type Pal, type Pt, type Realm, type Rng } from '../kit'
 import { taper } from '../figures'
 import { fingers, mammoth } from '../great/old'
 import { vine } from '../great/second'
@@ -13,10 +13,10 @@ import { rhino } from '../small/steps'
 function blown(g: G, pal: Pal, rng: Rng, x: number, y: number, s: number, a: number): void {
   const dim = g.globalAlpha
   frame(g, x, y, a, () => {
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 115; i++) {
       const th = rng.next() * TAU
-      const r = 0.2 + rng.next() * 0.34
-      g.globalAlpha = dim * 0.16 * (1.2 - r)
+      const r = 0.19 + rng.next() * 0.28
+      g.globalAlpha = dim * 0.14 * (1.2 - r)
       disc(g, Math.cos(th) * r, Math.sin(th) * r - 0.06, rng.range(0.03, 0.09))
       paint(g, pal.red)
     }
@@ -25,10 +25,12 @@ function blown(g: G, pal: Pal, rng: Rng, x: number, y: number, s: number, a: num
 /** The hand: bare wall where it was blown round, or else ochre itself. */
 function print(g: G, ink: string, x: number, y: number, s: number, a: number): void {
   frame(g, x, y, a, () => {
-    curve(g, [[-0.14, 0.02], [-0.1, 0.24], [0.1, 0.24], [0.14, 0.02], [0, -0.06]], true)
+    curve(g, [[-0.145, -0.012], [-0.13, 0.13], [-0.08, 0.235], [0.085, 0.235], [0.16, 0.12], [0.14, -0.028], [0, -0.072]], true)
     paint(g, ink)
-    for (const [fx, fy, w] of [[-0.11, -0.22, 0.058], [-0.04, -0.32, 0.065], [0.04, -0.36, 0.067], [0.11, -0.31, 0.065]]) line(g, ink, w, [fx, 0.02], [fx * 1.5, fy])
-    line(g, ink, 0.073, [0.08, 0.16], [0.17, 0.06], [0.27, -0.01])
+    for (const [x, y, dx, w] of [[-0.112, -0.217, -0.075, 0.058], [-0.04, -0.316, -0.045, 0.065], [0.037, -0.36, 0.014, 0.068], [0.11, -0.302, 0.064, 0.066]]) {
+      coal(g, ink, w, [[x, 0.008], [x + dx * 0.67, y * 0.55], [x + dx, y]])
+    }
+    coal(g, ink, 0.08, [[0.09, 0.164], [0.183, 0.056], [0.275, 0.004]])
   }, s)
 }
 /** Charcoal: one line, and it had better be right. */
@@ -36,30 +38,52 @@ function coal(g: G, ink: string, lw: number, pts: Pt[], close = false): void {
   curve(g, pts, close)
   paint(g, null, ink, lw)
 }
+/** A bend at the knee or hock and a short, forward cut for the hoof. Draw the roots under the hide. */
+function leg(g: G, ink: string, hip: Pt, knee: Pt, foot: Pt, w: number, face = -1): void {
+  line(g, ink, w, hip, knee)
+  line(g, ink, w * 0.76, knee, foot)
+  line(g, ink, w, foot, [foot[0] + face * w * 0.76, foot[1] + w * 0.34])
+}
 function beast(g: G, pal: Pal, rng: Rng, kind: 'horse' | 'deer'): void {
   const fill = rng.pick([pal.ochre, pal.red, pal.dark])
-  const body: Pt[] = kind === 'horse'
-    ? [[0.32, 0.5], [0.52, 0.42], [0.8, 0.5], [1.2, 0.56], [1.6, 0.5], [1.78, 0.62], [1.72, 0.9], [1.4, 0.98], [0.95, 1.0], [0.7, 0.9], [0.55, 0.72], [0.38, 0.78], [0.16, 0.84], [0.14, 0.72]]
-    : [[0.36, 0.52], [0.5, 0.5], [0.66, 0.66], [0.95, 0.72], [1.35, 0.68], [1.6, 0.74], [1.62, 0.96], [1.3, 1.02], [0.9, 1.04], [0.72, 0.96], [0.56, 0.78], [0.4, 0.68], [0.2, 0.7], [0.2, 0.6]]
+  const horse = kind === 'horse'
+  const body: Pt[] = horse
+    ? [[0.12, 0.722], [0.32, 0.46], [0.54, 0.393], [0.91, 0.5], [1.26, 0.53], [1.58, 0.48], [1.765, 0.61], [1.7, 0.9], [1.38, 0.96], [1.04, 1.025], [0.74, 0.97], [0.54, 0.75], [0.49, 0.62], [0.34, 0.681], [0.18, 0.82]]
+    : [[0.17, 0.6], [0.36, 0.493], [0.49, 0.51], [0.738, 0.68], [0.96, 0.705], [1.45, 0.65], [1.65, 0.73], [1.613, 0.922], [1.376, 0.957], [0.978, 1.04], [0.749, 0.96], [0.537, 0.722], [0.38, 0.65], [0.202, 0.695]]
+  const w = horse ? 0.056 : 0.043
+  leg(g, pal.dark, [0.955, 0.895], [1.02, 1.138], [1.136, 1.366], w)
+  leg(g, pal.dark, [1.395, 0.835], [1.458, 1.123], [1.349, 1.37], w)
+  leg(g, pal.ink, [0.775, 0.879], [0.723, 1.127], [0.654, 1.38], w)
+  leg(g, pal.ink, [1.548, 0.83], [1.676, 1.103], [1.635, 1.38], w)
+  if (horse) {
+    coal(g, pal.ink, 0.055, [[1.695, 0.572], [1.86, 0.76], [1.86, 1.061], [1.9, 1.16]])
+    curve(g, [[0.426, 0.433], [0.41, 0.28], [0.556, 0.413]], true)
+    paint(g, pal.dark, pal.ink, 0.026)
+  } else {
+    coal(g, pal.ink, 0.03, [[0.388, 0.54], [0.3, 0.28], [0.44, 0.06]])
+    coal(g, pal.ink, 0.03, [[0.427, 0.52], [0.6, 0.3], [0.62, 0.08]])
+    for (const [x, y] of [[0.3, 0.32], [0.355, 0.17], [0.585, 0.33], [0.624, 0.2]]) coal(g, pal.ink, 0.025, [[x, y], [x + 0.11, y - 0.068]])
+    curve(g, [[1.535, 0.72], [1.778, 0.594], [1.608, 0.793]], true)
+    paint(g, pal.white, pal.ink, 0.024)
+  }
   curve(g, body, true)
-  // Thin paint, but not so thin that what is behind it shows.
   paint(g, pal.ground)
   g.globalAlpha = 0.8
   paint(g, fill)
   g.globalAlpha = 1
   coal(g, pal.ink, 0.035, body, true)
-  disc(g, 0.38, 0.59, 0.022)
+  disc(g, 0.368, horse ? 0.525 : 0.573, 0.022)
   paint(g, pal.ink)
-  // From the line of the belly, which is lower on a deer.
-  const belly = kind === 'horse' ? [0.985, 1.015, 0.985, 0.965] : [1.04, 1.055, 1.02, 0.985]
-  for (const [i, x, d] of [[0, 0.82, -0.12], [1, 0.98, 0.1], [2, 1.45, -0.1], [3, 1.6, 0.14]] as const) coal(g, pal.ink, 0.045, [[x, belly[i]], [x + d * 0.3, 1.14], [x + d, 1.4]])
-  if (kind === 'horse') {
-    for (let i = 0; i < 7; i++) coal(g, pal.ink, 0.04, [[0.46 + i * 0.06, [0.43, 0.425, 0.435, 0.455, 0.475, 0.495, 0.51][i]], [0.5 + i * 0.07, 0.6 + i * 0.02]])
-    coal(g, pal.ink, 0.05, [[1.78, 0.6], [1.94, 0.8], [1.9, 1.12]])
+  if (horse) {
+    disc(g, 0.182, 0.742, 0.014)
+    paint(g, pal.ink)
+    for (const [i, y] of [0.4, 0.419, 0.444, 0.47, 0.495, 0.509].entries()) {
+      const x = 0.57 + i * 0.079
+      coal(g, pal.ink, 0.035, [[x, y], [x + 0.05, y + 0.113], [x + 0.093, y + 0.158 - i * 0.01]])
+    }
   } else {
-    coal(g, pal.ink, 0.03, [[0.38, 0.51], [0.3, 0.28], [0.44, 0.06]])
-    coal(g, pal.ink, 0.03, [[0.44, 0.49], [0.6, 0.3], [0.62, 0.08]])
-    for (const [x, y] of [[0.3, 0.32], [0.355, 0.17], [0.585, 0.33], [0.62, 0.2]]) coal(g, pal.ink, 0.025, [[x, y], [x + 0.13, y - 0.06]])
+    curve(g, [[0.486, 0.505], [0.682, 0.443], [0.582, 0.567]], true)
+    paint(g, fill, pal.ink, 0.023)
   }
 }
 
@@ -224,7 +248,7 @@ export const cave: Realm = {
   ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
     clouds(g, rng, W, H, pal.dark, '#ffe0a0', 0.44, [[4, 1], [9, 0.7]])
-    for (let i = 0; i < 6; i++) crack(g, rng, rng.range(0, W), rng.range(0, H), rng.range(0, TAU), rng.range(1, 3), 'rgba(30,14,6,0.55)', 0.02)
+    for (let i = 0; i < 6; i++) crack(g, rng, rng.range(0, W), rng.range(0, H), rng.range(0, TAU), rng.range(0.96, 2.35), 'rgba(30,14,6,0.34)', 0.016)
     const s = g.createRadialGradient(W / 2, H / 2, 1.8, W / 2, H / 2, 6.2)
     s.addColorStop(0, 'rgba(255,190,90,0.16)')
     s.addColorStop(1, 'rgba(30,12,4,0.42)')
@@ -241,20 +265,30 @@ export const cave: Realm = {
     g.fillRect(0, 0, W, H)
   },
   track(g, pal, run, rng) {
-    // Fingertips, one after another, down both sides: as many as go into it, and fewer round the inside of a bend.
-    const len = run.cells.reduce((sum, c) => sum + (c.half ? 0.5 : c.in === c.out ? 1 : Math.PI / 4), 0)
-    const gap = len / Math.ceil((len - 0.085) / 0.17)
-    const last: Record<number, Pt> = {}
-    runMarks(run, gap, (x, y, a, i) => {
-      for (const d of [-0.29, 0.29]) {
-        g.globalAlpha = rng.range(0.55, 0.95)
-        const at: Pt = [x - Math.sin(a) * d, y + Math.cos(a) * d]
-        disc(g, at[0] + rng.range(-0.02, 0.02), at[1] + rng.range(-0.02, 0.02), rng.range(0.035, 0.055))
-        if (last[d] && Math.hypot(at[0] - last[d][0], at[1] - last[d][1]) < 0.12) continue
-        last[d] = at
-        paint(g, i % 5 ? pal.ink : pal.red)
-      }
-    })
+    // Measure each row of prints around its own radius. The outside of a turn needs more dots.
+    for (const d of [-0.27, 0.27]) {
+      const lengths = run.cells.map(c => {
+        if (c.half) return 0.5
+        if (c.in === c.out) return 1
+        return Math.PI / 2 * (0.5 + ((c.out - c.in + 4) % 4 === 1 ? -d : d))
+      })
+      const total = lengths.reduce((sum, len) => sum + len, 0)
+      const gap = total / Math.max(1, Math.round(total / 0.187))
+      let left = gap / 2
+      let i = 0
+      run.cells.forEach((c, index) => {
+        const len = lengths[index]
+        for (; left < len; left += gap) {
+          const a = c.in * Math.PI / 2
+          const q = left - (c.half === 'out' ? 0 : 0.5)
+          const [x, y, angle] = len === 1 || c.half ? [c.x + q * Math.cos(a), c.y + q * Math.sin(a), a] : bend(c, left / len)
+          g.globalAlpha = rng.range(0.65, 0.84)
+          disc(g, x - d * Math.sin(angle) + rng.range(-0.007, 0.007), y + d * Math.cos(angle) + rng.range(-0.007, 0.007), rng.range(0.034, 0.042))
+          paint(g, i++ % 5 ? pal.ink : pal.red)
+        }
+        left -= len
+      })
+    }
   },
   kit: [
     mammoth,
@@ -280,7 +314,7 @@ export const cave: Realm = {
         const nod = kick(l.since(s.top), 0.18, 0.9) * 0.07
         fingers(g, pal, -0.5, -0.24)
         g.save()
-        const body: Pt[] = [[0.02, 0.3], [0.35, -0.04], [0.82, -0.21 - breath], [1.3, -0.05], [1.8, 0.1], [2.22, 0.2], [2.38, 0.5], [2.3, 0.9], [2.4, 1.43], [2.22, 1.43], [2.08, 1.02], [1.72, 0.98], [1.18, 1.05 + breath], [1.02, 1.12], [1.05, 1.43], [0.86, 1.43], [0.78, 1.1], [0.5, 1.0]]
+        const body: Pt[] = [[0.02, 0.3], [0.35, -0.04], [0.82, -0.21 - breath], [1.3, -0.05], [1.8, 0.1], [2.22, 0.2], [2.38, 0.5], [2.3, 0.9], [2.37, 1.35], [2.35, 1.44], [2.18, 1.44], [2.22, 1.33], [2.08, 1.02], [1.72, 0.98], [1.18, 1.05 + breath], [1.02, 1.12], [1.04, 1.44], [0.86, 1.44], [0.88, 1.33], [0.78, 1.1], [0.5, 1.0]]
         curve(g, body, true)
         const f = g.createLinearGradient(0, -0.3, 0.4, 1.4)
         f.addColorStop(0, pal.dark)
@@ -289,11 +323,16 @@ export const cave: Realm = {
         paint(g, f, pal.ink, 0.05)
         // The near legs, darker, and the shag of the hump.
         for (const [x, y, z] of [[1.9, 0.98, 1], [0.68, 1.02, 1.12]] as const) {
-          curve(g, [[x - 0.14, y], [x - 0.085, y + 0.17], [x - 0.095, 1.46], [x + 0.095, 1.46], [x + 0.07, z + 0.15], [x + 0.13, z]])
+          curve(g, [[x - 0.14, y], [x - 0.085, y + 0.17], [x - 0.08, 1.34], [x - 0.15, 1.45], [x + 0.04, 1.46], [x + 0.07, z + 0.15], [x + 0.13, z]])
           paint(g, pal.ink)
         }
         g.globalAlpha *= 0.55
-        for (let i = 0; i < 17; i++) line(g, pal.ink, 0.03, [0.22 + i * 0.09, 0.14 - Math.sin(i / 5.2) * 0.26], [0.2 + i * 0.085, 0.42 - Math.sin(i / 5.2) * 0.2])
+        // The hatch follows the rise of the back, clear of its outline.
+        const ridge = even(body.slice(0, 6))
+        for (let i = 0; i < 14; i++) {
+          const [x, y] = ridge(0.15 + i * 0.043)
+          line(g, pal.ink, 0.03, [x, y + 0.08], [x - 0.04 - i * 0.004, y + 0.22 + Math.sin(i / 4) * 0.14])
+        }
         g.restore()
         frame(g, 0.3, 0.55, nod, () => {
           // Down out of the way of what goes over, like everything else about him.
@@ -438,7 +477,10 @@ export const cave: Realm = {
         frame(g, s.cx - 0.27, 0, 0, () => {
           // It goes down at the front for it, and comes up under it.
           const y = nod > 0 ? 0.07 * nod : 0.2 * nod
-          for (const [x, d] of [[0.72, -0.05], [0.88, 0.04], [1.24, -0.03], [1.38, 0.05]] as const) { const low = x < 1 ? y : 0; curve(g, [[x, 0.12 + low], [x + d - low * 0.8, 0.3 + low * 0.5], [x + d * 0.6, 0.48]]); paint(g, null, pal.ink, 0.06) }
+          leg(g, pal.dark, [0.9, 0.11 + y], [0.9 - y, 0.3 + y * 0.6], [0.943, 0.456], 0.049)
+          leg(g, pal.dark, [1.208, 0.076], [1.26, 0.301], [1.198, 0.451], 0.05)
+          leg(g, pal.ink, [0.735, 0.106 + y], [0.7 - y, 0.294 + y * 0.52], [0.67, 0.46], 0.056)
+          leg(g, pal.ink, [1.36, 0.087], [1.453, 0.29], [1.417, 0.46], 0.055)
           const body: Pt[] = [[0.58, -0.02 + y], [0.74, -0.2 + y], [1.02, -0.2], [1.32, -0.22], [1.47, -0.08], [1.44, 0.14], [1.2, 0.2], [0.9, 0.22 + y * 0.8], [0.66, 0.18 + y]]
           curve(g, body, true)
           paint(g, pal.ochre, pal.ink, 0.042)
@@ -448,8 +490,8 @@ export const cave: Realm = {
             line(g, pal.ink, 0.024, [0.78 + i * 0.1, -0.18 + drop], [0.76 + i * 0.1, -0.05 + drop + (i % 2) * 0.05])
           }
           g.globalAlpha /= 0.45
-          curve(g, [[1.46, -0.1], [1.56, -0.18], [1.54, -0.04]])
-          paint(g, null, pal.ink, 0.04)
+          curve(g, [[1.444, -0.117], [1.563, -0.189], [1.475, -0.035]], true)
+          paint(g, pal.ink)
           frame(g, 0.66, 0.0 + y, -nod * 0.62, () => {
             // It has more horn than anything else.
             for (const [o, ink] of [[0.09, pal.dark], [0, pal.ink]] as const) {
@@ -460,6 +502,8 @@ export const cave: Realm = {
             }
             curve(g, [[0.12, -0.02], [0.02, -0.2], [-0.14, -0.3], [-0.28, -0.18], [-0.44, 0.02], [-0.4, 0.09], [-0.24, 0.05], [-0.08, 0.06], [0.02, 0.18]], true)
             paint(g, pal.ochre, pal.ink, 0.038)
+            disc(g, -0.386, 0.015, 0.014)
+            paint(g, pal.ink)
             disc(g, -0.2, -0.12, 0.026)
             paint(g, pal.ink)
             curve(g, [[-0.36, 0.07], [-0.34, 0.2], [-0.28, 0.06]], true)
@@ -539,16 +583,23 @@ export const cave: Realm = {
         // As far down as the ball has it, while it has it; and then it shivers.
         const sag = u < 0.06 ? l.at(s.hit - u).y - 0.14 : k < 0.07 ? l.at(s.hit + k).y - 0.14 : -0.04 * Math.cos((k - 0.07) * 22) * Math.exp((0.07 - k) * 6)
         const give = kick(u < 0.12 ? 0.12 - u : k + 0.12, 0.14, 0.42)
-        const edge = 0.24 + give * 0.03
-        for (const d of [-1, 1]) {
-          // Down in the knees for it, and up again with it.
-          const x = s.x + d * 0.62
-          const hip: Pt = [x + d * give * 0.04, 0.34 + give * 0.045]
-          const neck: Pt = [hip[0] - d * 0.01 + d * give * 0.03, hip[1] - 0.15]
-          for (const q of [-0.075, 0.075]) limb(g, hip, [x + q, 0.475], 0.088, 0.088, d as 1 | -1, pal.ink, 0.038)
-          line(g, pal.ink, 0.05, hip, neck)
-          for (const q of [0, 0.05]) limb(g, neck, [s.x + d * (0.44 + q), edge + q * 0.4], 0.11, 0.11, -d as 1 | -1, pal.ink, 0.034)
-          disc(g, neck[0] + d * give * 0.01, neck[1] - 0.066, 0.05)
+        const edge = 0.215 + give * 0.065
+        for (const d of [-1, 1] as const) {
+          // Take the weight on the bent front knee. The back heel stays put.
+          const x = s.x + d * 0.65
+          const hip: Pt = [x + d * give * 0.038, 0.302 + give * 0.064]
+          const shoulder: Pt = [hip[0] - d * (0.022 - give * 0.063), hip[1] - 0.139]
+          const heel: Pt = [x + d * 0.128, 0.463]
+          const ankle: Pt = [x - d * 0.083, 0.463]
+          line(g, pal.ink, 0.036, hip, [x + d * 0.043, 0.391 + give * 0.035], heel, [heel[0] + d * 0.038, 0.465])
+          line(g, pal.ink, 0.038, hip, [x - d * (0.1 + give * 0.022), hip[1] + 0.052], ankle, [ankle[0] - d * 0.048, 0.465])
+          line(g, pal.ink, 0.056, hip, shoulder)
+          const hand: Pt = [s.x + d * 0.46, edge]
+          line(g, pal.ink, 0.033, shoulder, [x - d * 0.089, shoulder[1] + 0.098], hand)
+          line(g, pal.ink, 0.032, shoulder, [x - d * 0.101, shoulder[1] + 0.013], hand)
+          disc(g, hand[0] + d * 0.012, edge, 0.04)
+          paint(g, pal.ink)
+          disc(g, shoulder[0] - d * 0.012, shoulder[1] - 0.066, 0.05)
           paint(g, pal.ink)
         }
         curve(g, [[s.x - 0.46, edge], [s.x - 0.22, 0.334 + sag * 0.78], [s.x, 0.363 + sag], [s.x + 0.22, 0.334 + sag * 0.78], [s.x + 0.46, edge]])
@@ -645,7 +696,7 @@ export const cave: Realm = {
     {
       w: 2, h: 1, max: 1,
       draw(g, pal, rng) {
-        const hands = [0.4, 1, 1.6].map((x) => ({ x, y: 0.55 + rng.range(-0.06, 0.06), s: rng.range(0.8, 1), a: rng.range(-0.4, 0.4), bare: rng.bool(0.7) }))
+        const hands = [0.4, 1, 1.6].map((x) => ({ x, y: 0.55 + rng.range(-0.06, 0.06), s: rng.range(0.74, 0.91), a: rng.range(-0.37, 0.37), bare: rng.bool(0.7) }))
         // All the ochre and then all the hands, or one is blown over the next.
         for (const { x, y, s, a, bare } of hands) if (bare) blown(g, pal, rng, x, y, s, a)
         for (const { x, y, s, a, bare } of hands) print(g, bare ? pal.white : pal.red, x, y, s, a)
@@ -664,7 +715,10 @@ export const cave: Realm = {
         coal(g, pal.ink, 0.05, hide, true)
         for (const h of [[[0.505, 0.57], [0.62, 0.34], [0.42, 0.2], [0.34, 0.06]], [[0.42, 0.62], [0.36, 0.4], [0.14, 0.34], [0.1, 0.16]]] as Pt[][]) coal(g, pal.ink, 0.055, h)
         coal(g, pal.ink, 0.045, [[0.66, 0.53], [0.82, 0.6], [0.72, 0.7]])
-        for (const [x, y, d] of [[0.98, 1.31, -0.1], [1.26, 1.335, 0.08], [2.3, 1.21, -0.04], [2.62, 1.17, 0.1]] as const) coal(g, pal.ink, 0.06, [[x, y], [x + d * 0.6, 1.52], [x + d, 1.86]])
+        leg(g, pal.ink, [0.98, 1.295], [0.954, 1.55], [0.88, 1.84], 0.072)
+        leg(g, pal.ink, [1.26, 1.324], [1.273, 1.573], [1.35, 1.837], 0.062)
+        leg(g, pal.ink, [2.3, 1.208], [2.395, 1.5], [2.27, 1.842], 0.067)
+        leg(g, pal.ink, [2.62, 1.152], [2.76, 1.495], [2.729, 1.844], 0.07)
         coal(g, pal.ink, 0.045, [[2.72, 0.63], [2.93, 0.98], [2.88, 1.4]])
         disc(g, 0.44, 0.78, 0.035)
         paint(g, pal.ink)
@@ -675,18 +729,25 @@ export const cave: Realm = {
       draw(g, pal) {
         // Two of them, not getting on.
         for (const d of [1, -1]) frame(g, 1.5 - d * 1.42, 0.02, 0, () => {
-          const hide: Pt[] = [[0.06, 0.74], [0.02, 0.46], [0.2, 0.24], [0.52, 0.2], [0.8, 0.26], [0.98, 0.24], [1.12, 0.4], [1.24, 0.56], [1.18, 0.68], [0.98, 0.66], [0.8, 0.74], [0.4, 0.8]]
+          leg(g, pal.dark, [0.34, 0.54], [0.297, 0.76], [0.358, 0.872], 0.043, 1)
+          leg(g, pal.dark, [0.706, 0.557], [0.744, 0.721], [0.66, 0.88], 0.046, 1)
+          leg(g, pal.ink, [0.213, 0.542], [0.11, 0.7], [0.125, 0.899], 0.055, 1)
+          leg(g, pal.ink, [0.858, 0.52], [0.91, 0.716], [1.018, 0.9], 0.055, 1)
+          coal(g, pal.ink, 0.031, [[0.175, 0.373], [0.076, 0.366], [0.01, 0.542]])
+          const hide: Pt[] = [[0.166, 0.605], [0.147, 0.387], [0.26, 0.262], [0.564, 0.249], [0.806, 0.169], [0.965, 0.237], [1.057, 0.354], [1.176, 0.401], [1.318, 0.585], [1.272, 0.679], [1.092, 0.619], [0.945, 0.632], [0.693, 0.689], [0.352, 0.659]]
           curve(g, hide, true)
           paint(g, pal.ground)
           g.globalAlpha = 0.75
           paint(g, d > 0 ? pal.dark : pal.ochre)
           g.globalAlpha = 1
           coal(g, pal.ink, 0.035, hide, true)
-          coal(g, pal.ink, 0.05, [[1.1, 0.35], [1.24, 0.27], [1.27, 0.06]])
-          coal(g, pal.ink, 0.045, [[1.02, 0.26], [1.12, 0.19], [1.13, 0.04]])
-          coal(g, pal.ink, 0.035, [[0.94, 0.235], [0.83, 0.15], [0.86, 0.255]])
-          for (const [x, y] of [[0.18, 0.8], [0.4, 0.81], [0.74, 0.77], [0.92, 0.7]]) coal(g, pal.ink, 0.055, [[x, y], [x + 0.01, 0.94]])
-          disc(g, 1.08, 0.5, 0.026)
+          coal(g, pal.ink, 0.042, [[1.147, 0.406], [1.306, 0.305], [1.347, 0.126]])
+          coal(g, pal.ink, 0.039, [[1.059, 0.366], [1.185, 0.24], [1.176, 0.077]])
+          curve(g, [[1.068, 0.39], [0.921, 0.354], [1.01, 0.458]], true)
+          paint(g, pal.dark, pal.ink, 0.022)
+          disc(g, 1.137, 0.497, 0.023)
+          paint(g, pal.ink)
+          disc(g, 1.269, 0.586, 0.012)
           paint(g, pal.ink)
         }, d, 1)
       },
@@ -715,18 +776,20 @@ export const cave: Realm = {
       w: 2, h: 1, max: 1,
       draw(g, pal, rng) {
         // A salmon, going home.
-        const skin: Pt[] = [[0.14, 0.5], [0.3, 0.36], [0.72, 0.24], [1.2, 0.3], [1.6, 0.46], [1.86, 0.26], [1.8, 0.52], [1.88, 0.78], [1.6, 0.6], [1.18, 0.74], [0.7, 0.78], [0.3, 0.64], [0.16, 0.6], [0.26, 0.54]]
+        const skin: Pt[] = [[0.12, 0.493], [0.3, 0.348], [0.72, 0.252], [1.2, 0.317], [1.56, 0.433], [1.877, 0.273], [1.804, 0.516], [1.86, 0.764], [1.549, 0.581], [1.17, 0.694], [0.71, 0.756], [0.32, 0.658], [0.16, 0.569], [0.275, 0.529]]
         curve(g, skin, true)
         paint(g, pal.ground)
         g.globalAlpha = 0.8
         paint(g, pal.red)
         g.globalAlpha = 1
         coal(g, pal.ink, 0.035, skin, true)
-        coal(g, pal.ink, 0.03, [[0.5, 0.29], [0.58, 0.5], [0.5, 0.72]])
-        coal(g, pal.ink, 0.03, [[0.8, 0.24], [0.92, 0.1], [1.12, 0.28]])
+        coal(g, pal.ink, 0.027, [[0.482, 0.292], [0.566, 0.505], [0.5, 0.713]])
+        coal(g, pal.ink, 0.029, [[0.73, 0.252], [0.858, 0.107], [1.126, 0.298]])
+        coal(g, pal.ink, 0.025, [[0.88, 0.747], [1.038, 0.857], [1.07, 0.717]])
+        coal(g, pal.ink, 0.022, [[0.583, 0.551], [0.78, 0.642], [0.719, 0.553]])
         disc(g, 0.34, 0.46, 0.028)
         paint(g, pal.ink)
-        for (let i = 0; i < 8; i++) { disc(g, 0.72 + (i % 4) * 0.17, 0.42 + (i > 3 ? 0.16 : 0) + rng.range(-0.02, 0.02), 0.022); paint(g, pal.white) }
+        for (let i = 0; i < 7; i++) { disc(g, 0.672 + (i % 4) * 0.19 + (i > 3 ? 0.194 : 0), (i > 3 ? 0.544 : 0.423) + rng.range(-0.018, 0.018), 0.022); paint(g, pal.white) }
       },
     },
     {
@@ -757,9 +820,18 @@ export const cave: Realm = {
         paint(g, pal.dark)
         g.globalAlpha = 1
         paint(g, null, pal.white, 0.045)
-        for (const x of [0.41, 0.59]) { disc(g, x, 0.31, 0.055); paint(g, null, pal.white, 0.03) }
-        line(g, pal.white, 0.03, [0.5, 0.34], [0.5, 0.42])
-        for (let i = 0; i < 5; i++) line(g, pal.white, 0.03, [0.34 + i * 0.08, 0.52 + rng.next() * 0.04], [0.34 + i * 0.08, 0.78 + rng.next() * 0.06])
+        for (const d of [-1, 1]) {
+          disc(g, 0.5 + d * 0.102, 0.311, 0.069)
+          paint(g, null, pal.white, 0.028)
+          disc(g, 0.5 + d * 0.102, 0.311, 0.024)
+          paint(g, pal.ink)
+          coal(g, pal.white, 0.026, [[0.5 + d * 0.218, 0.341], [0.5 + d * 0.134, 0.552], [0.5 + d * 0.153, 0.784]])
+        }
+        poly(g, [[0.464, 0.369], [0.542, 0.369], [0.5, 0.463]])
+        paint(g, pal.white)
+        for (const x of [0.444, 0.55]) for (const y of [0.554, 0.691]) {
+          coal(g, pal.white, 0.021, [[x - 0.029, y], [x, y + 0.053], [x + 0.03, y + rng.next() * 0.015]])
+        }
       },
     },
   ],
