@@ -351,6 +351,20 @@ export const quintain = contraption<{ c: number; hit: number; whack: number }>({
 
 const RACE = 0.31
 const HALF = 2 / 3
+// The larger ball needs a wider pocket, and a moment to get clear of the next roller.
+const rollers = [3, 5, 11, 13].map((q) => q * TAU / 16)
+function revolved(k: number, T: number): number {
+  if (k < HALF) return k / HALF
+  // Ease down to half speed on either side of the transfer. Make up the remaining
+  // part of the empty turns in between, with the same speed at both ends.
+  const free = T - HALF
+  const t = k - HALF
+  const edge = 0.16
+  const brake = (u: number) => Math.max(0, edge - u) ** 2 / (2 * edge)
+  const roll = (t + edge / 2 - brake(t) + brake(free - t)) / (2 * HALF)
+  const rest = Math.max(1, Math.round(free / HALF)) - (free + edge) / (2 * HALF)
+  return 1 + roll + rest * smooth(ramp01(t, edge, free - edge))
+}
 /** What he drew to stop an axle wearing: a ring of balls, that carry each other round. One place in three is for ours. */
 export const races = contraption<{ at: number[] }>({
   name: 'the rings of balls',
@@ -380,33 +394,29 @@ export const races = contraption<{ at: number[] }>({
       const d = i % 2 ? -1 : 1
       // Half round with ours, and then on by itself, as many halves as there is time for, to be ready with a place.
       const k = l.since(at)
-      const turn = Math.PI + d * Math.PI * (k < HALF ? k / HALF : 1 + ((k - HALF) / (l.T - HALF)) * Math.max(1, Math.round((l.T - HALF) / HALF)))
+      const turn = Math.PI + d * Math.PI * revolved(k, l.T)
       // The box it runs in, cut through to show.
       disc(g, i, 0, RACE + 0.185)
       paint(g, pal.wood, pal.ink, 0.026)
       disc(g, i, 0, RACE + 0.135)
       paint(g, pal.wash, pal.ink, 0.016)
-      g.save()
-      g.globalAlpha *= 0.34
-      for (let q = 0; q < 9; q++) line(g, pal.ink, 0.011, [i + 0.16 + q * 0.035, 0.42 - q * 0.045], [i + 0.22 + q * 0.03, 0.33 - q * 0.05])
-      g.restore()
       frame(g, i, 0, turn, () => {
         // Six places, with a horn between each and the next; four of them have a ball of box wood in.
-        const star: Pt[] = []
-        for (let q = 0; q < 12; q++) { const a = ((q + 0.5) / 12) * TAU; const r = q % 2 ? 0.115 : 0.115; star.push([Math.cos(a) * r, Math.sin(a) * r]) }
-        for (let q = 0; q < 6; q++) frame(g, 0, 0, ((q + 0.5) / 6) * TAU, () => { poly(g, [[0.08, -0.055], [RACE - 0.02, -0.012], [RACE + 0.05, -0.045], [RACE + 0.05, 0.045], [RACE - 0.02, 0.012], [0.08, 0.055]]); paint(g, pal.wood, pal.ink, 0.014) })
-        poly(g, star)
+        for (const q of [1, 2, 3, 5, 6, 7]) frame(g, 0, 0, q * TAU / 8, () => {
+          poly(g, [[0.07, -0.032], [0.25, -0.006], [0.36, -0.025], [0.36, 0.025], [0.25, 0.006], [0.07, 0.032]])
+          paint(g, pal.wood, pal.ink, 0.014)
+        })
+        disc(g, 0, 0, 0.092)
         paint(g, pal.wood, pal.ink, 0.018)
-        for (let q = 0; q < 6; q++) if (q % 3) {
-          const a = (q / 6) * TAU
-          disc(g, Math.cos(a) * RACE, Math.sin(a) * RACE, 0.128)
+        for (const a of rollers) {
+          disc(g, Math.cos(a) * 0.32, Math.sin(a) * 0.32, 0.107)
           paint(g, pal.wood, pal.ink, 0.02)
         }
         disc(g, 0, 0, 0.045)
         paint(g, pal.ink)
       })
       // The light does not go round with them.
-      for (let q = 0; q < 6; q++) if (q % 3) { const a = turn + (q / 6) * TAU; oval(g, i + Math.cos(a) * RACE - 0.04, Math.sin(a) * RACE - 0.05, 0.035, 0.02, -0.7); paint(g, pal.ground) }
+      for (const a of rollers) { oval(g, i + Math.cos(turn + a) * 0.32 - 0.034, Math.sin(turn + a) * 0.32 - 0.04, 0.03, 0.018, -0.7); paint(g, pal.ground) }
     })
   },
 })

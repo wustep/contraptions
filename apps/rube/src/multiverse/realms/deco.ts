@@ -15,7 +15,8 @@ function fan(g: G, p: Pal, x: number, y: number, r: number, open: number): void 
   frame(g, x, y, 0, () => {
     for (let i = -4; i <= 4; i++) frame(g, 0, 0, i * open / 4, () => {
       const h = 1 - Math.abs(i) * 0.04
-      poly(g, [[0, 0], [-0.17, -h], [0.17, -h]])
+      const half = h * Math.tan(open / 8)
+      poly(g, [[0, 0], [-half, -h], [half, -h]])
       paint(g, i % 2 ? p.a : p.b, p.ink, 0.018)
     })
     dot(g, 0, 0, 0.13, p.c, p.ink, 0.028)
@@ -311,6 +312,7 @@ const croupier = contraption<{ on: number; off: number }>({
     const fore: Pt = [grip[0] - ahead * (Math.cos(tilt) + slope * Math.sin(tilt)), grip[1] - ahead * (Math.sin(tilt) - slope * Math.cos(tilt))]
     arm(-0.1, fore)
     frame(g, man, -bob, a, () => {
+      rect(g, -0.06, -0.64, 0.12, 0.12, p.a)
       poly(g, [[-0.27, 0.3], [-0.27, -0.42], [-0.17, -0.55], [0.17, -0.55], [0.27, -0.42], [0.27, 0.3]])
       paint(g, p.pale, p.ink, 0.036)
       shape(g, p.ink, [-0.11, -0.55], [0.11, -0.55], [0, -0.12])
@@ -1013,8 +1015,8 @@ export const deco: Realm = {
           const s = l.since(lifts[i])
           // Hold the landing until the ball has rolled the half-cell to the next step.
           const y = 0.2 + (s < 0.31 ? l.at(lifts[i] + s).y : (smooth(ramp01(s, 0.63, 1.08)) - 1 - i) * 0.4)
-          rect(g, i - 0.485, y, 0.97, 0.45 - y, p.pale, p.ink, 0.032)
-          rect(g, i - 0.485, y, 0.97, 0.09, p.a, p.ink, 0.021)
+          rect(g, i - 0.5, y, 1, 0.45 - y, p.pale, p.ink, 0.026)
+          rect(g, i - 0.5, y, 1, 0.09, p.a, p.ink, 0.021)
           for (let j = -1; j <= 1; j++) rect(g, i + j * 0.2 - 0.031, y + 0.13, 0.062, 0.29 - y, p.b)
         }
       },

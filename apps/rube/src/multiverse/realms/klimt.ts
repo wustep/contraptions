@@ -58,15 +58,20 @@ function grown(g: G, pal: Pal, limbs: [Pt[], number, number][]): void {
 /** The rail itself, under a ball at 0: square at the end where the track goes on with it, and round where it stops. */
 function rail(g: G, pal: Pal, pts: Pt[], stop?: 'head' | 'tail' | 'both'): void {
   g.lineCap = 'butt'
-  const tips = [...(stop && stop !== 'tail' ? [pts[0]] : []), ...(stop && stop !== 'head' ? [pts[pts.length - 1]] : [])]
-  for (const [w, ink] of [[0.13, pal.umber], [0.08, pal.gold]] as const) {
-    for (const p of tips) { disc(g, ...p, w / 2); paint(g, ink) }
-    curve(g, pts)
-    paint(g, null, ink, w)
-  }
-  curve(g, pts.map(([x, y]): Pt => [x, y - 0.015]))
-  paint(g, null, pal.lit, 0.02)
+  if (stop && stop !== 'tail') { disc(g, ...pts[0], 0.065); paint(g, pal.umber) }
+  if (stop && stop !== 'head') { disc(g, ...pts[pts.length - 1], 0.065); paint(g, pal.umber) }
+  curve(g, pts)
+  paint(g, null, pal.umber, 0.13)
+  // Lap the gold over the joint, so the dark line stays along the edges.
   g.lineCap = 'round'
+  paint(g, null, pal.gold, 0.08)
+  const glint = pts.map(([x, y]): Pt => [x, y - 0.015])
+  const last = glint.length - 1
+  const lap = Math.sign(glint[last][0] - glint[0][0]) * 0.03
+  if (!stop || stop === 'tail') glint[0][0] -= lap
+  if (!stop || stop === 'head') glint[last][0] += lap
+  curve(g, glint)
+  paint(g, null, pal.lit, 0.02)
 }
 function eye(g: G, pal: Pal, x: number, y: number, s: number, open: number, look: number): void {
   frame(g, x, y, 0, () => {
@@ -179,7 +184,7 @@ const serpents = contraption<{ on: number }>({
     }
     const head = (d: 1 | -1) => {
       const x = d > 0 ? HEAD : TAIL
-      frame(g, x, coil(x, turns, d), Math.atan2(coil(x + 0.05, turns, d) - coil(x - 0.05, turns, d), 0.1) * d * 0.7, () => {
+      frame(g, x, coil(x, turns, d), Math.atan2(coil(x + 0.05, turns, d) - coil(x - 0.05, turns, d), 0.1) * 0.7, () => {
         const flick = Math.max(0, Math.sin(l.clock * 5 + d) - 0.4) * 0.3
         for (const e of [-1, 1]) line(g, pal.rust, 0.022, [0.3, 0.02], [0.36 + flick * 0.6, 0.02], [0.42 + flick, 0.02 + e * 0.05])
         curve(g, [[-0.12, -0.13], [0.1, -0.2], [0.32, -0.07], [0.34, 0.05], [0.12, 0.16], [-0.12, 0.12]], true)
@@ -689,7 +694,7 @@ export const klimt: Realm = {
         const { g, pal } = l
         const ex = l.at(1e9).x
         const f = smooth(shuttle(l, s.on, s.off))
-        rail(g, pal, [[-0.5, 0.24], [s.cx - 0.42, 0.24]], 'tail')
+        rail(g, pal, [[-0.5, 0.24], [s.cx - 0.21, 0.24]], 'tail')
         rail(g, pal, [[s.cx + 0.36, -0.76], [Math.max(ex, s.cx + 0.5), -0.76]], 'head')
         frame(g, s.cx, 0, 0, () => {
           const X = 0.98

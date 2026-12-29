@@ -447,28 +447,25 @@ export const op: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         plate(g, pal, -0.5, -0.5, n, 1)
-        g.save()
-        g.beginPath()
-        g.rect(-0.5, -0.5, n, 1)
-        g.clip()
         // Each lands in the middle of its own rings, and sets them going.
+        const go = (l.since(s.at[0]) / l.T) * 0.4
         s.at.forEach((at, i) => {
           g.save()
           g.beginPath()
           g.rect(i - 0.5, -0.5, 1, 1)
           g.clip()
           const k = l.since(at)
-          const go = (l.since(s.at[0]) / l.T) * 0.4
           const swell = 1 + 0.5 * kick(k, 0.07, 1.2)
           for (let r = 9; r >= 0; r--) {
             const q = ((r * 0.1 + go) % 1) * 0.95
-            g.beginPath()
-            g.ellipse(s.x[i], 0, Math.max(0, q), Math.max(0, q), 0, 0, TAU)
-            paint(g, null, pal.black, 0.046 * (1 + (swell - 1) * (1 - ramp01(q, 0.2, 0.45))))
+            if (!q) continue
+            disc(g, s.x[i], 0, q)
+            // A new ring grows out of a point.
+            const w = 0.046 * (1 + (swell - 1) * (1 - ramp01(q, 0.2, 0.45)))
+            paint(g, null, pal.black, Math.min(w, q * 2))
           }
           g.restore()
         })
-        g.restore()
         rect(g, -0.5, -0.5, n, 1, null, pal.black, 0.03)
       },
     }),

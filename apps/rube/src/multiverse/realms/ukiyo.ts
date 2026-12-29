@@ -169,11 +169,13 @@ function streamer(g: G, pal: Pal, x: number, y: number, long: number, fat: numbe
   const N = 64
   const edge = (q: number): Pt[] => Array.from({ length: N + 1 }, (_, i) => at(i / N, q))
   const outline = () => { const [a, b] = [edge(-1), edge(1)]; g.beginPath(); a.forEach(([u, v], i) => (i ? g.lineTo(u, v) : g.moveTo(u, v))); const m = at(0.93, 0); g.lineTo(m[0], m[1]); b.reverse().forEach(([u, v]) => g.lineTo(u, v)); g.closePath() }
-  // Fins, behind.
+  // The small red one has a single fin below, clear of the blue one's back.
+  const small = fat < 1
   for (const [f, q, d] of [[0.34, -1, -1], [0.3, 1, 1], [0.66, 1, 1]] as const) {
+    if (small && f > 0.5) continue
     const [fx, fy] = at(f, q * 0.9)
-    const w = Math.sin(t * Math.PI * 2 - f * 5) * 0.05
-    const tall = d < 0 ? 0.27 : 0.34
+    const w = Math.sin(t * Math.PI * 2 - f * 5) * 0.05 * fat
+    const tall = d < 0 ? 0.23 : 0.34
     curve(g, [[fx - 0.08, fy], [fx + 0.1 * fat, fy + d * (tall - 0.08) * fat + w], [fx + 0.42 * fat, fy + d * tall * fat + w], [fx + 0.34 * fat, fy + d * 0.02]], true)
     paint(g, body, pal.ink, 0.026)
   }
@@ -189,12 +191,20 @@ function streamer(g: G, pal: Pal, x: number, y: number, long: number, fat: numbe
   g.lineTo(x, y + 1.2)
   g.closePath()
   paint(g, pal.foam)
+  // Each scale meets the next row halfway round, even over the travelling bulge.
   const rows = Math.round(long / 0.2)
-  for (let i = 3; i < rows - 1; i++) for (let q = -2; q <= 1; q++) {
-    const [u, v] = at((i + (q & 1 ? 0.5 : 0)) / rows, q * 0.36 + 0.1)
+  const step = small ? 0.5 : 0.36
+  for (let i = Math.ceil(rows * 0.2); i < rows - 2; i++) for (let q = small ? -1 : -2; q <= 1; q++) {
+    const f = (i + (q & 1 ? 0.5 : 0)) / rows
+    const h = q * step + 0.1
+    const [u, a] = at(f, h - step)
+    const [, b] = at(f, h + step)
+    const [mx, my] = at(f + 0.5 / rows, h)
     g.beginPath()
-    g.arc(u, v, 0.115 * fat + 0.02, -Math.PI / 2, Math.PI / 2)
-    paint(g, null, scale, 0.026)
+    g.moveTo(u, a)
+    g.quadraticCurveTo(mx, a, mx, my)
+    g.quadraticCurveTo(mx, b, u, b)
+    paint(g, null, scale, small ? 0.019 : 0.026)
   }
   g.restore()
   outline()
@@ -238,10 +248,10 @@ const carp = contraption<{ in: number }>({
     line(g, pal.ink, 0.045, [-0.24, 1.46], [0.64, 1.46])
     for (let i = 1; i < 9; i++) line(g, pal.ink, 0.02, [0.15, 1.3 - i * 0.3], [0.25, 1.3 - i * 0.3])
     frame(g, 0.2, -1.32, l.clock * 3.4, () => { for (let i = 0; i < 8; i++) frame(g, 0, 0, (i / 8) * TAU, () => { poly(g, [[0, 0], [0.16, -0.045], [0.17, 0.035]]); paint(g, i % 2 ? pal.red : pal.foam, pal.ink, 0.014) }) })
-    streamer(g, pal, 0.34, -1.0, 2.2, 0.5, l.clock + 0.4, pal.red, pal.foam, [])
-    mouth(g, pal, 0.34, -1.0, 0.5)
-    line(g, pal.ink, 0.02, [0.2, -1.12], [0.36, -1.07])
-    line(g, pal.ink, 0.02, [0.2, -0.86], [0.36, -0.93])
+    streamer(g, pal, 0.38, -1.08, 2.4, 0.4, l.clock + 0.4, pal.red, pal.foam, [])
+    mouth(g, pal, 0.38, -1.08, 0.4)
+    line(g, pal.ink, 0.02, [0.2, -1.16], [0.4, -1.14])
+    line(g, pal.ink, 0.02, [0.2, -0.95], [0.4, -1.02])
     line(g, pal.ink, 0.026, [0.2, -0.36], [MOUTH, -0.26])
     line(g, pal.ink, 0.026, [0.2, 0.36], [MOUTH, 0.26])
     mouth(g, pal, MOUTH, 0, 1)
@@ -341,12 +351,12 @@ const barrel = contraption<{ in: number; under: number }>({
     const foot = (d: number, up: number): Pt => [x + d * (1 - air * 0.45), y + Math.sqrt((R - 0.03) ** 2 - d * d) - 0.045 - air * up]
     const pose = { hip, lean, hands: [grip(0.07), grip(-0.09)] as [Pt, Pt], feet: [foot(0.24, 0.56), foot(-0.34, 0.5)] as [Pt, Pt] }
     // The line round him first. A bigger head would be further from the neck, so that has its own.
-    person(g, { h: 1.32, skin: pal.ink, limb: 0.13, trunk: 0.295, head: 0.115 }, pose, (_n, h) => { disc(g, h[0], h[1], 0.135); paint(g, pal.ink) })
+    person(g, { h: 1.32, skin: pal.ink, limb: 0.13, trunk: 0.295, head: 0.115, legs: false }, pose, (_n, h) => { disc(g, h[0], h[1], 0.135); paint(g, pal.ink) })
     frame(g, plane[0], plane[1], tilt, () => {
       rect(g, -0.2, -0.11, 0.42, 0.1, '#cf9a62', pal.ink, 0.03)
       line(g, pal.ink, 0.035, [0.0, -0.1], [-0.05, -0.17])
     })
-    person(g, { h: 1.32, skin: '#e8b48a', limb: 0.085, trunk: 0.25, cloth: pal.red, head: 0.115 }, pose, (_n, h, r) => {
+    person(g, { h: 1.32, skin: '#e8b48a', limb: 0.085, trunk: 0.25, cloth: pal.red, head: 0.115, legInk: pal.ink }, pose, (_n, h, r) => {
       // A sash round the coat, a cloth round the brow, and an eye on the work.
       const [u, v] = [Math.sin(lean), -Math.cos(lean)]
       const belt = (q: number, up: number): Pt => [hip[0] + u * up - v * q, hip[1] + v * up + u * q]

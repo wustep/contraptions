@@ -144,6 +144,11 @@ const down = even([[-0.3, -0.02], [-0.1, 0.0], [0.09, 0.14], [0.2, 0.42], [0.27,
 /** How low the wire is where he is on it. */
 const slack = (x: number, n: number): number => 1.12 + 0.44 * ((x + 0.46) / (n - 0.08)) * ((n - 0.54 - x) / (n - 0.08))
 
+/** The catcher's fingers and shoulders go up with the ball, down with the empty bar. */
+const caught = (l: Live, s: { a: number; b: number }): number => {
+  const k = l.since(s.a)
+  return k < s.b - s.a ? l.at(s.a + k).y : 0.26 + (1.1 - l.n) * shuttle(l, s.a, s.b)
+}
 /** How far open the hands of the catcher are: shut from the ball's coming to its going. */
 const letGo = (l: Live, s: { a: number; b: number }): number => Math.min(smooth(ramp01(l.since(s.a), s.b - s.a, s.b - s.a + 0.12)), smooth(ramp01(l.until(s.a), 0.02, 0.2)))
 
@@ -288,7 +293,7 @@ export const mobile: Realm = {
         const tip = Math.sin(l.clock * 5.3) * (0.075 - 0.045 * load) + lean * 0.05
         const x = at - load * Math.sin(tip)
         const y = slack(x, n)
-        const turn = x / 0.17
+        const turn = x / 0.17 - tip
         lit(g, (ink) => {
           for (const e of [-0.46, n - 0.54]) { line(g, ink(pal.wire), 0.034, [e, 0.24], [e, 1.4]); line(g, ink(pal.wire), 0.03, [e - 0.1, 1.42], [e + 0.1, 1.42]) }
           strung(g, ink(pal.wire), [-0.5, 0], [-0.22, 0])
@@ -307,8 +312,7 @@ export const mobile: Realm = {
             for (const [o, w] of [[Math.PI, 0.026], [0, 0.034]] as const) {
               const foot: Pt = [Math.cos(turn + o) * 0.075, -0.17 + Math.sin(turn + o) * 0.075]
               const hip: Pt = [0, -0.54]
-              const [mx, my] = [(foot[0] + hip[0]) / 2 + 0.13, (foot[1] + hip[1]) / 2 - 0.02]
-              line(g, ink(pal.black), w, hip, [mx, my], foot, [foot[0] + 0.07, foot[1]])
+              line(g, ink(pal.black), w, hip, elbow(hip, foot, 0.23, 0.23, -1), foot, [foot[0] + 0.07, foot[1]])
             }
             line(g, ink(pal.black), 0.04, [-0.07, -0.54], [0.07, -0.54])
             // A tin coat, a wire head, and a pole with a leaf at either end of it.
@@ -402,8 +406,8 @@ export const mobile: Realm = {
         const a = -0.24 + tip * 0.44
         // With the way out right over his head he does not jump, and does it all from the knees.
         const low = l.n < 3
-        // The board is straight where he stands then, and his feet lie along it. The end of it is bent, and level under them.
-        const [out, lie] = low ? [0.3, Math.sin(a)] : [0.48, 0]
+        // His feet lie along the board, which turns up a little at the far end.
+        const [out, lie] = low ? [0.3, Math.sin(a)] : [0.48, Math.sin(a) - 0.17]
         const board: Pt = [x + out * Math.cos(a), 0.18 + out * Math.sin(a) - (low ? 0.008 : 0.03)]
         // Down into them as he lands, until the ball is over his hat, and up out of them as he goes.
         const go = Math.max(0.16 * T, 0.34)
@@ -412,7 +416,7 @@ export const mobile: Realm = {
           ? 0.13 * Math.max(1 - ramp01(k, 0, 0.08), smooth(ramp01(k, T - 0.36, T - 0.04))) + 0.05 * Math.sin(ramp01(k, 0.5, 1) * Math.PI)
           : 0.13 * smooth(ramp01(k, 0, 0.12)) * (1 - smooth(ramp01(k, go - 0.1, go)))
         lit(g, (ink) => {
-          if (x > 0.1) line(g, ink(pal.wire), 0.032, [-0.5, 0.22], [x - 0.56, 0.25])
+          line(g, ink(pal.wire), 0.032, [-0.5, 0.22], [x - 0.49, 0.25])
           poly(g, [[x - 0.15, 0.5], [x, 0.2], [x + 0.15, 0.5]])
           paint(g, ink(pal.black))
           frame(g, x, 0.18, a, () => { curve(g, [[-0.5, -0.05], [-0.26, 0.0], [0.3, 0.0], [0.6, -0.05], [0.3, 0.06], [-0.26, 0.06]], true); paint(g, ink(pal.red)) })
@@ -422,9 +426,10 @@ export const mobile: Realm = {
           const w = ink(pal.wire)
           const spread = 0.07 + 0.08 * smooth(ramp01(up, 0.05, 0.5))
           const lift = up * 1.1 - 0.25
+          const slope = lie * (1 - smooth(ramp01(up, 0, 0.14)))
           for (const e of [-1, 1] as const) {
-            const foot: Pt = [cx + e * spread, cy + e * spread * lie]
-            line(g, w, 0.026, [cx, hip], elbow([cx, hip], foot, 0.17, 0.17, -e as 1 | -1), foot, [foot[0] + e * 0.06, foot[1] + e * 0.06 * lie])
+            const foot: Pt = [cx + e * spread, cy + e * spread * slope]
+            line(g, w, 0.026, [cx, hip], elbow([cx, hip], foot, 0.17, 0.17, -e as 1 | -1), foot, [foot[0] + e * 0.06, foot[1] + e * 0.06 * slope])
             const [neck, hand]: Pt[] = [[cx, hip - 0.24], [cx + e * 0.25 * Math.cos(lift), hip - 0.24 - 0.25 * Math.sin(lift)]]
             line(g, w, 0.026, neck, elbow(neck, hand, 0.13, 0.13, e), hand)
           }
@@ -627,14 +632,10 @@ export const mobile: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        const k = l.since(s.a)
-        const d = s.b - s.a
-        const up = k < d
-        const f0 = shuttle(l, s.a, s.b)
-        const f = up ? smooth(f0) : f0
+        const y = caught(l, s)
+        const f = (y - 0.26) / (1.1 - n)
         const top = 0.55 - n
         const sway = Math.sin(l.clock * 2.1) * 0.035 * (1 - f)
-        const y = 0.26 + (1.1 - n) * f
         // Head down, with their knees over the bar, and both hands for the ball.
         const o = letGo(l, s)
         const bar: Pt = [sway * 0.5, y - 0.82]
@@ -650,21 +651,20 @@ export const mobile: Realm = {
           for (const e of [-1, 1]) {
             curve(g, [[bar[0] + e * 0.07 + 0.13, bar[1] + 0.2], [bar[0] + e * 0.08, bar[1] - 0.03], [sway + e * 0.05, y - 0.54]])
             paint(g, null, ink(pal.wire), 0.03)
-            curve(g, [[sway + e * 0.05, y - 0.36], [sway + e * (0.17 + o * 0.09), y - 0.27 + o * 0.09], [e * (0.225 + o * 0.08), y - 0.12 + o * 0.06], [e * (0.215 + o * 0.12), y + 0.01]])
+            curve(g, [[sway + e * 0.05, y - 0.4], [sway + e * (0.17 + o * 0.09), y - 0.29 + o * 0.09], [e * (0.225 + o * 0.08), y - 0.12 + o * 0.06], [e * (0.215 + o * 0.12), y + 0.01]])
             paint(g, null, ink(pal.wire), 0.028)
           }
-          curve(g, [[sway - 0.08, y - 0.58], [sway - 0.09, y - 0.36], [sway + 0.09, y - 0.36], [sway + 0.08, y - 0.58]], true)
+          curve(g, [[sway - 0.08, y - 0.58], [sway - 0.09, y - 0.4], [sway + 0.09, y - 0.4], [sway + 0.08, y - 0.58]], true)
           paint(g, ink(pal.red))
-          oval(g, sway * 1.2, y - 0.255, 0.066, 0.078)
+          oval(g, sway * 1.2, y - 0.305, 0.066, 0.078)
           paint(g, ink(pal.white), ink(pal.wire), 0.022)
         })
-        line(g, pal.wire, 0.014, [sway * 1.2 - 0.03, y - 0.27], [sway * 1.2 - 0.02, y - 0.27])
-        line(g, pal.wire, 0.014, [sway * 1.2 + 0.02, y - 0.27], [sway * 1.2 + 0.03, y - 0.27])
+        line(g, pal.wire, 0.014, [sway * 1.2 - 0.03, y - 0.32], [sway * 1.2 - 0.02, y - 0.32])
+        line(g, pal.wire, 0.014, [sway * 1.2 + 0.02, y - 0.32], [sway * 1.2 + 0.03, y - 0.32])
       },
       over(l, s) {
         // The fingers come round it.
-        const f = shuttle(l, s.a, s.b)
-        const y = 0.26 + (1.1 - l.n) * (l.since(s.a) < s.b - s.a ? smooth(f) : f)
+        const y = caught(l, s)
         const o = letGo(l, s)
         for (const e of [-1, 1]) line(l.g, l.pal.wire, 0.028, [e * (0.215 + o * 0.12), y + 0.01], [e * (0.15 + o * 0.15), y + 0.09])
       },

@@ -363,11 +363,10 @@ function duck(g: G, p: Pal, x: number, turn: number, look: number, drake: boolea
     curve(g, mix([[-0.24, 0.32], [0, 0.29], [0.24, 0.32], [0.12, 0.41], [-0.12, 0.41]], [[-0.32, 0.3], [-0.06, 0.28], [0.14, 0.32], [-0.02, 0.41], [-0.22, 0.4]]), true)
     paint(g, drake ? p.pale : p.b, p.ink, 0.026)
     frame(g, top[0] + 0.02 * look, -0.08, 0, () => {
-      const bill = () => shape(g, p.ink, [0.05 * look + 0.045 * s, -0.05 + 0.05 * w], [0.25 * look, 0.03 + 0.07 * w], [0.06 * look - 0.045 * s, 0.07 - 0.06 * w])
-      if (w < 0.5) bill()
       dot(g, 0, 0, 0.12, drake ? p.a : p.pale, p.ink, 0.032)
       if (drake) { curve(g, [[0.05 * look + 0.08 * s, -0.09], [-0.09 * look, -0.14], [-0.23 * look - 0.08 * s, -0.04 - 0.05 * w], [-0.11 * look, -0.07 * w]], true); paint(g, p.pale, p.ink, 0.026) }
-      if (w >= 0.5) bill()
+      // The bill comes round below the eyes, widening as it turns towards us.
+      shape(g, p.ink, [0.1 * look + 0.055 * s, -0.04 + 0.06 * w], [0.25 * look, 0.03 + 0.07 * w], [0.1 * look - 0.055 * s, 0.07 - 0.05 * w])
       for (const d of [-1, 1]) dot(g, 0.035 * look + d * 0.055 * w, -0.015, 0.022, drake ? p.pale : p.ink)
     })
   }, 0.82)
@@ -449,12 +448,14 @@ const chopsticks = contraption<{ x: number; on: number }>({
     // The rail has it before he opens them. He draws them back to his side to come down with, opens them, and puts them out round the next.
     const [gx, gy, q, wide] = t < LIFTING ? [...held(t / LIFTING), BALL + 0.02] : posed(t, [
       [LIFTING, ...held(1), BALL + 0.02], [LIFTING + 0.14, ...held(1), 0.33],
-      [l.T - 0.38, -0.98, -0.7, 0.38, 0.14], [l.T - 0.22, -0.94, -0.67, 0.679, 0.36], [l.T - 0.08, ...held(0), 0.34], [l.T, ...held(0), BALL + 0.02],
+      [l.T - 0.38, -0.91, -0.71, 0.38, 0.14], [l.T - 0.22, -0.9, -0.68, 0.679, 0.36], [l.T - 0.08, ...held(0), 0.34], [l.T, ...held(0), BALL + 0.02],
     ])
     const grip: Pt = [x + gx, gy]
-    child(g, p, 0.82, { hip: [x - 0.86, -0.58], lean: 0.98 + 0.9 * gx, hands: [grip, [grip[0] - 0.04, grip[1] + 0.05]], feet: [[x - 0.98, -0.24], [x - 0.74, -0.24]] })
+    // He shifts his weight onto his back foot to keep both hands out in front.
+    const back = smooth(ramp01(gx, -0.62, -0.9))
+    child(g, p, 0.82, { hip: [x - 0.93 - 0.18 * back, -0.56 + 0.03 * back], lean: 0.98 + gx, hands: [grip, [grip[0] - 0.04, grip[1] + 0.05]], feet: [[x - 1.2, -0.24], [x - 0.82, -0.24]] })
     frame(g, grip[0], grip[1], q, () => {
-      for (const s of [-1, 1]) { line(g, p.ink, 0.06, [-0.18, s * 0.02], [STICK + 0.08, s * wide]); line(g, p.b, 0.022, [-0.16, s * 0.02], [STICK + 0.06, s * wide]) }
+      for (const s of [-1, 1]) { line(g, p.ink, 0.06, [-0.1, s * 0.02], [STICK + 0.08, s * wide]); line(g, p.b, 0.022, [-0.08, s * 0.02], [STICK + 0.06, s * wide]) }
       dot(g, 0, 0, 0.065, p.ink)
     })
   },

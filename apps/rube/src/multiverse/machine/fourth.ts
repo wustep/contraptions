@@ -173,18 +173,19 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
       const reach = l.until(s.lick[i])
       const open = Math.max(reach < DART + 0.06 ? 1 - ramp01(reach, DART, DART + 0.06) : 0, a < REEL ? 1 : 1 - ramp01(a, REEL, REEL + 0.07), b < 0.16 ? 1 - ramp01(b, 0.08, 0.16) : 0, 1 - ramp01(l.until(s.spit[i]), 0, 0.08))
       const full = a > REEL && a < REEL + SWALLOW ? Math.sin(((a - REEL) / SWALLOW) * Math.PI) ** 0.6 : 0
-      const croak = full ? 0 : Math.max(0, Math.sin(l.clock * 2.1 + i * 2.2)) ** 6 * 0.7
-      frog(l, x, y + dip, w, { open, full, croak, look: watch(l, x, y), coat: i === 1 ? p.c : p.a, blink: (l.clock + i * 1.3) % 4.1 < 0.12 })
+      const croak = Math.max(0, Math.sin(l.clock * 2.1 + i * 2.2)) ** 6 * 0.7 * (1 - open) * (1 - full)
+      const blink = kick((l.clock + i * 1.3) % 4.1, 0.07, 0.19)
+      frog(l, x, y + dip, w, { open, full, croak, look: watch(l, x, y), coat: i === 1 ? p.c : p.a, blink })
       const tip = reach < DART ? [lerp(from[0], x, reach / DART), lerp(from[1], y, reach / DART)] : a < REEL ? [lerp(from[0], x, (a / REEL) ** 2), lerp(from[1], y, (a / REEL) ** 2)] : null
       if (tip) {
         const mouth: Pt = [x, y + dip + 0.02]
-        const sag: Pt = [(mouth[0] + tip[0]) / 2, (mouth[1] + tip[1]) / 2 + 0.06]
+        const show = smooth(ramp01(Math.hypot(x - tip[0], y - tip[1]), 0, 0.23))
+        const sag: Pt = [(mouth[0] + tip[0]) / 2, (mouth[1] + tip[1]) / 2 + 0.06 * show]
         curve(g, [mouth, sag, tip as Pt])
-        paint(g, null, p.ink, 0.085 + w)
-        curve(g, [mouth, sag, tip as Pt])
-        paint(g, null, '#e8788f', 0.085 - w * 0.3)
-        disc(g, tip[0], tip[1], 0.1)
-        paint(g, '#e8788f', p.ink, w * 0.7)
+        paint(g, null, p.ink, (0.085 + w) * show)
+        paint(g, null, '#e8788f', (0.085 - w * 0.3) * show)
+        disc(g, tip[0], tip[1], 0.1 * show)
+        paint(g, '#e8788f', p.ink, w * 0.7 * show)
       }
     })
   },
@@ -207,14 +208,20 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
     g.restore()
   },
 })
-/** Which way the nearest ball is. */
+/** Pass the gaze between balls as they come and go. */
 function watch(l: Live, x: number, y: number): Pt {
-  let best = Infinity
-  let to: Pt = [0, 1]
-  l.near(0.4, 0.4, (q) => { const d = Math.hypot(q[0] - x, q[1] - y + 0.24); if (d < best && d > 0.1) { best = d; to = [(q[0] - x) / d, (q[1] - y + 0.24) / d] } })
-  return to
+  let u = 0, v = 0, weight = 0
+  l.near(0.6, 0.6, ([bx, by]) => {
+    const [dx, dy] = [bx - x, by - y + 0.24]
+    const d = Math.hypot(dx, dy)
+    const pull = (1 - smooth(ramp01(d, 0.9, 2.1))) / (0.12 + d * d)
+    u += dx * pull
+    v += dy * pull
+    weight += Math.max(d, 0.2) * pull
+  })
+  return [u / Math.max(weight, 0.5), v / Math.max(weight, 0.5)]
 }
-interface Mood { open: number; full: number; croak: number; look: Pt; coat: string; blink: boolean }
+interface Mood { open: number; full: number; croak: number; look: Pt; coat: string; blink: number }
 /** A frog, from in front, by the middle of its mouth. */
 function frog({ g, pal: p }: Live, x: number, y: number, w: number, m: Mood): void {
   const { open, full, croak } = m
@@ -242,7 +249,7 @@ function frog({ g, pal: p }: Live, x: number, y: number, w: number, m: Mood): vo
     paint(g, m.coat, p.ink, w)
     const bag = 0.17 + croak * 0.13 + full * 0.12
     oval(g, 0, 0.24 + bag * 0.35, 0.2 + croak * 0.1 + full * 0.09, bag)
-    paint(g, p.e, croak + full > 0.1 ? p.ink : null, w * 0.6)
+    paint(g, p.e, p.ink, w * 0.6)
     for (const q of [-1, 1]) {
       // Hands in front of it.
       curve(g, [[q * 0.24, 0.26], [q * 0.2, 0.42], [q * 0.17, 0.55]])
@@ -253,19 +260,21 @@ function frog({ g, pal: p }: Live, x: number, y: number, w: number, m: Mood): vo
       const up = -0.25 - open * 0.05
       disc(g, q * 0.21, up, 0.125)
       paint(g, m.coat, p.ink, w)
-      if (m.blink) { line(g, p.ink, w * 0.9, [q * 0.21 - 0.07, up + 0.01], [q * 0.21 + 0.07, up + 0.01]); continue }
-      disc(g, q * 0.21, up, 0.085)
-      paint(g, '#ffffff', p.ink, w * 0.5)
-      oval(g, q * 0.21 + m.look[0] * 0.035, up + m.look[1] * 0.035, 0.05, 0.036)
+      const lid = 1 - m.blink
+      oval(g, q * 0.21, up, 0.085, 0.085 * lid)
+      paint(g, '#ffffff', p.ink, w * (0.5 + 0.3 * m.blink))
+      oval(g, q * 0.21 + m.look[0] * 0.023, up + m.look[1] * 0.03 * lid, 0.046, 0.036 * lid)
       paint(g, '#15161c')
     }
-    if (open > 0.05) {
-      oval(g, 0, 0.02, 0.23, 0.17 * open)
-      paint(g, '#7c2438', p.ink, w * 0.9)
-    } else {
-      curve(g, [[-0.27 * fat, -0.01], [-0.14, 0.055], [0, 0.07], [0.14, 0.055], [0.27 * fat, -0.01]])
-      paint(g, null, p.ink, w * 0.9)
-    }
+    const half = lerp(0.27 * fat, 0.23, open)
+    const corner = lerp(-0.01, 0.02, open)
+    const lip = lerp(0.1, 0.23, open)
+    g.beginPath()
+    g.moveTo(-half, corner)
+    g.bezierCurveTo(-lip, lerp(0.09, 0.24, open), lip, lerp(0.09, 0.24, open), half, corner)
+    g.bezierCurveTo(lip, lerp(0.09, -0.2, open), -lip, lerp(0.09, -0.2, open), -half, corner)
+    g.closePath()
+    paint(g, '#7c2438', p.ink, w * 0.9)
     for (const q of [-0.045, 0.045]) { disc(g, q, -0.12 - open * 0.08, 0.012); paint(g, p.ink) }
   })
 }

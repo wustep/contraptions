@@ -34,10 +34,12 @@ function planes(rng: Rng, free: (x: number, y: number) => boolean): { x: number;
 
 /** The second colour, where the lines have not taken it already. */
 const second = (pal: Pal) => (pal.yellow === pal.line ? pal.grey : pal.yellow)
-/** A plain piece of street along the row at `y`, where there is any: a line on either side of it. */
-const street = (g: G, pal: Pal, a: number, b: number, y: number): void => {
-  if (b - a < 0.1) return
-  for (const d of [-0.5, 0.5]) line(g, pal.line, LINE, [a, y + d], [b, y + d])
+/** The same step up to a lift and away from it on the other floor. */
+const landing = (g: G, pal: Pal, a: number, b: number, y: number): void => {
+  if (b - a < 0.2) return
+  g.lineCap = 'butt'
+  line(g, pal.line, LINE, [a, y - 0.5], [b, y - 0.5])
+  step(g, pal, a, b, y)
 }
 /** Every corner is a right angle. */
 const square = (g: G, cap: CanvasLineCap = 'butt'): void => { g.lineCap = cap; g.lineJoin = 'miter' }
@@ -384,9 +386,9 @@ export const stijl: Realm = {
         line(g, pal.line, LINE, [a, 1.255], [b, 1.255], [b, 1.5])
         line(g, pal.line, LINE, [a, 0.2], [a, 1.555])
         line(g, pal.line, LINE, [b, -0.555], [b, 0.8])
-        for (const y of [-0.5, 1.5]) line(g, pal.line, LINE, [y < 0 ? -0.5 : a - 0.055, y], [y < 0 ? b + 0.055 : ex, y])
-        if (s.cx) line(g, pal.line, LINE, [-0.5, 0.5], [a, 0.5])
-        if (ex > b + 0.1) line(g, pal.line, LINE, [b, 0.5], [ex, 0.5])
+        for (const y of [-0.5, 1.5]) line(g, pal.line, LINE, [a - 0.055, y], [b + 0.055, y])
+        landing(g, pal, -0.555, a, 0)
+        landing(g, pal, b, ex + 0.055, 1)
       },
     }),
     contraption<{ at: number[]; y: number[] }>({
@@ -477,7 +479,7 @@ export const stijl: Realm = {
         const x = s.cx
         const f = ferry(l, s)
         square(g)
-        if (x) step(g, pal, -0.555, x - 0.44, 0)
+        landing(g, pal, -0.555, x - 0.44, 0)
         const y = 0.255 - f
         rect(g, x - 0.45, y, 0.9, 0.45 - y, pal.red)
         line(g, pal.line, LINE, [x - 0.45, y], [x + 0.45, y])
@@ -485,8 +487,7 @@ export const stijl: Realm = {
         line(g, pal.line, LINE, [x + 0.5, 0.5], [x + 0.5, -0.5])
         line(g, pal.line, LINE, [x - 0.5, 0.5], [x + 0.5, 0.5])
         line(g, pal.line, LINE, [x - 0.5, -0.5], [x - 0.5, -1.5], [x + 0.5, -1.5])
-        street(g, pal, -0.5, x - 0.5, 0)
-        street(g, pal, x + 0.5, l.at(1e9).x, -1)
+        landing(g, pal, x + 0.45, l.at(1e9).x + 0.055, -1)
         // A weight that comes down as it goes up.
         rect(g, x + 0.42, 0.29 - (1 - f) * 0.74, 0.16, 0.16, second(pal), pal.line, 0.05)
       },
@@ -512,7 +513,7 @@ export const stijl: Realm = {
         const f = ferry(l, s)
         const ink = pal.yellow === pal.line ? pal.grey : pal.yellow
         square(g)
-        if (x) step(g, pal, -0.555, x - 0.44, 0)
+        landing(g, pal, -0.555, x - 0.44, 0)
         const y = 0.255 + f
         rect(g, x - 0.45, -0.45, 0.9, 1.9, pal.white)
         rect(g, x - 0.45, y, 0.9, 1.45 - y, ink)
@@ -522,8 +523,7 @@ export const stijl: Realm = {
         g.lineCap = 'square'
         line(g, pal.line, LINE, [x - 0.5, -0.5], [x + 0.5, -0.5], [x + 0.5, 0.5])
         line(g, pal.line, LINE, [x - 0.5, 0.5], [x - 0.5, 1.5], [x + 0.5, 1.5])
-        street(g, pal, -0.5, x - 0.5, 0)
-        street(g, pal, x + 0.5, l.at(1e9).x, 1)
+        landing(g, pal, x + 0.45, l.at(1e9).x + 0.055, 1)
         rect(g, x - 0.58, 0.62 + (1 - f) * 0.7, 0.16, 0.16, pal.red, pal.line, 0.05)
       },
     }),

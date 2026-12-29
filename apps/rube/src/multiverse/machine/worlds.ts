@@ -174,7 +174,8 @@ const workshop: Realm = {
       [drop, { exit: [1, 2], deep: true, wide: 2, weight: 7, mend: mends.drop }],
       [seesaw, { exit: [1, 0], weight: 0.7, back: [0.7, 2.95], mend: mends.seesaw }],
       [paddle, { exit: [1, 0], deep: true, leans: [[0, -1]] }],
-      [bell, { exit: [1, 0], deep: true, from: 0.2, leans: [[0, -1]], mend: mends.bell }],
+      // The ball shoulders the clapper before the knock. Let the old swing die before that first touch.
+      [bell, { exit: [1, 0], deep: true, from: 0.08, back: [0.9, 3.35], leans: [[0, -1]], mend: mends.bell }],
       [plunger, { exit: [3, 0], deep: true, back: [1.1, 3.75], rate: 1.1, mend: mends.plunger }],
       [inverter, { exit: [3, 0], deep: true, weight: 0.8, leans: [[1, -1], [2, -1], [3, -1]] }],
     ]),
@@ -428,13 +429,13 @@ const garden: Realm = {
     pod,
     ...lend(GARDEN[0], [
       [pond, { exit: [3, 0], deep: true, from: 0, back: [1.2, 2.4], rate: 1.2, hue: gardenGreen }],
-      [toadstools, { exit: [2, -1], deep: true, wide: 4, weight: 14 }],
+      [toadstools, { exit: [2, -1], deep: true, wide: 4, weight: 14, back: [1.5, 2.45] }],
       [fountain, { exit: [1, -1], deep: true, wide: 3, weight: 4, back: [1.04, 1.94], mend: mends.fountain }],
       [hammock, { exit: [2, 0], deep: true, back: [1, 2.14], rate: 1.1 }],
       [footbridge, { exit: [2, 0], deep: true, leans: [[0, -1], [1, -1], [2, -1]], mend: mends.footbridge }],
       [hose, { exit: [2, 0], deep: true, from: 0.05, leans: [[1, -1]], mend: mends.hose }],
       [gate, { exit: [2, 0], deep: true, from: 0.2, leans: [[1, -1], [2, -1]] }],
-      [flowerBloom, { exit: [1, 1], wide: 3, weight: 14, mend: mends.bloom }],
+      [flowerBloom, { exit: [1, 1], wide: 3, from: 0.72, weight: 14, mend: mends.bloom }],
       [bamboo, { exit: [-1, 1], dir: -1, lead: 0.4, rate: 1.25, from: 0.2, leans: [[1, -1]] }],
       [pumpkin, { exit: [1, 1], wide: 3, weight: 6, mend: mends.pumpkin }],
       [slide, { exit: [1, 1], wide: 3, weight: 5 }],
@@ -683,7 +684,7 @@ const harbor: Realm = {
     swell,
     locks,
     ...lend(HARBOR[0], [
-      [springboard, { exit: [3, 0], deep: true, from: 0.25, weight: 1.2 }],
+      [springboard, { exit: [3, 0], deep: true, from: 0.21, back: [1.75, 2.27], weight: 1.2 }],
       [serpent, { exit: [2, 0], deep: true, from: -0.2, weight: 1.4, mend: mends.serpent }],
       [funnels, { exit: [2, 0], deep: true, from: 0.3 }],
       [blowhole, { exit: [1, -1], kind: 'whale', deep: true, wide: 3, from: 0.4, weight: 2.4 }],
@@ -767,8 +768,8 @@ const harbor: Realm = {
             const [c, s] = [Math.cos(a), Math.sin(a)]
             line(g, p.ink, 0.075, [c * 0.12, s * 0.12], [c * 0.7, s * 0.7])
             line(g, p.c, 0.075 - lw * 1.1, [c * 0.12, s * 0.12], [c * 0.7, s * 0.7])
-            line(g, p.ink, 0.13, [c * 0.7, s * 0.7], [c * 0.82, s * 0.82])
-            line(g, i ? p.c : p.b, 0.13 - lw * 1.3, [c * 0.7, s * 0.7], [c * 0.82, s * 0.82])
+            line(g, p.ink, 0.13, [c * 0.64, s * 0.64], [c * 0.82, s * 0.82])
+            line(g, i ? p.c : p.b, 0.13 - lw * 1.3, [c * 0.64, s * 0.64], [c * 0.82, s * 0.82])
           }
           disc(g, 0, 0, 0.55)
           paint(g, null, p.ink, 0.17)
@@ -979,8 +980,10 @@ const harbor: Realm = {
         const step = (x / 0.1) * TAU
         for (const s of [-1, 1]) {
           for (let i = 0; i < 3; i++) {
-            const [out, up] = [Math.sin(step + i * 2.1 + s) * 0.022, Math.max(0, Math.cos(step + i * 2.1 + s)) * 0.03]
-            line(g, p.ink, lw * 0.8, [x + s * 0.18, 0.62 + i * 0.05], [x + s * (0.36 - i * 0.05), 0.59 + i * 0.075 - up], [x + s * (0.41 - i * 0.075) + out, 0.8 + i * 0.03 - up])
+            const phase = step + (i + (s + 1) / 2) * Math.PI
+            const out = Math.sin(phase) * (0.1 / TAU)
+            const up = Math.max(0, Math.cos(phase)) ** 2 * 0.04
+            line(g, p.ink, lw * 0.8, [x + s * 0.16, 0.6 + i * 0.055], [x + s * (0.37 - i * 0.055) + out * 0.5, 0.56 + i * 0.075 - up], [x + s * (0.42 - i * 0.085) + out, 0.8 + i * 0.03 - up])
           }
           line(g, p.ink, lw, [x + s * 0.18, 0.56], [x + s * 0.32, 0.46], [x + s * 0.3, 0.32])
           g.save()
@@ -1063,7 +1066,7 @@ const midway: Realm = {
       [helter, { exit: [2, 1], wide: 4, weight: 6, tips: [[1, -1]] }],
       [hockey, { exit: [3, 0], deep: true, from: 0.4, rate: 1.1, hue: (t) => t.colors[0], leans: [[0, -1], [3, -1]], mend: mends.hockey }],
       [skee, { exit: [2, -1], deep: true, wide: 4, from: 0, back: [1.3, 3.15], rate: 1.3, weight: 8, room: [[0, 1]] }],
-      [shooter, { exit: [1, -2], wide: 2, from: 0.4, rate: 1.2, weight: 2 }],
+      [shooter, { exit: [1, -2], wide: 2, from: 0.14, back: [1.5, 3.45], rate: 1.2, weight: 2 }],
       [mirrors, { exit: [3, 0], deep: true, from: 0, hue: (t) => t.colors[0], leans: [[0, -1], [1, -1], [2, -1], [3, -1], [4, -1]] }],
       [foosball, { exit: [2, 0], deep: true, from: -0.05, back: [0.9, 3.05], leans: [[2, -1]] }],
       [bumper, { exit: [1, 0], from: 0, leans: [[0, -1]] }],

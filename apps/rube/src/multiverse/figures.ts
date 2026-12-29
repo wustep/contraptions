@@ -16,6 +16,8 @@ export interface Build {
   head?: number
   /** False for somebody whose legs are drawn some other way. */
   legs?: boolean
+  /** A line round each leg, so one shows across the other in a woodcut. */
+  legInk?: string
 }
 
 export interface Pose {
@@ -31,6 +33,8 @@ export interface Pose {
   spread?: number
   /** Which way the elbows bend. */
   bend?: 1 | -1
+  /** For both arms raised to either side of the head. */
+  farBend?: 1 | -1
 }
 
 export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: number, turn: number) => void): void {
@@ -48,18 +52,25 @@ export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: 
   const spread = p.spread ?? 0
   // An arm comes from the shoulder, which is a little way down from the neck, and has a hand at the end of it.
   const from: Pt = [neck[0] - Math.sin(a) * trunk * 0.1, neck[1] + Math.cos(a) * trunk * 0.1]
-  const reach = (hand: Pt, out: number) => {
-    line(g, b.skin, b.limb, round(from, out * 0.5), round(elbow(from, hand, arm, arm, bend), out * 1.4), round(hand, out))
+  const reach = (hand: Pt, out: number, side = bend) => {
+    line(g, b.skin, b.limb, round(from, out * 0.5), round(elbow(from, hand, arm, arm, side), out * 1.4), round(hand, out))
     disc(g, ...round(hand, out), b.limb * 0.68)
     paint(g, b.skin)
   }
   // The far side first.
-  reach(p.hands[1], -spread)
+  reach(p.hands[1], -spread, p.farBend)
   if (b.legs !== false) for (const i of [1, 0]) {
     const f = p.feet[i]
     const out = i ? spread : -spread
-    line(g, b.skin, b.limb * 1.25, round(p.hip), round(elbow(p.hip, f, leg, leg, (-face) as 1 | -1), out * 0.7), round(f, out))
-    line(g, b.skin, b.limb * 0.8, round(f, out), round([f[0] + face * b.h * 0.07, f[1]], out))
+    const knee = round(elbow(p.hip, f, leg, leg, (-face) as 1 | -1), out * 0.7)
+    const ankle = round(f, out)
+    const toe = round([f[0] + face * b.h * 0.07, f[1]], out)
+    if (b.legInk) {
+      line(g, b.legInk, b.limb * 1.25 + 0.045, round(p.hip), knee, ankle)
+      line(g, b.legInk, b.limb * 0.8 + 0.03, ankle, toe)
+    }
+    line(g, b.skin, b.limb * 1.25, round(p.hip), knee, ankle)
+    line(g, b.skin, b.limb * 0.8, ankle, toe)
   }
   line(g, b.cloth ?? b.skin, b.trunk ?? b.limb * 2.1, round(p.hip), round(neck))
   disc(g, ...round(head), r)

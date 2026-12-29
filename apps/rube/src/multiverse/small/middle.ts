@@ -77,8 +77,8 @@ export const litter = contraption<{ on: number; off: number }>({
       const hold: Pt = [0.13, -0.21]
       const pose = { hip: [-0.03, 0.075] as Pt, lean, hands: [hold, [-0.1, 0.02 + Math.sin(f * TAU) * 0.05 * pace]] as [Pt, Pt], feet, turn, spread }
       // The line round him first, and then him.
-      person(g, { h: 0.86, skin: pal.ink, limb: 0.094, trunk: 0.19, head: 0.085 }, pose)
-      person(g, { h: 0.86, skin: pal.foam, limb: 0.052, trunk: 0.15, cloth: hue, head: 0.068 }, pose, (neck, head, r) => {
+      person(g, { h: 0.86, skin: pal.ink, limb: 0.094, trunk: 0.19, head: 0.085, legs: false }, pose)
+      person(g, { h: 0.86, skin: pal.foam, limb: 0.052, trunk: 0.15, cloth: hue, head: 0.068, legInk: pal.ink }, pose, (neck, head, r) => {
         // A short coat, a knot of hair, and a cloth round the brow.
         poly(g, [[-0.14, 0.13], [0.08, 0.13], [neck[0] + 0.07, neck[1] + 0.02], [neck[0] - 0.07, neck[1] + 0.02]])
         paint(g, hue, pal.ink, 0.024)

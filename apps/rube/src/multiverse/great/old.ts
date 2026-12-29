@@ -104,10 +104,10 @@ export const mammoth: Contraption = contraption<{ up: number; top: number; off: 
     // The head, that goes up as the trunk does.
     const lift = l.since(s.up) < s.top - s.up ? smooth(l.since(s.up) / (s.top - s.up)) : 1 - smooth(Math.min(1, (l.since(s.up) - (s.top - s.up)) / (l.T - (s.top - s.up))))
     frame(g, 1.2, -1.2, -0.1 + lift * 0.12, () => {
-      curve(g, [[-0.02, -0.7], [0.18, -0.54], [0.3, -0.2], [0.24, 0.26], [0.02, 0.5], [-0.28, 0.46], [-0.5, 0.2], [-0.48, -0.2], [-0.32, -0.6]], true)
+      curve(g, [[-0.1, -0.72], [0.12, -0.63], [0.3, -0.2], [0.24, 0.26], [0.02, 0.5], [-0.28, 0.46], [-0.5, 0.2], [-0.48, -0.2], [-0.38, -0.64]], true)
       paint(g, pal.dark, ink, 0.05)
       g.globalAlpha *= 0.7
-      shag(g, ink, [[-0.3, -0.62], [0, -0.68], [0.2, -0.5]], 0.36, 9, sway)
+      shag(g, ink, [[-0.36, -0.64], [-0.1, -0.71], [0.17, -0.54]], 0.36, 9, sway)
       g.globalAlpha /= 0.7
       // The ear, and an eye that has seen it all before.
       curve(g, [[0.12, -0.22], [0.36, -0.2], [0.4, 0.1], [0.24, 0.24], [0.1, 0.06]], true)
@@ -180,7 +180,7 @@ export const nut: Contraption = contraption<{ up: number; top: number }>({
     // Shu, who has held her up since there was a morning.
     line(g, pal.ink, 0.05, [0.07, 0.42], [3.5, 0.42])
     const push = kick(l.since(s.top + 0.5), 0.3, 1.2) * 0.04
-    person(g, { h: 1.66, skin: pal.skin, limb: 0.1, trunk: 0.23 }, { hip: [1.52, -0.37 - push], hands: [[1.88, -1.387 - push], [1.16, -1.387 - push]], feet: [[1.74, 0.38], [1.3, 0.38]], bend: 1 }, (neck, h, r) => {
+    person(g, { h: 1.66, skin: pal.skin, limb: 0.1, trunk: 0.23 }, { hip: [1.52, -0.37 - push], hands: [[1.88, -1.387 - push], [1.16, -1.387 - push]], feet: [[1.74, 0.38], [1.3, 0.38]], farBend: -1 }, (neck, h, r) => {
       poly(g, [[1.33, -0.49 - push], [1.71, -0.49 - push], [1.9, -0.05], [1.29, -0.09]])
       paint(g, pal.white, pal.ink, 0.028)
       line(g, pal.gold, 0.06, [1.34, -0.455 - push], [1.71, -0.455 - push])

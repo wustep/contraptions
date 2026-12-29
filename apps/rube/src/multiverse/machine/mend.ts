@@ -32,9 +32,18 @@ export interface Mend {
 const ink = (m: Sheet, ...pts: Pt[]) => line(m.g, m.pal.ink, m.w, ...pts)
 const foot = (m: Sheet, x: number, y = 0.5) => ink(m, [x - 0.06, y], [x + 0.06, y])
 
+/** The inside wall turns out at the same centre as the long bend below it. */
+function lip({ g, pal, w }: Sheet, floors: number): void {
+  const r = 0.24
+  g.beginPath()
+  g.arc(r, floors - r, r - FLOOR, Math.PI, Math.PI / 2, true)
+  paint(g, null, pal.ink, w)
+}
+
 /** The pad under a bend is fast to it by two studs, and it and the post of the rail out stand on feet. */
 const seated = (floors: number): Mend => ({
   under(m) {
+    lip(m, floors)
     for (const [x, y] of [[-0.01, 0.045], [0.09, 0.11]]) ink(m, [x, floors + y], [x, floors + FLOOR + 0.12])
     foot(m, 0.04, floors + 0.5)
     foot(m, 0.4, floors + 0.5)
@@ -46,7 +55,7 @@ export const mends = {
     under(m) {
       seated(2).under?.(m)
       // The far side of the shaft is held by the near one.
-      for (const y of [0.45, 1.45]) line(m.g, m.pal.ink, m.w * 0.7, [-0.2, y], [0.2, y])
+      for (const y of [0.45, 1.45]) line(m.g, m.pal.ink, m.w * 0.7, [-FLOOR, y], [FLOOR, y])
     },
   },
   seesaw: { after: (m) => ink(m, [-0.38, 0.5], [0.38, 0.5]) },
@@ -85,7 +94,12 @@ export const mends = {
       paint(g, state.color, pal.ink, w)
     },
   },
-  bloom: { under: (m) => ink(m, [-0.5, FLOOR], [-0.2, FLOOR]) },
+  bloom: {
+    under(m) {
+      ink(m, [-0.5, FLOOR], [-0.2, FLOOR])
+      lip(m, 1)
+    },
+  },
   footbridge: { after: (m) => ink(m, [-0.15, 0.5], [1.15, 0.5]) },
   // The shelf that the ball goes off along stands on a post, and is in front of the water.
   fountain: { under: (m) => ink(m, [0.43, FLOOR - 1], [0.43, 0.27]), after: (m) => ink(m, [0.29, FLOOR - 1], [0.5, FLOOR - 1]) },
