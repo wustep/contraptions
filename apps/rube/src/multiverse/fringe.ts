@@ -1,5 +1,6 @@
 import { hash, type Atlas, type RealmId } from './atlas'
 import { star, taper } from './figures'
+import { claws } from './great/middle'
 import { TAU, curve, disc, frame, line, paint, poly, rect, type G, type Pal, type Pt, type Rng } from './kit'
 
 /**
@@ -124,8 +125,18 @@ export const FRINGE: Record<RealmId, Fringe> = {
       const swell = () => { g.beginPath(); g.moveTo(x - 0.16, -0.2); g.lineTo(x - 0.16, 0.04); g.bezierCurveTo(x + w * 0.3, 0.02, x + w * 0.36, h, x + w * 0.84, h); g.bezierCurveTo(x + w * 1.16, h, x + w * 1.1, h * 0.5, x + w * 0.9, h * 0.52); g.bezierCurveTo(x + w * 1.02, h * 0.2, x + w, 0.04, x + w + 0.2, -0.2); g.closePath() }
       lying(g, n % 3 === 1 ? p.pale : p.sea, swell, p.ink, 0.03)
       for (const q of [0.35, 0.65]) { g.beginPath(); g.moveTo(x, 0.0); g.bezierCurveTo(x + w * 0.4, 0, x + w * 0.46, h * q, x + w * 0.8, h * q); paint(g, null, p.foam, 0.024) }
-      for (let k = 0; k < 7; k++) { const f = k / 6; disc(g, x + w * (0.42 + f * 0.62), h * (0.86 + Math.sin(f * Math.PI) * 0.2 - (f > 0.7 ? (f - 0.7) * 1.6 : 0)), 0.048 + (k % 2) * 0.014); paint(g, p.foam, p.ink, 0.018) }
-      for (let k = 0; k < 4; k++) { disc(g, x + w * rng.range(0.4, 1.2), h + rng.range(0.08, 0.24), rng.range(0.012, 0.024)); paint(g, p.foam) }
+      // The foam along the top of it, and the claws that hang from that where it comes over.
+      g.save()
+      g.translate(x, 0)
+      g.scale(w, h)
+      g.beginPath()
+      g.moveTo(0.4, 0.7)
+      g.bezierCurveTo(0.52, 0.92, 0.66, 1.04, 0.86, 1.04)
+      g.bezierCurveTo(1.14, 1.04, 1.27, 0.74, 1.22, 0.42)
+      claws(g, [1.22, 0.42], [[[1.08, 0.06], -0.22, [1.09, 0.5], -0.16], [[0.9, 0.16], -0.3, [0.95, 0.64], -0.16], [[0.7, 0.42], -0.3, [0.76, 0.8], -0.16], [[0.46, 0.5], -0.26, [0.4, 0.7], -0.1]])
+      g.closePath()
+      g.restore()
+      paint(g, p.foam, p.ink, 0.024)
     })
   },
   arcade(g, p, rng, len) {
