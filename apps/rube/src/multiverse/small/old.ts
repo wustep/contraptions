@@ -117,38 +117,43 @@ export const drawn = contraption<null>({
 
 /* ------------------------------------------------------------------ the tomb */
 
-const WING = ['green', 'gold', 'red', 'green'] as const
-/** One wing, out to the right and `a` up from level, `s` across it. */
-function wing(g: G, pal: Pal, d: 1 | -1, a: number, s: number): void {
+/** One of the snakes that look after the sun, up along `pts` and looking `d`. Its hood begins `from` of the way up. */
+export function cobra(g: G, coat: string, ink: string, pts: Pt[], d: 1 | -1, from = 0.36): void {
+  const up = even(pts)
+  // Thin, and then the hood, which is as broad as it can make it and has bands down the front, and then the neck.
+  const wide = (f: number) => 0.016 + 0.026 * ramp01(f, 0, 0.3) + 0.1 * Math.sin(Math.PI * ramp01(f, from, 1.06) ** 1.3) ** 1.2
+  taper(g, up, wide, 24, true)
+  paint(g, coat, ink, 0.022)
+  for (const q of [0.41, 0.56, 0.72]) {
+    const f = from + (1 - from) * q
+    const [[x0, y0], [x1, y1]] = [up(f - 0.01), up(f + 0.01)]
+    frame(g, (x0 + x1) / 2, (y0 + y1) / 2, Math.atan2(y1 - y0, x1 - x0), () => line(g, ink, 0.014, [0, wide(f) * -0.24], [0, wide(f) * 0.24]))
+  }
+  const [x, y] = up(1)
+  curve(g, ([[-0.036, 0.022], [-0.04, -0.018], [-0.01, -0.044], [0.036, -0.036], [0.066, -0.006], [0.056, 0.018], [0.015, 0.03]] as Pt[]).map(([u, v]) => [x + d * u, y + v]), true)
+  paint(g, coat, ink, 0.022)
+  disc(g, x + d * 0.022, y - 0.011, 0.01)
+  paint(g, ink)
+}
+/** One wing, out to the side `d`, and `a` up from level. The feathers close along the arm as it goes up. */
+function wing(g: G, pal: Pal, d: 1 | -1, a: number): void {
+  const shut = smooth(ramp01(a, 0.4, 1.2))
   frame(g, d * 0.19, -0.05, 0, () => frame(g, 0, 0, -a, () => {
-    const L = 0.84
-    // Three rows of feathers, the longest last.
-    for (let r = 2; r >= 0; r--) {
-      const [x0, len, deep] = [[0.02, 0.36, 0.13], [0.04, 0.62, 0.21], [0.08, L, 0.29]][r]
-      const n = [5, 7, 9][r]
-      for (let i = n - 1; i >= 0; i--) {
-        const x = x0 + ((len - x0) * i) / n
-        const w = (len - x0) / n
-        curve(g, [[x, 0], [x + w * 1.15, 0], [x + w * 1.6 + 0.02 * r, deep * (0.86 + 0.14 * Math.cos(i))], [x + w * 0.75 + 0.02 * r, deep * 1.06], [x + w * 0.1, deep * 0.7]], true)
-        paint(g, r === 2 ? (i % 2 ? pal.green : pal.white) : r === 1 ? pal.gold : pal.red, pal.ink, 0.018)
-      }
+    // Three rows of feathers, each the length of the wing and the longest at the bottom. They lean out more the further out they are.
+    const n = 9
+    for (const [hues, deep] of [[[pal.white, pal.green], 0.28], [[pal.gold], 0.165], [[pal.red], 0.08]] as const) {
+      const row = Array.from({ length: n }, (_, i): [Pt, Pt] => {
+        const [x, f] = [0.05 + i * 0.066, i / (n - 1)]
+        const q = deep * (0.45 + 0.55 * f ** 0.6)
+        return [[x, 0], [x + q * (0.05 + (0.32 + 0.14 * shut) * f + 0.18 * shut), q * (1 - 0.3 * shut)]]
+      })
+      for (const quill of row) line(g, pal.ink, 0.084, ...quill)
+      row.forEach((quill, i) => line(g, hues[i % hues.length], 0.05, ...quill))
     }
     // The arm of it.
-    curve(g, [[-0.03, -0.05], [0.4, -0.085], [L + 0.05, -0.02], [L, 0.045], [0.4, 0.03], [0, 0.05]], true)
-    paint(g, pal[WING[0]], pal.ink, 0.024)
-  }, s, 1), d, 1)
-}
-/** One of the snakes that look after the sun, up along `pts` and looking `d`. */
-export function cobra(g: G, coat: string, ink: string, pts: Pt[], d: 1 | -1): void {
-  const up = even(pts)
-  // Thin, and then the hood, and then the neck.
-  taper(g, up, (f) => 0.045 + 0.1 * Math.sin(Math.PI * ramp01(f, 0.45, 1.05)) ** 1.5, 20, true)
-  paint(g, coat, ink, 0.02)
-  const [x, y] = up(1)
-  oval(g, x + d * 0.03, y - 0.005, 0.06, 0.036, d * 0.12)
-  paint(g, coat, ink, 0.02)
-  disc(g, x + d * 0.045, y - 0.012, 0.011)
-  paint(g, ink)
+    curve(g, [[-0.03, -0.05], [0.32, -0.088], [0.64, -0.042], [0.715, 0.002], [0.64, 0.03], [0.32, 0.028], [0, 0.05]], true)
+    paint(g, pal.green, pal.ink, 0.024)
+  }), d, 1)
 }
 /** The sun has wings, on lintels. All that was ever missing from the middle of it was a sun. */
 export const winged = contraption<{ on: number; off: number }>({
@@ -175,7 +180,7 @@ export const winged = contraption<{ on: number; off: number }>({
     line(g, pal.ink, 0.04, [-0.44, 0.475], [n - 0.56, 0.475])
     for (const x of [0, n - 1]) {
       const d = x ? 1 : -1
-      rect(g, x + d * 0.34 - 0.125, 0.21, 0.25, 0.08, pal.gold, pal.ink, 0.024)
+      rect(g, x + d * 0.37 - 0.095, 0.21, 0.19, 0.08, pal.gold, pal.ink, 0.024)
       poly(g, [[x - 0.1, 0.465], [x - 0.07, 0.36], [x + 0.07, 0.36], [x + 0.1, 0.465]])
       paint(g, pal.gold, pal.ink, 0.024)
       curve(g, [[x - 0.07, 0.38], [x - 0.24, 0.27], [x - 0.27, 0.22], [x, 0.23], [x + 0.27, 0.22], [x + 0.24, 0.27], [x + 0.07, 0.38]], true)
@@ -186,28 +191,28 @@ export const winged = contraption<{ on: number; off: number }>({
     const k = l.since(s.on)
     let [x, y, a, tip] = [0, 0, 0, 0]
     // Up at each end, so as to be out of the way, and one good stroke down to get it over.
-    const UP = 1.12
+    const UP = 1.28
     if (k < d) {
       const f = k / d
       x = f * (n - 1)
       y = -0.42 * Math.sin(Math.PI * f) ** 0.9
       const beats = n - 1
       const q = (f * beats) % 1
-      a = UP - 1.42 * Math.sin(Math.PI * q) ** 1.3
+      a = UP - 1.58 * Math.sin(Math.PI * q) ** 1.3
       tip = 0.1 * Math.sin(Math.PI * 2 * f)
     } else {
       // Home with nothing in it, higher, on a glide.
       const f = smooth(clamp((k - d - 0.02) / Math.min(l.T - d - 0.06, 1)))
       x = (n - 1) * (1 - f)
       y = -0.52 * Math.sin(Math.PI * f) ** 0.8
-      a = UP - 0.86 * Math.sin(Math.PI * f) ** 0.7
+      a = UP - 1.02 * Math.sin(Math.PI * f) ** 0.7
       tip = -0.12 * Math.sin(Math.PI * f)
     }
     frame(g, x, y, tip, () => {
-      wing(g, pal, -1, a, 0.8)
-      wing(g, pal, 1, a, 0.8)
+      wing(g, pal, -1, a)
+      wing(g, pal, 1, a)
       // The two that look after it.
-      for (const q of [-1, 1] as const) cobra(g, pal.gold, pal.ink, [[q * 0.12, 0.2], [q * 0.24, 0.32], [q * 0.36, 0.27], [q * 0.36, 0.1], [q * 0.37, -0.02]], q)
+      for (const q of [-1, 1] as const) cobra(g, pal.gold, pal.ink, [[q * 0.1, 0.21], [q * 0.19, 0.33], [q * 0.31, 0.33], [q * 0.335, 0.2], [q * 0.335, 0.03]], q)
       disc(g, 0, 0, 0.265)
       paint(g, pal.red, pal.ink, 0.032)
       disc(g, 0, 0, 0.2)

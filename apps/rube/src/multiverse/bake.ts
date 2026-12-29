@@ -123,7 +123,8 @@ function fringes(g: G, atlas: Atlas, { i, j, seed, crossed }: Universe): void {
     if (!crossed[side]) return
     g.save()
     turn()
-    FRINGE[atlas.realm(a, b)](g, palOf(atlas, a, b), makeRng(`${seed}#fringe:${a},${b}`), len)
+    const id = atlas.realm(a, b)
+    FRINGE[id](g, palOf(atlas, a, b), makeRng(`${seed}#fringe:${a},${b}`), len, id === atlas.realm(i, j))
     g.restore()
   })
 }

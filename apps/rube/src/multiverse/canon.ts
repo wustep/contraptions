@@ -102,16 +102,16 @@ const R = 0.072
 /** Everything inside is in heights, from between the hips, and facing right. */
 export function figure(g: G, s: Sitter, p: Attitude, more?: (up: (x: number, y: number) => Pt, head: Pt, r: number) => void): void {
   const { skin, ink } = s
-  const face = p.face ?? 1
-  const wide = face < 0 ? Math.min(-0.3, face) : Math.max(0.3, face)
+  const [way, side] = [(p.face ?? 1) < 0 ? -1 : 1, Math.abs(p.face ?? 1)]
   const lw = (s.lw ?? 0.02) / s.h
   const k = s.stout ?? 1
-  const q = p.square ?? 1
+  // Somebody turning about comes square to us on the way, and is hardly any thinner for it.
+  const [q, wide] = [1 - (1 - (p.square ?? 1)) * side, Math.max(0.75, side)]
   const [c, n] = [Math.cos(p.lean ?? 0), Math.sin(p.lean ?? 0)]
   const up = (x: number, y: number): Pt => [x * c - y * n, x * n + y * c]
-  const here = ([x, y]: Step): Pt => [((x - p.hip[0]) * Math.sign(face)) / s.h, (y - p.hip[1]) / s.h]
+  const here = ([x, y]: Step): Pt => [((x - p.hip[0]) * way) / s.h, (y - p.hip[1]) / s.h]
   // An angle is given as it is seen, and is the other way about for somebody facing left.
-  const seen = (a: number) => (face < 0 ? Math.PI - a : a)
+  const seen = (a: number) => (way < 0 ? Math.PI - a : a)
 
   frame(g, ...p.hip, 0, () => {
     const joints: [Pt, Pt] = [up(-0.106 * q, -0.318), up(0.106 * q, -0.318)]
@@ -123,7 +123,7 @@ export function figure(g: G, s: Sitter, p: Attitude, more?: (up: (x: number, y: 
         bone(g, joints[i], bent, 0.032 * k, 0.024 * k)
         bone(g, bent, wrist, 0.024 * k, 0.017 * k)
         if (a === undefined) bone(g, wrist, wrist, 0.028 * k)
-        else hand(g, wrist, seen(a), PALM * Math.sqrt(k), ((p.thumbs?.[i] ?? 1) * (face < 0 ? -1 : 1)) as 1 | -1)
+        else hand(g, wrist, seen(a), PALM * Math.sqrt(k), ((p.thumbs?.[i] ?? 1) * way) as 1 | -1)
       }
     })
     // No line where an arm goes into its shoulder.
@@ -213,7 +213,7 @@ export function figure(g: G, s: Sitter, p: Attitude, more?: (up: (x: number, y: 
     more?.(up, head, R)
     whole(g, skin, ink, lw, arms[0])
     join(0, trunk)
-  }, wide * s.h, s.h)
+  }, way * wide * s.h, s.h)
 }
 /** An eye, in heads: from in front, though the face is from the side. */
 export function eye(g: G, ink: string, white?: string): void {
