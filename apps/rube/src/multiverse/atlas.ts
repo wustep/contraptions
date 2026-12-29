@@ -5,16 +5,20 @@ import { makeRng } from '../../../../src/core/rng'
  *
  * It is played by the rule of the parlour game it is named for, which is also the rule the Blue Ball Machine was drawn
  * by: nobody sees the next panel, only where the lines cross the fold. Every border between two universes has one
- * door in it, and the door (where it is, which way the balls go through, on which part of the beat) comes from a hash
- * of the border and nothing else. A universe is then made from its own four doors, so any universe can be made at any
+ * door in it, and the door (where it is, which way the balls go through, on which part of the beat) comes from hashes
+ * of the place and nothing else. A universe is then made from its own four doors, so any universe can be made at any
  * time, in any order, on either side of a worker, and the balls line up. There is no edge to the plane and nothing is
  * kept.
  *
  * That no universe makes or loses a ball is not left to luck. Every corner of the lattice carries a height, the odd
  * corners 1 and the even ones 0 or 2 by the toss of a coin, and the balls crossing a border are the difference of the
  * heights at its two ends: always one ball, one way or the other, and always as many in as out, whatever the coins
- * say. (It is the ice rule. The tracks are then the outlines of a percolation at its critical point, which is why some
- * loops close in four panels and some wander for hundreds.)
+ * say. (It is the ice rule. The tracks are then the outlines of the clusters the even corners fall into.)
+ *
+ * Left at that, most of the clusters would be small, and three balls in ten would go round the same few universes for
+ * good, mostly four of them. So the coins do not have the last word. Where a way comes round too soon, a corner takes
+ * the other height or two tracks are joined the other way (`height`, `opens`). That too comes from hashes and nothing
+ * else, those of the universes round about, so any universe can still be made without its neighbours.
  */
 
 /** Cells in a universe. */
@@ -111,6 +115,26 @@ const BLOCK = 24
 const PAIRS = 58
 const LEAP = 5
 
+/**
+ * A way that comes round in fewer universes than this is short. A ball is eight or nine seconds in each, so it would be
+ * back where it was within three and a half minutes, and see nothing new from then on. (To ask for more takes ever longer
+ * to work out, for ever fewer balls.)
+ */
+export const SHORT = 24
+/** How many times over the short ways are opened. The shortest is of four, and each time it is at least twice as long. */
+const MENDS = 3
+/** From an even corner to the four about it, each across one universe. */
+const ABOUT = [[1, 1], [1, -1], [-1, 1], [-1, -1]] as const
+
+/** A place on a ball's way: a universe, and the side it comes in by, or null out of the wormhole. */
+type Stop = [i: number, j: number, side: Dir | null]
+
+/** Keeps what was worked out for whoever asks next; and when there is too much of it, starts again. */
+const keep = <T>(known: Map<string, T>, id: string, value: T): T => {
+  if (known.size > 2e4) known.clear()
+  known.set(id, value)
+  return value
+}
 const key = (i: number, j: number) => `${i},${j}`
 const mod = (v: number, m: number) => ((v % m) + m) % m
 /** Which deal a universe is in, and which turn that deal is taken on. */
@@ -124,6 +148,8 @@ export class Atlas {
   readonly pin: RealmId | null
   private dealt = new Map<string, Uint8Array>()
   private holes = new Map<string, Map<string, [number, number]>>()
+  private hung = new Map<string, [Door, Door, Door, Door]>()
+  private joined = new Map<string, boolean>()
 
   constructor(seed: string, pin: RealmId | null = null) {
     this.seed = seed
@@ -131,8 +157,19 @@ export class Atlas {
     this.pin = pin
   }
 
-  private height(i: number, j: number): number {
-    return (i + j) & 1 ? 1 : hash(this.n, i, j, 1) < 0.5 ? 0 : 2
+  /**
+   * How high a corner is, by the toss of a coin. But round one with none like it about it, or two that have only each
+   * other, a ball would go round and round however the doors were joined. Those take the other height: first the low ones
+   * and then the high, so that a low one and a high one that meet never only change places.
+   */
+  private height(i: number, j: number, turn = 2): number {
+    if ((i + j) & 1) return 1
+    if (!turn) return hash(this.n, i, j, 1) < 0.5 ? 0 : 2
+    const was = this.height(i, j, turn - 1)
+    if (was !== (turn - 1) * 2) return was
+    const like = (x: number, y: number) => ABOUT.map(([a, b]) => [x + a, y + b]).filter(([a, b]) => this.height(a, b, turn - 1) === was)
+    const [one, two] = like(i, j)
+    return !one || (!two && like(one[0], one[1]).length === 1) ? 2 - was : was
   }
 
   /** The door in the wall on the west side of a universe. */
@@ -155,14 +192,15 @@ export class Atlas {
 
   /** The four doors, by side. */
   doors(i: number, j: number): [Door, Door, Door, Door] {
-    return [this.west(i + 1, j), this.north(i, j + 1), this.west(i, j), this.north(i, j)]
+    const id = key(i, j)
+    return this.hung.get(id) ?? keep(this.hung, id, [this.west(i + 1, j), this.north(i, j + 1), this.west(i, j), this.north(i, j)])
   }
 
   /**
    * How the doors are joined: two tracks that never cross. With both ways in side by side there is one such joining;
-   * with them opposite there are two, and a coin says which.
+   * with them opposite there are two, and a coin says which, until a mend turns it. (`mends`: as it is after so many.)
    */
-  routes(i: number, j: number): [Route, Route] {
+  routes(i: number, j: number, mends = MENDS): [Route, Route] {
     const doors = this.doors(i, j)
     const round: Dir[] = [3, 0, 1, 2]
     const inward = round.map((side) => doors[side].dir === back(side))
@@ -171,9 +209,42 @@ export class Atlas {
     while (!(inward[k] && !inward[(k + 3) % 4])) k++
     const at = (m: number) => round[(k + m) % 4]
     if (inward[(k + 1) % 4]) return [{ from: at(1), to: at(2) }, { from: at(0), to: at(3) }]
-    return hash(this.n, i, j, 6) < 0.5
+    return this.coin(i, j, mends)
       ? [{ from: at(0), to: at(1) }, { from: at(2), to: at(3) }]
       : [{ from: at(0), to: at(3) }, { from: at(2), to: at(1) }]
+  }
+
+  private coin(i: number, j: number, mends: number): boolean {
+    if (!mends) return hash(this.n, i, j, 6) < 0.5
+    const id = `${i},${j},${mends}`
+    return this.joined.get(id) ?? keep(this.joined, id, this.coin(i, j, mends - 1) !== this.opens(i, j, mends - 1))
+  }
+
+  /**
+   * Whether a short way is opened here: the doors joined the other way, which makes one way of the two that pass. Of the
+   * places where another passes it is opened at the first, by a hash of their own, so each universe on it comes to the
+   * same answer by itself. And because each is opened at its first they are never joined up in a ring. Two ways are made
+   * into one, and never one into two, so none is any shorter for it. (It is how Borůvka wired up Moravia.)
+   *
+   * That is, of the ways as a mend sees them. The first mends leave the wormholes out, and can follow a way anywhere; so
+   * once in a long while one that goes through a wormhole is cut after all. The last has them in, and keeps to its block.
+   */
+  private opens(i: number, j: number, mends: number): boolean {
+    // The two that would each go on as the other.
+    const passing = (x: number, y: number) => {
+      const [a, b] = this.routes(x, y, mends)
+      return [mends === MENDS - 1 && this.wormhole(x, y) ? null : a.from, b.from]
+    }
+    return passing(i, j).some((side) => {
+      const way = this.way(i, j, side, SHORT - 1, mends)
+      if (!way) return false
+      const can = (x: number, y: number) => {
+        const doors = this.doors(x, y)
+        return doors[0].dir !== doors[2].dir && passing(x, y).filter((s) => way.some(([p, q, r]) => p === x && q === y && r === s)).length === 1
+      }
+      const mine = hash(this.n, i, j, 7)
+      return can(i, j) && !way.some(([x, y]) => hash(this.n, x, y, 7) < mine && can(x, y))
+    })
   }
 
   /** The universe at the other end of this one's wormhole, or null if it has none. */
@@ -206,10 +277,16 @@ export class Atlas {
    * place on it.
    */
   circuit(i: number, j: number, from: Dir | null, most: number): number | null {
-    let [x, y, side] = [i, j, from]
+    return this.way(i, j, from, most)?.length ?? null
+  }
+
+  /** The places on such a way, or null; and as it is after so many mends. */
+  private way(i: number, j: number, from: Dir | null, most: number, mends = MENDS): Stop[] | null {
+    const out: Stop[] = [[i, j, from]]
+    let [x, y, side] = out[0]
     for (let n = 1; n <= most; n++) {
-      const [a, b] = this.routes(x, y)
-      const hole = this.wormhole(x, y)
+      const [a, b] = this.routes(x, y, mends)
+      const hole = mends < MENDS - 1 ? null : this.wormhole(x, y)
       if (hole && side !== null && a.from === side) {
         ;[x, y] = hole
         side = null
@@ -219,7 +296,10 @@ export class Atlas {
         y += DY[to]
         side = back(to)
       }
-      if (x === i && y === j && side === from) return n
+      if (x === i && y === j && side === from) return out
+      // Or the next block would have to be dealt only to know how the doors are joined in this one.
+      if (mends === MENDS - 1 && (Math.floor(x / BLOCK) !== Math.floor(i / BLOCK) || Math.floor(y / BLOCK) !== Math.floor(j / BLOCK))) return null
+      out.push([x, y, side])
     }
     return null
   }

@@ -1,5 +1,5 @@
 import { clamp, lerp } from '../../../../src/core/ease'
-import { H, PH, PW, W } from './atlas'
+import { H, PH, PW, SHORT, W } from './atlas'
 import { BALL, BLUE, TAU, V, disc, paint, type BallLook, type G, type Run } from './kit'
 import { PAPER, set, write } from './letters'
 import { boarded, next, rollAt, trackAt, type Rider } from './plan'
@@ -173,7 +173,8 @@ export class Opening {
             while (trackAt(track, age).x > x) age -= 1 / 960
             const rider = { i, j, track: k, n: 20 }
             const at = boarded(u, rider) + age
-            if (!this.stays(rider, at + STAY)) return
+            // It is ridden from here on, so not one that would soon be back.
+            if (!this.stays(rider, at + STAY) || stage.atlas.circuit(i, j, track.from?.side ?? null, SHORT - 1)) return
             most = good
             best = { rider, run: u.runs.find((run) => run.cells.includes(c))!, x, y: c.y, at, level: rollAt(track, age) }
           })
