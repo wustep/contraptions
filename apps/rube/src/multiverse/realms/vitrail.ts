@@ -485,7 +485,7 @@ const flock = contraption<{ at: number[]; hit: number[] }>({
     at.forEach((x, i) => {
       const t = l.since(hit[i])
       const down = t < 0.14 ? 0.1 * Math.sin((Math.PI * t) / 0.14) : -0.05 * wobble(t - 0.14, 0.7, 2)
-      const wait = smooth(1 - ramp01(l.until(hit[i]), 0, 0.3))
+      const wait = t < 0.07 ? 1 - smooth(t / 0.07) : smooth(1 - ramp01(l.until(hit[i]), 0, 0.3))
       // Their feet stay where they are, and the knees give.
       for (const d of [-0.22, -0.1, 0.12, 0.24]) line(g, p.ink, 0.085, [x + d, 0.8 + down], elbow([x + d, 0.8 + down], [x + d, 1.085], 0.15, 0.15, d < 0 ? 1 : -1), [x + d, 1.085])
       const [cy, ry] = [0.6 + down * 0.7, 0.3 - down * 0.3]
@@ -866,7 +866,9 @@ const dove = contraption<{ on: number; off: number }>({
     const back = ramp01(t, d + 0.08, home)
     const [x, y] = t < d ? [l.at(on + t).x, l.at(on + t).y] : [-0.1 * Math.sin(back * Math.PI), b.y + (a.y - b.y) * smooth(back)]
     // Held out on the way down, and flapped on the way up.
-    const wing = t < d ? -0.3 - 0.35 * smooth(ramp01(t, d - 0.25, d)) + 0.08 * Math.sin(t * 9) : back > 0 && back < 1 ? -0.15 + 0.6 * Math.sin(back * TAU * 3) : -0.4
+    const glide = -0.3 - 0.35 * smooth(ramp01(t, d - 0.25, d)) + 0.08 * Math.sin(t * 9)
+    const flap = -0.15 + 0.6 * Math.sin(back * TAU * 3) - 0.15 * smooth(ramp01(back, 0.9, 1))
+    const wing = glide + (flap - glide) * smooth(ramp01(t, d, d + 0.08))
     // It comes back up head first, too.
     const turn = Math.PI * (t < d ? 0 : smooth(ramp01(t, d + 0.02, d + 0.26)) + smooth(ramp01(t, home - 0.18, home)))
     frame(g, x, y - 0.02, turn, () => {

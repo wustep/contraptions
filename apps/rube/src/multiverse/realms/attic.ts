@@ -89,7 +89,7 @@ const hydra = contraption<{ hit: number; at: number[] }>({
       const side = i - 2
       const neck: Pt[] = [root, [root[0] + side * 0.16, 0.3], [Math.max(0.78, x + side * 0.16 - 0.06), y + 0.62], [x + 0.12, y + 0.26], [x + 0.06, y + 0.04]]
       // It looks up at what is coming, and opens for it.
-      const near = Math.max(0, 1 - l.until(s.at[i]) / 0.3)
+      const near = Math.max(1 - smooth(ramp01(l.since(s.at[i]), 0, 0.1)), 1 - l.until(s.at[i]) / 0.3)
       const head = (paintIt: () => void) => frame(g, x, y, -0.16 - near * 0.2, () => {
         curve(g, [[0.2, 0.02], [0.08, -0.12], [-0.14, -0.13], [-0.34, -0.05 - near * 0.05], [-0.33, 0.0 - near * 0.05], [-0.12, 0.02], [-0.3, 0.08 + near * 0.06], [-0.26, 0.13 + near * 0.06], [-0.04, 0.13], [0.18, 0.14]], true)
         paintIt()
@@ -392,17 +392,21 @@ export const attic: Realm = {
         const bent = k < d ? 1 : Math.max(1 - smooth(ramp01(k, d + 0.04, d + 0.2)), 1 - smooth(ramp01(l.until(s.a), 0, 0.18)))
         const mix = (p: Pt, w: Pt): Pt => [p[0] + (w[0] - p[0]) * bent, p[1] + (w[1] - p[1]) * bent]
         const floor = (at: number) => 0.17 + ramp01(at, x0, x1) * (y1 - y0)
-        const x = x0 + (k < d ? (far * k) / d : far * (1 - down)) - 0.46
-        const hip: Pt = [x, floor(x) - 0.43 - (1 - bent) * 0.04]
+        const bx = x0 + far * (k < d ? k / d : 1 - down)
+        const by = y0 + ((bx - x0) / (x1 - x0)) * (y1 - y0)
+        // Start with his feet on the short level lip. The first push is from a crouch.
+        const x = Math.max(-0.39, bx - 0.46)
         // Short steps up, and long ones down, and none of them slips.
-        const [up, back] = [Math.max(1, Math.round(far / 0.34)), Math.max(1, Math.round(far / 0.62))]
+        const [up, back] = [Math.max(1, Math.round(far / 0.34)), Math.ceil(far / 0.48)]
         const run = Math.min(1, 6 * q * (1 - q))
         const paces = k < d ? (up * k) / d / 2 : up / 2 + (back * down) / 2
         const step = k < d ? far / up : far / up + (far / back - far / up) * run
-        const feet = stride(x - 0.05 * bent, 0, paces, step).map(([a, b]) => [a, floor(x + (a - x) * turn) + b]) as [Pt, Pt]
+        const feet = stride(x, 0, paces, Math.min(step, 2 * (x + 0.44))).map(([a, b]) => [a, floor(x + (a - x) * turn) + b]) as [Pt, Pt]
+        // Drop his weight onto the lower foot before the other one comes through.
+        const low = 0.1 + 0.055 * (1 - smooth(ramp01(bx, x0, x0 + 0.3)))
+        const hip: Pt = [x, Math.max(floor(x) - 0.47 + bent * low, ...feet.map(([a, b]) => b - Math.sqrt(0.5 ** 2 - (a - x) ** 2)))]
         const swing = Math.sin(paces * TAU) * 0.12 * run
         // Both hands flat on the back of it.
-        const [bx, by] = [x + 0.46, y0 + ((x + 0.46 - x0) / (x1 - x0)) * (y1 - y0)]
         const on = (a: number): Pt => [bx - Math.cos(a) * 0.235, by - Math.sin(a) * 0.235]
         const hands: [Pt, Pt] = [mix([x + 0.14 - swing, hip[1] - 0.06], on(0.18)), mix([x - 0.08 + swing, hip[1] - 0.02], on(0.75))]
         const round = (p: Pt): Pt => [x + (p[0] - x) * turn, p[1]]
@@ -601,7 +605,9 @@ export const attic: Realm = {
         // He has come to settle everything. It is a ball. He has hold of a rope with the one hand.
         // The other is behind it all the way, and then under it, and puts it in at the end.
         const [px, py]: Pt = [-0.115, y - 0.5]
-        const lift = smooth(ramp01(k, s.b - s.a - 0.06, s.b - s.a + 0.04)) * (1 - smooth(ramp01(k, s.b - s.a + 0.35, s.b - s.a + 0.6)))
+        const d = s.b - s.a
+        const back = Math.min(0.6, l.T - d)
+        const lift = smooth(ramp01(k, d - 0.06, d + 0.04)) * (1 - smooth(ramp01(k, d + back * 0.58, d + back)))
         const ball = l.at(s.a + Math.min(k, s.b - s.a + 0.3))
         const [tx, ty]: Pt = [-0.02 + (ball.x - 0.02 + 0.02) * lift, y - 0.26 + (Math.max(ball.y + 0.24, y - 0.86) - y + 0.26) * lift]
         const reach = Math.min(1, 0.355 / Math.hypot(tx - px, ty - py))
@@ -706,9 +712,9 @@ export const attic: Realm = {
           const paces = on ? (k / d) * n * 0.75 : n * 0.75 + home * back
           const bob = on ? Math.abs(Math.sin(paces * TAU)) * 0.05 : 0
           const swing = Math.sin(paces * TAU) * 0.12 * (on ? 1 : go)
-          const hip: Pt = [x - 0.14, mix(0.83, 0.9) - bob]
+          const hip: Pt = [x - mix(0.14, 0.2), mix(0.83, 0.9) - bob]
           const feet = stride(x - 0.12, 1.4, paces, step, mix(0.25, 0.25 + go * 0.25))
-          const pose = { hip, lean: mix(0.06, 0.28), hands: [[x + mix(0.08 + swing, 0.04), mix(0.82, 0.25 - bob)], [x + mix(-0.24 - swing, -0.44), mix(0.84, 0.66 + swing * 0.8)]] as [Pt, Pt], feet, turn }
+          const pose = { hip, lean: mix(0.06, 0.16), hands: [[x + 0.08 + swing * (1 - up), mix(0.82, 0.24 - bob)], [x + mix(-0.24 - swing, -0.44), mix(0.84, 0.66 + swing * 0.8)]] as [Pt, Pt], feet, turn }
           // A line left round whoever is in front.
           if (front) person(g, { h: 1.2, skin: pal.ground, limb: blackFigure.limb + 0.045, trunk: blackFigure.trunk + 0.045, head: 0.125 }, pose)
           person(g, { ...blackFigure, h: 1.2 }, pose, (neck, head, r) => {

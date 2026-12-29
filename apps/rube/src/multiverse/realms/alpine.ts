@@ -694,6 +694,7 @@ export const alpine: Realm = {
         g.lineTo(-0.48, 1.44)
         g.closePath()
         paint(g, p.pale, p.ink, 0.034)
+        rect(g, -0.5, 1.41, 5, 0.075, p.ink)
         for (let i = 0; i < 5; i++) {
           shape(g, p.b, [i - 0.074, 0.68], [i + 0.074, 0.68], [i + 0.05, 0.82], [i - 0.05, 0.82])
         }

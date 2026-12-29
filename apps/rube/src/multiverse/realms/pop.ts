@@ -459,7 +459,7 @@ export const pop: Realm = {
           shout(g, pal, 'BWONK!', Math.max(1.34, n - 1.25) - (l.flip < 0 ? 0.05 : 0), -0.78, 0.44 * said(k, 0.75), -0.14, l.flip)
         }
         // The reach of it: scissors from the corner.
-        const out = u < 0.07 ? 1 - u / 0.07 : k < 0.12 ? 1 : u < 0.5 ? -0.12 * smooth(1 - (u - 0.07) / 0.43) : 1 - smooth(ramp01(k, 0.12, 0.9))
+        const out = u < 0.07 ? 1 - 1.12 * u / 0.07 : k < 0.12 ? 1 : u < 0.5 ? -0.12 * smooth(1 - (u - 0.07) / 0.43) : 1 - smooth(ramp01(k, 0.12, 0.9))
         // It reaches as far as the back of the ball, and no farther.
         const bx = l.first ? -0.36 : -0.55
         const by = -1.42

@@ -203,7 +203,7 @@ const slinger = contraption<{ on: number }>({
     paint(g, skin)
     // Two cords and a scrap of hide.
     const at = (r: number, o: number): Pt => [FIST[0] + Math.cos(a + o) * r, FIST[1] + Math.sin(a + o) * r]
-    const slack = t < 1 ? 0 : 0.05
+    const slack = 0.05 * smooth(ramp01(t, 1, 1.1)) * (1 - smooth(ramp01(t, 1.9, 2)))
     for (const e of [-1, 1]) { curve(g, [fist, at(CORD * 0.55, e * (0.11 - slack)), at(CORD - 0.06, e * (0.21 - slack))]); paint(g, null, pal.ink, 0.032) }
     curve(g, [at(CORD - 0.08, -0.22 + slack), at(CORD + 0.17, -0.14 + slack), at(CORD + 0.23, 0), at(CORD + 0.17, 0.14 - slack), at(CORD - 0.08, 0.22 - slack)])
     paint(g, null, pal.ink, 0.1)

@@ -417,8 +417,10 @@ const spoon = contraption<{ x: number; hit: number }>({
     const off = ramp01(t, 0.5, 0.78)
     const go = 1 - ramp01(left, 0, 0.36)
     const at: Pt = t < 0.5 ? foot : off < 1 ? [foot[0] + (home[0] - foot[0]) * off, foot[1] + (home[1] - foot[1]) * off - 0.6 * off * (1 - off)] : go > 0 ? [home[0] + (foot[0] - home[0]) * go, home[1] + (foot[1] - home[1]) * go - 1.25 * go * (1 - go)] : home
-    const crouch = smooth(ramp01(left, 0.5, 0.36)) * (left > 0.36 ? 1 : 0) + 0.9 * kick(t, 0.09, 0.3) + kick(t - 0.76, 0.07, 0.28)
-    biscuit(g, p, at, 0.8 * Math.min(1, crouch), t < 0.5 ? 0.6 : (go > 0 && go < 1) || (off > 0 && off < 1) ? 1 : 0)
+    const spring = smooth(ramp01(go, 0, 0.2))
+    const crouch = smooth(ramp01(left, 0.5, 0.36)) * (1 - spring) + 0.9 * kick(t, 0.09, 0.3) + kick(t - 0.76, 0.07, 0.28)
+    const up = off < 1 ? (0.6 + 0.4 * smooth(ramp01(off, 0, 0.22))) * (1 - smooth(ramp01(off, 0.78, 1))) : spring * (1 - 0.4 * smooth(ramp01(go, 0.8, 1)))
+    biscuit(g, p, at, 0.8 * Math.min(1, crouch), up)
   },
 })
 /** He is all one piece, and does what he can with it: `low` is how far he is bent, and `up` how high his arms are. */

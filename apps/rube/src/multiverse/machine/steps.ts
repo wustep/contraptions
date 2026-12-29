@@ -655,7 +655,14 @@ export const ghosts: Contraption = contraption<{ go: number; end: number }>({
     }, Math.min(1, boo * 3) * (0.6 + boo * 0.5))
   },
 })
-const cart = (l: Live, s: { go: number; end: number }): number => { const k = l.since(s.go); const d = s.end - s.go; return k < d ? l.at(s.go + k).x : lerp(l.n - 0.66, -0.34, smooth(ramp01(k, d + 0.16, l.T - 0.14))) }
+function cart(l: Live, s: { go: number; end: number }): number {
+  const k = l.since(s.go)
+  const d = s.end - s.go
+  if (k < d) return l.at(s.go + k).x
+  // On a fast track the waits at the two doors used to take up the whole way back.
+  const pause = Math.min(1, (l.T - d) / 0.6)
+  return lerp(l.n - 0.66, -0.34, smooth(ramp01(k, d + 0.16 * pause, l.T - 0.14 * pause)))
+}
 
 /* ------------------------------------------------------------------ the harbour */
 

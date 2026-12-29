@@ -975,7 +975,7 @@ const harbor: Realm = {
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6
-        const x = 0.5 + Math.sin(clock * 0.5 + o) * 0.12
+        const x = 0.5 + Math.sin(clock * 0.5 + o) * 0.045
         // It puts its feet down one after another, as far apart as it has gone.
         const step = (x / 0.1) * TAU
         for (const s of [-1, 1]) {

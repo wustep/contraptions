@@ -853,7 +853,7 @@ export const matisse: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const f = smooth(shuttle(l, s.at, s.top))
-        const rest = s.cx ? 0.62 : -0.14
+        const rest = s.cx - 0.14
         cut(g, pal.ink, () => poly(g, [[-0.5, 0.22], [rest, 0.22], [rest, 0.29], [-0.5, 0.29]]))
         const ex = l.at(1e9).x
         if (ex > s.cx + 1) cut(g, pal.ink, () => poly(g, [[s.cx + 0.5, -0.78], [ex, -0.78], [ex, -0.71], [s.cx + 0.5, -0.71]]))

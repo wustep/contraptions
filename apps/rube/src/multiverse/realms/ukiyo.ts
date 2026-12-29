@@ -438,12 +438,11 @@ const crane = contraption<{ a: number; b: number; from: Pt; to: Pt }>({
     leg(-0.05)
     wing(-1)
     leg(0.05)
-    // Drawn out to its length when it is side on, and round when it is not.
-    const long = Math.max(0.36, Math.abs(turn)) * (turn < 0 ? -1 : 1)
-    const of = (u: number, v: number): Pt => { const q = u * long * 0.92; return [x - 0.02 * turn + q * Math.cos(a) - v * 0.92 * Math.sin(a), y - 0.36 - lift + q * Math.sin(a) + v * 0.92 * Math.cos(a)] }
-    curve(g, [of(-0.28, 0.0), of(-0.48, 0.05), of(-0.4, 0.1), of(-0.18, 0.06)], true)
+    // The tail passes behind her. The breast stays round when seen head on.
+    curve(g, [at(-0.28, 0, 0), at(-0.48, 0, 0.05), at(-0.4, 0, 0.1), at(-0.18, 0, 0.06)], true)
     paint(g, pal.ink)
-    curve(g, [of(-0.34, 0.0), of(-0.1, -0.1), of(0.16, -0.08), of(0.24, 0.0), of(0.06, 0.09), of(-0.18, 0.07)], true)
+    const side = (u: number, v: number): Pt => at(u * turn - 0.05, u * 0.36 * wide, v)
+    curve(g, [side(-0.29, 0), side(-0.05, -0.1), side(0.21, -0.08), side(0.29, 0), side(0.11, 0.09), side(-0.13, 0.07)], true)
     paint(g, pal.foam, pal.ink, 0.026)
     // The neck: broad at the breast and thin at the head, black down the throat and white down the nape.
     const neck = [at(0.13, 0, -0.02), at(0.28, 0, -0.05), at(0.37, 0, -0.13), at(0.43, 0, -0.23), at(0.55, 0, -0.27)]

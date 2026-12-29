@@ -137,7 +137,9 @@ const piano = contraption<null>({
       const x = at[Math.floor(q) % 2] + (at[(Math.floor(q) + 1) % 2] - at[Math.floor(q) % 2]) * smooth(ramp01(s, 0.3, 0.9))
       const lift = 0.2 * Math.sin(Math.PI * ramp01(s, 0.24, 1))
       const by = smooth(under(x, 0.75))
-      return { x, y: 0.15 - lift - 0.46 * by, press: (s < 0.24 ? 1 : 0) * (1 - by) }
+      // The wrist follows the top of the key through the stroke and back up.
+      const press = smooth(ramp01(s, 0, 0.045)) * (1 - smooth(ramp01(s, 0.18, 0.24))) * (1 - by)
+      return { x, y: 0.11 + 0.07 * press - lift - 0.46 * by, press }
     })
     frame(g, 2 + 0.05 * sway, 0.03 * Math.sin((TAU * 4 * l.tau) / l.T), 0.05 * sway, () => {
       curve(g, [[-0.42, 0.6], [-0.4, -0.3], [-0.26, -0.52], [0, -0.56], [0.26, -0.52], [0.4, -0.3], [0.42, 0.6]])

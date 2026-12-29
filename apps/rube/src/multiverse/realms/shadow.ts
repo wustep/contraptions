@@ -379,8 +379,9 @@ const tug = contraption<{ on: number; off: number; a: number; b: number }>({
       const own = s * pull
       const foot = s < 0 ? 0.04 : n - 1.04
       const lean = -0.3 - 0.32 * Math.max(0, own) + 0.2 * Math.max(0, -own) - jerk * Math.max(0, own)
-      const hip: Pt = [foot + s * (0.12 + 0.12 * Math.max(0, own)), -0.52 + 0.06 * Math.max(0, own)]
-      const hand = foot - s * (0.24 - 0.1 * Math.max(0, own))
+      const hip: Pt = [foot + s * (0.07 + 0.07 * own), -0.52 + 0.06 * Math.max(0, own)]
+      // Pull the rope in to the chest as the shoulders go back.
+      const hand = hip[0] - s * (0.31 + 0.25 * Math.sin(lean))
       line(g, p.ink, 0.036, [hand + s * 0.18, -0.64], [hand, -0.66], [x, -0.6])
       cutout(g, p, 0.84, { hip, lean, face: -s as 1 | -1, hands: [[hand, -0.66], [hand + s * 0.13, -0.65]], feet: [[foot - s * 0.12, -0.2], [foot + s * 0.12, -0.2]] }, (hx, hy, r) => {
         if (s < 0) shape(g, p.ink, [hx - r * 1.2, hy - r * 0.5], [hx - r * 0.2, hy - r * 2.6], [hx + r * 1.2, hy - r * 0.5])
@@ -490,7 +491,7 @@ const marionette = contraption<{ kick: number }>({
   draw(l, s) {
     const { g, pal: p } = l
     const end = l.at(1e9).x
-    rail(l, wire, [-0.5, 0], [0.86, 0])
+    line(g, p.ink, 0.06, [-0.5, 0.16], [-0.5, 0.22], [0.86, 0.22])
     rail(l, wire, [1.04, -1], [end, -1])
     const t = l.since(s.kick)
     // What is wound up goes into the kick.

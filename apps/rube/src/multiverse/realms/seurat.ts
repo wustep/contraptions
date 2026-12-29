@@ -89,15 +89,16 @@ function terrier(g: G, x: number, y: number, f: number, s = 1, q = 1): void {
   frame(g, x, y, Math.sin(f * TAU * 2) * 0.03 * q, () => {
     const p = wear.dog(g)
     const wide = 1 - Math.abs(q)
-    const on = q < 0 ? -1 : 1
     // What it is made of closes up as it turns, but never to nothing.
     const part = (...pts: Pt[]) => { curve(g, pts.map(([a, b]): Pt => [a * q, b]), true); fill(g, p); g.strokeStyle = p; g.lineWidth = 0.13 * wide + 0.004; g.stroke() }
     for (const [hx, o, near] of [[-0.21, 0, 1], [0.17, 0.5, 1], [-0.19, 0.5, -1], [0.19, 0, -1]] as const) {
       const hip: Pt = [hx * q + near * wide * 0.045, -0.18]
-      const [foot] = stride(hip[0], -0.02, f + o, STEP * q, (0.45 * on) / Math.max(0.1, Math.abs(q)))
-      const hock = elbow(hip, foot, 0.1, 0.1, (hx < 0) === (on > 0) ? 1 : -1)
+      // Bend the leg in profile, then turn the whole leg with the dog.
+      const [paw] = stride(0, -0.02, f + o, STEP, 0.45)
+      const turn = ([a, b]: Pt): Pt => [hip[0] + a * q, b]
+      const hock = turn(elbow([0, hip[1]], paw, 0.1, 0.1, hx < 0 ? 1 : -1))
       thick(g, p, 0.06, hip, hock)
-      thick(g, p, 0.045, hock, foot, [foot[0] + 0.045 * q, foot[1]])
+      thick(g, p, 0.045, hock, turn(paw), turn([paw[0] + 0.045, paw[1]]))
     }
     part([-0.3, -0.24], [0, -0.3], [0.22, -0.31], [0.24, -0.16], [0, -0.13], [-0.27, -0.13])
     part([0.17, -0.3], [0.26, -0.44], [0.38, -0.42], [0.52, -0.34], [0.5, -0.28], [0.34, -0.27], [0.24, -0.18])
@@ -637,15 +638,15 @@ export const seurat: Realm = {
     for (let i = 0; i < 8; i++) {
       const y = rng.range(2, H)
       const x = rng.range(-0.5, W - 1)
-      oval(g, x, y, rng.range(0.9, 2.2), rng.range(0.16, 0.4), rng.range(-0.08, 0.02))
+      oval(g, x, y, rng.range(0.9, 2.2), rng.range(0.13, 0.32), rng.range(-0.08, 0.02))
       fill(g, shade)
     }
     // Loose dots across every edge, so that nothing is cut out.
-    for (let i = 0; i < 2200; i++) {
+    for (let i = 0; i < 760; i++) {
       const x = rng.next() * W
       const y = rng.next() * H
       disc(g, x, y, rng.range(0.018, 0.034))
-      paint(g, y < bank ? rng.pick(['#f3e3c8', '#cfe0d6', '#8fb0ae', pal.sun]) : rng.pick([pal.sun, '#f0d98a', pal.shade, '#e8935a', '#6a558a', '#d6e07a']))
+      paint(g, y < bank ? rng.pick(['#f3e3c8', '#cfe0d6', '#8fb0ae', pal.sun]) : rng.pick([pal.sun, '#f0d98a', pal.shade, '#e0a35c', '#d6e07a']))
     }
   },
   track(g, pal, run, rng) {
@@ -807,7 +808,11 @@ export const seurat: Realm = {
         g.translate(0, -0.21)
         runDots(g, n)
         const gone = (l.since(s.a) < s.b - s.a ? f / 2 : 1 - f / 2) * Math.round(far / 0.26)
-        for (const foot of stride(x, 0.44, gone, 0.26 * q, 0.3 * Math.sign(q))) thick(g, wear.dark(g), 0.05, [x, 0.2], elbow([x, 0.2], foot, 0.14, 0.14, q < 0 ? 1 : -1), foot, [foot[0] + 0.04 * q, foot[1]])
+        const turn = ([a, b]: Pt): Pt => [x + a * q, b]
+        for (const foot of stride(0, 0.44, gone, 0.26, 0.3)) {
+          const knee = elbow([0, 0.2], foot, 0.14, 0.14, -1)
+          thick(g, wear.dark(g), 0.05, [x, 0.2], turn(knee), turn(foot), turn([foot[0] + 0.04, foot[1]]))
+        }
         frame(g, x, 0.44, 0, () => {
           curve(g, [[-0.07, -0.58], [0.07, -0.58], [0.18, -0.2], [-0.18, -0.2]], true)
           fill(g, wear.white(g))
@@ -825,7 +830,9 @@ export const seurat: Realm = {
         const hand: Pt = [x + 0.13 - home * 0.37, 0.02 - home * 0.16]
         thick(g, wear.bark(g), 0.026, hand, [hand[0] + 0.155 - home * 0.3, hand[1] - 0.155])
         const arm: Pt = [x + 0.02 * q, -0.06]
-        thick(g, wear.skin(g), 0.045, arm, elbow(arm, hand, 0.13, 0.13, q < 0 ? -1 : 1), hand)
+        // The elbow comes round under the hand as the stick changes sides.
+        const joint: Pt = [x + 0.01 - 0.16 * home, 0.07 - 0.115 * home]
+        thick(g, wear.skin(g), 0.045, arm, joint, hand)
         disc(g, ...hand, 0.032)
         fill(g, wear.skin(g))
         g.restore()

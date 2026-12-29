@@ -142,7 +142,7 @@ export const frogs: Contraption = contraption<{ lick: number[]; spit: number[] }
     for (const o of [0, 0.34, 1.9]) {
       const a = l.clock * 0.5 + o
       const x = 2 + Math.sin(a) * 1.36
-      const face = Math.cos(a) > 0 ? 1 : -1
+      const face = Math.max(-1, Math.min(1, Math.cos(a) * 7))
       const y = 1.24 + Math.sin(a * 2.3) * 0.07
       curve(g, [[x - face * 0.05, y], [x - face * 0.14, y + Math.sin(l.clock * 13 + o) * 0.03], [x - face * 0.24, y - Math.sin(l.clock * 13 + o) * 0.04]])
       paint(g, null, p.ink, w * 0.8)

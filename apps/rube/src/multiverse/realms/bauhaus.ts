@@ -735,7 +735,7 @@ export const bauhaus: Realm = {
         const cube = (x: number, y: number, s: number, f: string) => rect(g, x - s / 2, y - s, s, s, f, pal.ink, 0.03)
         cube(0.24, 0.91, 0.2, pal.sand)
         cube(0.54, 0.91, 0.3, pal.ochre)
-        frame(g, 0.9, 0.7, 0, () => { for (const d of [-1, 1]) line(g, pal.ink, 0.13, [-0.13 * d, -0.13], [0.13 * d, 0.13]); for (const d of [-1, 1]) line(g, pal.red, 0.075, [-0.13 * d, -0.13], [0.13 * d, 0.13]) })
+        frame(g, 0.9, 0.72, 0, () => { for (const d of [-1, 1]) line(g, pal.ink, 0.13, [-0.13 * d, -0.13], [0.13 * d, 0.13]); for (const d of [-1, 1]) line(g, pal.red, 0.075, [-0.13 * d, -0.13], [0.13 * d, 0.13]) })
         poly(g, [[1.12, 0.91], [1.12, 0.62], [1.24, 0.62], [1.24, 0.5], [1.4, 0.5], [1.4, 0.78], [1.28, 0.78], [1.28, 0.91]])
         paint(g, pal.grey, pal.ink, 0.03)
         cube(1.66, 0.91, 0.34, pal.paper)

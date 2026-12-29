@@ -635,37 +635,39 @@ export const belt = (hand: HandOf, as: As): Contraption => {
       const h = hand(l.pal)
       const step = (L / 3) * 2
       const go = (l.since(s.in) / 2) * step
-      rail(l, h, as, [-0.5, 0], [0.1, 0])
+      rail(l, h, as, [-0.5, 0], [0.36, 0])
       rail(l, h, as, [3.2, -1], [3.5, -1])
       for (const [x, y] of [[1.05, 0.45], [2.9, 0.45]] as const) {
         line(g, h.ink, h.lw * 1.5, [x, A[1] + (x - A[0]) * Math.tan(a) + 0.4], [x, y])
         line(g, h.ink, h.lw * 1.4, [x - 0.2, y], [x + 0.2, y])
       }
       frame(g, A[0], A[1], a, () => {
-        const y = 0.36
-        round(g, -0.24, y - 0.15, L + 0.4, 0.3, 0.15)
+        // Keep the underside of the first roller inside the bottom row.
+        const y = 0.33
+        round(g, -0.12, y - 0.12, L + 0.24, 0.24, 0.12)
         solid(g, h, h.a, h.lw * 1.2)
         for (let i = 0; i <= 6; i++) {
-          frame(g, -0.08 + (i / 6) * (L + 0.08), y, go / 0.1, () => {
-            disc(g, 0, 0, 0.09)
+          // Seven half-turns per bar, so the slot meets itself on the beat.
+          frame(g, (i / 6) * L, y, (go / step) * 7 * Math.PI, () => {
+            disc(g, 0, 0, 0.078)
             solid(g, h, h.pale, h.lw * 0.8)
-            line(g, h.ink, h.lw * 0.8, [-0.08, 0], [0.08, 0])
+            line(g, h.ink, h.lw * 0.8, [-0.065, 0], [0.065, 0])
           })
         }
         for (let i = -1; i < 9; i++) {
           const x = i * (step / 4) + (go % (step / 4))
-          if (x < -0.12 || x > L + 0.06) continue
-          line(g, h.ink, h.lw * 1.2, [x, y - 0.15], [x, y - 0.21])
+          if (x < 0 || x > L) continue
+          line(g, h.ink, h.lw * 1.2, [x, y - 0.12], [x, y - 0.18])
         }
         // The bars come up round the one end, and lie down round the other.
         for (let i = -1; i < 3; i++) {
           const x = i * step + go - 0.27
-          const at = Math.max(-0.09, Math.min(L + 0.01, x))
-          const turn = (x - at) / 0.15
+          const at = Math.max(0, Math.min(L, x))
+          const turn = (x - at) / 0.12
           const high = 0.27 * (1 - ramp01(Math.abs(turn), 0.3, 1.6))
           if (high < 0.01) continue
           frame(g, at, y, turn, () => {
-            round(g, -0.05, -0.13 - high, 0.09, high, 0.03)
+            round(g, -0.05, -0.1 - high, 0.09, high, 0.03)
             solid(g, h, h.b)
           })
         }

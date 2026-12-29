@@ -818,12 +818,12 @@ export const deep: Realm = {
             const from: Pt = [i + o * 0.17, 0.27 - (1 - Math.abs(o)) * 0.02]
             const wide: Pt = [i + o * 0.47 + Math.sin(l.clock * 1.8 + j * 1.1 + i) * 0.03, 0.12 + Math.abs(o) * 0.08 - (1 - Math.abs(o)) * 0.2 + (j % 2) * 0.05]
             const bud: Pt = j % 2 ? from : [i + o * 0.11, 0.1 + Math.abs(o) * 0.08]
-            let tip: Pt = [wide[0] + (bud[0] - wide[0]) * shut, wide[1] + (bud[1] - wide[1]) * shut]
+            const tip: Pt = [wide[0] + (bud[0] - wide[0]) * shut, wide[1] + (bud[1] - wide[1]) * shut]
             const bend = 1 - shut * 0.6
+            // Fold each tip under the passing ball. The parabola just kisses the underside.
             for (const [bx, by] of balls) {
-              const [u, v] = [tip[0] - bx, tip[1] - by]
-              const d = Math.hypot(u, v)
-              if (d < 0.27) tip = v < 0.05 ? [bx + (u < 0 ? -0.262 : 0.262), by + 0.06] : [bx + (u / d) * 0.27, by + (v / d) * 0.27]
+              const r = BALL + 0.025
+              tip[1] = Math.max(tip[1], by + r - (tip[0] - bx) ** 2 / (2 * r))
             }
             if (j % 2 && shut > 0.9) continue
             taper(g, cubic(from, [from[0] + o * 0.05 * bend, from[1] - 0.1 * bend], [tip[0] - o * 0.02 * bend, tip[1] + 0.12 * bend], tip), (f) => (0.05 * (1 - f) + 0.026) * (j % 2 ? bend : 1), 7, true)

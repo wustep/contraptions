@@ -16,7 +16,7 @@ function tubes(g: G, pal: Pal, fill: string, w: number, parts: Pt[][], head?: [n
   }
   g.restore()
 }
-function dancer(g: G, pal: Pal, fill: string, hip: Pt, h: number, hands: [Pt, Pt], feet: [Pt, Pt], lean = 0, knee: [1 | -1, 1 | -1] = [1, -1], elb: [1 | -1, 1 | -1] = [-1, 1]): void {
+function dancer(g: G, pal: Pal, fill: string, hip: Pt, h: number, hands: [Pt, Pt], feet: [Pt, Pt], lean = 0, knee: [1 | -1, 1 | -1] = [1, -1], elb: [1 | -1, 1 | -1 | Pt] = [-1, 1]): void {
   const w = h * 0.13
   const lw = Math.min(LW, h * 0.045)
   const up = (p: Pt, d: number, off = 0): Pt => [p[0] + Math.sin(lean) * d + Math.cos(lean) * off, p[1] - Math.cos(lean) * d + Math.sin(lean) * off]
@@ -32,7 +32,7 @@ function dancer(g: G, pal: Pal, fill: string, hip: Pt, h: number, hands: [Pt, Pt
     [legs[0], elbow(legs[0], feet[0], l, l, knee[0]), feet[0]],
     [legs[1], elbow(legs[1], feet[1], l, l, knee[1]), feet[1]],
     [sh(-1), elbow(sh(-1), hands[0], a, a, elb[0]), hands[0]],
-    [sh(1), elbow(sh(1), hands[1], a, a, elb[1]), hands[1]],
+    [sh(1), typeof elb[1] === 'number' ? elbow(sh(1), hands[1], a, a, elb[1]) : elb[1], hands[1]],
     [up(hip, 0, -h * 0.025), up(neck, 0, -h * 0.015)],
     [up(hip, 0, h * 0.025), up(neck, 0, h * 0.015)],
   ], undefined, lw)
@@ -716,12 +716,14 @@ export const haring: Realm = {
           // Up with the ball; out to the sides, to keep the whole thing standing; and down for the next.
           const up = 0.5 - Math.cos(Math.min(1, k / 0.3) * Math.PI) / 2
           const rest = smooth(ramp01(k, 0.3, 0.62)) * smooth(ramp01(l.until(at), 0.02, 0.34))
-          const from: Pt = k < l.T / 2 ? [0.25 - up * 0.04, 0.2 - up * 0.47] : [0.25, 0.2]
-          const hand: Pt = [from[0] + (0.37 - from[0]) * rest, from[1] + (-0.16 - from[1]) * rest + sway(i) * rest * 2 - i]
+          // The last acrobat crouches under the ring and pushes the ball up the last few inches.
+          const top = i === l.n - 1
+          const from: Pt = k < l.T / 2 ? [0.25 - up * 0.04, 0.2 - up * (top ? 0.27 : 0.47)] : [0.25, 0.2]
+          const hand: Pt = [from[0] + ((top ? 0.31 : 0.37) - from[0]) * rest, from[1] + ((top ? 0 : -0.16) - from[1]) * rest + sway(i) * rest * 2 - i]
           const b = sway(i)
           // The bottom one stands on the end of the track, and each of the others on a head.
           const [fx, fy, on] = i ? [0.07, 0.48 - i, sway(i - 1)] : [0.2, 0.347, 0]
-          dancer(g, pal, [pal.b, pal.a, pal.d][i % 3], [b, 0.13 - i], 0.92, [[b - hand[0], hand[1]], [b + hand[0], hand[1]]], [[on - fx, fy], [on + fx, fy]])
+          dancer(g, pal, [pal.b, pal.a, pal.d][i % 3], [b, (top ? 0.38 : 0.13) - i], top ? 0.75 : 0.92, [[b - hand[0], hand[1]], [b + hand[0], hand[1]]], [[on - fx, fy], [on + fx, fy]])
         })
       },
     }),
@@ -893,7 +895,8 @@ export const haring: Realm = {
           if (cheer > 0.05) rays(g, pal.ink, h.ball[0], h.ball[1], 0.3, 0.14 * cheer, -Math.PI * 0.8, -Math.PI * 0.35, 4)
           // The one hand goes up past its shoulder with that elbow out where it is, and the other all the way round.
           const step = smooth(ramp01(f, 0.25, 0.75))
-          dancer(g, pal, pal.a, h.hip, 1.0, h.hands, [[-0.03, 0.365], [0.38 - step * 0.2, 0.365 - Math.sin(step * Math.PI) * 0.05]], h.lean, [1, 1], [-1, f > 0.55 ? 1 : -1])
+          const [ex, ey] = posed(f, [[0, 0.16, 0.02], [0.3, 0.28, -0.19], [0.55, 0.34, -0.34], [0.75, 0.325, -0.45], [1, 0.2, -0.6]])
+          dancer(g, pal, pal.a, h.hip, 1.0, h.hands, [[-0.03, 0.365], [0.35 - step * 0.2, 0.365 - Math.sin(step * Math.PI) * 0.05]], h.lean, [1, 1], [-1, [ex, ey]])
         })
       },
     }),

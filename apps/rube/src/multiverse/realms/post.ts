@@ -591,10 +591,11 @@ const paperPlane = contraption<{ on: number; off: number; a: number; b: number }
     for (const [x, y] of [[s.a, 0], [s.b, 1]]) {
       rect(g, x - 0.38, y + 0.23, 0.76, 0.13, p.pale, p.ink, 0.028)
       line(g, p.ink, 0.016, [x - 0.37, y + 0.295], [x + 0.37, y + 0.295])
-      line(g, p.ink, 0.055, [x - 0.43, y + 0.26], [x - 0.43, y + 0.43], [x + 0.43, y + 0.43], [x + 0.43, y + 0.26])
+      const shelf = y + 0.385
+      line(g, p.ink, 0.055, [x - 0.43, y + 0.26], [x - 0.43, shelf], [x + 0.43, shelf], [x + 0.43, y + 0.26])
       // On a bracket off the end of the road, if that is what is there.
       const [near, end] = y ? [x + 0.43, l.at(1e9).x - 0.02] : [x - 0.43, -0.48]
-      if (!(y ? l.last : l.first)) line(g, p.ink, 0.055, [near, y + 0.43], [end, y + 0.43], [end, y + 0.17])
+      if (!(y ? l.last : l.first)) line(g, p.ink, 0.055, [near, shelf], [end, shelf], [end, y + 0.17])
     }
     plane(l, s, true)
   },

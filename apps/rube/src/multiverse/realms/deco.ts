@@ -454,7 +454,7 @@ function drawer(l: Live, on: number): number {
 
 /* ------------------------------------------------------------------ up a step */
 
-const SERVICE: (p: Pal) => Build = (p) => ({ h: 0.99, skin: p.ink, limb: 0.075, cloth: p.c, trunk: 0.21, head: 0.1 })
+const SERVICE: (p: Pal) => Build = (p) => ({ h: 1.08, skin: p.ink, limb: 0.075, cloth: p.c, trunk: 0.21, head: 0.1 })
 /** An edge for the near sleeve to have when it is drawn, or it is lost on whatever is behind it. */
 function sleeve(g: G, p: Pal, b: Build, hip: Pt, neck: Pt, hand: Pt): void {
   const from: Pt = [neck[0] + (hip[0] - neck[0]) * 0.1, neck[1] + (hip[1] - neck[1]) * 0.1]
@@ -479,19 +479,20 @@ const waiter = contraption<{ x: number; on: number }>({
     rail(l, brass, [x + 0.38, -1], [l.at(1e9).x, -1])
     const t = l.since(on)
     const f = t < 0.54 ? smooth(t / 0.54) : 1 - smooth(ramp01(t, 0.84, Math.min(l.T - 0.36, 1.4)))
-    // It comes back by way of his waistcoat, because by then there is another one coming.
-    const [tx, ty] = t < 0.54 ? tray(x, f) : [x + 0.24 * Math.sin(Math.PI * f), -f]
+    const [tx, ty] = tray(x, f)
     const tip = 0.16 * (smooth(ramp01(t, 0.5, 0.62)) - smooth(ramp01(t, 0.86, 1)))
-    const lean = 0.62 * (1 - smooth(Math.min(1, f * 1.3)))
-    const hip: Pt = [x + 0.7 + 0.1 * lean, -0.03 + 0.17 * lean]
-    const palm: Pt = [tx + 0.12, ty + BALL + 0.08]
+    // Bend the knees at the catch. He straightens under the tray, palm just in from the rim.
+    const lean = 0.15 + 0.58 * (1 - f)
+    const hip: Pt = [x + 0.65 - 0.07 * f, 0.19 - 0.29 * f]
+    const palm: Pt = [tx + 0.235 * Math.cos(tip), ty + BALL + 0.08 + 0.235 * Math.sin(tip)]
     line(g, p.ink, 0.06, [x + 0.34, 0.46], [x + 1.12, 0.46])
-    person(g, SERVICE(p), { hip, lean, face: -1, hands: [palm, [hip[0] + 0.02, hip[1] - 0.14]], feet: [[x + 0.62, 0.42], [x + 0.86, 0.42]] }, ([nx, ny], [hx, hy], r) => {
-      // Tails, from the small of his back, and they hang straight however he stands.
-      const [ux, uy] = [(nx - hip[0]) / 0.327, (ny - hip[1]) / 0.327]
+    person(g, SERVICE(p), { hip, lean, face: -1, hands: [palm, [hip[0] + 0.02, hip[1] - 0.14]], feet: [[x + 0.56, 0.42], [x + 0.76, 0.42]] }, ([nx, ny], [hx, hy], r) => {
+      // His tails swing out behind him as he bends, clear of his heels.
+      const [ux, uy] = [-Math.sin(lean), -Math.cos(lean)]
       const back = (up: number, out: number): Pt => [hip[0] + ux * up - uy * out, hip[1] + uy * up + ux * out]
       const [q, w] = [back(0.1, 0.1), back(-0.05, 0)]
-      shape(g, p.c, w, q, [q[0] + 0.1, q[1] + 0.4], [q[0] + 0.02, q[1] + 0.43])
+      const swing = 0.1 * (1 - f)
+      shape(g, p.c, w, q, [q[0] + 0.1 + swing, q[1] + 0.4 - swing], [q[0] + 0.02 + swing, q[1] + 0.43 - swing])
       // A shirt front.
       shape(g, p.ink, back(0.41, -0.08), back(0.39, 0.01), back(0.12, -0.104), back(0.327, -0.124))
       dot(g, hx, hy, r, p.a, p.ink, 0.03)
@@ -646,7 +647,7 @@ const coupes = contraption<{ at: number[]; x: number }>({
 
 /* ------------------------------------------------------------------ straight up */
 
-const HAND: (p: Pal) => Build = (p) => ({ h: 0.87, skin: p.ink, limb: 0.07, cloth: p.b, trunk: 0.2, head: 0.092 })
+const HAND: (p: Pal) => Build = (p) => ({ h: 0.94, skin: p.ink, limb: 0.07, cloth: p.b, trunk: 0.2, head: 0.082, legs: false })
 function flatCap(g: G, p: Pal, [x, y]: Pt, r: number, face: number): void {
   dot(g, x, y, r, p.a, p.ink, 0.028)
   poly(g, [[x - r * 1.1, y - r * 0.2], [x - r, y - r * 1.1], [x + r * 0.9, y - r * 1.1], [x + r * 1.1, y - r * 0.2]])
@@ -654,10 +655,12 @@ function flatCap(g: G, p: Pal, [x, y]: Pt, r: number, face: number): void {
   line(g, p.ink, 0.045, [x, y - r * 0.24], [x + face * r * 1.7, y - r * 0.24])
 }
 /** Dark trousers, and an edge to the near sleeve, or he is all one piece with what he is holding. */
-function working(g: G, p: Pal, hip: Pt, lean: number, hands: [Pt, Pt], feet: [Pt, Pt]): void {
+function working(g: G, p: Pal, hip: Pt, lean: number, hands: [Pt, Pt], level: number): void {
   const b = HAND(p)
+  // One knee and the opposite boot stay planted on the girder.
+  const feet: [Pt, Pt] = [[0.73, level + 0.3], [1.1, level + 0.3]]
   person(g, b, { hip, lean, face: -1, hands, feet }, (neck, at, r) => {
-    const legs = [feet[1], feet[0]].map((f): Pt[] => [hip, elbow(hip, f, b.h * 0.26, b.h * 0.26, 1), f])
+    const legs: Pt[][] = [[hip, [0.87, level + 0.3], feet[1]], [hip, elbow(hip, feet[0], 0.21, 0.2, 1), feet[0]]]
     for (const leg of legs) { line(g, p.ink, 0.125, ...leg); line(g, p.pale, 0.07, ...leg) }
     line(g, p.b, 0.2, [hip[0] + (neck[0] - hip[0]) * 0.2, hip[1] + (neck[1] - hip[1]) * 0.2], neck)
     flatCap(g, p, at, r, -1)
@@ -706,12 +709,13 @@ const riveters = contraption<{ toss: number; caught: number; go: number }>({
     const out = (1 - smooth(ramp01(t, 0.08, 0.24))) + smooth(ramp01(t, 0.75, 1.05))
     const flung = t < 0.3 ? 0 : kick(t - 0.42, 0.09, 0.42)
     const pan: Pt = [0.44 * out, Math.min(0.37 - 0.1 * smooth(ramp01(out, 0, 0.5)), (t > 0.16 && t < 0.42 ? low : 0.14) + BALL + 0.03 - 0.34 * flung)]
-    const grips = [0.42 - 0.14 * out, 0.6 - 0.2 * out].map((u): Pt => [pan[0] + u, pan[1] + 0.033 - 0.22 * u]) as [Pt, Pt]
-    working(g, p, [0.86, 0.04], 0.32 - 0.24 * flung, grips, [[0.7, 0.32], [0.98, 0.32]])
+    const grips = [0.42 - 0.14 * out, 0.6 - 0.2 * out].map((u): Pt => [pan[0] + u, pan[1] + 0.02 - 0.13 * (u - 0.18) / 0.47]) as [Pt, Pt]
+    // Both men stoop over the beam and straighten with the load.
+    working(g, p, [0.76 + 0.2 * out, 0.18 - 0.16 * flung], 0.82 - 0.37 * out - 0.45 * flung, grips, 0)
     line(g, p.a, 0.05, [pan[0] + 0.18, pan[1] + 0.02], [pan[0] + 0.65, pan[1] - 0.11])
     const pail = pailed(l, caught, go)
-    const hold: Pt = [pail[0] + 0.26, pail[1] + 0.02]
-    working(g, p, [0.8, top - 0.03], 0.24, [hold, [pail[0] + 0.24, pail[1] + 0.14]], [[0.62, top + 0.32], [0.92, top + 0.32]])
+    const hold: Pt = [pail[0] + 0.24, pail[1] + 0.02]
+    working(g, p, [0.83 + 0.59 * pail[0], top + 0.18 + 0.09 * pail[0]], 1.17 - 1.22 * pail[0], [[pail[0] + 0.215, pail[1] + 0.16], hold], top)
     oval(g, pail[0], pail[1], 0.24, 0.05)
     paint(g, p.pale, p.ink, 0.034)
     curve(g, [[pan[0] - 0.24, pan[1] - 0.05], [pan[0] - 0.12, pan[1] + 0.02], [pan[0] + 0.1, pan[1] + 0.03], [pan[0] + 0.24, pan[1] - 0.02]])
