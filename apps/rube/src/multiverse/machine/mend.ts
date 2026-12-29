@@ -42,7 +42,15 @@ const seated = (floors: number): Mend => ({
 })
 
 export const mends = {
-  drop: seated(2),
+  drop: {
+    under(m) {
+      seated(2).under?.(m)
+      // The far side of the shaft is held by the near one.
+      for (const y of [0.45, 1.45]) line(m.g, m.pal.ink, m.w * 0.7, [-0.2, y], [0.2, y])
+    },
+  },
+  seesaw: { after: (m) => ink(m, [-0.38, 0.5], [0.38, 0.5]) },
+  plunger: { after: (m) => { foot(m, 0.42); foot(m, 1.5) } },
   funnel: {
     under(m) {
       seated(1).under?.(m)
@@ -79,8 +87,10 @@ export const mends = {
   },
   bloom: { under: (m) => ink(m, [-0.5, FLOOR], [-0.2, FLOOR]) },
   footbridge: { after: (m) => ink(m, [-0.15, 0.5], [1.15, 0.5]) },
-  // The shelf that the ball goes off along is in front of the water.
-  fountain: { after: (m) => ink(m, [0.29, FLOOR - 1], [0.5, FLOOR - 1]) },
+  // The shelf that the ball goes off along stands on a post, and is in front of the water.
+  fountain: { under: (m) => ink(m, [0.43, FLOOR - 1], [0.43, 0.27]), after: (m) => ink(m, [0.29, FLOOR - 1], [0.5, FLOOR - 1]) },
+  // Its end post goes down to the ground.
+  pumpkin: { under: (m) => ink(m, [-0.46, 0.5], [-0.46, 1.5]) },
   hose: {
     after({ g, pal, since }) {
       // What drips from it is water.
@@ -139,6 +149,6 @@ export const patches = {
       paint(g, pal.ground, pal.ink, w)
     },
   },
-  // The tower's legs go on down to the ground.
-  striker: { under: (g, pal, w) => { for (const x of [-0.28, -0.08]) line(g, pal.ink, w, [x, 0.7], [x, 1]) } },
+  // The tower's legs go on down to the ground, and there is a rung for the weight to come down on.
+  striker: { under: (g, pal, w) => { for (const x of [-0.28, -0.08]) line(g, pal.ink, w, [x, 0.7], [x, 1]); line(g, pal.ink, w, [-0.28, 0.745], [-0.08, 0.745]) } },
 } satisfies Record<string, Patch>

@@ -2,22 +2,11 @@ import { H, W } from '../atlas'
 import { BALL, contraption, curve, disc, elbow, ends, even, exitOf, frame, glass, kick, line, oval, paint, Path, poly, ramp01, rect, row, runMarks, runOf, runPath, smooth, TAU, V, wobble, type G, type Live, type Pal, type Pt, type Realm, type Rng } from '../kit'
 import { makeRng } from '../../../../../src/core/rng'
 import { shuttle } from '../figures'
-import { hangers, trapeze } from '../great/modern'
+import { hangers, lit, nailed, SX, SY, trapeze } from '../great/modern'
 import { universe } from '../great/third'
 
 /** A white room with things hanging in it. Everything is balanced on something else, and all of it has a shadow. */
 
-const SX = 0.13
-const SY = 0.17
-/** Draw a thing, after its shadow on the wall behind it. */
-function lit(g: G, fn: (ink: (c: string) => string) => void): void {
-  g.save()
-  g.translate(SX, SY)
-  g.globalAlpha *= 0.16
-  fn(() => '#1c2420')
-  g.restore()
-  fn((c) => c)
-}
 /** The track, for a bit of it on its own. */
 const strung = (g: G, ink: string, a: Pt, b: Pt): void => line(g, ink, 0.032, [a[0], a[1] + 0.22], [b[0], b[1] + 0.22])
 /** How high a wire bent through `pts` is at `x`, for whatever hangs from it. */
@@ -40,7 +29,8 @@ function vane(g: G, x: number, y: number, a: number, s: number, fill: string): v
 /** A mobile: an arm, a leaf at the short end, and another arm at the long end, and so on down. */
 function hang(g: G, pal: Pal, rng: Rng, x: number, y: number, w: number, depth: number, ink: (c: string) => string, side: 1 | -1, t = 0, from?: number): void {
   const drop = rng.range(0.14, 0.24)
-  line(g, ink(pal.wire), 0.014, [x, from ?? y - drop], [x, y])
+  if (from === undefined) nailed(g, ink(pal.wire), 0.014, x, y - drop, y - 0.05)
+  else line(g, ink(pal.wire), 0.014, [x, from], [x, y - 0.05])
   const a = side * rng.range(0.1, 0.26) + Math.sin(t * 0.7 + depth * 1.9 + x) * 0.05
   // Seen turning: the arm comes round toward you and is shorter for it.
   const round = 0.86 + 0.14 * Math.cos(t * 0.45 + depth * 2.3)
@@ -102,8 +92,8 @@ const greatMobile = contraption<null>({
       const wire = (w: number, ...pts: Pt[]) => { curve(g, pts); paint(g, null, ink(pal.wire), w) }
       strung(g, ink(pal.wire), [-0.5, 0], [0.16, 0])
       strung(g, ink(pal.wire), [4.0, 0], [4.5, 0])
-      wire(0.018, [m.hub[0], -2.5], m.hub)
-      const arm = (a: Pt, at: Pt, b: Pt): Pt[] => [a, [(a[0] + at[0]) / 2, (a[1] + at[1]) / 2 - 0.08], at, [(b[0] + at[0]) / 2, (b[1] + at[1]) / 2 - 0.06], b]
+      nailed(g, ink(pal.wire), 0.018, m.hub[0], -2.46, m.hub[1])
+      const arm = (a: Pt, at: Pt, b: Pt): Pt[] => [a, [(a[0] + at[0]) / 2, at[1] + (a[1] - at[1]) / 4], at, [(b[0] + at[0]) / 2, at[1] + (b[1] - at[1]) / 4], b]
       for (const [a, at, b] of [[m.l1, m.hub, m.r1], [m.l2, m.mid, m.r2], [m.l3, m.low, m.r3]]) wire(0.03, ...arm(a, at, b))
       wire(0.016, m.r1, m.mid)
       wire(0.016, m.r2, m.low)
@@ -117,12 +107,8 @@ const greatMobile = contraption<null>({
       }
       // What they are balanced against.
       const [ex, ey] = m.r3
-      for (let i = 0; i < 4; i++) {
-        const a = Math.sin(l.clock * 0.8 + i * 1.7) * 0.18
-        const [x, y] = [ex + 0.06 + i * 0.07, ey + 0.2 + i * 0.2]
-        line(g, ink(pal.wire), 0.014, [ex + (i ? i * 0.07 - 0.01 : 0), ey + (i ? i * 0.2 : 0)], [x, y])
-        vane(g, x, y, a - 0.7, 0.56 - i * 0.05, ink(pal[['white', 'red', 'black', 'yellow'][i]]))
-      }
+      line(g, ink(pal.wire), 0.014, [ex, ey], [ex, ey + 0.6])
+      for (let i = 0; i < 3; i++) vane(g, ex, ey + 0.2 + i * 0.2, Math.sin(l.clock * 0.8 + i * 1.7) * 0.18 + (i % 2 ? 0.9 : -0.9), 0.5 - i * 0.05, ink(pal[['white', 'red', 'black'][i]]))
       for (const [i, [dx, c, s]] of ([[-0.42, 'black', 0.8], [-0.2, 'white', 0.55], [0.16, 'yellow', 0.5]] as const).entries()) {
         const x = m.hub[0] + dx
         const y = bowed(arm(m.l1, m.hub, m.r1), x)
@@ -212,7 +198,7 @@ export const mobile: Realm = {
     lit(g, (ink) => {
       for (const d of [-0.22, 0.22]) { runPath(g, run, d); paint(g, null, ink(pal.wire), 0.032) }
       runMarks(run, 0.5, (x, y, a) => frame(g, x, y, a, () => line(g, ink(pal.wire), 0.022, [0, -0.22], [0, 0.22])))
-      ends(run, (x, y, a) => frame(g, x, y, a, () => { for (const d of [-0.22, 0.22]) { curve(g, [[-0.02, d], [0.07, d * 1.2], [0.06, d * 1.6], [-0.02, d * 1.55]]); paint(g, null, ink(pal.wire), 0.032) } }))
+      ends(run, (x, y, a) => frame(g, x, y, a, () => { if (Math.abs(Math.sin(a)) < 0.5) for (const d of [-0.22, 0.22]) { curve(g, [[-0.02, d], [0.07, d * 1.2], [0.06, d * 1.6], [-0.02, d * 1.55]]); paint(g, null, ink(pal.wire), 0.032) } }))
     })
   },
   kit: [
@@ -259,12 +245,15 @@ export const mobile: Realm = {
             vane(g, s.x + e * 0.3, y + 0.1, Math.sin(l.clock * 0.9 + o) * 0.35 - e * 0.2, 0.55, ink(e < 0 ? pal.yellow : pal.black))
           }
           frame(g, s.x, 0.12, t, () => {
-            curve(g, [[-s.len, -0.02], [-s.len * 0.5, 0.07], [0, 0.09], [s.len * 0.5, 0.05], [s.len, -0.06], [s.len * 0.92, 0.09], [s.len * 0.4, 0.2], [-s.len * 0.3, 0.22], [-s.len * 0.85, 0.12]], true)
+            const top = (f: number, lip = 0): Pt => [s.len * f, 0.04 - 0.03 * (s.len * f) ** 2 - lip]
+            curve(g, [top(-1, 0.04), top(-0.6), top(-0.3), top(0), top(0.3), top(0.6), top(0.85), top(1, 0.02), [s.len * 0.92, 0.09], [s.len * 0.4, 0.17], [-s.len * 0.3, 0.19], [-s.len * 0.85, 0.12]], true)
             paint(g, ink(pal.red))
           })
           // It hangs by the middle.
-          const [px, py] = swing(s.x, 0.12, t, 0, 0.15)
+          const [px, py] = swing(s.x, 0.12, t, 0, 0.11)
           line(g, ink(pal.wire), 0.02, [s.x, -1.45], [px, py])
+          disc(g, s.x, -1.45, 0.026)
+          paint(g, ink(pal.wire))
           disc(g, px, py, 0.035)
           paint(g, ink(pal.wire))
         })
@@ -329,10 +318,10 @@ export const mobile: Realm = {
             vane(g, 0.5, -0.59 + rod * 0.5, -0.2 + rod, 0.4, ink(pal.black))
             disc(g, 0, -0.905, 0.066)
             paint(g, ink(pal.white), ink(pal.black), 0.026)
-            for (const e of [-0.022, 0.028]) { disc(g, e + 0.006, -0.91, 0.009); paint(g, ink(pal.black)) }
+            if (ink(pal.black) === pal.black) for (const e of [-0.022, 0.028]) { disc(g, e + 0.006, -0.91, 0.009); paint(g, pal.black) }
             // He has a saucer on his head for it.
-            curve(g, [[-0.17, -1.035], [-0.08, -0.985], [0.08, -0.985], [0.17, -1.035]])
-            paint(g, null, ink(pal.black), 0.032)
+            curve(g, [[-0.16, -1.0], [-0.16, -1.0], [-0.08, -0.965], [0, -0.955], [0.08, -0.965], [0.16, -1.0], [0.16, -1.0]], true)
+            paint(g, ink(pal.black), ink(pal.black), 0.018)
           })
         })
       },
@@ -361,7 +350,6 @@ export const mobile: Realm = {
         lit(g, (ink) => {
           curve(g, [[-0.5, 0.22], [n / 2 - 0.5, 0.25], [n - 0.5, 0.22]])
           paint(g, null, ink(pal.wire), 0.032)
-          line(g, ink(pal.wire), 0.014, [s.x - 0.1, -0.5], [s.x - 0.1, -0.36])
           frame(g, s.x, 0, sway, () => {
             // One wire, all the way round, and it does not quite meet at the mouth.
             curve(g, [[-0.66, -0.05 - open * 0.17], [-0.42, -0.27], [-0.06, -0.38], [0.3, -0.24], [0.52, -0.06], [0.73, -0.28 - flick * 0.1], [0.79, -0.26 - flick * 0.1], [0.67, 0.0], [0.79, 0.26 + flick * 0.1], [0.73, 0.28 + flick * 0.1], [0.52, 0.08], [0.3, 0.27], [-0.06, 0.38], [-0.42, 0.27], [-0.66, 0.06 + open * 0.17]])
@@ -371,7 +359,7 @@ export const mobile: Realm = {
             disc(g, -0.46, -0.13, 0.05)
             paint(g, ink(pal.white), ink(pal.wire), 0.022)
             // Bits of glass and tin, on threads.
-            for (let i = 0; i < 6; i++) {
+            for (let i = 0; i < 5; i++) {
               const x = -0.16 + i * 0.125
               const top = bowed(BACK, x)
               const push = kick(l.since(s.gulp + 0.22 + i * 0.09), 0.08, 0.7) * 0.7
@@ -380,7 +368,7 @@ export const mobile: Realm = {
                 line(g, ink(pal.wire), 0.012, [0, 0], [0, d])
                 if (i % 2) disc(g, 0, d + 0.05, 0.055)
                 else poly(g, [[-0.05, d + 0.02], [0.06, d], [0.04, d + 0.13]])
-                paint(g, ink([pal.yellow, pal.red, pal.white, pal.brass, pal.black, pal.red][i]))
+                paint(g, ink([pal.yellow, pal.red, pal.white, pal.brass, pal.black][i]))
               })
             }
           })
@@ -406,18 +394,24 @@ export const mobile: Realm = {
         const x = s.cx
         const k = l.since(s.hit)
         // He comes down on one end just as it comes to rest on the other, every time.
-        const f = k / T
         const tip = k < 0.08 ? k / 0.08 : k < 0.5 ? 1 : 1 - smooth(ramp01(k, 0.5, 0.95))
         const a = -0.24 + tip * 0.44
-        const board: Pt = [x + 0.48 * Math.cos(a), 0.36 + 0.48 * Math.sin(a) - 0.03]
-        const up = f < 0.16 ? 0 : Math.sin(((f - 0.16) / 0.84) * Math.PI) * 0.84
-        // Down into the knees as he lands, and up out of them as he goes.
-        const crouch = 0.11 * smooth(ramp01(k, 0, 0.07)) * (1 - smooth(ramp01(k, 0.16 * T - 0.11, 0.16 * T)))
+        // With the way out right over his head he does not jump, and does it all from the knees.
+        const low = l.n < 3
+        // The board is straight where he stands then, and his feet lie along it. The end of it is bent, and level under them.
+        const [out, lie] = low ? [0.3, Math.sin(a)] : [0.48, 0]
+        const board: Pt = [x + out * Math.cos(a), 0.18 + out * Math.sin(a) - (low ? 0.008 : 0.03)]
+        // Down into them as he lands, until the ball is over his hat, and up out of them as he goes.
+        const go = Math.max(0.16 * T, 0.34)
+        const up = low || k < go ? 0 : Math.sin(((k - go) / (T - go)) * Math.PI) * 0.66
+        const crouch = low
+          ? 0.13 * Math.max(1 - ramp01(k, 0, 0.08), smooth(ramp01(k, T - 0.36, T - 0.04))) + 0.05 * Math.sin(ramp01(k, 0.5, 1) * Math.PI)
+          : 0.13 * smooth(ramp01(k, 0, 0.12)) * (1 - smooth(ramp01(k, go - 0.1, go)))
         lit(g, (ink) => {
           if (x > 0.1) line(g, ink(pal.wire), 0.032, [-0.5, 0.22], [x - 0.56, 0.25])
-          poly(g, [[x - 0.12, 0.5], [x, 0.36], [x + 0.12, 0.5]])
+          poly(g, [[x - 0.15, 0.5], [x, 0.2], [x + 0.15, 0.5]])
           paint(g, ink(pal.black))
-          frame(g, x, 0.36, a, () => { curve(g, [[-0.5, -0.05], [-0.26, 0.0], [0.3, 0.0], [0.6, -0.05], [0.3, 0.06], [-0.26, 0.06]], true); paint(g, ink(pal.red)) })
+          frame(g, x, 0.18, a, () => { curve(g, [[-0.5, -0.05], [-0.26, 0.0], [0.3, 0.0], [0.6, -0.05], [0.3, 0.06], [-0.26, 0.06]], true); paint(g, ink(pal.red)) })
           // A clown, of one wire and a bit of cloth.
           const [cx, cy] = [board[0] - 0.02, board[1] - up]
           const hip = cy - 0.3 + crouch
@@ -425,17 +419,17 @@ export const mobile: Realm = {
           const spread = 0.07 + 0.08 * smooth(ramp01(up, 0.05, 0.5))
           const lift = up * 1.1 - 0.25
           for (const e of [-1, 1] as const) {
-            const foot: Pt = [cx + e * spread, cy]
-            line(g, w, 0.026, [cx, hip], elbow([cx, hip], foot, 0.17, 0.17, -e as 1 | -1), foot, [foot[0] + e * 0.06, cy])
+            const foot: Pt = [cx + e * spread, cy + e * spread * lie]
+            line(g, w, 0.026, [cx, hip], elbow([cx, hip], foot, 0.17, 0.17, -e as 1 | -1), foot, [foot[0] + e * 0.06, foot[1] + e * 0.06 * lie])
             const [neck, hand]: Pt[] = [[cx, hip - 0.24], [cx + e * 0.25 * Math.cos(lift), hip - 0.24 - 0.25 * Math.sin(lift)]]
             line(g, w, 0.026, neck, elbow(neck, hand, 0.13, 0.13, e), hand)
           }
-          line(g, w, 0.026, [cx, hip], [cx, hip - 0.26])
+          line(g, w, 0.026, [cx, hip - 0.24], [cx, hip - 0.26])
           poly(g, [[cx - 0.09, hip - 0.24], [cx + 0.09, hip - 0.24], [cx + 0.13, hip + 0.02], [cx - 0.13, hip + 0.02]])
           paint(g, ink(pal.yellow))
           disc(g, cx, hip - 0.34, 0.075)
           paint(g, ink(pal.white), w, 0.022)
-          for (const e of [-0.026, 0.026]) { disc(g, cx + e, hip - 0.345, 0.009); paint(g, w) }
+          if (w === pal.wire) for (const e of [-0.026, 0.026]) { disc(g, cx + e, hip - 0.345, 0.009); paint(g, w) }
           poly(g, [[cx - 0.075, hip - 0.38], [cx + 0.075, hip - 0.38], [cx + 0.02, hip - 0.56]])
           paint(g, ink(pal.red))
         })
@@ -473,16 +467,11 @@ export const mobile: Realm = {
             // One sheet, that is legs at one end and at the other the way down.
             poly(g, [...Array.from({ length: N + 1 }, (_, i) => back(i / N, 0.215)), [0.5, 1.29], [0.4, 1.3], ...Array.from({ length: 9 }, (_, i) => back(0.86 - i * 0.062, 0.32 + Math.sin((i / 8) * Math.PI) * 0.05)), [-0.06, 1.46], [-0.17, 1.46], [-0.18, 0.72], [-0.36, 1.46], [-0.49, 1.46], [-0.4, 0.5]])
             paint(g, red)
+            if (red !== pal.red) return
             // The ribs that stop it folding up, and the bolts.
             poly(g, [[-0.29, 0.3], [-0.25, 0.3], [-0.2, 1.1], [-0.27, 0.92]])
-            paint(g, ink('#a62a1f'))
-            for (let i = 0; i < 6; i++) { const [x, y] = back(0.1 + i * 0.13, 0.27); disc(g, x, y, 0.015); paint(g, ink(pal.black)) }
-            // And something on the top of it that goes round.
-            const a = Math.cos(l.clock * 0.9)
-            line(g, ink(pal.wire), 0.02, [-0.34, 0.42], [-0.44, -0.3])
-            line(g, ink(pal.wire), 0.018, [-0.44 - a * 0.2, -0.27], [-0.44 + a * 0.26, -0.33])
-            vane(g, -0.44 + a * 0.26, -0.33, a * 0.3, 0.42, ink(pal.yellow))
-            vane(g, -0.44 - a * 0.2, -0.27, -a * 0.3, 0.3, ink(pal.black))
+            paint(g, '#a62a1f')
+            for (let i = 0; i < 6; i++) { const [x, y] = back(0.1 + i * 0.13, 0.27); disc(g, x, y, 0.015); paint(g, pal.black) }
           })
         })
       },
@@ -508,9 +497,9 @@ export const mobile: Realm = {
         lit(g, (ink) => {
           const wire = ink(pal.wire)
           const ex = l.at(1e9).x
-          line(g, wire, 0.032, [-0.5, 0.22], [s.cx - COIL, 0.21])
+          if (!l.first || s.cx) line(g, wire, 0.032, [-0.5, 0.22], [s.cx - COIL, 0.21])
           // The wire goes on out of the last turn, and is the track again.
-          curve(g, [[s.cx - 0.1, 1.255], [s.cx, 1.28], [s.cx + 0.16, 1.272], [s.cx + 0.34, 1.24], [ex, 1.22]])
+          curve(g, [[s.cx - 0.1, 1.255], [s.cx, 1.28], [s.cx + 0.16, 1.272], [s.cx + 0.34, 1.24], ...(ex > s.cx + 1 ? [[s.cx + 0.6, 1.222] as Pt] : []), [ex, 1.22]])
           paint(g, null, wire, 0.034)
           line(g, wire, 0.024, [s.cx, -0.42], [s.cx, 1.42])
           half(g, l, s, -1, wire)
@@ -522,6 +511,8 @@ export const mobile: Realm = {
         })
       },
       over(l, s) {
+        // For half of every turn it is behind the pole.
+        l.each(({ y }, age) => { if (Math.sin(ramp01(age, s.a, s.b) * ROUNDS * TAU) < 0) line(l.g, l.pal.wire, 0.024, [s.cx, y - BALL], [s.cx, y + BALL]) })
         half(l.g, l, s, 1, l.pal.wire)
       },
     }),
@@ -551,11 +542,16 @@ export const mobile: Realm = {
           for (const e of [-1, 1]) { curve(g, [[e * 0.22, -0.52], [e * 0.42, -0.32], [e * 0.46, n / 2 - 0.5], [e * 0.42, n - 0.68], [e * 0.22, n - 0.48]]); paint(g, null, ink(pal.wire), 0.024) }
           s.at.forEach((at, i) => {
             const d = i % 2 ? 1 : -1
+            // The last is a shorter one, not to be in the way of the track, and is sooner rid of the ball.
+            const [x, y, q, off] = i === s.at.length - 1 ? [0.43, s.y[i] + 0.24, 0.67, 0.16] : [0.45, s.y[i] + 0.244, 0.83, 0.26]
+            // It goes down under the ball for as long as there is one lying on it, and when it is past the end of it, it swings.
+            const under = (t: number): number => { const b = l.at(at + t); const [u, v] = [x - d * b.x, b.y - y]; return Math.atan2(v, u) + Math.asin((BALL + 0.028 * q) / Math.hypot(u, v)) }
             const k = l.since(at)
-            const a = kick(k, 0.07, 0.8) * 0.6 + wobble(Math.max(0, k - 0.3), Math.min(1.2, l.T - 0.32), 2) * 0.2
-            frame(g, d * 0.45, s.y[i] + 0.2, d * (0.06 - a), () => {
+            const f = ramp01(k, off + 0.1, Math.min(off + 1.3, l.T - 0.1))
+            const a = k < off ? under(k) : under(0) + (under(off) - under(0)) * Math.cos(f * 8) * (1 - f) ** 2
+            frame(g, d * x, y, -d * a, () => {
               line(g, ink(pal.wire), 0.018, [0, 0], [-d * 0.12, 0])
-              curve(g, [[-d * 0.1, 0], [-d * 0.26, -0.03], [-d * 0.52, 0.0], [-d * 0.6, 0.06], [-d * 0.44, 0.12], [-d * 0.22, 0.1]], true)
+              curve(g, ([[0.1, 0], [0.26, -0.028], [0.52, -0.02], [0.6, 0.04], [0.44, 0.1], [0.22, 0.09]] as Pt[]).map(([u, v]) => [-d * u * q, v * q] as Pt), true)
               paint(g, ink([pal.black, pal.yellow, pal.white, pal.red][i % 4]))
             })
           })
@@ -584,18 +580,28 @@ export const mobile: Realm = {
         const f = up ? 0.5 - Math.cos(f0 * Math.PI) / 2 : f0
         const y = 0.2 + (1.05 - n) * f
         const top = 0.56 - n
+        // The bowl is in two halves: they hang open for a ball to come up between them, and shut under it.
+        const early = Math.min(0.48, l.T - (s.b - s.a) - 0.07)
+        const open = Math.max(1 - smooth(ramp01(l.since(s.a - 0.07), 0, 0.13)), smooth(ramp01(l.until(s.a - 0.07), early, early / 2)))
         lit(g, (ink) => {
           curve(g, [[-0.22, 0.52], [-0.4, 0.32], [-0.43, top + 0.2], [-0.3, top], [0, top - 0.04], [0.28, top], [0.38, top + 0.2]])
           paint(g, null, ink(pal.wire), 0.035)
+          if (!l.last) for (const e of [-0.22, 0.22]) line(g, ink(pal.wire), 0.032, [e, 0.5 - n], [e, top - 0.01])
           const w = top + 0.34 + (n - 0.95) * f
           line(g, ink(pal.wire), 0.014, [0.38, top + 0.2], [0.38, w])
           disc(g, 0.38, w + 0.12, 0.13)
           paint(g, ink(pal.red))
           line(g, ink(pal.wire), 0.014, [0, top - 0.04], [0, y - 0.3])
-          curve(g, [[0, y - 0.3], [-0.24, y - 0.12], [-0.25, y + 0.1], [0, y + 0.24], [0.25, y + 0.1], [0.24, y - 0.12]], true)
+          curve(g, [[-0.25, y + 0.08], [-0.24, y - 0.12], [0, y - 0.3], [0.24, y - 0.12], [0.25, y + 0.08]])
           paint(g, null, ink(pal.wire), 0.024)
-          curve(g, [[-0.25, y + 0.08], [0, y + 0.2], [0.25, y + 0.08], [0.1, y + 0.29], [-0.1, y + 0.29]], true)
-          paint(g, ink(pal.black))
+          for (const e of [-1, 1]) frame(g, e * 0.25, y + 0.08, -e * open, () => {
+            g.beginPath()
+            g.moveTo(e * 0.01, -0.03)
+            g.quadraticCurveTo(-e * 0.09, 0.12, -e * 0.252, 0.12)
+            g.lineTo(-e * 0.252, 0.21)
+            g.quadraticCurveTo(-e * 0.05, 0.21, e * 0.01, -0.03)
+            paint(g, ink(pal.black))
+          })
         })
       },
     }),
@@ -628,6 +634,9 @@ export const mobile: Realm = {
         const bar: Pt = [sway * 0.5, y - 0.82]
         lit(g, (ink) => {
           line(g, ink(pal.wire), 0.035, [-0.34, top], [0.34, top])
+          if (!l.last) for (const e of [-0.22, 0.22]) line(g, ink(pal.wire), 0.032, [e, 0.5 - n], [e, top])
+          // Nothing takes on the two wires that come up from under it, and so they are turned over.
+          if (!l.first) for (const e of [-1, 1]) { curve(g, [[e * 0.22, 0.52], [e * 0.264, 0.43], [e * 0.352, 0.44], [e * 0.341, 0.52]]); paint(g, null, ink(pal.wire), 0.032) }
           disc(g, 0, top, 0.07)
           paint(g, ink(pal.yellow))
           for (const e of [-1, 1]) line(g, ink(pal.wire), 0.016, [e * 0.05, top], [bar[0] + e * 0.24, bar[1]])
@@ -657,6 +666,7 @@ export const mobile: Realm = {
     contraption<{ hit: number; x: number }>({
       name: 'the brass gong',
       on: ['RRR', 'RRRR'],
+      spills: (on) => row(runOf(on), -1),
       make(_rng, on) {
         const n = runOf(on)
         const x = n / 2 - 0.5
@@ -669,7 +679,7 @@ export const mobile: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         lit(g, (ink) => {
-          curve(g, [[-0.5, 0.22], [n / 2 - 0.5, 0.27], [n - 0.5, 0.22]])
+          curve(g, [[-0.5, 0.22], [n / 2 - 0.5, 0.225], [n - 0.5, 0.22]])
           paint(g, null, ink(pal.wire), 0.032)
           curve(g, [[s.x - 0.5, 0.5], [s.x - 0.5, -0.32], [s.x, -0.58], [s.x + 0.5, -0.32], [s.x + 0.5, 0.5]])
           paint(g, null, ink(pal.black), 0.05)
@@ -685,10 +695,11 @@ export const mobile: Realm = {
           frame(g, s.x, PEG, -a, () => {
             disc(g, 0, DROP, GONG)
             paint(g, ink(pal.brass))
+            if (ink(pal.brass) !== pal.brass) return
             disc(g, 0, DROP, 0.115)
-            paint(g, null, ink('#8a6426'), 0.018)
+            paint(g, null, '#8a6426', 0.018)
             disc(g, 0, DROP, 0.042)
-            paint(g, ink('#e6c37a'))
+            paint(g, '#e6c37a')
           })
         })
       },
@@ -704,14 +715,14 @@ export const mobile: Realm = {
         // A stabile: it stands, for a change.
         lit(g, (ink) => {
           poly(g, [[0.12, 1.92], [0.82, 0.62], [0.92, 0.2], [1.06, 0.6], [1.9, 1.92], [1.64, 1.92], [1.04, 1.08], [0.98, 1.92], [0.82, 1.92], [0.86, 1.06], [0.32, 1.92]])
-          paint(g, ink(pal.red))
+          paint(g, ink(pal.black))
           poly(g, [[0.84, 0.72], [0.2, 0.62], [0.88, 0.52]])
-          paint(g, ink(pal.red))
+          paint(g, ink(pal.black))
         })
       },
     },
-    { w: 1, h: 2, max: 1, draw(g, pal, rng) { const f = `${rng.next()}`; lit(g, (ink) => { const r = rngAgain(f); for (let i = 0; i < 3; i++) { vane(g, 0.5 + (i % 2 ? 0.05 : -0.05), 0.46 + i * 0.44, r.range(-0.5, 0.5), 0.85 - i * 0.1, ink(pal[LEAVES[(i + r.int(0, 3)) % 6]])) } line(g, ink(pal.wire), 0.014, [0.5, 0], [0.5, 1.29], [0.45, 1.34]); for (let i = 0; i < 2; i++) line(g, ink(pal.wire), 0.014, [0.5, 0.41 + i * 0.44], [i ? 0.55 : 0.45, 0.46 + i * 0.44]) }) } },
-    { w: 1, h: 1, max: 2, draw(g, pal, rng) { const c = rng.pick(LEAVES); const a = rng.range(-0.5, 0.5); lit(g, (ink) => { line(g, ink(pal.wire), 0.014, [0.5, 0], [0.5, 0.26]); vane(g, 0.5, 0.26, a, 1.1, ink(pal[c])) }) } },
+    { w: 1, h: 2, max: 1, draw(g, pal, rng) { const f = `${rng.next()}`; lit(g, (ink) => { const r = rngAgain(f); for (let i = 0; i < 3; i++) { vane(g, 0.5 + (i % 2 ? 0.05 : -0.05), 0.46 + i * 0.44, r.range(-0.5, 0.5), 0.85 - i * 0.1, ink(pal[LEAVES[(i + r.int(0, 3)) % 6]])) } nailed(g, ink(pal.wire), 0.014, 0.5, 0.04, 1.29); line(g, ink(pal.wire), 0.014, [0.5, 1.29], [0.45, 1.34]); for (let i = 0; i < 2; i++) line(g, ink(pal.wire), 0.014, [0.5, 0.41 + i * 0.44], [i ? 0.55 : 0.45, 0.46 + i * 0.44]) }) } },
+    { w: 1, h: 1, max: 2, draw(g, pal, rng) { const c = rng.pick(LEAVES); const a = rng.range(-0.5, 0.5); lit(g, (ink) => { nailed(g, ink(pal.wire), 0.014, 0.5, 0.04, 0.26); vane(g, 0.5, 0.26, a, 1.1, ink(pal[c])) }) } },
     {
       w: 2, h: 2, max: 1,
       draw(g, pal) {
@@ -737,21 +748,23 @@ export const mobile: Realm = {
       },
     },
     {
-      w: 2, h: 1, max: 1,
-      draw(g, pal) {
+      w: 2, h: 1, max: 1, weight: 0.2, bare: true,
+      draw(g, pal, rng) {
         // A cow, in one go.
-        lit(g, (ink) => {
+        const side = rng.sign()
+        lit(g, (ink) => frame(g, 1 - side, 0, 0, () => {
           curve(g, [[1.9, 0.66], [1.84, 0.36], [1.7, 0.27], [1.3, 0.25], [0.94, 0.29], [0.7, 0.22], [0.72, 0.06], [0.6, 0.2], [0.48, 0.05], [0.46, 0.22], [0.28, 0.34], [0.18, 0.5], [0.3, 0.57], [0.52, 0.48], [0.66, 0.6], [0.64, 0.93], [0.76, 0.93], [0.82, 0.68], [1.12, 0.7], [1.18, 0.83], [1.3, 0.83], [1.36, 0.68], [1.5, 0.7], [1.5, 0.93], [1.62, 0.93], [1.68, 0.62], [1.7, 0.27]])
           paint(g, null, ink(pal.wire), 0.028)
+          line(g, ink(pal.wire), 0.028, [0.42, 0.957], [1.84, 0.957])
           disc(g, 0.42, 0.34, 0.03)
           paint(g, ink(pal.wire))
           disc(g, 1.9, 0.7, 0.035)
           paint(g, ink(pal.red))
-        })
+        }, side, 1))
       },
     },
     {
-      w: 1, h: 2, max: 1,
+      w: 1, h: 2, max: 1, bare: true,
       draw(g, pal) {
         lit(g, (ink) => {
           poly(g, [[0.5, 0.74], [0.56, 1.3], [0.92, 1.92], [0.78, 1.92], [0.5, 1.46], [0.24, 1.92], [0.08, 1.92], [0.45, 1.3]])
@@ -764,22 +777,23 @@ export const mobile: Realm = {
         const turn = 0.8 + Math.cos(clock * 0.4) * 0.2
         const a = Math.sin(clock * 0.6) * 0.09
         lit(g, (ink) => frame(g, 0.5, 0.74, a * s, () => {
-          curve(g, [[-0.42 * turn, 0.05], [0, -0.03], [0.36 * turn, -0.32]])
+          curve(g, [[-0.42 * turn, 0.05], [0, -0.011], [0.36 * turn, -0.32]])
           paint(g, null, ink(pal.wire), 0.022)
-          vane(g, 0.36 * turn, -0.34, Math.PI - 0.3 + Math.sin(clock * 0.9) * 0.1, 0.62, ink(pal.yellow))
+          vane(g, 0.36 * turn, -0.3, Math.PI - 0.3 + Math.sin(clock * 0.9) * 0.1, 0.62, ink(pal.yellow))
           vane(g, -0.42 * turn, 0.05, -a * 2 + Math.sin(clock * 1.1) * 0.12, 0.5, ink(pal.black))
           vane(g, -0.2 * turn, 0.0, -a * 2 + Math.sin(clock * 1.3 + 1) * 0.12, 0.34, ink(pal.white))
         }, s, 1))
       },
     },
     {
-      w: 1, h: 2, max: 1,
+      w: 1, h: 2, max: 1, weight: 0.5, bare: true,
       draw() {},
       live(g, pal, clock, rng) {
         // Somebody made of about two metres of wire, turning to see who came in.
         const turn = 0.8 + Math.cos(clock * 0.5 + rng.next() * 6) * 0.2
+        const side = rng.sign()
         lit(g, (ink) => {
-          line(g, ink(pal.wire), 0.012, [0.5, 0], [0.5, 0.42])
+          nailed(g, ink(pal.wire), 0.012, 0.5, 0.04, 0.42)
           frame(g, 0.5, 0, 0, () => {
             const wire = (...pts: Pt[]) => { curve(g, pts.map(([x, y]) => [x - 0.5, y] as Pt)); paint(g, null, ink(pal.wire), 0.026) }
             wire([0.46, 1.86], [0.52, 1.62], [0.52, 1.5], [0.72, 1.53], [0.83, 1.44], [0.79, 1.33], [0.89, 1.28], [0.8, 1.23], [0.9, 1.18], [0.81, 1.12], [0.97, 1.08], [0.9, 0.94], [0.81, 0.76], [0.76, 0.54], [0.5, 0.42], [0.24, 0.5], [0.1, 0.78], [0.14, 1.12], [0.28, 1.36], [0.26, 1.62], [0.16, 1.86])
@@ -787,7 +801,7 @@ export const mobile: Realm = {
             wire([0.58, 0.8], [0.7, 0.75], [0.83, 0.81])
             wire([0.42, 0.92], [0.32, 0.92], [0.32, 1.1], [0.42, 1.12], [0.44, 1.02], [0.37, 1.0], [0.38, 1.05])
             wire([0.74, 0.55], [0.62, 0.66], [0.56, 0.54], [0.46, 0.68], [0.4, 0.54], [0.32, 0.72], [0.24, 0.6], [0.22, 0.8], [0.12, 0.76])
-          }, turn, 1)
+          }, turn * side, 1)
         })
       },
     },
@@ -809,19 +823,19 @@ export const mobile: Realm = {
         // Snow, held up.
         const f = rng.next() * 6
         lit(g, (ink) => {
-          line(g, ink(pal.wire), 0.012, [1.3, 0], [1.3, 0.26])
-          let [x, y] = [1.3, 0.26]
+          nailed(g, ink(pal.wire), 0.012, 1.25, 0.04, 0.24)
+          let [x, y] = [1.25, 0.26]
           for (let i = 0; i < 6; i++) {
             const d = i % 2 ? 1 : -1
             const turn = Math.cos(clock * (0.32 + i * 0.05) + f + i * 1.3)
-            const long = (0.62 - i * 0.05) * (0.62 + 0.38 * turn)
-            const short = (0.44 - i * 0.03) * (0.62 + 0.38 * turn)
+            const long = (0.62 - i * 0.05) * (0.8 + 0.2 * turn)
+            const short = (0.44 - i * 0.03) * (0.8 + 0.2 * turn)
             curve(g, [[x - d * short, y + 0.05], [x, y - 0.02], [x + d * long, y + 0.13]])
             paint(g, null, ink(pal.wire), 0.014)
             for (const [q, u, s] of [[-short, 0.05, 0.1], [-short * 0.55, 0.02, 0.055], [long * 0.6, 0.05, 0.06]] as const) { oval(g, x + d * q, y + u + 0.05, s * (0.7 + 0.3 * Math.abs(turn)), s); paint(g, ink(pal.white)) }
             x += d * long
             y += 0.13
-            line(g, ink(pal.wire), 0.01, [x, y], [x, y + 0.12])
+            line(g, ink(pal.wire), 0.01, [x, y], [x, y + (i < 5 ? 0.1 : 0.12)])
             y += 0.12
           }
           disc(g, x, y + 0.06, 0.06)

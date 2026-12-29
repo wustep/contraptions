@@ -120,6 +120,8 @@ function face(g: G, pal: Pal, x: number, y: number, s: number, tip: number, hair
 
 /** How far under the way a small whorl's middle is, where a ball rolls over the top of it. */
 const CROWN = 0.4
+/** Drops of gold: each has a line of its own to come down, and its own pace, and they do not set out together. */
+const RAIN = ((rng: Rng) => Array.from({ length: 22 }, (_, i) => ({ x: -0.42 + ((((i * 7) % 22) + 0.5) / 22) * 0.84, from: rng.next(), v: rng.range(0.35, 0.65) })))(makeRng('rain'))
 
 /* ------------------------------------------------------------------ the water serpents */
 
@@ -148,7 +150,7 @@ const serpents = contraption<{ on: number }>({
       // It comes to a point at one end, and at the other there is a head.
       const at = (x: number): Pt => [x, coil(x, turns, d)]
       const w = (x: number) => { const f = (x - TAIL) / (HEAD - TAIL); const q = d > 0 ? f : 1 - f; return BODY * Math.min(1, 0.08 + q * 3) }
-      const steps = Math.max(4, Math.ceil((to - from) / 0.09))
+      const steps = Math.max(4, Math.ceil((to - from) / 0.045))
       const L: Pt[] = []
       const R: Pt[] = []
       for (let i = 0; i <= steps; i++) {
@@ -164,7 +166,7 @@ const serpents = contraption<{ on: number }>({
       line(g, pal.umber, 0.035, ...L)
       line(g, pal.umber, 0.035, ...R)
       // Scales, and each is a flower or an eye.
-      for (let x = Math.ceil((from - TAIL) / 0.17) * 0.17 + TAIL; x < to; x += 0.17) {
+      for (let x = Math.ceil((Math.max(TAIL, from - 0.09) - TAIL) / 0.17) * 0.17 + TAIL; x < Math.min(HEAD, to + 0.09); x += 0.17) {
         const i = Math.round((x - TAIL) / 0.17)
         const [, y] = at(x)
         const r = w(x) * 0.33
@@ -229,8 +231,8 @@ const lady = contraption<{ on: number; off: number }>({
     disc(g, x, -0.6, 0.86)
     paint(g, pal.gold, pal.umber, 0.03)
     for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; disc(g, x + Math.cos(a) * 0.75, -0.6 + Math.sin(a) * 0.75, 0.05); paint(g, [pal.ivory, pal.rust, pal.lit][i % 3], pal.umber, 0.01) }
-    mosaic(g, pal, makeDice(3), 0.7, 0.1, 2.6, 1.36, 'round', () => curve(g, [[0.72, 1.44], [0.98, 0.72], [1.5, 0.24], [x, 0.14], [2.5, 0.24], [3.02, 0.72], [3.28, 1.44]], true), 0.24)
-    mosaic(g, pal, makeDice(4), 1.7, 0.1, 0.6, 1.36, 'square', () => poly(g, [[1.8, 0.16], [2.2, 0.16], [2.3, 1.42], [1.7, 1.42]]), 0.2)
+    mosaic(g, pal, makeDice(3), 0.7, 0.1, 2.6, 1.36, 'round', () => curve(g, [[0.72, 1.4], [0.98, 0.72], [1.5, 0.24], [x, 0.14], [2.5, 0.24], [3.02, 0.72], [3.28, 1.4]], true), 0.24)
+    mosaic(g, pal, makeDice(4), 1.7, 0.1, 0.6, 1.36, 'square', () => poly(g, [[1.8, 0.16], [2.2, 0.16], [2.3, 1.4], [1.7, 1.4]]), 0.2)
     poly(g, [[1.86, -0.3], [2.14, -0.3], [2.2, 0.2], [2, 0.36], [1.8, 0.2]])
     paint(g, pal.skin, pal.umber, 0.02)
     g.lineCap = 'butt'
@@ -305,27 +307,20 @@ const kithara = contraption<{ at: number[] }>({
   draw(l, s) {
     const { g, pal } = l
     // Whoever has the holding of it: a robe to the ground, and her head down to hear.
-    mosaic(g, pal, makeDice(11), 2.9, -0.8, 1.6, 2.3, 'round', () => curve(g, [[3.3, -0.62], [3.62, -0.78], [3.96, -0.6], [4.16, 0.1], [4.38, 1.44], [2.98, 1.46], [3.14, 0.7], [3.16, -0.1]], true), 0.25)
-    mosaic(g, pal, makeDice(12), 3.42, -0.7, 0.42, 2.2, 'square', () => poly(g, [[3.5, -0.62], [3.72, -0.66], [3.9, 1.45], [3.44, 1.46]]), 0.17)
+    mosaic(g, pal, makeDice(11), 2.9, -0.8, 1.6, 2.3, 'round', () => curve(g, [[3.3, -0.62], [3.62, -0.78], [3.96, -0.6], [4.16, 0.1], [4.38, 1.34], [2.98, 1.36], [3.14, 0.7], [3.16, -0.1]], true), 0.25)
+    mosaic(g, pal, makeDice(12), 3.42, -0.7, 0.42, 2.2, 'square', () => poly(g, [[3.5, -0.62], [3.72, -0.66], [3.89, 1.35], [3.44, 1.36]]), 0.17)
     const hum = Math.sin(l.clock * 1.4) * 0.02
     curve(g, [[3.18, -1.5], [3.44, -1.86], [3.86, -1.74], [4.02, -1.3], [3.96, -0.8], [4.08, -0.36], [3.86, -0.3], [3.74, -0.72], [3.5, -0.86]], true)
     paint(g, pal.dark, pal.umber, 0.03)
     for (let i = 0; i < 5; i++) { const q = i * 0.11; curve(g, [[3.46 + q * 0.5, -1.74 + q * 0.3], [3.84 + q * 0.2, -1.3], [3.8 + q * 0.4, -0.7], [3.84 + q * 0.4, -0.4]]); paint(g, null, i % 2 ? pal.rust : pal.umber, 0.018) }
     curve(g, [[3.34, -1.16], [3.42, -0.96], [3.44, -0.76], [3.36, -0.66], [3.6, -0.5], [3.8, -0.68], [3.66, -0.8], [3.62, -1.0], [3.6, -1.2]], true)
     paint(g, pal.skin, pal.umber, 0.018)
-    // Behind the strings it is dark, so that they show.
-    poly(g, [[0.98, YOKE], [3.12, YOKE], [3.08, 0.0], [2.94, BRIDGE], [1.12, BRIDGE], [1.0, 0.0]])
+    // It is dark between its arms, so that the strings show.
+    const side = (d: 1 | -1) => ([[1, 0.74], [1.2, 0.3], [1.02, -0.36], [0.98, -0.9], [1.14, -1.4]] as const).map(([u, y]): Pt => [2.05 + d * u, y])
+    poly(g, [...side(-1), ...side(1).reverse()])
     paint(g, pal.dark)
     for (let i = 0; i < 26; i++) { const [x, y] = [1.12 + ((i * 0.618) % 1) * 1.86, YOKE + 0.12 + ((i * 0.37) % 1) * 1.8]; disc(g, x, y, 0.014 + (i % 3) * 0.008); paint(g, [pal.amber, pal.umber, pal.gold][i % 3]) }
-    // The box of it, with an eye at each end.
-    curve(g, [[0.86, 0.62], [1.5, 0.7], [2.05, 0.68], [2.6, 0.7], [3.24, 0.62], [3.16, 1.08], [2.8, 1.44], [2.05, 1.38], [1.3, 1.44], [0.94, 1.08]], true)
-    paint(g, pal.gold, pal.umber, 0.045)
-    for (const d of [-1, 1]) { eye(g, pal, 2.05 + d * 0.62, 1.04, 0.92, 0.9 + 0.1 * Math.sin(l.clock * 0.9), Math.sin(l.clock * 0.6)); whorl(g, pal, 2.05 + d * 0.94, 1.02, 0.12, 1.4, d > 0 ? 0 : Math.PI, 0.026, d as 1 | -1) }
-    for (let i = 0; i < 9; i++) { disc(g, 1.41 + i * 0.16, 0.8, 0.034); paint(g, [pal.rust, pal.ivory, pal.dark][i % 3], pal.umber, 0.01) }
-    disc(g, 2.05, 1.1, 0.16)
-    paint(g, pal.dark, pal.lit, 0.03)
-    // What a ball rolls on, and the strings, each doing whatever was last done to it.
-    rail(g, pal, [[-0.5, 0.24], [4.5, 0.24]])
+    // The strings, each doing whatever was last done to it.
     for (const [i, x] of STRINGS.entries()) {
       const k = l.since(s.at[i])
       const w = 0.03 - i * 0.002
@@ -341,27 +336,38 @@ const kithara = contraption<{ at: number[] }>({
         paint(g, null, pal.lit, w)
       }
     }
-    // The arms, the bar across the top, and a peg for every string.
-    for (const d of [-1, 1]) {
-      const at = (u: number): number => 2.05 + d * u
-      grown(g, pal, [[[[at(1.0), 0.74], [at(1.2), 0.3], [at(1.02), -0.36], [at(0.98), -0.9], [at(1.14), -1.42], ...curl([at(1.16), -1.72], -Math.PI / 2, 0.18, 1.5, (-d) as 1 | -1)], 0.12, 0.035]])
-    }
+    // The arms, and the box they stand in, with an eye at each end.
+    for (const d of [-1, 1] as const) grown(g, pal, [[[...side(d), ...curl([2.05 + d * 1.16, -1.72], -Math.PI / 2, 0.18, 1.5, d > 0 ? -1 : 1)], 0.12, 0.035]])
+    curve(g, [[0.86, 0.62], [1.5, 0.7], [2.05, 0.68], [2.6, 0.7], [3.24, 0.62], [3.16, 1.08], [2.8, 1.44], [2.05, 1.38], [1.3, 1.44], [0.94, 1.08]], true)
+    paint(g, pal.gold, pal.umber, 0.045)
+    for (const d of [-1, 1]) { eye(g, pal, 2.05 + d * 0.62, 1.04, 0.92, 0.9 + 0.1 * Math.sin(l.clock * 0.9), Math.sin(l.clock * 0.6)); whorl(g, pal, 2.05 + d * 0.94, 1.02, 0.12, 1.4, d > 0 ? 0 : Math.PI, 0.026, d as 1 | -1) }
+    disc(g, 2.05, 1.1, 0.16)
+    paint(g, pal.dark, pal.lit, 0.03)
+    // What a ball rolls on goes by in front of it all.
+    rail(g, pal, [[-0.5, 0.24], [4.5, 0.24]])
+    // The bar across the top, and for every string a peg and a pin.
     gilt(g, pal, [[0.72, YOKE], [2.05, YOKE - 0.02], [3.38, YOKE]], 0.1)
     for (const [i, x] of STRINGS.entries()) {
       const k = l.since(s.at[i] + PLUCK)
       disc(g, x, YOKE - 0.01, 0.055 + kick(k, 0.05, 0.4) * 0.02)
       paint(g, [pal.ivory, pal.rust, pal.green][i % 3], pal.umber, 0.018)
+      disc(g, x, BRIDGE - 0.035, 0.034)
+      paint(g, [pal.rust, pal.ivory, pal.dark][i % 3], pal.umber, 0.01)
     }
-    // Her face, and the hand she has on it.
+    // Her face, and the hand she has round the arm of it.
     face(g, pal, 3.4, -1.3 + hum, 1.6, -0.42, pal.dark)
-    const arm = even([[3.92, -0.5], [3.84, -0.26], [3.62, -0.16], [3.36, -0.4], [3.03, -0.74]])
-    taper(g, (f) => arm(0.3 + f * 0.7), (f) => 0.17 - f * 0.07, 20)
+    const arm = even([[3.92, -0.5], [3.84, -0.26], [3.62, -0.16], [3.38, -0.38], [3.13, -0.69]])
+    taper(g, (f) => arm(0.3 + f * 0.7), (f) => 0.17 - f * 0.06, 20)
     paint(g, pal.skin, pal.umber, 0.03)
-    taper(g, (f) => arm(f * 0.42), (f) => Math.sqrt(Math.min(1, f * 3 + 0.1)) * 0.25 + f * 0.04, 12)
+    taper(g, (f) => arm(f * 0.42), (f) => Math.sqrt(Math.min(1, f * 3 + 0.1)) * 0.23, 24)
     paint(g, pal.amber, pal.umber, 0.03)
-    line(g, pal.lit, 0.03, [3.62, -0.26], [3.6, -0.09])
-    for (let i = 0; i < 4; i++) { const q = Math.sin(l.clock * 5 + i * 0.9) * 0.025; line(g, pal.umber, 0.062, [3.04 - i * 0.012, -0.76 + i * 0.035], [2.86, -0.86 + i * 0.07 + q]); line(g, pal.skin, 0.042, [3.04 - i * 0.012, -0.76 + i * 0.035], [2.86, -0.86 + i * 0.07 + q]) }
-    for (const f of [0, 0.5, 1]) { disc(g, 3.42 - f * 0.12, -0.36 - f * 0.12, 0.03); paint(g, pal.lit, pal.umber, 0.01) }
+    for (const [w, r, ink] of [[0.064, 0.082, pal.umber], [0.042, 0.068, pal.skin]] as const) {
+      disc(g, 3.115, -0.715, r)
+      paint(g, ink)
+      for (let i = 0; i < 4; i++) line(g, ink, w, [3.1, -0.79 + i * 0.05], [2.99, -0.8 + i * 0.053])
+    }
+    line(g, pal.skin, 0.1, arm(0.92), arm(1))
+    for (const f of [0, 0.5, 1]) { disc(g, 3.44 - f * 0.12, -0.33 - f * 0.13, 0.03); paint(g, pal.lit, pal.umber, 0.01) }
   },
 })
 
@@ -387,7 +393,7 @@ export const klimt: Realm = {
   ring: { fill: '#d9a93a', ink: '#33260f', lw: 0.045, bead: '#f6ecd2', n: 26 },
   // The one thing in it that is not gold, but for a thread.
   ball: (g, b, pal) => glass(g, b, pal.umber, 0.022, sliver(pal.lit, 0.09)),
-  ground(g, pal, rng, { free }) {
+  ground(g, pal, rng) {
     rect(g, 0, 0, W, H, pal.ground)
     // Leaf, laid square by square.
     for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
@@ -397,39 +403,30 @@ export const klimt: Realm = {
     g.globalAlpha = 1
     clouds(g, rng, W, H, pal.umber, pal.lit, 0.2, [[4, 1]])
     specks(g, rng, W, H, 220, [0.007, 0.018], [pal.lit, '#fff6cf', pal.umber], 0.6)
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (free(x, y) && rng.bool(0.3)) {
-      const [a, b] = [x + rng.range(0.2, 0.8), y + rng.range(0.2, 0.8)]
-      poly(g, [[a, b - 0.09], [a + 0.08, b + 0.06], [a - 0.08, b + 0.06]])
-      paint(g, rng.pick([pal.dark, pal.rust, pal.ivory]), pal.umber, 0.012)
-      disc(g, a, b + 0.014, 0.022)
-      paint(g, pal.lit)
-    }
   },
   track(g, pal, run, rng) {
     for (const { run: part, side } of under(run)) {
-      // Round at the ends, with a small curl under each.
-      ends(part, (x, y, a, end) => frame(g, x, y, a, () => {
-        gilt(g, pal, [[-0.1, 0.27], ...curl([-0.01, 0.27], 0.1, 0.075, 1.1, 1)], 0.05)
-        for (const [r, ink] of [[0.065, pal.umber], [0.04, pal.gold]] as const) { disc(g, 0, 0.24, r); paint(g, ink) }
-      }, 1, side * end))
+      const low = (x: number, y: number, a: number, d: number): Pt => [x - Math.sin(a) * 0.39 * d, y + Math.cos(a) * 0.39 * d]
+      const taken: Pt[] = []
+      // Round at the ends.
+      ends(part, (x, y, a, end) => {
+        taken.push(low(x, y, a, side * end))
+        frame(g, x, y, a, () => { for (const [r, ink] of [[0.065, pal.umber], [0.04, pal.gold]] as const) { disc(g, 0, 0.24, r); paint(g, ink) } }, 1, side * end)
+      })
+      // Curls hang from it: each leaves from behind it, the way the ball goes, and comes round under it.
+      runMarks(part, 0.5, (x, y, a, i) => {
+        const at = low(x, y, a, side)
+        // There is no room for more than one of them on the inside of a bend, or for any right at an end.
+        if (rng.bool(0.25) || taken.some((p) => Math.hypot(p[0] - at[0], p[1] - at[1]) < 0.4)) return
+        taken.push(at)
+        frame(g, x, y, a, () => gilt(g, pal, [[-0.14, 0.24], [-0.05, 0.26], ...curl([0.03, 0.285], 0.35, 0.115 + (i % 3) * 0.012, 1.4, 1)], 0.028), 1, side)
+      })
       g.lineCap = 'butt'
       runPath(g, part, 0.24 * side)
       paint(g, null, pal.umber, 0.13)
       paint(g, null, pal.gold, 0.08)
       runPath(g, part, 0.225 * side)
       paint(g, null, pal.lit, 0.02)
-      // Curls off the outer side of it.
-      let last: Pt = [-9, -9]
-      runMarks(part, 0.5, (x, y, a, i) => {
-        if (rng.bool(0.25)) return
-        const s = 0.12 + (i % 3) * 0.015
-        const [u, v] = [x - Math.sin(a) * 0.36 * side, y + Math.cos(a) * 0.36 * side]
-        // There is no room for more than one of them on the inside of a bend.
-        if (Math.hypot(u - last[0], v - last[1]) < 0.33) return
-        last = [u, v]
-        frame(g, u, v, a, () => whorl(g, pal, 0, 0, s, 1.5, Math.PI * 0.9 * side, 0.026, i % 2 ? 1 : -1))
-      })
-      runMarks(part, 0.25, (x, y, a, i) => { disc(g, x + Math.sin(a) * 0.29 * side, y - Math.cos(a) * 0.29 * side, 0.02); paint(g, i % 2 ? pal.ivory : pal.rust) })
     }
   },
   kit: [
@@ -472,17 +469,17 @@ export const klimt: Realm = {
             gilt(g, pal, pts, 0.075)
             // A leaf at the end of it, curled back to hold on.
             const th = a + h
-            for (const [o, r] of [[0.34, 0.2], [0.2, 0.235], [0.05, 0.235], [-0.12, 0.225]] as const) { disc(g, c[0] + Math.cos(th + o) * (WHEEL + r), c[1] + Math.sin(th + o) * (WHEEL + r), 0.05); paint(g, o > 0.1 ? pal.rust : pal.ivory, pal.umber, 0.014) }
+            for (const [o, r] of [[0.34, 0.25], [0.2, 0.217], [0.05, 0.181], [-0.12, 0.14]] as const) { disc(g, c[0] + Math.cos(th + o) * (WHEEL + r), c[1] + Math.sin(th + o) * (WHEEL + r), 0.05); paint(g, o > 0.1 ? pal.rust : pal.ivory, pal.umber, 0.014) }
           }
           disc(g, ...c, 0.13)
           paint(g, pal.rust, pal.umber, 0.024)
           disc(g, ...c, 0.07)
           paint(g, pal.lit)
         }
-        ends(LEFT, Math.PI + l.since(s.a) * Math.PI * 1.5)
-        ends(RIGHT, -Math.PI / 2 + l.since(s.c) * Math.PI * 1.5)
         const blink = (n: number) => { const k = (l.clock * 0.31 + n * 0.37) % 1; return k < 0.06 ? Math.abs(k - 0.03) / 0.03 : 0.95 }
         ;[[1.5, 0.12, 0.62], [1.13, -0.46, 0.36], [1.87, -0.46, 0.36], [1.26, -1.07, 0.3], [1.74, -1.07, 0.3]].forEach(([x, y, k], i) => eye(g, pal, x, y, k, blink(i), Math.sin(l.clock * 0.8)))
+        ends(LEFT, Math.PI + l.since(s.a) * Math.PI * 1.5)
+        ends(RIGHT, -Math.PI / 2 + l.since(s.c) * Math.PI * 1.5)
       },
     }),
     serpents,
@@ -492,6 +489,7 @@ export const klimt: Realm = {
       name: 'the whorls',
       weight: 1.8,
       on: ['RRR', 'RRRR'],
+      spills: (on) => row(runOf(on), 1),
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
@@ -504,8 +502,7 @@ export const klimt: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         // One bar through the middles of all of them, that is the rail at either end.
-        const [a, b] = [s.x[0], s.x[s.x.length - 1]]
-        rail(g, pal, [[-0.5, 0.24], [-0.4, 0.255], [-0.27, 0.33], [a, CROWN], [b, CROWN], [n - 0.73, 0.33], [n - 0.6, 0.255], [n - 0.5, 0.24]])
+        rail(g, pal, [[-0.5, 0.24], [-0.43, 0.24], [-0.35, 0.27], [-0.26, 0.335], ...s.x.map((x): Pt => [x, CROWN]), [n - 0.74, 0.335], [n - 0.65, 0.27], [n - 0.57, 0.24], [n - 0.5, 0.24]])
         s.x.forEach((x, i) => {
           disc(g, x, CROWN, CROWN - BALL)
           paint(g, pal.umber)
@@ -571,23 +568,23 @@ export const klimt: Realm = {
         const u = l.until(s.hit)
         const k = l.since(s.hit)
         const near = Math.max(u < 0.5 ? smooth(1 - u / 0.5) : 0, k < 0.9 ? 1 - smooth(ramp01(k, 0.35, 0.9)) : 0)
-        rail(g, pal, [[-0.5, 0.24], [c - 0.66, 0.24], [c - 0.5, 0.27], [c - 0.34, 0.38]])
-        rail(g, pal, [[c + 0.34, 0.38], [c + 0.5, 0.27], [c + 0.66, 0.24], [n - 0.5, 0.24]])
+        rail(g, pal, [[-0.5, 0.24], [c - 0.9, 0.24], [c - 0.66, 0.24], [c - 0.5, 0.27], [c - 0.34, 0.38]])
+        rail(g, pal, [[c + 0.34, 0.38], [c + 0.5, 0.27], [c + 0.66, 0.24], [c + 0.9, 0.24], [n - 0.5, 0.24]])
         // Two robes, leaning, and the ball goes over both their heads.
         g.save()
-        const halo = () => curve(g, [[c - 0.72, 1.48], [c - 0.7, 0.7], [c - 0.42, 0.32], [c, 0.24], [c + 0.42, 0.32], [c + 0.7, 0.7], [c + 0.72, 1.48]], true)
+        const halo = () => curve(g, [[c - 0.72, 1.38], [c - 0.7, 0.7], [c - 0.42, 0.32], [c, 0.24], [c + 0.42, 0.32], [c + 0.7, 0.7], [c + 0.72, 1.38]], true)
         halo()
         paint(g, pal.gold, pal.umber, 0.035)
         halo()
         g.clip()
-        for (let i = 0; i < 4; i++) for (const e of [-1, 1]) whorl(g, pal, c + e * (0.5 + (i % 2) * 0.1), 0.55 + i * 0.27, 0.12, 1.6, i, 0.022, e as 1 | -1)
+        for (const i of [0, 1]) for (const e of [-1, 1]) whorl(g, pal, c + e * (0.5 + i * 0.04), 0.55 + i * 0.27, 0.12, 1.6, i, 0.022, e as 1 | -1)
         g.restore()
         const lean = near * 0.07
         const one = makeDice(1)
         const two = makeDice(2)
         for (const [d, y] of [[-1, 0.6], [1, 0.64]] as const) for (const [w, ink] of [[0.13, pal.umber], [0.095, pal.skin]] as const) line(g, ink, w, [c + d * (0.18 - near * 0.045), y], [c + d * 0.21, y + 0.24])
-        frame(g, c - 0.2, 1.46, -0.08 + lean, () => mosaic(g, pal, one, -0.36, -0.84, 0.72, 0.86, 'square', () => curve(g, [[-0.34, 0.02], [-0.3, -0.48], [-0.12, -0.7], [0.12, -0.68], [0.2, -0.38], [0.22, 0.02]], true)))
-        frame(g, c + 0.2, 1.46, 0.08 - lean, () => mosaic(g, pal, two, -0.36, -0.78, 0.72, 0.8, 'round', () => curve(g, [[-0.2, 0.02], [-0.18, -0.38], [-0.08, -0.62], [0.12, -0.64], [0.3, -0.42], [0.34, 0.02]], true)))
+        frame(g, c - 0.2, 1.38, -0.08 + lean, () => mosaic(g, pal, one, -0.36, -0.84, 0.72, 0.86, 'square', () => curve(g, [[-0.34, 0.02], [-0.3, -0.48], [-0.12, -0.7], [0.12, -0.68], [0.2, -0.38], [0.22, 0.02]], true)), 1, 0.9)
+        frame(g, c + 0.2, 1.38, 0.08 - lean, () => mosaic(g, pal, two, -0.36, -0.78, 0.72, 0.8, 'round', () => curve(g, [[-0.2, 0.02], [-0.18, -0.38], [-0.08, -0.62], [0.12, -0.64], [0.3, -0.42], [0.34, 0.02]], true)), 1, 0.9)
         face(g, pal, c - 0.17 + near * 0.045, 0.53, 0.92, 0.2 + near * 0.14, pal.dark)
         face(g, pal, c + 0.17 - near * 0.045, 0.57, 0.88, -0.24 - near * 0.18, pal.rust)
       },
@@ -620,11 +617,6 @@ export const klimt: Realm = {
           const k = l.since(at)
           const a = Math.PI / 2 - d * (k < 0.84 ? (k / 0.84) * Math.PI : Math.PI + ((k - 0.84) / 1.16) * Math.PI)
           for (const e of [-1, 1]) line(g, pal.umber, 0.03, [0, -i], [e * 0.46, -i])
-          g.save()
-          g.globalAlpha *= 0.3
-          disc(g, 0, -i, 0.42)
-          paint(g, pal.umber)
-          g.restore()
           whorl(g, pal, 0, -i, 0.44, 2.2, a + d * 2.2 * TAU + d * 0.42, 0.055, (-d) as 1 | -1)
           for (const o of [0.5, 0.72, 0.94]) { disc(g, Math.cos(a + d * o) * 0.44, -i + Math.sin(a + d * o) * 0.44, 0.045); paint(g, o === 0.72 ? pal.rust : pal.ivory, pal.umber, 0.012) }
           disc(g, 0, -i, 0.06)
@@ -657,11 +649,6 @@ export const klimt: Realm = {
       draw(l, s) {
         const { g, pal, n } = l
         // Two borders, and squares that come out of them when they are wanted.
-        g.save()
-        g.globalAlpha *= 0.5
-        rect(g, -0.4, 0.5 - n, 0.8, n, pal.umber)
-        g.restore()
-        for (let i = 0; i < n * 2; i++) whorl(g, pal, (i % 2 ? 1 : -1) * 0.17, 0.24 - i * 0.5, 0.17, 1.8, l.clock * (i % 2 ? 0.5 : -0.5) + i, 0.022, i % 2 ? 1 : -1)
         for (const e of [-1, 1]) {
           const x = e > 0 ? 0.38 : -0.5
           rect(g, x, 0.5 - n, 0.12, n, pal.gold, pal.umber, 0.02)
@@ -702,13 +689,13 @@ export const klimt: Realm = {
         const { g, pal } = l
         const ex = l.at(1e9).x
         const f = smooth(shuttle(l, s.on, s.off))
-        if (s.cx) rail(g, pal, [[-0.5, 0.24], [s.cx - 0.42, 0.24]], 'tail')
+        rail(g, pal, [[-0.5, 0.24], [s.cx - 0.42, 0.24]], 'tail')
         rail(g, pal, [[s.cx + 0.36, -0.76], [Math.max(ex, s.cx + 0.5), -0.76]], 'head')
         frame(g, s.cx, 0, 0, () => {
           const X = 0.98
           // She is Health, and she is not looking at you.
           mosaic(g, pal, makeDice(41), 0.52, 0, 0.92, 1.47, 'round', () => curve(g, [[X - 0.12, 0.0], [X - 0.26, 0.12], [X - 0.32, 0.6], [X - 0.42, 1.2], [X - 0.46, 1.47], [X + 0.46, 1.47], [X + 0.42, 1.2], [X + 0.32, 0.6], [X + 0.26, 0.12], [X + 0.12, 0.0]], true), 0.16)
-          curve(g, [[X - 0.13, 0.02], [X - 0.06, 0.5], [X - 0.1, 1.46], [X + 0.1, 1.46], [X + 0.06, 0.5], [X + 0.13, 0.02]], true)
+          curve(g, [[X - 0.13, 0.02], [X - 0.06, 0.5], [X - 0.1, 1.36], [X + 0.1, 1.36], [X + 0.06, 0.5], [X + 0.13, 0.02]], true)
           paint(g, pal.rust, pal.umber, 0.022)
           for (let i = 0; i < 6; i++) { disc(g, X, 0.3 + i * 0.21, 0.042); paint(g, pal.gold, pal.umber, 0.014); disc(g, X, 0.3 + i * 0.21, 0.016); paint(g, pal.dark) }
           rect(g, X - 0.055, -0.1, 0.11, 0.16, pal.skin)
@@ -721,7 +708,7 @@ export const klimt: Realm = {
             curve(g, [0.3, 0.5, 0.7, 0.85, 1].map(to))
             paint(g, null, pal.umber, 0.115)
             paint(g, null, pal.skin, 0.085)
-            taper(g, (q) => to(q * 0.42), (q) => Math.sqrt(Math.min(1, q * 3 + 0.12)) * 0.16, 10)
+            taper(g, (q) => to(q * 0.42), (q) => Math.sqrt(Math.min(1, q * 3 + 0.12)) * 0.16, 24)
             paint(g, pal.amber, pal.umber, 0.022)
           }
           const hand = (x: number, y: number, a: number) => frame(g, x, y, a, () => {
@@ -734,19 +721,19 @@ export const klimt: Realm = {
           curve(g, [[X + 0.02, 0.4], [X + 0.34, 0.4], [X + 0.28, 0.54], [X + 0.18, 0.58], [X + 0.08, 0.54]], true)
           paint(g, pal.gold, pal.umber, 0.02)
           hand(X + 0.18, 0.55, -0.15)
-          // Gold, and in no hurry: a turn of it round her arm, and out through her hand.
+          // Gold, and in no hurry: it goes out through her hand.
           const at = wound(f)
           const body = Array.from({ length: 26 }, (_, i) => at(i / 25))
-          const all = even([[0.86, 0.42], [0.82, 0.3], [0.7, 0.24], [0.62, 0.34], ...body], 8)
-          taper(g, all, (q) => Math.min(0.145, 0.02 + q * 0.62) - q * 0.02, 48)
+          const all = even([[0.76, 0.33], [0.71, 0.36], [0.65, 0.42], ...body], 8)
+          taper(g, all, (q) => Math.min(0.145, 0.02 + q * 0.62) - q * 0.02, 48, true)
           paint(g, pal.gold, pal.umber, 0.03)
           hand(0.62, 0.47, 0.35)
-          for (let i = 1; i < 25; i++) { const [x, y] = body[i]; disc(g, x, y, 0.034); paint(g, i % 2 ? pal.dark : pal.rust); disc(g, x, y, 0.014); paint(g, pal.lit) }
+          const along = even(body, 8)
+          for (let i = 2; i < 25; i++) { const [x, y] = along(i / 25); disc(g, x, y, 0.034); paint(g, i % 2 ? pal.dark : pal.rust); disc(g, x, y, 0.014); paint(g, pal.lit) }
           const [hx, hy] = body[25]
           oval(g, hx, hy, 0.15, 0.075)
           paint(g, pal.gold, pal.umber, 0.026)
           for (const e of [-0.075, 0.075]) { disc(g, hx + e, hy - 0.005, 0.02); paint(g, pal.dark); disc(g, hx + e, hy - 0.01, 0.007); paint(g, pal.ivory) }
-          if (Math.sin(l.clock * 2.6) > 0.2) { line(g, pal.rust, 0.02, [hx, hy + 0.06], [hx, hy + 0.13]); for (const e of [-0.03, 0.03]) line(g, pal.rust, 0.016, [hx, hy + 0.13], [hx + e, hy + 0.17]) }
         })
       },
     }),
@@ -772,15 +759,23 @@ export const klimt: Realm = {
         const { g, pal } = l
         const ex = l.at(1e9).x
         const f = smooth(shuttle(l, s.at, s.top))
-        if (s.cx) rail(g, pal, [[-0.5, 0.24], [s.cx - 0.48, 0.24]])
+        rail(g, pal, [[-0.5, 0.24], [s.cx - 0.48, 0.24]], 'tail')
         rail(g, pal, [[s.cx + 0.38, -0.76], [Math.max(ex, s.cx + 0.5), -0.76]], 'head')
         frame(g, s.cx, 0, 0, () => {
+          // It comes up behind the rail, and behind whatever goes on from there.
+          g.beginPath()
+          g.rect(-2, -3, 5, 5)
+          g.moveTo(0.38, -0.695)
+          g.arc(0.38, -0.76, 0.065, Math.PI / 2, -Math.PI / 2)
+          g.lineTo(1, -0.825)
+          g.lineTo(1, -0.695)
+          g.clip('evenodd')
           const c = crook(f)
           grown(g, pal, [[c.pts, 0.1, 0.06]])
-          disc(g, ...c.pts[0], 0.073)
+          disc(g, -0.48, 0.275, 0.085)
           paint(g, pal.rust, pal.umber, 0.024)
           // Buds on the outer side of it.
-          c.pts.forEach(([x, y], i) => { if (i % 3 !== 1 || i > 14) return; const [q, w] = c.pts[i + 1]; const a = Math.atan2(w - y, q - x); disc(g, x - Math.sin(a) * 0.1, y + Math.cos(a) * 0.1, 0.042); paint(g, i % 2 ? pal.rust : pal.ivory, pal.umber, 0.012) })
+          c.pts.forEach(([x, y], i) => { if (i % 3 !== 1 || i < 3 || i > 14) return; const [q, w] = c.pts[i + 1]; const a = Math.atan2(w - y, q - x); const out = 0.107 - 0.034 * (i / 18); disc(g, x - Math.sin(a) * out, y + Math.cos(a) * out, 0.042); paint(g, i % 2 ? pal.rust : pal.ivory, pal.umber, 0.012) })
         })
       },
     }),
@@ -794,33 +789,32 @@ export const klimt: Realm = {
         const p = new Path()
         p.to(cx - 0.4, 0)
         const at = p.t
-        const go = even(tress(0, 0.5).map(([x, y]): Pt => [cx + x, y]))
-        p.coast((f) => { const [x, y] = go(f * 0.98); return [x + 0.07 * Math.sin(f * Math.PI), y - 0.28 + 0.0 * f] }, V, 0.9, 30, 3)
+        // It rolls on the outside of it all the way, and in a little where it comes round at the foot.
+        p.coast(even(([[-0.4, 0], [-0.2, 0.03], [0, 0.09], [0.12, 0.18], [0.24, 0.34], [0.32, 0.5], [0.35, 0.66], [0.37, 0.83], [0.42, 0.96], [0.5, 1]] as const).map(([x, y]): Pt => [cx + x, y])), V, 0.9, 30, 2.8658)
         const off = p.t
-        p.to(cx + 0.5, 1)
         p.to(...exitOf(on))
         return { path: p, s: { on: at, off, cx } }
       },
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) rail(g, pal, [[-0.5, 0.24], [s.cx - 0.46, 0.24]])
+        rail(g, pal, [[-0.57, 0.24], [s.cx - 0.46, 0.24]], 'tail')
         rail(g, pal, [[s.cx + 0.3, 1.24], [Math.max(ex, s.cx + 0.5), 1.24]])
         frame(g, s.cx, 0, 0, () => {
           const k = l.since(s.on)
-          // Every hair of it gives a little as the ball goes by.
+          // Every hair of it gives a little as the ball goes by, and most on the outside. Those on the inside are never quite still.
           const strands = 9
+          const hair = (q: number) => lock(Math.sin(l.clock * 1.7 + q * 5.4) * Math.sin(q * Math.PI) * 0.012 - kick(k, 0.3, 0.9) * 0.0054 * (1 - q), q)
           line(g, pal.umber, 0.125, [-0.25, 0.86], [-0.17, 1.14])
           line(g, pal.skin, 0.095, [-0.25, 0.86], [-0.17, 1.14])
-          curve(g, [...lock(0, 0), ...lock(0, 1).reverse()], true)
+          curve(g, [...hair(0), ...hair(1).reverse()], true)
           paint(g, pal.umber, pal.umber, 0.085)
           for (let i = 0; i < strands; i++) {
-            const w = Math.sin(l.clock * 1.7 + i * 0.6) * 0.012
-            curve(g, lock(w - kick(k, 0.3, 0.9) * 0.0016 * (strands - i), (i + 0.5) / strands))
+            curve(g, hair((i + 0.5) / strands))
             paint(g, null, i % 3 === 1 ? pal.lit : i % 3 ? pal.amber : pal.rust, 0.05)
           }
           for (const [q, f, c] of [[0.3, 0.22, pal.ivory], [0.62, 0.46, pal.violet], [0.36, 0.72, pal.green]] as const) {
-            const [x, y] = even(lock(0, q))(f)
+            const [x, y] = even(hair(q))(f)
             for (const [r, ink] of [[0.062, pal.umber], [0.052, c], [0.024, pal.lit]] as const) { disc(g, x, y, r); paint(g, ink) }
           }
           mosaic(g, pal, makeDice(5), -0.5, 1.0, 0.7, 0.5, 'square', () => curve(g, [[-0.48, 1.48], [-0.46, 1.16], [-0.28, 1.02], [-0.08, 1.08], [0.04, 1.3], [0.1, 1.48]], true), 0.12)
@@ -848,15 +842,12 @@ export const klimt: Realm = {
       },
       draw(l, s) {
         const { g, pal, n } = l
-        for (let i = 0; i < 22; i++) {
-          const x = -0.44 + ((i * 0.618) % 1) * 0.88
-          const v = 0.35 + ((i * 0.37) % 1) * 0.3
-          const y = -0.5 + ((i * 0.713 * n + l.clock * v) % n)
-          g.globalAlpha = 0.85
-          oval(g, x, y, 0.025, 0.05)
-          paint(g, i % 4 ? pal.lit : pal.ivory)
-        }
-        g.globalAlpha = 1
+        RAIN.forEach(({ x, from, v }, i) => {
+          const y = ((from * n + l.clock * v) % n) - 0.5
+          // Out of nothing under the end of one rail, and into nothing over the end of the next.
+          const r = ramp01(y, -0.42, -0.22) - ramp01(y, n - 0.78, n - 0.58)
+          if (r > 0) { oval(g, x, y, 0.025 * r, 0.05 * r); paint(g, i % 4 ? pal.lit : pal.ivory) }
+        })
         for (const x of [-0.47, 0.47]) for (const [w, ink] of [[0.05, pal.umber], [0.024, pal.gold]] as const) line(g, ink, w, [x, -0.5], [x, n - 0.5])
         s.at.forEach((at, i) => {
           const d = i % 2 ? 1 : -1
@@ -877,19 +868,21 @@ export const klimt: Realm = {
       draw(g, pal, rng) {
         // The tree: it goes up, and then it goes round.
         const limbs: [Pt[], number, number][] = []
-        for (const [sx, sy, mx, my, x, y, r, turns, d] of [[1.44, 2.1, 1.38, 1.5, 1.28, 0.98, 0.5, 2.5, -1], [1.48, 2.1, 1.54, 1.5, 1.66, 0.98, 0.52, 2.5, 1], [1.46, 1.9, 1.44, 1.1, 1.42, 0.5, 0.19, 1.8, 1], [1.44, 2.5, 1.12, 2.22, 0.74, 2.26, 0.32, 2.2, 1], [1.48, 2.5, 1.82, 2.22, 2.22, 2.26, 0.34, 2.2, -1]] as const) limbs.push([[[sx, sy], [mx, my], ...curl([x, y], Math.atan2(3 * y - 4 * my + sy, 3 * x - 4 * mx + sx), r, turns, d)], 0.15, 0.05])
-        grown(g, pal, [...limbs, [[[1.46, 2.1], [1.45, 2.5], [1.46, 2.96]], 0.17, 0.42]])
+        for (const [sx, sy, mx, my, x, y, r, turns, d] of [[1.44, 2.1, 1.38, 1.5, 1.28, 0.98, 0.5, 2.5, -1], [1.48, 2.1, 1.54, 1.5, 1.66, 0.98, 0.52, 2.5, 1], [1.44, 2.5, 1.12, 2.22, 0.74, 2.26, 0.32, 2.2, 1], [1.48, 2.5, 1.82, 2.22, 2.22, 2.26, 0.34, 2.2, -1]] as const) limbs.push([[[sx, sy], [mx, my], ...curl([x, y], Math.atan2(3 * y - 4 * my + sy, 3 * x - 4 * mx + sx), r, turns, d)], 0.15, 0.05])
+        limbs.push([[[1.46, 1.9], [1.445, 1.5], [1.435, 1.1], [1.43, 0.8], ...curl([1.425, 0.5], -1.58, 0.19, 1.8, 1)], 0.15, 0.05])
+        grown(g, pal, [...limbs, [[[1.46, 2.1], [1.455, 2.4], [1.46, 2.68]], 0.17, 0.32]])
+        meadow(g, pal, rng, 1.46, 2.95, 0.86, 0.26, 30)
         // Its eyes are all on the boughs.
-        for (let i = 0; i < 16; i++) { const q = rng.range(0.24, 0.7); const [x, y] = even(limbs[Math.floor(rng.range(0, limbs.length))][0], 6)(q); eye(g, pal, x, y, 0.26, 0.9, 0) }
+        for (const [pts] of limbs) for (const q of [0.3, 0.5, 0.7]) eye(g, pal, ...even(pts, 6)(q), 0.26, 0.9, 0)
       },
     },
     {
       w: 2, h: 3, max: 1, of: 'lady with the fan', weight: 2.2,
       draw(g, pal, rng) {
         // She has been waiting some time.
-        const robe = () => curve(g, [[0.12, 2.96], [0.4, 1.8], [0.74, 1.12], [1.26, 1.12], [1.6, 1.8], [1.88, 2.96]], true)
+        const robe = () => curve(g, [[0.12, 2.85], [0.4, 1.8], [0.74, 1.12], [1.26, 1.12], [1.6, 1.8], [1.88, 2.85]], true)
         mosaic(g, pal, rng, 0, 1, 2, 2, 'square', robe, 0.2)
-        mosaic(g, pal, rng, 0.7, 1.2, 0.6, 1.8, 'round', () => poly(g, [[0.8, 1.16], [1.2, 1.16], [1.4, 2.96], [0.6, 2.96]]), 0.16)
+        mosaic(g, pal, rng, 0.7, 1.2, 0.6, 1.8, 'round', () => poly(g, [[0.8, 1.16], [1.2, 1.16], [1.4, 2.86], [0.6, 2.86]]), 0.16)
         disc(g, 1, 0.66, 0.5)
         paint(g, pal.gold, pal.umber, 0.03)
         for (let i = 0; i < 20; i++) { disc(g, 1 + Math.cos((i / 20) * TAU) * 0.43, 0.66 + Math.sin((i / 20) * TAU) * 0.43, 0.035); paint(g, i % 2 ? pal.ivory : pal.rust) }
@@ -900,24 +893,23 @@ export const klimt: Realm = {
         face(g, pal, 1, 0.7, 1.75, 0.08, pal.dark)
       },
     },
-    { w: 2, h: 2, max: 1, draw(g, pal, rng) { const d = rng.sign() as 1 | -1; whorl(g, pal, 1, 0.9, 0.74, 3, rng.next() * TAU, 0.085, d); for (let i = 0; i < 3; i++) eye(g, pal, 0.3 + i * 0.66, 1.78, 0.42, 0.9, 0) } },
-    { w: 1, h: 1, max: 2, draw(g, pal, rng) { if (rng.bool()) whorl(g, pal, 0.5, 0.5, 0.36, 2.2, rng.next() * TAU, 0.06, rng.sign() as 1 | -1); else for (const [r, f] of [[0.36, pal.umber], [0.33, pal.rust], [0.25, pal.gold], [0.16, pal.ivory], [0.08, pal.dark]] as const) { disc(g, 0.5, 0.5, r); paint(g, f) } } },
-    { w: 2, h: 1, max: 1, draw(g, pal, rng) { for (let i = 0; i < 46; i++) { disc(g, rng.range(0.08, 1.92), rng.range(0.4, 0.96), rng.range(0.03, 0.07)); paint(g, rng.pick([pal.green, pal.green, pal.ivory, pal.rust, pal.lit, pal.violet]), pal.umber, 0.008) } } },
+    { w: 2, h: 2, max: 1, draw(g, pal, rng) { const d = rng.sign() as 1 | -1; whorl(g, pal, 1, 1, 0.74, 3, rng.next() * TAU, 0.085, d) } },
+    { w: 1, h: 1, max: 2, draw(g, pal, rng) { whorl(g, pal, 0.5, 0.5, 0.36, 2.2, rng.next() * TAU, 0.06, rng.sign() as 1 | -1) } },
     {
       w: 1, h: 2, max: 1,
       draw(g, pal, rng) {
         // A sunflower, standing the way a person does.
         const robe = () => curve(g, [[0.5, 0.56], [0.76, 0.86], [0.82, 1.3], [0.96, 1.92], [0.04, 1.92], [0.18, 1.3], [0.24, 0.86]], true)
         robe()
-        paint(g, pal.green)
+        paint(g, pal.green, pal.umber, 0.03)
         for (let i = 0; i < 26; i++) {
-          const y = 0.74 + (i / 26) * 1.16
-          const w = 0.2 + (y - 0.6) * 0.17
+          const y = 0.74 + (i / 26) * 0.98
+          const w = 0.1 + (y - 0.6) * 0.24
           const x = 0.5 + (i % 2 ? 1 : -1) * rng.range(0.02, w)
-          const a = Math.PI / 2 + (x - 0.5) * 1.6
+          const a = Math.PI / 2 - (x - 0.5) * 0.7
           frame(g, x, y, a, () => { curve(g, [[-0.05, 0], [0.05, -0.09], [0.2, 0], [0.05, 0.09]], true); paint(g, rng.pick([pal.green, pal.green, '#7f9a50', '#46603a']), pal.umber, 0.018); line(g, pal.umber, 0.01, [0, 0], [0.16, 0]) })
         }
-        for (let i = 0; i < 9; i++) { const x = rng.range(0.1, 0.9); disc(g, x, rng.range(1.74, 1.94), 0.045); paint(g, rng.pick([pal.rust, pal.ivory, pal.violet, pal.lit]), pal.umber, 0.01) }
+        for (let i = 0; i < 9; i++) { disc(g, 0.18 + ((i * 0.618) % 1) * 0.64, rng.range(1.76, 1.84), 0.045); paint(g, rng.pick([pal.rust, pal.ivory, pal.violet, pal.lit]), pal.umber, 0.01) }
         for (const [n, r, l, c] of [[20, 0.2, 0.2, pal.amber], [18, 0.17, 0.19, pal.gold], [16, 0.14, 0.17, pal.lit]] as const) for (let i = 0; i < n; i++) frame(g, 0.5, 0.44, (i / n) * TAU + r * 3, () => { curve(g, [[r, -0.03], [r + l * 0.5, -0.045], [r + l, 0], [r + l * 0.5, 0.045], [r, 0.03]], true); paint(g, c, pal.umber, 0.012) })
         disc(g, 0.5, 0.44, 0.2)
         paint(g, pal.umber, pal.dark, 0.02)
@@ -937,6 +929,10 @@ export const klimt: Realm = {
           rect(g, x - w / 2, 0, w, foot, pal.ivory, pal.dark, 0.016)
           rect(g, x + w * 0.16, 0.02, w * 0.3, foot - 0.03, pal.amber)
           for (let y = rng.range(0.06, 0.2); y < foot - 0.04; y += rng.range(0.07, 0.24)) { const d = rng.sign(); poly(g, [[x + d * w * 0.5, y - 0.018], [x - d * w * rng.range(-0.1, 0.36), y], [x + d * w * 0.5, y + 0.022]]); paint(g, pal.dark) }
+          // The leaves are deeper than the foot of it.
+          const s = 0.02 + (foot - 0.4) * 0.02
+          const n = Math.ceil(w / s) + 2
+          for (let i = 0; i < n * 2; i++) { oval(g, x + (((i % n) + 0.5) / n - 0.5) * (w + s * 3), foot - 0.01 + (i < n ? 0 : s * 1.2) + rng.range(-0.3, 0.3) * s, s * 1.5, s, rng.range(-0.5, 0.5)); paint(g, rng.pick([pal.rust, pal.amber, pal.gold, pal.lit, pal.rust, pal.green])) }
         }
         g.restore()
         rect(g, 0.06, 0.06, 2.88, 1.88, null, pal.gold, 0.05)
@@ -947,14 +943,14 @@ export const klimt: Realm = {
       w: 1, h: 1, max: 1,
       draw(g, pal) {
         // It sits in the tree and does not sing.
-        gilt(g, pal, [[0.06, 0.86], [0.4, 0.83], ...curl([0.76, 0.92], 0.05, 0.14, 1.5, -1)], 0.045)
+        gilt(g, pal, [[0.06, 0.86], [0.4, 0.83], [0.62, 0.89], ...curl([0.78, 0.92], 0.05, 0.14, 1.5, -1)], 0.045)
         curve(g, [[0.12, 0.94], [0.24, 0.6], [0.34, 0.34], [0.48, 0.14], [0.66, 0.14], [0.72, 0.28], [0.66, 0.46], [0.6, 0.66], [0.4, 0.82]], true)
         paint(g, pal.dark, pal.gold, 0.022)
         for (const x of [0.38, 0.5]) for (const [w, ink] of [[0.045, pal.dark], [0.024, pal.gold]] as const) {
           line(g, ink, w, [x + 0.02, 0.73], [x, 0.8])
           for (const q of [-0.045, 0, 0.045]) line(g, ink, w, [x, 0.8], [x + q, 0.87])
         }
-        poly(g, [[0.68, 0.18], [0.84, 0.27], [0.8, 0.36], [0.7, 0.31]])
+        poly(g, [[0.68, 0.18], [0.9, 0.33], [0.7, 0.31]])
         paint(g, pal.gold, pal.dark, 0.014)
         disc(g, 0.6, 0.23, 0.05)
         paint(g, pal.ivory, pal.gold, 0.016)
@@ -967,12 +963,10 @@ export const klimt: Realm = {
       w: 2, h: 2, max: 1,
       draw(g, pal, rng) {
         // An apple tree: there is no air in it anywhere.
-        gilt(g, pal, [[0.96, 1.92], [0.9, 1.6], [1.0, 1.2]], 0.12)
-        gilt(g, pal, [[0.96, 1.36], [0.7, 1.1], [0.52, 0.96]], 0.06)
-        gilt(g, pal, [[0.98, 1.3], [1.3, 1.1], [1.46, 0.94]], 0.06)
+        grown(g, pal, [[[[0.98, 1.4], [0.72, 1.12], [0.54, 0.96]], 0.09, 0.05], [[[1, 1.36], [1.28, 1.12], [1.46, 0.94]], 0.09, 0.05], [[[1, 1.1], [0.97, 1.44], [0.99, 1.74]], 0.12, 0.2]])
+        meadow(g, pal, rng, 1, 1.95, 0.8, 0.22, 26)
         for (let i = 0; i < 330; i++) { const a = rng.next() * TAU; const q = Math.sqrt(rng.next()); oval(g, 1 + Math.cos(a) * q * 0.88, 0.74 + Math.sin(a) * q * 0.66, 0.065, 0.045, rng.next() * 3); paint(g, rng.pick([pal.green, pal.green, '#46603a', '#7f9a50', pal.umber])) }
         for (let i = 0; i < 26; i++) { const a = i * 2.4; const q = Math.sqrt((i + 0.6) / 27) * 0.94; const [x, y] = [1 + Math.cos(a) * q * 0.82, 0.74 + Math.sin(a) * q * 0.6]; disc(g, x, y, 0.066); paint(g, i % 3 ? pal.rust : pal.amber, pal.dark, 0.012); disc(g, x - 0.02, y - 0.022, 0.018); paint(g, pal.lit) }
-        for (let i = 0; i < 40; i++) { disc(g, rng.range(0.1, 1.9), rng.range(1.78, 1.96), rng.range(0.02, 0.045)); paint(g, rng.pick([pal.ivory, pal.rust, pal.violet, pal.green, pal.lit]), pal.umber, 0.006) }
       },
     },
     {
@@ -1010,8 +1004,9 @@ export const klimt: Realm = {
     {
       w: 2, h: 1, max: 1,
       draw(g, pal, rng) {
-        // The lake, or some of it.
-        for (let i = 0; i < 90; i++) { const y = 0.12 + rng.next() * 0.78; oval(g, rng.range(0.12, 1.88), y, rng.range(0.07, 0.17), 0.018, 0); paint(g, rng.pick([pal.green, pal.violet, pal.amber, pal.umber, '#46603a'])) }
+        // The lake, square on, and no wind.
+        rect(g, 0.06, 0.06, 1.88, 0.88, '#46603a', pal.dark, 0.03)
+        for (let i = 0; i < 30; i++) { oval(g, 0.32 + ((i * 0.618) % 1) * 1.36, 0.14 + (i / 30) * 0.74, rng.range(0.1, 0.2), 0.012, 0); paint(g, [pal.green, pal.violet, pal.green, '#7f9a50', pal.green][i % 5]) }
         for (const [x, y, s] of [[0.4, 0.34, 0.9], [1.02, 0.62, 1.15], [1.6, 0.3, 0.8], [1.68, 0.76, 0.9], [0.36, 0.78, 0.8]] as const) {
           oval(g, x, y + 0.03 * s, 0.22 * s, 0.075 * s)
           paint(g, pal.green, pal.umber, 0.014)
@@ -1019,16 +1014,30 @@ export const klimt: Realm = {
           disc(g, x, y - 0.01, 0.028 * s)
           paint(g, pal.gold)
         }
+        rect(g, 0.06, 0.06, 1.88, 0.88, null, pal.gold, 0.05)
+        rect(g, 0.06, 0.06, 1.88, 0.88, null, pal.umber, 0.014)
       },
     },
   ],
+}
+/** A little of a meadow for a tree to stand in, flat underneath at `y`: `w` to either side of `x`, and `h` high. */
+function meadow(g: G, pal: Pal, rng: Rng, x: number, y: number, w: number, h: number, n: number): void {
+  g.beginPath()
+  g.ellipse(x, y, w, h, 0, Math.PI, 0)
+  g.closePath()
+  paint(g, pal.green, pal.umber, 0.03)
+  for (let i = 0; i < n; i++) {
+    const u = ((i * 0.618) % 1) * 1.68 - 0.84
+    disc(g, x + u * w, y - h * Math.sqrt(1 - u * u) * (0.16 + ((i * 0.414) % 1) * 0.66), rng.range(0.018, 0.034))
+    paint(g, [pal.ivory, pal.rust, pal.violet, pal.lit][i % 4], pal.umber, 0.008)
+  }
 }
 /** A lock of it, from the crown of her head down to the lower branch: 0 is the top of it and 1 the underside. */
 function tress(give: number, f: number): Pt[] {
   return ([[-0.5, 0.26, 0.24], [-0.24, 0.3, 0.3], [-0.02, 0.56, 0.24], [0.06, 0.88, 0.2], [0.2, 1.14, 0.18], [0.5, 1.25, 0.08]] as const).map(([x, y, w], i): Pt => { const a = [0, 0.7, 1.2, 1.3, 0.7, 0][i]; return [x - Math.sin(a) * w * (f - 0.5) + give * i, y + Math.cos(a) * w * f + (f - 0.5) * w * 0.2] })
 }
 /** The same, from where it grows: up one side of her head, and over. */
-const lock = (give: number, f: number): Pt[] => [[-0.42 + f * 0.05, 0.84], [-0.52 + f * 0.1, 0.62 + f * 0.04], [-0.47 + f * 0.1, 0.33 + f * 0.24], ...tress(give, f).slice(1, -1), [0.58, 1.215 + f * 0.05]]
+const lock = (give: number, f: number): Pt[] => [[-0.42 + f * 0.05, 0.72], [-0.52 + f * 0.1, 0.62 + f * 0.04], [-0.47 + f * 0.1, 0.33 + f * 0.24], ...tress(give, f).slice(1, -1), [0.58, 1.215 + f * 0.05]]
 /** A branch with a crook at the end: curled up round a ball lying down, and `f` of the way to being an arch with it on top. */
 function crook(f: number): { pts: Pt[]; ball: Pt } {
   const N = 18

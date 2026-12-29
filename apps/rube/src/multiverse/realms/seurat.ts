@@ -54,6 +54,7 @@ function lady(g: G, x: number, y: number, h: number, holds: Pt[], dress = wear.p
     curve(g, [[-0.07, -0.62], [0.08, -0.62], [0.09, -0.46], [0.13, -0.2], [0.17, 0], [-0.24, 0], [-0.3, -0.2], [-0.3, -0.36], [-0.17, -0.44], [-0.08, -0.46]], true)
     fill(g, dress(g))
     frame(g, 0, -0.48, -back, () => {
+      thick(g, wear.skin(g), 0.055, [0, -0.24], [0.015, -0.33])
       curve(g, [[-0.07, -0.26], [0.05, -0.27], [0.1, -0.16], [0.05, 0.02], [-0.06, 0.03], [-0.08, -0.12]], true)
       fill(g, wear.red(g))
       disc(g, 0.02, -0.35, 0.065)
@@ -133,32 +134,23 @@ const chahut = contraption<{ kick: number }>({
     thick(g, wear.bark(g), 0.06, [4.0, 0.23], [4.5, 0.23])
     for (const x of [-0.2, 4.2]) thick(g, wear.bark(g), 0.05, [x, 0.23], [x, 1.36])
     for (let i = 2; i >= 0; i--) dancer(g, TOES[i] + 0.83, l.since(s.kick + i * HIGH - 0.3), l.clock * Math.PI + i * 2.1, [wear.plum, wear.red, wear.night][i])
-    for (let i = 0; i < 15; i++) {
-      const x = -0.12 + i * 0.306
-      const on = Math.sin(l.clock * 7 + i * 1.9) * 0.25 + 0.75
-      g.globalAlpha = 0.3 * on
-      disc(g, x, 1.4, 0.13)
-      paint(g, '#fff0b8')
-      g.globalAlpha = 1
-      disc(g, x, 1.45, 0.05)
-      paint(g, '#fff6d8')
-    }
+    for (let i = 0; i < 15; i++) { disc(g, -0.12 + i * 0.306, 1.45, 0.05); paint(g, '#fff6d8') }
   },
 })
 /** She faces the ball as it comes: `t` is how long since her foot left the floor. */
 function dancer(g: G, x: number, t: number, sway: number, dress: (g: G) => CanvasPattern): void {
   const up = kick(t, 0.37, 1.02)
-  const a = 0.08 + up * 1.98
-  const long = (0.85 + up * 0.03) * (1 - 0.2 * Math.sin(Math.PI * Math.min(1, up)) * (t < 0.37 ? 1 : 0.6))
+  const a = 0.08 + up * 2.01
+  const long = 0.85 + up * 0.06
   const dip = Math.sin(sway) * 0.015
   const hip: Pt = [x, 0.52 + dip]
   const toe: Pt = [hip[0] - Math.sin(a) * long, hip[1] + Math.cos(a) * long - dip * (1 - up)]
-  const knee = elbow(hip, toe, 0.46, 0.46, -1)
+  const knee = elbow(hip, toe, 0.46, 0.46, 1)
   const dark = wear.dark(g)
-  // The skirt has a near side and a far side, with her in between. She takes the hem up in front, and of the far side there is only the petticoat to see.
-  const lift = up
+  // The skirt has a near side and a far side, with her in between. She takes the hem up in front, out of the way of her knee, and of the far side there is only the petticoat to see.
+  const lift = smooth(Math.min(1, up * 1.7))
   const hand: Pt = [x - 0.25 - lift * 0.22, 0.46 - lift * 0.34]
-  const front: Pt = [x - 0.36 - lift * 0.2, 1.02 - lift * 0.82]
+  const front: Pt = [x - 0.36 - lift * 0.2, 1.02 - lift * 0.88]
   const back: Pt = [x + 0.5 + lift * 0.05, 0.98 - lift * 0.1]
   const far: Pt[] = [back, [x + 0.3, 1.12], [x + 0.02, 1.06], [x - 0.24 - lift * 0.1, 1.08 - lift * 0.3], [x - 0.33 - lift * 0.19, 1.05 - lift * 0.55], front]
   const near: Pt[] = [back, [x + 0.3, 1.12 - lift * 0.02], [x + 0.02 + lift * 0.1, 1.06 - lift * 0.22], [x - 0.24 + lift * 0.14, 1.08 - lift * 0.56], [x - 0.33 + lift * 0.02, 1.05 - lift * 0.83], front]
@@ -211,9 +203,9 @@ function dancer(g: G, x: number, t: number, sway: number, dress: (g: G) => Canva
   fill(g, wear.skin(g))
   curve(g, [[x - 0.1, -0.22], [x - 0.02, -0.3], [x + 0.1, -0.24], [x + 0.09, -0.1], [x + 0.03, -0.14], [x + 0.0, -0.2]], true)
   fill(g, wear.straw(g))
-  poly(g, [[x + 0.02, -0.28], [x + 0.14, -0.38], [x + 0.12, -0.24]])
+  poly(g, [[x + 0.02, -0.28], [x + 0.17, -0.34], [x + 0.17, -0.22]])
   fill(g, wear.red(g))
-  poly(g, [[x + 0.02, -0.28], [x - 0.1, -0.37], [x - 0.07, -0.24]])
+  poly(g, [[x + 0.02, -0.28], [x - 0.12, -0.34], [x - 0.12, -0.23]])
   fill(g, wear.red(g))
 }
 
@@ -284,7 +276,8 @@ const rider = contraption<{ rump: number; hand: number; over: number; brow: numb
       fill(g, white)
       disc(g, 3.46, -0.42, 0.035)
       fill(g, wear.dark(g))
-      thick(g, wear.red(g), 0.035, [3.7, -0.14], [3.6, -0.36], [3.3, -0.3], [2.98, -0.1])
+      thick(g, wear.red(g), 0.035, [3.71, -0.11], [3.58, -0.46])
+      thick(g, wear.red(g), 0.035, [3.63, -0.32], [3.3, -0.3], [2.44, 0.06])
       // A plume, that nods.
       const nod = kick(l.since(s.brow - 0.04), 0.08, 0.5) * 0.1
       curve(g, [[3.34, -0.68], [3.3, -0.92 + nod], [3.16, -1.0 + nod], [3.22, -0.82]], true)
@@ -374,7 +367,7 @@ const four = contraption<{ on: number }>({
     }
     g.save()
     g.globalAlpha *= 0.55
-    shadow(g, 2, 0.94, 1.8, 0.12)
+    shadow(g, 2, 0.8, 1.8, 0.12)
     g.restore()
     // What the blades leave behind them.
     for (const x of SEATS) for (const k of [0, 1]) {
@@ -412,12 +405,12 @@ const back = (x: number, f: number): [Pt, Pt, number] => {
 /** One of them, facing the way he has come from: `f` is how far he has got it home. */
 function rower(g: G, x: number, f: number, i: number): void {
   const [hip, neck, lean] = back(x, f)
-  const foot: Pt = [x - 0.5, 0.53]
+  const foot: Pt = [x - 0.48, 0.62]
   const cloth = i % 2 ? wear.dark(g) : wear.plum(g)
   thick(g, wear.white(g), 0.2, [hip[0] + (neck[0] - hip[0]) * 0.2, hip[1] + (neck[1] - hip[1]) * 0.2], [(hip[0] + neck[0]) / 2 + 0.02, (hip[1] + neck[1]) / 2], neck)
   thick(g, cloth, 0.17, hip, [hip[0] - 0.04, hip[1]])
   thick(g, cloth, 0.13, hip, elbow(hip, foot, 0.29, 0.29, 1), foot)
-  thick(g, wear.red(g), 0.06, [hip[0] - 0.08, hip[1] - 0.085], [hip[0] + 0.09, hip[1] - 0.075])
+  frame(g, hip[0] + Math.sin(lean) * 0.1, hip[1] - Math.cos(lean) * 0.1, lean, () => thick(g, wear.red(g), 0.06, [-0.065, 0], [0.065, 0]))
   const head: Pt = [neck[0] + Math.sin(lean * 0.6) * 0.17 - 0.02, neck[1] - 0.17]
   disc(g, ...head, 0.09)
   fill(g, wear.skin(g))
@@ -490,7 +483,7 @@ const angler = contraption<{ bite: number; top: number }>({
     g.strokeStyle = wear.bark(g)
     g.lineWidth = 0.035
     g.stroke()
-    lady(g, 0.98, y0 + 0.68, 0.98, [along(0.64), along(0.97)], wear.plum, -1, pull * 1.5)
+    lady(g, 0.98, y0 + 0.68, 0.98, [along(0.97), along(0.64)], wear.plum, -1, pull * 1.5)
     const down = s.top - s.bite
     const hook = k < down ? 0.3 + (0.86 - n) * smooth(k / down) : 0.3 + (0.86 - n) * (1 - smooth(Math.min(1, (k - down) / (l.T - down))))
     const x = k < down ? Math.sin((k / down) * TAU * 1.5) * 0.05 * (1 - k / down) : 0
@@ -527,16 +520,20 @@ const monkey = contraption<{ take: number; give: number }>({
       for (const [x, v, r] of [[d * 0.24, -0.16, 0.1], [d * 0.34, -0.1, 0.08], [d * 0.2, -0.26, 0.08]]) { disc(g, 0.42 + x, at + v, r); fill(g, wear.leaf(g)) }
     }
     const coat = wear.dog(g)
-    // A tail round the trunk, and a back.
-    curve(g, [[0.2, y + 0.22], [0.29, y + 0.39], [0.46, y + 0.42], [0.58, y + 0.3], [0.63, y + 0.17], [0.56, y + 0.13]])
-    g.strokeStyle = coat
-    g.lineWidth = 0.045
-    g.stroke()
-    curve(g, [[0.12, y - 0.2], [0.3, y - 0.14], [0.36, y + 0.06], [0.24, y + 0.26], [0.06, y + 0.24], [0.02, y]], true)
-    fill(g, coat)
-    // One hand and one foot are for the tree.
-    thick(g, coat, 0.07, [0.24, y - 0.1], elbow([0.24, y - 0.1], [0.44, bark(y, 0, -0.16)], 0.2, 0.19, -1), [0.44, bark(y, 0, -0.16)])
-    thick(g, coat, 0.07, [0.2, y + 0.2], elbow([0.2, y + 0.2], [0.44, bark(y, 0.5, 0.26)], 0.2, 0.19, 1), [0.44, bark(y, 0.5, 0.26)])
+    frame(g, 0, y, 0, () => {
+      // A tail round the trunk, and a back.
+      curve(g, [[0.2, 0.22], [0.29, 0.39], [0.46, 0.42], [0.58, 0.3], [0.63, 0.17], [0.56, 0.13]])
+      g.strokeStyle = coat
+      g.lineWidth = 0.045
+      g.stroke()
+      curve(g, [[0.12, -0.2], [0.3, -0.14], [0.36, 0.06], [0.24, 0.26], [0.06, 0.24], [0.02, 0]], true)
+      fill(g, coat)
+      // One hand and one foot are for the tree.
+      const hand: Pt = [0.44, bark(y, 0, -0.16) - y]
+      const foot: Pt = [0.44, bark(y, 0.5, 0.26) - y]
+      thick(g, coat, 0.07, [0.24, -0.1], elbow([0.24, -0.1], hand, 0.2, 0.19, 1), hand)
+      thick(g, coat, 0.07, [0.2, 0.2], elbow([0.2, 0.2], foot, 0.2, 0.19, 1), foot)
+    })
   },
   over(l, s) {
     const { g } = l
@@ -550,16 +547,18 @@ const monkey = contraption<{ take: number; give: number }>({
       const to = k < d ? at(out, round, ramp01(k, 0, 0.1)) : l.until(s.take) < 0.34 * slow ? at(tree, out, 1 - ramp01(l.until(s.take), 0.06 * slow, 0.34 * slow)) : k < d + 0.1 * slow ? at(round, out, ramp01(k, d, d + 0.1 * slow)) : at(out, tree, ramp01(k, d + 0.12 * slow, d + 0.36 * slow))
       thick(g, coat, 0.065, from, elbow(from, to, 0.2, 0.2, -1), to)
     }
-    limb([0.2, y - 0.1], [0.4, bark(y, 0.5, -0.16)], [-0.16, y - 0.2], [-0.13, y + 0.06])
-    limb([0.16, y + 0.2], [0.4, bark(y, 0, 0.26)], [-0.12, y + 0.3], [-0.12, y + 0.16])
-    disc(g, 0.13, y - 0.28, 0.125)
-    fill(g, coat)
-    disc(g, 0.25, y - 0.3, 0.05)
-    fill(g, wear.skin(g))
-    oval(g, 0.07, y - 0.26, 0.075, 0.085)
-    fill(g, wear.skin(g))
-    disc(g, 0.04, y - 0.29, 0.017)
-    paint(g, '#2a1c28')
+    frame(g, 0, y, 0, () => {
+      limb([0.2, -0.1], [0.4, bark(y, 0.5, -0.16) - y], [-0.16, -0.2], [-0.13, 0.06])
+      limb([0.16, 0.2], [0.4, bark(y, 0, 0.26) - y], [-0.12, 0.3], [-0.12, 0.16])
+      disc(g, 0.13, -0.28, 0.125)
+      fill(g, coat)
+      disc(g, 0.25, -0.3, 0.05)
+      fill(g, wear.skin(g))
+      oval(g, 0.07, -0.26, 0.075, 0.085)
+      fill(g, wear.skin(g))
+      disc(g, 0.04, -0.29, 0.017)
+      paint(g, '#2a1c28')
+    })
   },
 })
 /** Where on the bark a hand is that likes to be `off` from the middle of him: it stays put for half the time, and then reaches past the other. */
@@ -576,6 +575,8 @@ function air(g: G, x: number, y: number, tied = false): void {
   oval(g, x - 0.09, y - 0.78, 0.05, 0.08, 0.4)
   fill(g, wear.white(g))
 }
+/** How long the balloon keeps hold on the last of the way, until the ball is over the track. */
+const HELD = 0.5
 /** How far down it is: with a ball, and then without. */
 function hold(l: { since(at: number): number; T: number; n: number }, s: { take: number; give: number }): number {
   const k = l.since(s.take)
@@ -600,7 +601,7 @@ export const seurat: Realm = {
   names: [['A Sunday at', 'An Afternoon on', 'Bathers near', 'The Far Bank of'], ['the Round Island', 'La Grande Balle', 'the Slow River', 'Umbrella Hill', 'the Lost Hoop', 'a Million Dots']],
   pals: [
     { ground: '#9fb14f', ink: '#3b2d3f', sun: '#c9c860', lawn: '#8fae4c', shade: '#4f7a48', water: '#a9c3bb', far: '#8fa67a', path: '#e9d3a4', deep: '#cf4a34', glow: '#efe6da' },
-    { ground: '#c0a94c', ink: '#42292f', sun: '#ecc868', lawn: '#c9a24a', shade: '#8a6a40', water: '#d9b9a0', far: '#b08a62', path: '#f3dcb0', deep: '#53294f', glow: '#f4d470' },
+    { ground: '#a5803c', ink: '#42292f', sun: '#c79c4c', lawn: '#a5803c', shade: '#6a4f38', water: '#b7c4c0', far: '#b08a62', path: '#f3dcb0', deep: '#53294f', glow: '#f4d470' },
     { ground: '#7fa07a', ink: '#33304a', sun: '#b6c98a', lawn: '#7ea57c', shade: '#47706a', water: '#c6cfd0', far: '#82a39a', path: '#e4d8c0', deep: '#cf4a34', glow: '#efe6da' },
   ],
   ring: { fill: '#e6bb52', ink: '#5a3f3a', lw: 0.035, bead: '#cf4a34', n: 22 },
@@ -619,29 +620,20 @@ export const seurat: Realm = {
       for (const [x, y, q] of [[-0.42, -0.4, 0.1], [-0.24, -0.52, 0.08], [-0.52, -0.2, 0.07]]) { disc(h, x * r, y * r, q * r); paint(h, '#c4d4ff') }
     })
   },
-  ground(g, pal, rng, { free }) {
+  ground(g, pal, rng) {
     const lawn = dab(g, pal.lawn, [pal.sun, pal.lawn, pal.shade, '#d8cf6a', '#a8b84e', pal.sun, '#e0a35c'], 1900)
     const shade = dab(g, pal.shade, [pal.lawn, '#3a5c52', pal.shade, '#6a8a4a', '#574a72', '#2f4e46'], 1900)
     const water = dab(g, pal.water, ['#dfe6da', pal.water, '#8fb0ae', '#f0dcc2', '#b7c9d2', '#9cbcae'], 1700)
     rect(g, 0, 0, W, H, null)
     g.fillStyle = lawn
     g.fillRect(0, 0, W, H)
-    // The river along the top, and the far bank.
-    const bank = rng.range(0.9, 1.7)
-    curve(g, [[-0.5, -0.5], [W + 0.5, -0.5], [W + 0.5, bank - 0.3], [W * 0.7, bank - 0.05], [W * 0.3, bank + 0.1], [-0.5, bank + 0.35]], true)
+    // The river along the top, and the far bank. Whatever is in the top row stands on the near one.
+    const bank = rng.range(0.6, 0.68)
+    curve(g, [[-0.5, -0.5], [W + 0.5, -0.5], [W + 0.5, bank - 0.04], [W * 0.7, bank - 0.01], [W * 0.3, bank + 0.02], [-0.5, bank + 0.04]], true)
     fill(g, water)
     g.beginPath()
     g.rect(0, 0, W, 0.22)
     fill(g, dab(g, pal.far, [pal.shade, pal.far, pal.sun, '#6f8a72', '#c7b78a'], 1700))
-    for (let i = 0; i < 3; i++) {
-      const x = rng.range(0.3, W - 0.5)
-      const s = rng.range(0.5, 0.9)
-      if (!free(Math.floor(x), 0)) continue
-      poly(g, [[x, 0.14], [x + 0.34 * s, 0.14 + 0.5 * s], [x - 0.03, 0.14 + 0.52 * s]])
-      fill(g, wear.white(g))
-      curve(g, [[x - 0.2 * s, 0.68 * s + 0.02], [x + 0.36 * s, 0.68 * s + 0.02], [x + 0.26 * s, 0.76 * s + 0.02], [x - 0.12 * s, 0.76 * s + 0.02]], true)
-      fill(g, wear.dark(g))
-    }
     for (let i = 0; i < 8; i++) {
       const y = rng.range(2, H)
       const x = rng.range(-0.5, W - 1)
@@ -740,10 +732,12 @@ export const seurat: Realm = {
         const { g, n } = l
         const run = n - 1.08
         const f = shuttle(l, s.a, s.b)
-        // The way it takes, and the way it takes back, in a whole number of steps.
-        runDots(g, n)
-        const gone = l.since(s.a) < s.b - s.a ? f / 2 : 1 - f / 2
-        terrier(g, -0.36 + run * f, 0.45, gone * Math.round(run / STEP), 1, about(l, s.a, s.b))
+        // The way it takes, just under the ball, and the way it takes back, in a whole number of steps.
+        frame(g, 0, -0.23, 0, () => {
+          runDots(g, n)
+          const gone = l.since(s.a) < s.b - s.a ? f / 2 : 1 - f / 2
+          terrier(g, -0.36 + run * f, 0.45, gone * Math.round(run / STEP), 1, about(l, s.a, s.b))
+        })
       },
     }),
     contraption<{ a: number; b: number }>({
@@ -760,20 +754,19 @@ export const seurat: Realm = {
         p.in(0, 0.5 - n, 0.6, 'in')
         return { path: p, s: { a, b } }
       },
-      draw() {},
+      draw(l, s) {
+        const { g } = l
+        // Let go of, it goes on up, and away behind the ball: smaller and smaller, and gone.
+        l.near(0, 1, (_, age) => {
+          const free = ramp01(age, s.b + HELD, s.b + HELD + 1)
+          if (free > 0 && free < 1) frame(g, 0.16 * smooth(free), l.at(s.b + HELD).y - 0.5 - 0.42 * (1 - (1 - free) ** 3), free * 0.3, () => air(g, 0, 0.5), 1 - free ** 2)
+        })
+      },
       over(l, s) {
-        const { g, n } = l
+        const { g } = l
         const k = l.since(s.a)
         const d = s.b - s.a
-        l.near(0, 0.5, (_, age) => {
-          if (age < s.a) return
-          const f = Math.min(1, (age - s.a) / d)
-          // Let go of, it slips off to one side, and away: smaller and smaller, and gone.
-          const free = ramp01(age, s.b, s.b + 1.05)
-          const x = Math.sin(f * Math.PI * 2) * 0.07 + 0.62 * Math.sin((free * Math.PI) / 2)
-          const y = 0.24 + (0.96 - n) * (0.5 - Math.cos(f * Math.PI) / 2) - free * 0.55
-          if (free < 1) frame(g, x, y - 0.5, free * 0.3, () => air(g, 0, 0.5), 1 - free ** 2)
-        })
+        l.each(({ x, y }, age) => { if (age >= s.a && age <= s.b + HELD) frame(g, x, y - 0.5, 0, () => air(g, 0, 0.5)) })
         // The next one, being blown up: tied down to the basket, until there is somebody in it.
         const w = smooth(Math.max(0, (k - d) / (l.T - d)))
         const loose = smooth(1 - ramp01(l.until(s.a), 0, 0.12))
@@ -842,6 +835,7 @@ export const seurat: Realm = {
       name: 'the one who is calling',
       weight: 1.6,
       on: ['RRR', 'RRRR'],
+      spills: () => [[-1, 0]],
       make(_rng, on) {
         const n = runOf(on)
         const p = new Path()
@@ -862,7 +856,7 @@ export const seurat: Realm = {
         const hoo = Math.max(...s.call.map((c) => Math.max(kick(l.since(c - 0.12), 0.1, 0.42), 0)))
         // A boy up to his chest in it, with a red hat on and his hands to his mouth.
         const y = 0.02 - hoo * 0.03 + Math.sin(l.clock * 2) * 0.008
-        curve(g, [[-0.4, 0.4], [-0.41, 0.14 + y], [-0.33, 0.02 + y], [-0.2, 0.01 + y], [-0.08, 0.1 + y], [-0.06, 0.4]], true)
+        curve(g, [[-0.37, 0.27], [-0.41, 0.14 + y], [-0.33, 0.02 + y], [-0.2, 0.01 + y], [-0.08, 0.1 + y], [-0.07, 0.3]], true)
         fill(g, wear.skin(g))
         curve(g, [[-0.32, -0.18 + y], [-0.2, -0.25 + y], [-0.1, -0.18 + y], [-0.09, -0.07 + y], [-0.18, 0.02 + y], [-0.3, -0.02 + y]], true)
         fill(g, wear.skin(g))
@@ -878,10 +872,9 @@ export const seurat: Realm = {
           const age = l.since(c - 0.12)
           const r = Math.max(0.12, Math.min(0.12 + age * 2.6, l.at(c - 0.12 + age).x - 0.29))
           if (age > 0.95) continue
-          const m = Math.round(7 + r * 15)
           g.save()
           g.globalAlpha *= 1 - smooth(ramp01(age, 0.5, 0.95))
-          for (let i = 0; i < m; i++) { const a = -0.72 + (1.2 * (i + 0.5)) / m; disc(g, Math.cos(a) * r, -0.05 + y + (Math.sin(a) * r * 0.5) / (1 + r * 0.38), 0.024 + rng.next() * 0.013); paint(g, rng.pick(['#fff6d8', '#f3ead6', '#ffffff'])) }
+          for (let i = 0; i < 9; i++) { const a = -0.72 + (1.2 * (i + 0.5)) / 9; disc(g, Math.cos(a) * r, -0.05 + y + (Math.sin(a) * r * 0.5) / (1 + r * 0.38), 0.014 + rng.next() * 0.006); paint(g, rng.pick(['#fff6d8', '#f3ead6', '#ffffff'])) }
           g.restore()
         }
       },
@@ -895,10 +888,9 @@ export const seurat: Realm = {
         g.save()
         lake(g, n)
         g.clip()
-        // The light on it goes along slowly, and there is some of him in it, and some of the ball.
+        // The light on it goes along slowly.
         const rng = makeRng('afloat')
         for (let i = 0; i < n * 26; i++) { const x = ((rng.next() * n + l.clock * rng.range(0.03, 0.09)) % (n - 0.12)) - 0.44; oval(g, x, 0.21 + rng.next() ** 1.5 * 0.27, 0.05, 0.013); paint(g, rng.pick(['#ffffff', '#f3ead6', '#dfe8dc', '#7fa3a8'])) }
-        for (let i = 0; i < 14; i++) { oval(g, -0.24 + bell(rng) * 0.07 + Math.sin(l.clock * 3 + i) * 0.012, 0.23 + i * 0.017, 0.036, 0.013); paint(g, i < 7 ? '#eab48f' : '#cf4a34') }
         g.restore()
       },
     }),
@@ -932,27 +924,27 @@ export const seurat: Realm = {
         const y = 0.05 + down + rest - 0.38 * up
         // As long as the ground lets it be, or as he likes.
         const leg = f > 0 && f < 1 ? 0.39 - 0.15 * smooth(ramp01(f, 0.3, 0.52)) * (1 - smooth(ramp01(f, 0.68, 0.92))) : 0.44 - y
-        shadow(g, s.cx + 0.72, 0.47, 0.34 - up * 0.12, 0.04)
-        frame(g, s.cx + 0.68, y, turn * TAU, () => {
-          for (const [d, hue] of [[0.06, wear.straw], [-0.05, wear.red]] as const) {
+        shadow(g, s.cx + 0.61, 0.47, 0.34 - up * 0.12, 0.04)
+        frame(g, s.cx + 0.57, y, turn * TAU, () => {
+          for (const [d, hue] of [[0.06, wear.white], [-0.05, wear.red]] as const) {
             const foot: Pt = [d, leg]
             thick(g, hue(g), 0.1, [d * 0.3, 0], elbow([d * 0.3, 0], foot, 0.2, 0.2, 1), foot)
             thick(g, wear.dark(g), 0.075, [d + 0.02, leg], [d - 0.09, leg + 0.005])
           }
           curve(g, [[-0.08, 0.05], [-0.1, -0.16], [-0.09, -0.32], [0.08, -0.32], [0.1, -0.14], [0.08, 0.05]], true)
-          fill(g, wear.straw(g))
+          fill(g, wear.white(g))
           for (const d of [-0.05, 0.05]) { disc(g, d * 0.2, -0.12 + d * 1.6, 0.026); fill(g, wear.red(g)) }
           for (const d of [-1, 1] as const) {
             const from: Pt = [d * 0.05, -0.28]
             const to: Pt = [from[0] + d * Math.sin(hand) * out, from[1] + Math.cos(hand) * out]
-            thick(g, wear.straw(g), 0.07, from, elbow(from, to, 0.15, 0.15, d), to)
+            thick(g, wear.white(g), 0.07, from, elbow(from, to, 0.15, 0.15, d), to)
             disc(g, ...to, 0.036)
             fill(g, wear.skin(g))
           }
           disc(g, 0, -0.43, 0.095)
           fill(g, wear.skin(g))
           poly(g, [[-0.085, -0.48], [0.085, -0.48], [0.02, -0.72]])
-          fill(g, wear.white(g))
+          fill(g, wear.night(g))
           for (const d of [-1, 1]) { disc(g, d * 0.1, -0.46, 0.04); fill(g, wear.red(g)) }
         })
       },
@@ -975,7 +967,7 @@ export const seurat: Realm = {
       draw(l, s) {
         const { g } = l
         const ex = l.at(1e9).x
-        bed(g, -0.5, s.cx - 0.36, 0.27)
+        if (s.cx) bed(g, -0.5, s.cx - 0.36, 0.27)
         if (ex > s.cx + 0.6) bed(g, s.cx + 0.46, ex, 1.27)
         const k = l.since(s.in)
         const d = s.out - s.in
@@ -1016,8 +1008,6 @@ export const seurat: Realm = {
           thick(g, wear.night(g), 0.075, [-0.3, 0.76], elbow([-0.3, 0.76], hold, 0.27, 0.27, 1), [hold[0] - 0.03, hold[1] + 0.04])
           disc(g, hold[0], hold[1] + 0.03, 0.045)
           fill(g, wear.skin(g))
-          // What it sounds like, from here.
-          if (k > d && k < d + 0.7) for (let i = 0; i < 9; i++) { const q = (k - d) / 0.7; const a = -0.5 + i * 0.26; disc(g, 0.44 + Math.cos(a) * (0.08 + q * (0.2 + (i % 3) * 0.1)), 0.9 + Math.sin(a) * (0.08 + q * 0.24), 0.034 * (1 - q)); fill(g, [wear.red, wear.straw, wear.white][i % 3](g)) }
         })
       },
       over(l, s) {
@@ -1047,7 +1037,7 @@ export const seurat: Realm = {
       draw(l, s) {
         const { g } = l
         const ex = l.at(1e9).x
-        bed(g, -0.5, s.cx - 0.32, 0.27)
+        if (s.cx) bed(g, -0.5, s.cx - 0.32, 0.27)
         if (ex > s.cx + 0.6) bed(g, s.cx + 0.42, ex, 1.27)
         const k = l.since(s.on)
         const d = s.off - s.on
@@ -1096,18 +1086,36 @@ export const seurat: Realm = {
         for (let i = 0; i < 90; i++) { disc(g, 1 + bell(rng) * 0.4, 0.62 + bell(rng) * 0.28, 0.03); paint(g, rng.pick(['#b9cf5a', '#e6c65a', '#8fb04a', '#d6e07a'])) }
       },
     },
-    { w: 3, h: 1, max: 1, of: 'terrier', weight: 0.8, draw() {}, live(g, _pal, clock, rng) { const t = clock * 0.16 + rng.next(); const f = ramp01(t % 1, 0.07, 1); const way = Math.floor(t) % 2 ? 1 : -1; terrier(g, 1.5 - way * (f * 2 - 1), 0.9, f * 5, 1.1, way * Math.cos(ramp01(t % 1, 0, 0.07) * Math.PI)) } },
+    {
+      w: 3, h: 1, max: 1, of: 'terrier', weight: 0.8,
+      draw() {},
+      live(g, _pal, clock, rng) {
+        const t = clock * 0.16 + rng.next()
+        const f = ramp01(t % 1, 0.07, 1)
+        const way = Math.floor(t) % 2 ? 1 : -1
+        const q = way * Math.cos(ramp01(t % 1, 0, 0.07) * Math.PI)
+        const x = 1.5 - way * (f * 2 - 1)
+        frame(g, x, 0.91, 0, () => shadow(g, 0.04 * q, 0, 0.18 + Math.abs(q) * 0.18, 0.045))
+        terrier(g, x, 0.9, f * 5, 1.1, q)
+      },
+    },
     {
       w: 3, h: 2, max: 1,
       draw(g) {
         // Somebody lying down, who has seen all this before.
         oval(g, 1.5, 1.7, 1.25, 0.14)
         fill(g, dab(g, '#3f5f4a', ['#574a72', '#2f4e46', '#4f7a48']))
-        curve(g, [[0.4, 1.66], [0.6, 1.1], [0.9, 0.86], [1.16, 0.96], [1.3, 1.34], [2.0, 1.4], [2.7, 1.6], [2.66, 1.72], [1.4, 1.72]], true)
-        fill(g, wear.dark(g))
-        curve(g, [[0.66, 1.1], [0.9, 0.86], [1.12, 0.98], [1.1, 1.4], [0.76, 1.46]], true)
+        thick(g, wear.dark(g), 0.15, [1.16, 1.58], [1.8, 1.55], [2.36, 1.63])
+        thick(g, wear.bark(g), 0.1, [2.38, 1.63], [2.46, 1.49])
+        thick(g, wear.dark(g), 0.22, [1.0, 1.58], [1.1, 1.58])
+        thick(g, wear.dark(g), 0.17, [1.12, 1.55], [1.62, 1.15], [1.95, 1.61])
+        thick(g, wear.bark(g), 0.1, [1.97, 1.66], [2.12, 1.66])
+        thick(g, wear.skin(g), 0.12, [0.95, 0.78], [0.93, 0.98])
+        curve(g, [[0.66, 1.1], [0.84, 0.92], [1.06, 0.96], [1.16, 1.28], [1.18, 1.5], [0.96, 1.57], [0.76, 1.42]], true)
         fill(g, wear.red(g))
-        thick(g, wear.skin(g), 0.1, [0.72, 1.12], [0.5, 1.42], [0.44, 1.68])
+        thick(g, wear.skin(g), 0.1, [0.74, 1.1], [0.52, 1.38], [0.44, 1.66])
+        disc(g, 0.44, 1.68, 0.06)
+        fill(g, wear.skin(g))
         disc(g, 0.96, 0.7, 0.15)
         fill(g, wear.skin(g))
         curve(g, [[0.8, 0.66], [1.12, 0.64], [1.06, 0.46], [0.88, 0.46]], true)
@@ -1115,20 +1123,17 @@ export const seurat: Realm = {
       },
     },
     { w: 1, h: 2, max: 1, of: 'gentleman', draw(g, _pal, rng) { oval(g, 0.5, 1.88, 0.34, 0.06); fill(g, dab(g, '#3f5f4a', ['#574a72', '#2f4e46', '#4f7a48'])); for (const d of [-0.07, 0.07]) { thick(g, wear.dark(g), 0.1, [0.5 + d * 0.6, 1.2], [0.5 + d, 1.82]); thick(g, wear.dark(g), 0.07, [0.5 + d - 0.02, 1.86], [0.5 + d + 0.09, 1.865]) } curve(g, [[0.34, 0.7], [0.66, 0.7], [0.7, 1.3], [0.3, 1.3]], true); fill(g, rng.pick([wear.dark, wear.plum])(g)); disc(g, 0.5, 0.54, 0.12); fill(g, wear.skin(g)); rect(g, 0, 0, 0, 0, null); g.beginPath(); g.rect(0.39, 0.18, 0.22, 0.26); g.rect(0.31, 0.42, 0.38, 0.05); fill(g, wear.dark(g)); thick(g, wear.bark(g), 0.03, [0.785, 1.14], [0.82, 1.86]); thick(g, dab(g, '#473a55', ['#5f4a6a', '#352c44', '#6e4a52', '#3f4a4a']), 0.095, [0.64, 0.79], [0.745, 0.98], [0.775, 1.1]); disc(g, 0.785, 1.14, 0.045); fill(g, wear.skin(g)) } },
-    { w: 1, h: 1, max: 2, draw(g, _pal, rng) { for (let i = 0; i < 40; i++) { disc(g, 0.5 + bell(rng) * 0.18, 0.62 + bell(rng) * 0.14, 0.035); paint(g, rng.pick(['#e8935a', '#f4e08a', '#ffffff', '#d85a5a', '#8a6fa8'])) } } },
     {
       w: 2, h: 2, max: 1,
       draw(g) {
-        // A boat with a white sail, and most of it again underneath.
+        // A boat with a white sail.
         oval(g, 1, 1.56, 0.92, 0.32)
         fill(g, dab(g, '#a9c3bb', ['#c6d8d0', '#8fb0b4', '#d8e0cc', '#7e9fae', '#b8cfc0']))
-        poly(g, [[1.02, 1.62], [1.02, 1.86], [0.6, 1.62]])
+        poly(g, [[1.045, 0.12], [1.68, 1.22], [1.03, 1.3]])
+        fill(g, wear.white(g))
+        poly(g, [[1.03, 0.24], [1.01, 1.28], [0.48, 1.24]])
         fill(g, wear.foam(g))
         thick(g, wear.bark(g), 0.05, [1.02, 1.42], [1.04, 0.1])
-        poly(g, [[1.08, 0.12], [1.68, 1.22], [1.08, 1.3]])
-        fill(g, wear.white(g))
-        poly(g, [[0.98, 0.24], [0.98, 1.28], [0.48, 1.24]])
-        fill(g, wear.foam(g))
         curve(g, [[0.36, 1.36], [1.0, 1.42], [1.72, 1.34], [1.54, 1.56], [1.0, 1.6], [0.52, 1.56]], true)
         fill(g, wear.dark(g))
         thick(g, wear.red(g), 0.04, [0.44, 1.42], [1.0, 1.47], [1.62, 1.4])
@@ -1146,12 +1151,11 @@ export const seurat: Realm = {
         const w = (f: number) => 0.44 * (1 - f) ** 2.3 + 0.022
         const side = (d: number) => Array.from({ length: 13 }, (_, i): Pt => [0.5 + d * w(i / 12), 1.86 - (i / 12) * 1.72])
         poly(g, [...side(-1), ...side(1).reverse()])
-        fill(g, iron)
-        g.beginPath()
-        g.moveTo(0.26, 1.88)
-        g.quadraticCurveTo(0.5, 1.24, 0.74, 1.88)
+        g.moveTo(0.26, 1.86)
+        g.quadraticCurveTo(0.5, 1.24, 0.74, 1.86)
         g.closePath()
-        fill(g, dab(g, '#dfe0b8', ['#efe6b0', '#c8d6b0', '#f3d9b8', '#b8cfc0']))
+        g.fillStyle = iron
+        g.fill('evenodd')
         for (const f of [0.24, 0.44]) thick(g, wear.bark(g), 0.045, [0.5 - w(f) - 0.045, 1.86 - f * 1.72], [0.5 + w(f) + 0.045, 1.86 - f * 1.72])
         thick(g, iron, 0.03, [0.5, 0.2], [0.5, 0.05])
         for (let i = 0; i < 22; i++) { disc(g, rng.range(0.05, 0.95), rng.range(1.82, 1.94), 0.035); paint(g, rng.pick(['#5c8a3e', '#7ea346', '#37604e', '#a4b84e'])) }
@@ -1167,7 +1171,9 @@ export const seurat: Realm = {
           curve(g, [[x - 0.12, 0.88], [x + 0.12, 0.88], [x + 0.14, 1.4], [x - 0.14, 1.4]], true)
           fill(g, wear.dark(g))
           thick(g, wear.straw(g), 0.026, [x, 0.94], [x, 1.34])
-          thick(g, wear.dark(g), 0.07, [x + 0.11, 0.94], [x + 0.15, 1.3])
+          thick(g, wear.dark(g), 0.07, [x + 0.11, 0.94], [x + 0.15, 1.27])
+          disc(g, x + 0.153, 1.325, 0.036)
+          fill(g, wear.skin(g))
           disc(g, x, 0.74, 0.095)
           fill(g, wear.skin(g))
           g.beginPath()
@@ -1181,7 +1187,7 @@ export const seurat: Realm = {
       w: 2, h: 1, max: 1,
       draw(g) {
         // Lunch. They have gone to look at the river.
-        poly(g, [[0.16, 0.86], [0.52, 0.54], [1.66, 0.56], [1.88, 0.9]])
+        poly(g, [[0.16, 0.86], [0.42, 0.65], [1.74, 0.67], [1.88, 0.9]])
         fill(g, wear.white(g))
         curve(g, [[1.2, 0.8], [1.24, 0.52], [1.64, 0.52], [1.68, 0.8]], true)
         fill(g, wear.straw(g))
@@ -1191,7 +1197,7 @@ export const seurat: Realm = {
         g.lineWidth = 0.045
         g.stroke()
         curve(g, [[0.62, 0.78], [0.6, 0.48], [0.66, 0.36], [0.66, 0.2], [0.74, 0.2], [0.74, 0.36], [0.8, 0.48], [0.78, 0.78]], true)
-        fill(g, wear.leaf(g))
+        fill(g, wear.plum(g))
         for (const [x, y] of [[0.94, 0.72], [1.06, 0.76], [0.98, 0.64]]) { disc(g, x, y, 0.07); fill(g, wear.red(g)) }
         oval(g, 0.36, 0.76, 0.2, 0.06)
         fill(g, wear.straw(g))
@@ -1216,22 +1222,21 @@ export const seurat: Realm = {
       },
     },
     {
-      w: 1, h: 2, max: 1,
+      w: 1, h: 2, max: 1, of: 'calling',
       draw(g) {
         // Up to the waist, calling to the other bank.
         oval(g, 0.5, 1.62, 0.46, 0.24)
         fill(g, dab(g, '#a9c3bb', ['#c6d8d0', '#8fb0b4', '#d8e0cc', '#7e9fae', '#b8cfc0']))
+        thick(g, wear.skin(g), 0.12, [0.49, 0.86], [0.48, 1.04])
         curve(g, [[0.3, 1.66], [0.28, 1.2], [0.36, 0.98], [0.6, 0.98], [0.7, 1.2], [0.66, 1.66]], true)
         fill(g, wear.skin(g))
         curve(g, [[0.28, 1.68], [0.3, 1.5], [0.67, 1.5], [0.68, 1.68]], true)
         fill(g, wear.red(g))
-        thick(g, wear.skin(g), 0.095, [0.58, 1.06], [0.84, 1.02], [0.74, 0.82])
-        thick(g, wear.skin(g), 0.095, [0.42, 1.08], [0.66, 1.1], [0.72, 0.88])
+        thick(g, wear.skin(g), 0.095, [0.6, 1.08], [0.88, 1.12], [0.68, 0.86])
         disc(g, 0.5, 0.78, 0.15)
         fill(g, wear.skin(g))
         curve(g, [[0.34, 0.74], [0.36, 0.56], [0.5, 0.5], [0.64, 0.56], [0.68, 0.7], [0.5, 0.68]], true)
         fill(g, wear.red(g))
-        for (const y of [1.74, 1.8]) thick(g, wear.foam(g), 0.03, [0.2, y], [0.8, y])
       },
     },
     {

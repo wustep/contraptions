@@ -1,5 +1,5 @@
-import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, smooth, TAU, type Contraption, type G, type Live, type Pt } from '../kit'
-import { ruled } from './modern'
+import { BALL, contraption, curve, disc, frame, kick, line, oval, paint, Path, poly, ramp01, rect, row, smooth, TAU, V, type Contraption, type G, type Live, type Pt } from '../kit'
+import { ruled, lit, nailed } from './modern'
 import { step } from './second'
 
 /**
@@ -94,15 +94,6 @@ function bird({ g, pal, clock }: Live, x: number, y: number, k: number, t: numbe
 
 /* ------------------------------------------------------------------ the white room: a universe */
 
-const [SX, SY] = [0.13, 0.17]
-const lit = (g: G, fn: (ink: (c: string) => string) => void): void => {
-  g.save()
-  g.translate(SX, SY)
-  g.globalAlpha *= 0.16
-  fn(() => '#1c2420')
-  g.restore()
-  fn((c) => c)
-}
 const SUN: Pt = [2, -0.74]
 const GLOBE = 1.2
 /** Once and a half round it, up to the waist of it and down again: across in front, back behind, across in front. */
@@ -113,9 +104,24 @@ const orbit = (f: number): Pt => {
 const AROUND = 4
 /** The going round of the wire it runs on, for drawing: a ball's height under it. It comes off the track in one bend, and goes on to it again in another. */
 const RAIL: Pt[] = Array.from({ length: 73 }, (_, i) => { const [x, y] = orbit(i / 72); return [x, y + BALL + 0.01] })
-const ONTO: Pt[] = [[-0.5, 0.22], [0.1, 0.22], [0.4, 0.224], ...RAIL.slice(4, 25)]
-const OFF: Pt[] = [...RAIL.slice(48, 69), [3.6, 0.224], [3.9, 0.22], [4.5, 0.22]]
+const ONTO: Pt[] = [[-0.5, 0.22], [0.1, 0.22], [0.4, 0.224], ...RAIL.slice(4, 27)]
+const OFF: Pt[] = [...RAIL.slice(46, 69), [3.6, 0.224], [3.9, 0.22], [4.5, 0.22]]
 const hoop = (g: G, turn: number, lean: number) => { oval(g, SUN[0], SUN[1], Math.max(0.02, Math.abs(Math.cos(turn)) * GLOBE), GLOBE, lean) }
+/** What is in the globe: a hoop, and on an axle from the top to the bottom a red one that goes up and over. */
+function within(l: Live, ink: (c: string) => string): void {
+  const { g, pal } = l
+  const wire = ink(pal.wire)
+  hoop(g, l.clock * 0.42, 0.16)
+  paint(g, null, wire, 0.026)
+  line(g, wire, 0.02, [SUN[0], SUN[1] - GLOBE], [SUN[0], SUN[1] + GLOBE])
+  const b = l.clock * 1.15
+  const tilt = (a: number): Pt => { const [u, v] = [Math.cos(a) * 0.86, Math.sin(a) * 0.2]; return [SUN[0] + u * 0.86 - v * 0.5, SUN[1] + u * 0.5 + v * 0.86] }
+  curve(g, Array.from({ length: 28 }, (_, i) => tilt((i / 28) * TAU)), true)
+  paint(g, null, wire, 0.022)
+  const red = tilt(b)
+  disc(g, red[0], red[1], 0.155 + Math.sin(b) * 0.012)
+  paint(g, ink(pal.red))
+}
 export const universe: Contraption = contraption<{ on: number }>({
   name: 'a universe',
   kind: 'orbit',
@@ -133,7 +139,7 @@ export const universe: Contraption = contraption<{ on: number }>({
     const { g, pal } = l
     lit(g, (ink) => {
       const wire = ink(pal.wire)
-      line(g, wire, 0.02, [SUN[0], -2.5], [SUN[0], SUN[1] - GLOBE])
+      nailed(g, wire, 0.02, SUN[0], -2.46, SUN[1] - GLOBE)
       // Two arms out of the top, with a moon on each, that give a little as the balls go by under them.
       const nod = Math.sin(l.clock * 0.9) * 0.05
       for (const [d, y, c, r] of [[-1, -1.62, pal.yellow, 0.2], [1, -1.92, pal.black, 0.26]] as const) {
@@ -144,35 +150,23 @@ export const universe: Contraption = contraption<{ on: number }>({
         paint(g, ink(c))
       }
       // The back of it.
-      curve(g, RAIL.slice(24, 49))
+      curve(g, RAIL.slice(22, 51))
       paint(g, null, wire, 0.034)
-      hoop(g, l.clock * 0.42, 0.16)
-      paint(g, null, wire, 0.026)
-      // What was in it already, on an axle from the top to the bottom: a red one that goes up and over.
-      line(g, wire, 0.02, [SUN[0], SUN[1] - GLOBE], [SUN[0], SUN[1] + GLOBE])
-      const b = l.clock * 1.15
-      const tilt = (a: number): Pt => { const [u, v] = [Math.cos(a) * 0.86, Math.sin(a) * 0.2]; return [SUN[0] + u * 0.86 - v * 0.5, SUN[1] + u * 0.5 + v * 0.86] }
-      curve(g, Array.from({ length: 28 }, (_, i) => tilt((i / 28) * TAU)), true)
-      paint(g, null, wire, 0.022)
-      const red = tilt(b)
-      disc(g, red[0], red[1], 0.155 + Math.sin(b) * 0.012)
-      paint(g, ink(pal.red))
+      within(l, ink)
       front(g, wire)
     })
   },
   over(l, s) {
     const { g, pal } = l
-    // Behind, and so the wire of the globe goes across it.
+    // Behind, and so the globe goes across it, and what is in the globe.
     l.each((q, age) => {
       const f = (age - s.on) / AROUND
       if (f < 1 / 3 || f > 2 / 3) return
       g.save()
-      disc(g, q.x, q.y, BALL)
+      disc(g, q.x, q.y, BALL + 0.01)
       g.clip()
-      disc(g, SUN[0], SUN[1], GLOBE)
-      paint(g, null, pal.wire, 0.03)
-      line(g, pal.wire, 0.02, [SUN[0], SUN[1] - GLOBE], [SUN[0], SUN[1] + GLOBE])
-      for (const bend of [ONTO, OFF]) { curve(g, bend); paint(g, null, pal.wire, 0.034) }
+      within(l, (c) => c)
+      front(g, pal.wire)
       g.restore()
     })
   },
@@ -198,13 +192,13 @@ export const house: Contraption = contraption<{ up: number; top: number; rooms: 
   clear: () => [[1, -1], [2, -1], [1, 0], [2, 0]],
   leans: () => [[-1, -1], [-1, -2], [4, -1], [4, -2]],
   make() {
-    const p = new Path().to(0, 0).wait(0.06)
+    const p = new Path().stop(0, 0, V, 0.102)
     const up = p.t
     p.in(0, -2, 1.1, 'inout')
     const top = p.t
     const rooms: number[] = []
     for (const x of [1, 2]) { p.to(x, -2, 1.9); rooms.push(p.t) }
-    p.to(3, -2, 1.9).wait(0.12)
+    p.stop(3, -2, 1.9, 0.228)
     const drop = [p.t]
     p.in(3, -1, 0.34, 'in').wait(0.14)
     drop.push(p.t)
@@ -237,25 +231,26 @@ export const house: Contraption = contraption<{ up: number; top: number; rooms: 
     }
     // The floors, and the walls of the two shafts.
     for (const x of [0.5, 2.5]) line(g, pal.line, LINE, [x, -1.5], [x, 0.5])
-    for (const y of [-2.5, -1.5]) line(g, pal.line, LINE, [y < -2 ? -0.72 : 0.44, y], [y < -2 ? 3.72 : 2.56, y])
+    line(g, pal.line, LINE, [-0.555, -2.5], [3.555, -2.5])
+    step(g, pal, 0.5, 2.5, -2)
     line(g, pal.line, LINE, [0.5, 0.5], [2.5, 0.5])
     line(g, pal.line, LINE, [-0.5, -2.5], [-0.5, -0.5])
-    line(g, pal.line, LINE, [3.5, -2.5], [3.5, -0.5])
     line(g, pal.line, LINE, [-0.5, 0.5], [0.5, 0.5])
     line(g, pal.line, LINE, [2.5, 0.5], [3.5, 0.5])
     // The lift on one side, with what it weighs coming down as it goes up.
     const h = lift(l, s)
     line(g, pal.line, 0.04, [0, -2.5], [0, -2 * h + BALL])
-    rect(g, -0.36, -2 * h + BALL + 0.01, 0.72, 0.15, pal.red, pal.line, 0.06)
-    line(g, pal.line, 0.04, [-0.38, -2.5], [-0.38, lerp(-2.24, -0.86, h)])
-    rect(g, -0.44, lerp(-2.24, -0.86, h), 0.12, 0.42, pal.dark)
-    // And on the other, floors that are drawn out from under it.
+    rect(g, -0.3, -2 * h + BALL + 0.03, 0.66, 0.15, pal.red, pal.line, 0.06)
+    line(g, pal.line, 0.04, [-0.395, -2.5], [-0.395, lerp(-2.24, -0.86, h)])
+    rect(g, -0.44, lerp(-2.24, -0.86, h), 0.09, 0.42, pal.dark)
+    // And on the other, floors that are drawn into the wall from under it.
     s.drop.forEach((at, i) => {
       const k = l.since(at)
       const out = l.until(at) < 0.08 ? smooth(1 - l.until(at) / 0.08) : 1 - smooth(ramp01(k, 0.34, 0.8))
-      const y = -2 + i + BALL + 0.01
-      rect(g, lerp(2.62, 3.32, out), y, lerp(0.76, 0.42, out), 0.14, i ? second : pal.red, pal.line, 0.06)
+      const x = lerp(2.62, 3.48, out)
+      rect(g, x, -2 + i + BALL + 0.03, 3.5 - x, 0.14, i ? second : pal.red, pal.line, 0.06)
     })
+    line(g, pal.line, LINE, [3.5, -2.5], [3.5, -0.5])
     step(g, pal, 2.5, 3.555, 0)
   },
   over(l, s) {
@@ -280,5 +275,5 @@ export const house: Contraption = contraption<{ up: number; top: number; rooms: 
 /** Up with a ball, and down again before the next one is on its way in. */
 const lift = (l: Live, s: { up: number; top: number }): number => {
   const [k, d] = [l.since(s.up), s.top - s.up]
-  return k < d ? 0.5 - Math.cos((k / d) * Math.PI) / 2 : 1 - smooth(ramp01(k, d + 0.12, l.T - 0.36))
+  return k < d ? 0.5 - Math.cos((k / d) * Math.PI) / 2 : 1 - smooth(ramp01(k, d + 0.16, l.T - 0.34))
 }

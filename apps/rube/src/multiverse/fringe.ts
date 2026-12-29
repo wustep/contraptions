@@ -111,12 +111,11 @@ export const FRINGE: Record<RealmId, Fringe> = {
     })
   },
   vinci(g, p, rng, len) {
-    // The next sheet, torn, and notes run over the edge of it.
+    // The next sheet, torn.
     const e = ragged(rng, len, 0.13, 0.12, 0.3)
     lying(g, p.wash, () => poly(g, e))
     poly(g, e.map(([x, y]) => [x, y > 0 ? y - 0.035 : y] as Pt))
     paint(g, p.ground)
-    for (let i = 0; i < len * 15; i++) { const x = rng.next() * len; const l = rng.range(0.08, 0.24); line(g, p.ink, 0.01, [x, 0.02], [x - l * 0.6, 0.02 + l]) }
   },
   ukiyo(g, p, rng, len) {
     // It breaks over.
@@ -145,28 +144,34 @@ export const FRINGE: Record<RealmId, Fringe> = {
     along(rng, len, 0.32, (x, w, n) => { pts.push([x, 0.05], [x + w / 2, n % 2 ? 0.26 : 0.42]) })
     pts.push([len + 0.3, 0.05], [len + 0.4, -0.2])
     g.lineJoin = 'miter'
-    lying(g, p.yellow, () => poly(g, pts), p.ink, 0.045)
-    g.save()
     poly(g, pts)
+    paint(g, p.yellow)
+    g.save()
     g.clip()
     for (let y = 0; y < 5; y++) for (let x = 0; x < len / 0.09; x++) { disc(g, (x + (y % 2) / 2) * 0.09, y * 0.07, 0.034 * (1 - y / 6)); paint(g, p.red) }
     g.restore()
+    poly(g, pts)
+    paint(g, null, p.ink, 0.045)
   },
   mobile(g, p, rng, len) {
     // Wire, looking for something to hang from.
     const e = ragged(rng, len, 1.4, 0.1, 0.2)
     lying(g, p.ground, () => curve(g, e, true), undefined, 0, 0.07)
-    along(rng, len, 0.8, (x, _w, n) => {
+    // It hangs down whichever side it comes in from, and so nothing comes up from below.
+    const { a, b } = g.getTransform()
+    const turn = Math.atan2(b, a)
+    if (Math.cos(turn) < -0.5) return
+    along(rng, len, 1.7, (x, _w, n) => {
       const l = rng.range(0.14, 0.26)
       line(g, p.wire, 0.016, [x, 0.08], [x + 0.02, 0.1 + l])
-      frame(g, x + 0.02, 0.1 + l, rng.range(-0.5, 0.5), () => { curve(g, [[0, 0], [-0.075, 0.07], [0, 0.17], [0.08, 0.08]], true); paint(g, [p.red, p.black, p.yellow, p.white][n % 4]) })
+      frame(g, x + 0.02, 0.1 + l, rng.range(-0.5, 0.5) - turn, () => { curve(g, [[0, 0], [-0.075, 0.07], [0, 0.17], [0.08, 0.08]], true); paint(g, [p.red, p.black, p.yellow, p.white][n % 4]) })
     })
   },
   stijl(g, p, rng, len) {
     // A few more fields of it.
     along(rng, len, 0.85, (x, w, n) => {
       const h = [0.18, 0.42, 0.1, 0.3][n % 4]
-      rect(g, x, -0.1, w, h + 0.1, n % 4 === 1 ? rng.pick([p.red, p.yellow]) : n % 4 === 3 ? rng.pick([p.grey, p.dark]) : p.ground, p.line, 0.055)
+      rect(g, x, -0.1, w, h + 0.1, n % 4 === 1 ? rng.pick([p.red, p.yellow === p.line ? p.grey : p.yellow]) : n % 4 === 3 ? rng.pick([p.grey, p.dark]) : p.ground, p.line, 0.055)
     })
   },
   bauhaus(g, p, rng, len) {
@@ -174,13 +179,13 @@ export const FRINGE: Record<RealmId, Fringe> = {
     const w = 0.42
     lying(g, p.ground, () => poly(g, [[0, -0.2], [len, -0.2], [len, 0.05], [0, 0.05]]))
     for (let i = 0; i < len / w; i++) {
-      const c = [p.red, p.ink, p.ochre, p.grey][rng.int(0, 4)]
+      const c = [p.red, p.ochre, p.grey][rng.int(0, 3)]
       const x = i * w
       const k = rng.int(0, 5)
       if (k === 0) { g.beginPath(); g.arc(x + w / 2, 0.05, w / 2, 0, Math.PI); g.closePath(); paint(g, c) }
       else if (k === 1) { poly(g, [[x, 0.05], [x + w, 0.05], [x + (rng.bool() ? 0 : w), 0.05 + w * 0.8]]); paint(g, c) }
       else if (k === 2) { g.beginPath(); g.moveTo(x, 0.05); g.arc(x, 0.05, w * 0.9, 0, Math.PI / 2); g.closePath(); paint(g, c) }
-      else if (k === 3) for (let n = 0; n < 4; n++) rect(g, x + (n * w) / 4, 0.05, w / 8, w * (0.75 - n * 0.14), p.ink)
+      else if (k === 3) for (let n = 0; n < 4; n++) rect(g, x + (n * w) / 4, 0.05, w / 8, w * (0.75 - n * 0.14), p.grey)
     }
   },
   seurat(g, p, rng, len) {
@@ -226,15 +231,9 @@ export const FRINGE: Record<RealmId, Fringe> = {
     rect(g, -0.1, -0.1, len + 0.2, 0.145, p.ink)
   },
   klimt(g, p, rng, len) {
-    // Leaf, laid too far, and what grows out of it.
+    // Leaf, laid too far, and a flower on it here and there.
     for (let y = 0; y < 3; y++) for (let x = 0; x < len / 0.13; x++) if (rng.bool([1, 0.7, 0.3][y])) rect(g, x * 0.13, y * 0.13 - 0.01, 0.134, 0.142, rng.pick([p.gold, p.ground, p.lit, p.amber, p.gold]))
-    g.lineCap = 'round'
-    along(rng, len, 0.62, (x, _w, n) => {
-      const d = n % 2 ? 1 : -1
-      const r = rng.range(0.1, 0.17)
-      for (const [c, w] of [[p.umber, 0.062], [p.gold, 0.036]] as const) { curl(g, x, 0.27, r, 1.7, d > 0 ? 1.2 : 1.9, d); paint(g, null, c, w) }
-      if (n % 3 === 0) { disc(g, x + 0.3, 0.33, 0.05); paint(g, p.rust, p.umber, 0.014); disc(g, x + 0.3, 0.33, 0.022); paint(g, p.lit) }
-    })
+    along(rng, len, 1.86, (x) => { disc(g, x, 0.13, 0.05); paint(g, p.rust, p.umber, 0.014); disc(g, x, 0.13, 0.022); paint(g, p.lit) })
   },
   gogh(g, p, rng, len) {
     g.lineCap = 'round'

@@ -1,5 +1,5 @@
 import { makeRng } from '../../../../../src/core/rng'
-import { BALL, contraption, curve, disc, elbow, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, said, say, smooth, TAU, V, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
+import { BALL, contraption, curve, disc, elbow, frame, line, oval, paint, Path, poly, ramp01, rect, round, row, said, say, smooth, TAU, V, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
 import { cableway, cannon, swing, type Hand } from '../works'
 
 /** The great works of the panel, the white room, the grid and the poster. */
@@ -21,11 +21,11 @@ const GUM: { x: number; y: number; c: number; near: boolean }[] = (() => {
 /** The panel's rail: black, with yellow down the middle of it. It is cut square against the black of a collar, and round where it stops by itself. */
 export function ledge(l: Live, a: number, b: number, y = 0.24): void {
   const { g, pal } = l
-  const loose = [a > -0.5, b < l.at(1e9).x - 0.01]
+  const loose = [a > -0.5 || l.first, b < l.at(1e9).x - 0.01 || l.last]
   g.save()
   g.lineCap = 'butt'
   for (const [ink, lw, short] of [[pal.ink, 0.085, 0], [pal.yellow, 0.03, 0.045]] as const) {
-    const at = [loose[0] || l.first ? a : a + short, loose[1] || l.last ? b : b - short]
+    const at = [loose[0] ? a : a + short, loose[1] ? b : b - short]
     line(g, ink, lw, [at[0], y], [at[1], y])
     at.forEach((x, i) => { if (loose[i]) { disc(g, x, y, lw / 2); paint(g, ink) } })
   }
@@ -47,7 +47,8 @@ function machine(l: Live, out: number): void {
   g.fillStyle = pal.white
   for (let r = 0; r < 10; r++) for (let c = 0; c < 4; c++) disc(g, 0.36 + c * 0.1 + (r % 2) * 0.05, 2.34 + r * 0.09, 0.03 * (1 - r / 13)).fill()
   g.restore()
-  const crank = kick(l.since(out - 0.62), 0.45, 0.95) * Math.PI
+  // Half a turn for each, and on round the same way for the next: it is the same either way up.
+  const crank = smooth(ramp01(l.since(out - 0.62), 0, 0.6)) * Math.PI
   disc(g, 0.98, 2.58, 0.2)
   paint(g, pal.white, ink, 0.05)
   frame(g, 0.98, 2.58, crank, () => { round(g, -0.17, -0.05, 0.34, 0.1, 0.04); paint(g, pal.yellow, ink, 0.035) })
@@ -131,14 +132,28 @@ export const bang = cannon(inked, { name: 'the gun, going off', weight: 0.8, wor
 
 /* ------------------------------------------------------------------ the white room: the circus */
 
-const [SX, SY] = [0.13, 0.17]
-function lit(g: G, fn: (ink: (c: string) => string) => void): void {
+/** How far off the wall everything hangs, by where its shadow is. */
+export const [SX, SY] = [0.13, 0.17]
+/** Over to where the shadow falls. The light is the room's, and comes the same way to a thing that is turned round, or swinging. */
+function aside(g: G): void {
+  const { a, b, c, d } = g.getTransform()
+  const k = Math.hypot(a, b) / (a * d - b * c)
+  g.translate((d * SX - c * SY) * k, (a * SY - b * SX) * k)
+}
+/** Draw a thing, after its shadow on the wall behind it. */
+export function lit(g: G, fn: (ink: (c: string) => string) => void): void {
   g.save()
-  g.translate(SX, SY)
+  aside(g)
   g.globalAlpha *= 0.16
   fn(() => '#1c2420')
   g.restore()
   fn((c) => c)
+}
+/** The wire that a whole thing hangs by, straight down from a nail in the wall. */
+export function nailed(g: G, ink: string, lw: number, x: number, y: number, to: number): void {
+  line(g, ink, lw, [x, y], [x, to])
+  disc(g, x, y, 0.026)
+  paint(g, ink)
 }
 /** The same for a machine that was not made here: once in the one grey, over there, and then as it is. */
 const cast = (c: Contraption): Contraption => ({
@@ -148,7 +163,7 @@ const cast = (c: Contraption): Contraption => ({
     const dim = '#1c2420'
     const shade: Live = Object.create(l, { pal: { value: { ...pal, wire: dim, red: dim, black: dim, yellow: dim, white: dim } } })
     g.save()
-    g.translate(SX, SY)
+    aside(g)
     g.globalAlpha *= 0.16
     c.draw(shade, s)
     c.over?.(shade, s)
@@ -171,7 +186,7 @@ const flyer = swing(wired, {
     const { pal } = l
     lit(g, (ink) => {
       // Two poles, a line between them, and a ring at the foot.
-      for (const x of [0.12, 3.88]) { line(g, ink(h.ink), 0.045, [x, 0.42], [x, -2.62]); line(g, ink(h.ink), 0.04, [x - 0.12, 0.42], [x + 0.12, 0.42]); poly(g, [[x, -2.62], [x + 0.3, -2.52], [x, -2.4]]); paint(g, ink(x < 1 ? pal.red : pal.yellow)) }
+      for (const x of [0.12, 3.88]) { line(g, ink(h.ink), 0.045, [x, 0.42], [x, -2.48]); line(g, ink(h.ink), 0.04, [x - 0.12, 0.42], [x + 0.12, 0.42]); poly(g, [[x, -2.5], [x + 0.22, -2.43], [x, -2.36]]); paint(g, ink(x < 1 ? pal.red : pal.yellow)) }
       curve(g, [[0.12, -2.34], [1, -2.27], [2, -2.3], [3, -2.27], [3.88, -2.34]])
       paint(g, null, ink(h.ink), 0.026)
       oval(g, 2, 0.38, 1.15, 0.1)
@@ -179,7 +194,7 @@ const flyer = swing(wired, {
     })
     // The other one, who has let go already, and waits up top.
     lit(g, (ink) => {
-      const [x, y] = [3.5, -2.3]
+      const [x, y] = [3.5, -2.72]
       const nod = Math.sin(l.clock * 2) * 0.03
       line(g, ink(h.ink), 0.026, [x, y - 0.34], [x + nod, y - 0.02], [x - 0.12, y + 0.22], [x - 0.05, y + 0.42])
       line(g, ink(h.ink), 0.026, [x + nod, y - 0.02], [x + 0.13, y + 0.2], [x + 0.1, y + 0.4])
@@ -210,9 +225,8 @@ const flyer = swing(wired, {
       paint(g, null, ink(h.ink), 0.03)
       oval(g, 0.01, y + 0.46, 0.09, 0.16)
       paint(g, null, ink(h.ink), 0.024)
-      disc(g, 0.02, y + 0.76, 0.1)
+      disc(g, 0.02, y + 0.735, 0.1)
       paint(g, null, ink(h.ink), 0.028)
-      line(g, ink(h.ink), 0.02, [0.0, y + 0.76], [0.045, y + 0.76])
       const o = apart(l)
       for (const d of [-1, 1]) { curve(g, [[0.02, y + 0.6], [d * (0.2 + o * 0.04), y + 0.76], [d * (0.25 + o * 0.08), R - 0.3 - o * 0.04], [d * (0.215 + o * 0.12), R - 0.02 - o * 0.08]]); paint(g, null, ink(h.ink), 0.028) }
     })
@@ -237,8 +251,8 @@ const LINE = 0.11
 /** From one little square of the traffic to the next. */
 const GAP = 0.62
 const STREETS: [Pt, Pt][] = [[[-0.5, -0.5], [1.5, -0.5]], [[2.5, -0.5], [4.5, -0.5]], [[-0.5, 0.5], [0.5, 0.5]], [[3.5, 0.5], [4.5, 0.5]], [[0.5, 0.5], [0.5, 2.5]], [[1.5, -0.5], [1.5, 1.5]], [[2.5, -0.5], [2.5, 1.5]], [[3.5, 0.5], [3.5, 2.5]], [[0.5, 2.5], [3.5, 2.5]], [[1.5, 1.5], [2.5, 1.5]], [[1.5, 0.5], [2.5, 0.5]], [[1.5, -0.5], [2.5, -0.5]], [[-0.5, 0.5], [-0.5, 2.5]], [[4.5, 0.5], [4.5, 2.5]], [[-0.5, 2.5], [0.5, 2.5]], [[3.5, 2.5], [4.5, 2.5]]]
-/** Stop and go: how long it takes over each cell, and how long it waits when it is there. */
-const STEPS: [Pt, number, number][] = [[[0, 0], 0.25, 0], [[1, 0], 0.25, 0.25], [[1, 1], 0.25, 0], [[1, 2], 0.25, 0.25], [[2, 2], 0.25, 0.25], [[3, 2], 0.25, 0.25], [[3, 1], 0.25, 0], [[3, 0], 0.25, 0.25], [[4, 0], 0.25, 0]]
+/** Stop and go, from one push to the next: how long it takes to get there, and how long it waits when it has. */
+const STEPS: [Pt, number, number][] = [[[1, 0], 0.5 / V + 0.5, 0], [[1, 2], 0.5, 0.25], [[2, 2], 0.25, 0.25], [[3, 2], 0.25, 0.25], [[3, 0], 0.5, 0.25]]
 export const boogie: Contraption = contraption<{ at: { p: Pt; t: number; d: Pt }[] }>({
   name: 'the boogie-woogie',
   big: true,
@@ -249,12 +263,12 @@ export const boogie: Contraption = contraption<{ at: { p: Pt; t: number; d: Pt }
     const p = new Path()
     const at: { p: Pt; t: number; d: Pt }[] = []
     STEPS.forEach(([q, go, wait], i) => {
-      if (i) p.in(q[0], q[1], go, wait ? 'out' : undefined)
-      else p.to(...q)
+      p.in(q[0], q[1], go, i ? 'out' : undefined)
+      if (wait) p.wait(wait)
       const n = STEPS[i + 1]?.[0] ?? [4.5, 0]
-      if (wait) { p.wait(wait); at.push({ p: q, t: p.t, d: [Math.sign(n[0] - q[0]), Math.sign(n[1] - q[1])] }) }
+      at.push({ p: q, t: p.t, d: [Math.sign(n[0] - q[0]), Math.sign(n[1] - q[1])] })
     })
-    p.ramp(4.5, 0, 4, 1.8)
+    p.in(4, 0, 0.25).ramp(4.5, 0, 4, 1.8)
     return { path: p, s: { at } }
   },
   draw(l, s) {
@@ -268,7 +282,7 @@ export const boogie: Contraption = contraption<{ at: { p: Pt; t: number; d: Pt }
     rect(g, 1.72, -0.22 + slide(2, 0.5, 0, 1), 0.56, 0.44, pal.line === taxi ? pal.red : pal.dark)
     block(0, 1, 1, 2, pal.grey)
     rect(g, -0.28, 0.9, 0.56, 1.2, pal.white)
-    block(4, 1, 1, 2, taxi)
+    block(4, 1, 1, 2, pal.line === taxi ? pal.grey : taxi)
     rect(g, 3.72, slide(2, 1, 1.2, 1.6), 0.56, 0.4, pal.red)
     g.lineCap = 'butt'
     const square = (x: number, y: number, fill: string) => rect(g, x - LINE / 2, y - LINE / 2, LINE, LINE, fill)

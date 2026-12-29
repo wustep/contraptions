@@ -1,5 +1,5 @@
 import { H, W } from '../atlas'
-import { BALL, contraption, corners, ctxOf, disc, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, V, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
+import { BALL, contraption, corners, ctxOf, disc, ends, even as along, exitOf, flat, frame, kick, line, makeCanvas, paint, Path, poly, ramp01, rect, rim, row, runOf, smooth, TAU, V, type G, type Pal, type Pt, type Realm, type Run } from '../kit'
 import { theWell } from '../great/second'
 import { mixHex } from '../../parts'
 
@@ -41,6 +41,14 @@ function tube(c: Cell, x: number, y: number): [number, number, number] | null {
   if (Math.abs(d) >= TUBE) return null
   const u = (Math.asin(d / TUBE) * 2 * TUBE) / Math.PI
   return [x + nx * (u - d), y + ny * (u - d), d / TUBE]
+}
+/** The same of the end of one, where it stops at a machine: it is closed off round. */
+function tip([ex, ey]: Pt, x: number, y: number): [number, number, number] | null {
+  const [dx, dy] = [x - ex, y - ey]
+  const r = Math.hypot(dx, dy)
+  if (r >= TUBE) return null
+  const m = (Math.asin(r / TUBE) * 2 * TUBE) / Math.PI / (r || 1)
+  return [ex + dx * m, ey + dy * m, r / TUBE]
 }
 
 /** A run of the board let into the floor for a machine to stand on. */
@@ -165,7 +173,7 @@ const cafe = contraption<{ on: number[]; off: number[] }>({
     for (let i = 1; i < 12; i++) rect(g, -0.5, -0.5 + i * SQ - 0.0125, 3, 0.025, grey)
     g.restore()
     // The three that are shelves.
-    for (const [i, [a, b]] of [[-0.5, 2.06], [-0.06, 2.5], [-0.5, 2.5]].entries()) rect(g, a, i + SQ - 0.022, b - a, 0.044, grey, pal.black, 0.012)
+    for (const [i, [a, b]] of [[-0.5, 1.87], [0.13, 2.5], [-0.5, 2.5]].entries()) rect(g, a, i + SQ - 0.022, b - a, 0.044, grey, pal.black, 0.012)
     // Mounted, like everything else here that is not the board.
     rect(g, -0.45, -0.45, 2.9, 2.9, null, pal.white, 0.1)
     rect(g, -0.4, -0.4, 2.8, 2.8, null, pal.black, 0.03)
@@ -189,8 +197,9 @@ export const op: Realm = {
   ring: { fill: '#fbfbf8', ink: '#0c0c0d', lw: 0.05, bead: '#0c0c0d', n: 18 },
   // The one thing here that keeps still: flat, in a clear white ring, so nothing behind it can get at its edge.
   ball(g, b, pal) {
-    rim(g, b, pal.white, 0.052, 0.022)
-    rim(g, b, pal.black, 0.012, 0.05)
+    const q = b.r / BALL
+    rim(g, b, pal.white, 0.052 * q, 0.022 * q)
+    rim(g, b, pal.black, 0.012 * q, 0.05 * q)
     flat(g, b)
   },
   ground(g, pal, rng, { free, runs, scale }) {
@@ -205,6 +214,9 @@ export const op: Realm = {
     const white = rgb(pal.white)
     const cells: Cell[][] = Array.from({ length: W * H }, () => [])
     for (const r of runs) for (const q of r.cells) if (q.x >= 0 && q.x < W && q.y >= 0 && q.y < H) cells[q.y * W + q.x].push(q)
+    // An end is in the machine's own cell, and most of them cover it up.
+    const tips: Pt[][] = cells.map(() => [])
+    for (const r of runs) ends(r, (x, y, a) => tips[Math.round(y + Math.sin(a) / 2) * W + Math.round(x + Math.cos(a) / 2)]?.push([x, y]))
     // Swellings wherever there is room for one, the largest first.
     const open = Array.from({ length: W * H }, (_, i) => free(i % W, Math.floor(i / W)))
     const hills: { x: number; y: number; r: number; up: number }[] = []
@@ -216,7 +228,11 @@ export const op: Realm = {
       for (let b = 0; b < size && ok; b++) for (let a = 0; a < size && ok; a++) ok = open[(y + b) * W + x + a]
       if (!ok) continue
       for (let b = 0; b < size; b++) for (let a = 0; a < size; a++) open[(y + b) * W + x + a] = false
-      hills.push({ x: x + size / 2, y: y + size / 2, r: size / 2 - 0.04, up: rng.bool(0.72) ? 1 : -1 })
+      const [cx, cy] = [x + size / 2, y + size / 2]
+      const up = rng.bool(0.72) ? 1 : -1
+      // The nearest to it goes the other way: two the same are one picture twice.
+      const [near] = [...hills].sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))
+      hills.push({ x: cx, y: cy, r: size / 2 - 0.04, up: near ? -near.up : up })
     }
     const aa = 2
     for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
@@ -226,7 +242,9 @@ export const op: Realm = {
         let x = (px + (0.5 + (i % aa)) / aa) / k
         let y = (py + (0.5 + Math.floor(i / aa)) / aa) / k
         let got: [number, number, number] | null = null
-        for (const q of cells[Math.floor(y) * W + Math.floor(x)] ?? []) got = tube(q, x - 0.5, y - 0.5) ?? got
+        const at = Math.floor(y) * W + Math.floor(x)
+        for (const q of cells[at] ?? []) got = tube(q, x - 0.5, y - 0.5) ?? got
+        for (const q of tips[at] ?? []) got = tip(q, x - 0.5, y - 0.5) ?? got
         if (got) {
           x = got[0] + 0.5
           y = got[1] + 0.5
@@ -264,15 +282,15 @@ export const op: Realm = {
         const R = 1.42
         const p = new Path().to(2 - R, 0)
         const at = p.t
-        // Down it goes, round as it goes, and comes back up the other side.
-        p.along((f) => { const r = 0.16 + (R - 0.16) * (1 - f) ** 0.85; const a = Math.PI + f * 2.5 * Math.PI; return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
+        // Over the rim no faster than it came along the bars, down it goes, round and quicker as it goes, and comes back up the other side.
+        p.along((u) => { const f = 0.27 * u + 0.73 * u * u; const r = 0.16 + (R - 0.16) * (1 - f) ** 0.85; const a = Math.PI + f * 2.5 * Math.PI; return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
         const dark = p.t
         const [x, y] = [p.x, p.y]
         p.add({ from: [x, y], to: [2, 0], dur: 0.125, portal: 'out' })
         p.add({ from: [2, 0], to: [x, y], dur: 0.125, portal: 'in' })
         const out = p.t
         // By the way it went in, a quarter turn behind whichever is going down as it comes up.
-        p.along((f) => { const r = 0.16 + (R - 0.16) * f ** 0.85; const a = Math.PI * (3.5 + f * 2.5); return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
+        p.along((u) => { const f = 1.73 * u - 0.73 * u * u; const r = 0.16 + (R - 0.16) * f ** 0.85; const a = Math.PI * (3.5 + f * 2.5); return [2 + Math.cos(a) * r, Math.sin(a) * r] }, 1.75, 60)
         p.to(4.5, 0)
         return { path: p, s: { in: at, dark, out } }
       },
@@ -440,13 +458,13 @@ export const op: Realm = {
           g.rect(i - 0.5, -0.5, 1, 1)
           g.clip()
           const k = l.since(at)
-          const go = (k / l.T) * 0.4
+          const go = (l.since(s.at[0]) / l.T) * 0.4
           const swell = 1 + 0.5 * kick(k, 0.07, 1.2)
           for (let r = 9; r >= 0; r--) {
             const q = ((r * 0.1 + go) % 1) * 0.95
             g.beginPath()
             g.ellipse(s.x[i], 0, Math.max(0, q), Math.max(0, q), 0, 0, TAU)
-            paint(g, null, pal.black, 0.046 * (q < 0.35 ? swell : 1))
+            paint(g, null, pal.black, 0.046 * (1 + (swell - 1) * (1 - ramp01(q, 0.2, 0.45))))
           }
           g.restore()
         })
@@ -493,26 +511,24 @@ export const op: Realm = {
       },
       draw(l) {
         const { g, pal, n } = l
-        const [w, e] = [0.34, 0.5]
-        plate(g, pal, -e, 0.5 - n, e * 2, n)
+        const w = TUBE
+        plate(g, pal, -w, 0.5 - n, w * 2, n)
         g.save()
         g.beginPath()
-        g.rect(-e, 0.5 - n, e * 2, n)
+        g.rect(-w, 0.5 - n, w * 2, n)
         g.clip()
         // A ball sits in the crook of every eighth one.
         const gap = (1.5 * l.T) / 8
         const go = (l.since(0) * 1.5) % gap
         const slope = 0.9
-        const crook = 0.5 + BALL * Math.hypot(1, slope) - go
+        const crook = 0.48 + BALL * Math.hypot(1, slope) - go
         g.fillStyle = pal.black
         for (let y = crook - gap * Math.ceil((n + 0.6) / gap); y < 0.5 + w * slope + gap; y += gap) {
           poly(g, [[-w, y - w * slope], [0, y], [w, y - w * slope], [w, y - w * slope + gap / 2], [0, y + gap / 2], [-w, y - w * slope + gap / 2]])
           g.fill()
         }
-        // And past it on both sides everything is going down.
-        for (let y = 0.5 - n - gap + go; y < 0.5; y += gap) for (const x of [-e, w + 0.03]) g.fillRect(x, y, e - w - 0.03, gap / 2)
-        for (const x of [-w - 0.03, w]) g.fillRect(x, 0.5 - n, 0.03, n)
         g.restore()
+        rect(g, -w, 0.5 - n, w * 2, n, null, pal.black, 0.03)
       },
     }),
     contraption<{ n: number }>({
@@ -539,8 +555,8 @@ export const op: Realm = {
         for (let i = 0; i <= n * 11 + 6; i++) {
           const y0 = -0.77 + i / 11
           const pts: Pt[] = []
-          for (let j = 0; j <= 20; j++) {
-            const x = -0.5 + j / 20
+          for (let j = 0; j <= 48; j++) {
+            const x = -0.5 + j / 48
             let y = y0
             for (const [bx, by, much] of balls) {
               const dy = y0 - by
@@ -579,7 +595,7 @@ export const op: Realm = {
         // What each of them stands on, down to the bottom row, which goes on to the way out.
         const pile: Pt[] = []
         const put = (x: number, i: number) => {
-          if (i > m || x < -0.4 && i || x > ex - 0.1 || pile.some((q) => Math.abs(q[0] - x) < 0.01 && Math.abs(q[1] - i / 3) < 0.01)) return
+          if (i > m || x < -0.69 || x > ex - 0.1 || pile.some((q) => Math.abs(q[0] - x) < 0.01 && Math.abs(q[1] - i / 3) < 0.01)) return
           pile.push([x, i / 3])
           for (const d of [-1, 1]) put(x + d * BLOCK * 0.866, i + 1)
         }
@@ -590,6 +606,12 @@ export const op: Realm = {
       },
       draw(l, s) {
         const { g, pal } = l
+        const { x: ex, y: h } = l.at(1e9)
+        const panel = () => poly(g, [[-0.5, -0.5], [0.5, -0.5], [0.5, h - 0.5], [ex, h - 0.5], [ex, h + 0.5], [-0.5, h + 0.5]])
+        panel()
+        paint(g, pal.white)
+        g.save()
+        g.clip()
         // Cubes, or holes for cubes: look again.
         const cube = (x: number, y: number, q: number) => {
           const w = q * 0.866
@@ -599,12 +621,15 @@ export const op: Realm = {
           paint(g, pal.black, pal.black, 0.02)
           poly(g, [[x + w, y + q / 2], [x, y + q], [x, y + q * 2], [x + w, y + q * 1.5]])
           paint(g, pal.white, pal.black, 0.02)
-          for (let i = 1; i < 6; i++) line(g, pal.black, 0.024, [x + (w * i) / 6, y + q - (q * i) / 12], [x + (w * i) / 6, y + q * 2 - (q * i) / 12])
+          for (let i = 1; i < 6; i++) line(g, pal.black, 0.024, [x + (w * i) / 6, y + q + 0.012 - (q * i) / 12], [x + (w * i) / 6, y + q * 2 - 0.012 - (q * i) / 12])
         }
         s.pile.forEach(([x, y], i) => {
           const hit = s.on.indexOf(i)
           cube(x, y + BALL - BLOCK / 2 + (hit < 0 ? 0 : kick(l.since(s.at[hit]), 0.05, 0.4) * 0.05), BLOCK)
         })
+        g.restore()
+        panel()
+        paint(g, null, pal.black, 0.03)
       },
     }),
     contraption<null>({
