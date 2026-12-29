@@ -161,10 +161,10 @@ const octopus: Contraption = contraption<{ at: number[]; off: number }>({
         wrap = 2.4 + 2.2 * a - 2.2 * b
       } else {
         const f = smooth(ramp01(k, d, d + 0.72))
-        const sway = Math.sin(l.clock * 2 + i * 1.7) * 0.03
+        const near = smooth(ramp01(l.until(s.at[i]), 0.26, 0))
+        const sway = Math.sin(l.clock * 2 + i * 1.7) * 0.03 * f * (1 - near)
         const dip = Math.sin(f * Math.PI) * (i % 3 ? -0.2 : 0.24)
         c = [to[0] + (from[0] - to[0]) * f + sway, to[1] + (from[1] - to[1]) * f + dip]
-        const near = smooth(ramp01(l.until(s.at[i]), 0.26, 0))
         r = 0.262 - 0.1 * Math.sin(Math.min(1, f * 1.2) * Math.PI) * (1 - near)
         wrap = 2.4 + 1.5 * Math.sin(f * Math.PI)
       }
@@ -178,9 +178,12 @@ const octopus: Contraption = contraption<{ at: number[]; off: number }>({
       for (let i = 1; i < 9; i++) { const y = -0.42 - i * 0.105; const w = 0.62 * Math.sqrt(Math.max(0, 1 - ((y + 0.72) / 0.78) ** 2)); g.save(); g.globalAlpha *= 0.4; curve(g, [[w * 0.34, y - 0.02], [w * 0.66, y + 0.02], [w * 0.98, y + 0.09]]); paint(g, null, pal.dark, 0.016); g.restore() }
       for (const [x, y, r] of [[-0.3, -1.05, 0.085], [-0.02, -1.22, 0.06], [-0.42, -0.72, 0.065], [-0.12, -0.86, 0.1], [-0.24, -0.5, 0.05], [0.14, -0.66, 0.06]] as const) { disc(g, x, y, r); wash(g, pal.dark, 0.35); disc(g, x, y, r * 0.55); wash(g, pal.peach, 0.75) }
     }, puff, puff)
-    // It watches the one that has just come in.
-    let look: Pt = [0, 0.2]
-    l.each((b) => { look = [b.x, b.y] })
+    // Shift its gaze to the newcomer as the first arm reaches for it.
+    const age = l.since(0)
+    const next = l.at(age)
+    const last = age < s.at[0] ? l.at(age + l.T) : next
+    const take = smooth(ramp01(age, 0, s.at[0]))
+    const look: Pt = [last.x + (next.x - last.x) * take, last.y + (next.y - last.y) * take]
     for (const e of [-1, 1]) {
       const [x, y] = [2 + e * 0.36, -1.12]
       disc(g, x, y, 0.2)
@@ -351,7 +354,7 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
   draw(l, s) {
     const { g, pal } = l
     shelf(l, -0.5, 0.2, 0.2)
-    if (l.last) shelf(l, 4.14, 4.5, 0.2)
+    shelf(l, 4.14, 4.5, 0.2)
     const k = l.since(s.on)
     const d = s.let - s.on
     // It is not the ball that it wants. It is whatever came to look at the ball.
@@ -361,8 +364,8 @@ const angler: Contraption = contraption<{ on: number; let: number; back: number;
     // The rod, out from behind its forehead.
     const f = k < d ? smooth(k / d) : 1 - smooth(ramp01(k, d + 0.05, l.T - 0.16))
     const lift = k > d ? Math.sin(f * Math.PI) * 0.34 : 0
-    const [bx, by] = CAST(f)
-    const [x, y] = [bx + Math.sin(l.clock * 2) * 0.02 * (k > d ? 1 : 0), by - 0.3 - lift]
+    const [x, by] = CAST(f)
+    const y = by - 0.3 - lift
     const root: Pt = [1.79, -1.22]
     // It bends over to either side, and is straight under what is straight above it.
     const bow = Math.min(1, Math.abs(x - root[0]) / 0.7)
@@ -818,12 +821,12 @@ export const deep: Realm = {
             const from: Pt = [i + o * 0.17, 0.27 - (1 - Math.abs(o)) * 0.02]
             const wide: Pt = [i + o * 0.47 + Math.sin(l.clock * 1.8 + j * 1.1 + i) * 0.03, 0.12 + Math.abs(o) * 0.08 - (1 - Math.abs(o)) * 0.2 + (j % 2) * 0.05]
             const bud: Pt = j % 2 ? from : [i + o * 0.11, 0.1 + Math.abs(o) * 0.08]
-            let tip: Pt = [wide[0] + (bud[0] - wide[0]) * shut, wide[1] + (bud[1] - wide[1]) * shut]
+            const tip: Pt = [wide[0] + (bud[0] - wide[0]) * shut, wide[1] + (bud[1] - wide[1]) * shut]
             const bend = 1 - shut * 0.6
+            // Fold each tip under the passing ball. The parabola just kisses the underside.
             for (const [bx, by] of balls) {
-              const [u, v] = [tip[0] - bx, tip[1] - by]
-              const d = Math.hypot(u, v)
-              if (d < 0.27) tip = v < 0.05 ? [bx + (u < 0 ? -0.262 : 0.262), by + 0.06] : [bx + (u / d) * 0.27, by + (v / d) * 0.27]
+              const r = BALL + 0.025
+              tip[1] = Math.max(tip[1], by + r - (tip[0] - bx) ** 2 / (2 * r))
             }
             if (j % 2 && shut > 0.9) continue
             taper(g, cubic(from, [from[0] + o * 0.05 * bend, from[1] - 0.1 * bend], [tip[0] - o * 0.02 * bend, tip[1] + 0.12 * bend], tip), (f) => (0.05 * (1 - f) + 0.026) * (j % 2 ? bend : 1), 7, true)

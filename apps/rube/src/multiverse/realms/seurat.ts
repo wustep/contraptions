@@ -85,19 +85,20 @@ function parasol(g: G, x: number, y: number, r: number, squash: number, hue = we
   g.restore()
 }
 /** `f` is how many strides it has gone, and `q` which way it is looking: 1 right, -1 left, and between them at you. */
-function terrier(g: G, x: number, y: number, f: number, s = 1, q = 1): void {
+function terrier(g: G, x: number, y: number, f: number, s: number, q: number, step: number): void {
   frame(g, x, y, Math.sin(f * TAU * 2) * 0.03 * q, () => {
     const p = wear.dog(g)
     const wide = 1 - Math.abs(q)
-    const on = q < 0 ? -1 : 1
     // What it is made of closes up as it turns, but never to nothing.
     const part = (...pts: Pt[]) => { curve(g, pts.map(([a, b]): Pt => [a * q, b]), true); fill(g, p); g.strokeStyle = p; g.lineWidth = 0.13 * wide + 0.004; g.stroke() }
     for (const [hx, o, near] of [[-0.21, 0, 1], [0.17, 0.5, 1], [-0.19, 0.5, -1], [0.19, 0, -1]] as const) {
       const hip: Pt = [hx * q + near * wide * 0.045, -0.18]
-      const [foot] = stride(hip[0], -0.02, f + o, STEP * q, (0.45 * on) / Math.max(0.1, Math.abs(q)))
-      const hock = elbow(hip, foot, 0.1, 0.1, (hx < 0) === (on > 0) ? 1 : -1)
+      // Bend the leg in profile, then turn the whole leg with the dog.
+      const [paw] = stride(0, -0.02, f + o, step, 0.45)
+      const turn = ([a, b]: Pt): Pt => [hip[0] + a * q, b]
+      const hock = turn(elbow([0, hip[1]], paw, 0.1, 0.1, hx < 0 ? 1 : -1))
       thick(g, p, 0.06, hip, hock)
-      thick(g, p, 0.045, hock, foot, [foot[0] + 0.045 * q, foot[1]])
+      thick(g, p, 0.045, hock, turn(paw), turn([paw[0] + 0.045, paw[1]]))
     }
     part([-0.3, -0.24], [0, -0.3], [0.22, -0.31], [0.24, -0.16], [0, -0.13], [-0.27, -0.13])
     part([0.17, -0.3], [0.26, -0.44], [0.38, -0.42], [0.52, -0.34], [0.5, -0.28], [0.34, -0.27], [0.24, -0.18])
@@ -105,9 +106,6 @@ function terrier(g: G, x: number, y: number, f: number, s = 1, q = 1): void {
     thick(g, p, 0.04, [-0.28 * q, -0.22], [-0.38 * q, -0.36], [-0.34 * q, -0.46 + Math.sin(f * TAU * 2) * 0.03])
   }, s)
 }
-/** How far it gets with each foot. */
-const STEP = 0.2
-
 const shadow = (g: G, x: number, y: number, rx: number, ry: number) => { oval(g, x, y, rx, ry); fill(g, dab(g, '#3f5f4a', ['#574a72', '#2f4e46', '#4f7a48'])) }
 
 /** Le Chahut: a line of them, and each kicks the ball back over her own head to the next. */
@@ -253,11 +251,13 @@ const rider = contraption<{ rump: number; hand: number; over: number; brow: numb
       const white = wear.white(g)
       const grey = dab(g, '#c3b9c8', ['#d9d0da', '#a8a0b8', '#e6dcd4', '#b0b8c4'])
       const leg = (hx: number, hy: number, o: number, far: boolean, hind: boolean) => {
-        const [[fx, fy]] = stride(hx, 1.36 - y, t + o, GAIT, 0.32)
-        // Only as far as it reaches; and a knee goes forward, but a hock goes back.
-        const reach = Math.min(1, 0.95 / Math.hypot(fx - hx, fy - hy))
-        const hoof: Pt = [hx + (fx - hx) * reach, hy + (fy - hy) * reach]
-        const joint = elbow([hx, hy], hoof, 0.48, 0.47, hind ? 1 : -1)
+        // The hoof goes back at the speed of the ring. Swing it through and match that speed again before it lands.
+        const step = ((t + o) % 1) * 2
+        const up = Math.max(0, step - 1)
+        const hoof: Pt = [hx + GAIT * (0.5 - step + 2 * smooth(up)), 1.36 - y - 0.22 * Math.sin(Math.PI * up) ** 2]
+        // A knee goes forward, a hock goes back. Leave a little bend even at full stride.
+        const length = hind ? 0.495 : 0.51
+        const joint = elbow([hx, hy], hoof, length, length, hind ? 1 : -1)
         thick(g, far ? grey : white, hind ? 0.18 : 0.16, [hx, hy], joint)
         thick(g, far ? grey : white, 0.1, joint, hoof)
         disc(g, hoof[0], hoof[1], 0.06)
@@ -288,7 +288,7 @@ const rider = contraption<{ rump: number; hand: number; over: number; brow: numb
       curve(g, [[1.66, 0.02], [2.36, 0.02], [2.42, 0.3], [2.02, 0.4], [1.62, 0.3]], true)
       fill(g, wear.red(g))
       const [hl, hr] = [l.since(s.hand - 0.1), l.since(s.over - 0.1)]
-      const give = (q: number) => kick(q, 0.12, 0.42) * 0.09
+      const give = (q: number) => kick(q, 0.12, 0.36) * 0.07
       const lean = Math.sin(t * Math.PI) * 0.03
       thick(g, wear.skin(g), 0.1, [2.02, -0.52], [1.99, -0.08])
       thick(g, wear.red(g), 0.07, [1.99, -0.05], [1.99, -0.02], [2.13, -0.015])
@@ -301,8 +301,8 @@ const rider = contraption<{ rump: number; hand: number; over: number; brow: numb
       thick(g, wear.skin(g), 0.075, [2.01, -1.07], [2.02, -1.2])
       for (const [d, q] of [[-1, hl], [1, hr]] as const) {
         // Out to the elbow, up to the wrist, and the palm flat under where the ball comes down.
-        const [px, py]: Pt = [2.01 + d * 0.4, -1.285 + give(q)]
-        const down = py + 1.285
+        const [px, py]: Pt = [2.01 + d * 0.41, -1.36 + give(q)]
+        const down = py + 1.29
         taper(g, even([[2.01 + d * 0.05, -1.06], [2.01 + d * 0.17, -1.0 + down * 0.3], [2.01 + d * 0.29, -1.0 + down * 0.7], [2.01 + d * 0.36, -1.12 + down], [px, py + 0.02]]), (f) => 0.088 - 0.034 * smooth(f), 20)
         fill(g, wear.skin(g))
         const up = (a: number, r: number): Pt => [px + d * Math.sin(a) * r, py - 0.235 + Math.cos(a) * r + 0.005]
@@ -637,15 +637,15 @@ export const seurat: Realm = {
     for (let i = 0; i < 8; i++) {
       const y = rng.range(2, H)
       const x = rng.range(-0.5, W - 1)
-      oval(g, x, y, rng.range(0.9, 2.2), rng.range(0.16, 0.4), rng.range(-0.08, 0.02))
+      oval(g, x, y, rng.range(0.9, 2.2), rng.range(0.13, 0.32), rng.range(-0.08, 0.02))
       fill(g, shade)
     }
     // Loose dots across every edge, so that nothing is cut out.
-    for (let i = 0; i < 2200; i++) {
+    for (let i = 0; i < 760; i++) {
       const x = rng.next() * W
       const y = rng.next() * H
       disc(g, x, y, rng.range(0.018, 0.034))
-      paint(g, y < bank ? rng.pick(['#f3e3c8', '#cfe0d6', '#8fb0ae', pal.sun]) : rng.pick([pal.sun, '#f0d98a', pal.shade, '#e8935a', '#6a558a', '#d6e07a']))
+      paint(g, y < bank ? rng.pick(['#f3e3c8', '#cfe0d6', '#8fb0ae', pal.sun]) : rng.pick([pal.sun, '#f0d98a', pal.shade, '#e0a35c', '#d6e07a']))
     }
   },
   track(g, pal, run, rng) {
@@ -736,7 +736,8 @@ export const seurat: Realm = {
         frame(g, 0, -0.23, 0, () => {
           runDots(g, n)
           const gone = l.since(s.a) < s.b - s.a ? f / 2 : 1 - f / 2
-          terrier(g, -0.36 + run * f, 0.45, gone * Math.round(run / STEP), 1, about(l, s.a, s.b))
+          const steps = Math.round(run / 0.2)
+          terrier(g, -0.315 + run * f, 0.45, gone * steps, 1, about(l, s.a, s.b), run / steps)
         })
       },
     }),
@@ -806,8 +807,13 @@ export const seurat: Realm = {
         g.save()
         g.translate(0, -0.21)
         runDots(g, n)
-        const gone = (l.since(s.a) < s.b - s.a ? f / 2 : 1 - f / 2) * Math.round(far / 0.26)
-        for (const foot of stride(x, 0.44, gone, 0.26 * q, 0.3 * Math.sign(q))) thick(g, wear.dark(g), 0.05, [x, 0.2], elbow([x, 0.2], foot, 0.14, 0.14, q < 0 ? 1 : -1), foot, [foot[0] + 0.04 * q, foot[1]])
+        const steps = Math.round(far / 0.26)
+        const gone = (l.since(s.a) < s.b - s.a ? f / 2 : 1 - f / 2) * steps
+        const turn = ([a, b]: Pt): Pt => [x + a * q, b]
+        for (const foot of stride(0, 0.44, gone, far / steps, 0.3)) {
+          const knee = elbow([0, 0.2], foot, 0.14, 0.14, -1)
+          thick(g, wear.dark(g), 0.05, [x, 0.2], turn(knee), turn(foot), turn([foot[0] + 0.04, foot[1]]))
+        }
         frame(g, x, 0.44, 0, () => {
           curve(g, [[-0.07, -0.58], [0.07, -0.58], [0.18, -0.2], [-0.18, -0.2]], true)
           fill(g, wear.white(g))
@@ -818,14 +824,19 @@ export const seurat: Realm = {
         }, 0.92)
         // Bowled along with a stick, and carried home over one arm: it goes round as the child does, and is edge on half way.
         const hoop: Pt = [x + 0.5 - home * 0.45, 0.12 - home * 0.12]
-        oval(g, ...hoop, 0.33 * Math.max(0.06, Math.abs(q)), 0.33)
+        const width = Math.hypot(q, 0.06 * (1 - q * q))
+        oval(g, ...hoop, 0.33 * width, 0.33)
         g.strokeStyle = wear.bark(g)
         g.lineWidth = 0.045
         g.stroke()
-        const hand: Pt = [x + 0.13 - home * 0.37, 0.02 - home * 0.16]
-        thick(g, wear.bark(g), 0.026, hand, [hand[0] + 0.155 - home * 0.3, hand[1] - 0.155])
+        // Reach for the rim as it turns edge on. The stick turns end on with it, clear of the child's face.
+        const across = 1 - q * q
+        const hand: Pt = [hoop[0] - (0.37 - home * 0.08) * width, 0.02 - home * 0.16 + across * 0.06]
+        thick(g, wear.bark(g), 0.026, hand, [hand[0] + 0.155 - home * 0.3, hand[1] - 0.155 * q * q])
         const arm: Pt = [x + 0.02 * q, -0.06]
-        thick(g, wear.skin(g), 0.045, arm, elbow(arm, hand, 0.13, 0.13, q < 0 ? -1 : 1), hand)
+        // The elbow comes round under the hand as the stick changes sides.
+        const joint: Pt = [x + 0.01 - 0.16 * home + across * 0.18, 0.07 - 0.115 * home + across * 0.078]
+        thick(g, wear.skin(g), 0.045, arm, joint, hand)
         disc(g, ...hand, 0.032)
         fill(g, wear.skin(g))
         g.restore()
@@ -1041,7 +1052,8 @@ export const seurat: Realm = {
         if (ex > s.cx + 0.6) bed(g, s.cx + 0.42, ex, 1.27)
         const k = l.since(s.on)
         const d = s.off - s.on
-        const a = k < d ? BOW * (k / d) ** 2 : BOW * (1 + 0.12 * Math.sin(Math.min(1, (k - d) / 0.3) * Math.PI)) * (1 - smooth(Math.max(0, Math.min(1, (k - d - 0.2) / 0.6))))
+        // Let it roll to the front edge of the crown. Draw the hat back as it drops, then straighten.
+        const a = 0.52 * smooth(ramp01(k, 0.1, d)) - 0.2 * smooth(ramp01(k, d - 0.05, d + 0.08)) - 0.32 * smooth(ramp01(k, d, d + 0.72))
         frame(g, s.cx, 0, 0, () => {
           shadow(g, -0.1, 1.47, 0.4, 0.045)
           const cloth = wear.dark(g)
@@ -1061,7 +1073,7 @@ export const seurat: Realm = {
             // The hat.
             curve(g, [[-0.19, -0.53], [0, -0.56], [0.21, -0.53], [0, -0.51]], true)
             fill(g, cloth)
-            poly(g, [[-0.12, -0.53], [0.13, -0.53], [0.16, -0.75], [-0.15, -0.75]])
+            poly(g, [[-0.12, -0.53], [0.13, -0.53], [0.16, -0.76], [-0.15, -0.76]])
             fill(g, cloth)
             thick(g, wear.plum(g), 0.045, [-0.12, -0.57], [0.13, -0.57])
           })
@@ -1091,12 +1103,12 @@ export const seurat: Realm = {
       draw() {},
       live(g, _pal, clock, rng) {
         const t = clock * 0.16 + rng.next()
-        const f = ramp01(t % 1, 0.07, 1)
+        const f = smooth(ramp01(t % 1, 0.07, 1))
         const way = Math.floor(t) % 2 ? 1 : -1
         const q = way * Math.cos(ramp01(t % 1, 0, 0.07) * Math.PI)
-        const x = 1.5 - way * (f * 2 - 1)
+        const x = 1.5 - way * (f * 2 - 1) * 0.9
         frame(g, x, 0.91, 0, () => shadow(g, 0.04 * q, 0, 0.18 + Math.abs(q) * 0.18, 0.045))
-        terrier(g, x, 0.9, f * 5, 1.1, q)
+        terrier(g, x, 0.9, f * 5, 1.1, q, 0.9 / (5 * 1.1))
       },
     },
     {

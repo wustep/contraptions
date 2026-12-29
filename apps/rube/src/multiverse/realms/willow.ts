@@ -117,11 +117,15 @@ const elopers = contraption<{ on: number; v: number }>({
         if (a < 0 || a > 4) continue
         const y = deck(a) - 0.018 * Math.abs(Math.sin(a * TAU))
         // Every foot is put down on the arch where it is, and stays there until it is taken up.
-        for (const [fx, fy] of stride(a, 0, a / (2 * PACE), PACE)) { const h = deck(fx) + fy - 0.02; line(g, p.ink, 0.055, [a, y - 0.1], [fx, h], [fx + 0.05, h]) }
+        for (const [fx, fy] of stride(a, 0, a / (2 * PACE), PACE)) {
+          line(g, p.ink, 0.055, [a, y - 0.17], [fx, deck(fx) + fy - 0.02], [fx + 0.05, deck(fx + 0.05) + fy - 0.02])
+        }
         const [foot, hold, top] = staff(a, y, i < 0 ? PACE : 2 * PACE)
         if (i) line(g, p.ink, 0.034, foot, top)
         const sway = 0.03 * Math.sin(a * TAU)
-        curve(g, [[a - 0.07, y - 0.54], [a + 0.07, y - 0.54], [a + 0.12, y - 0.3], [a + 0.16 + sway, y - 0.06], [a - 0.17 + sway, y - 0.06], [a - 0.11, y - 0.3]], true)
+        // Lift the hem on the uphill side so their steps show on the steeper parts of the bridge too.
+        const hem = (dx: number): Pt => [a + dx + sway, y - 0.1 + Math.min(0, deck(a + dx + sway) - deck(a))]
+        curve(g, [[a - 0.07, y - 0.54], [a + 0.07, y - 0.54], [a + 0.12, y - 0.3], hem(0.16), hem(-0.17), [a - 0.11, y - 0.3]], true)
         paint(g, i ? p.a : p.pale, p.ink, 0.03)
         line(g, i ? p.pale : p.a, 0.034, [a - 0.075, y - 0.34], [a + 0.085, y - 0.34])
         dot(g, a + 0.01, y - 0.65, 0.085, p.pale, p.ink, 0.026)
@@ -834,7 +838,7 @@ export const willow: Realm = {
         const t = l.since(tip)
         rail(l, brush, [-0.5, 0], [0.28, 0])
         frame(g, 1.18, -0.4, tilt(t), () => { oval(g, ...LIP); paint(g, p.b, p.ink) })
-        rail(l, brush, [4.36, 1], [4.5, 1])
+        if (!l.last) rail(l, brush, [4.36, 1], [4.5, 1])
         line(g, p.ink, 0.05, [3.5, 1.407], [4.3, 1.407])
         frame(g, 4.03, 1.4, tipped(l.since(catchAt)), () => { oval(g, -0.17, -0.4, 0.46, 0.09); paint(g, p.b, p.ink, 0.036) })
         // The tea comes after the ball and goes on down into the bowl. The last of it runs out to a point.

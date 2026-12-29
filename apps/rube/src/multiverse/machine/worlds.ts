@@ -1,7 +1,6 @@
 import { makeRng } from '../../../../../src/core/rng'
 import type { Contraption as Toy } from '../../../../../src/core/types'
 import { TAU, curve, disc, even, flat, frame, line, oval, paint, poly, rect, round, runPath, say, type Contraption, type G, type Live, type Pal, type Prop, type Pt, type Realm, type Run } from '../kit'
-import { facing } from '../figures'
 import { belt, bucketWheel, screwLift, vortex, type Hand, type HandOf } from '../works'
 import { borrow, themeOf, type Loan } from './borrow'
 import { claw, crankshaft, frogs, locks } from './fourth'
@@ -430,7 +429,7 @@ const garden: Realm = {
     ...lend(GARDEN[0], [
       [pond, { exit: [3, 0], deep: true, from: 0, back: [1.2, 2.4], rate: 1.2, hue: gardenGreen }],
       [toadstools, { exit: [2, -1], deep: true, wide: 4, weight: 14 }],
-      [fountain, { exit: [1, -1], deep: true, wide: 3, weight: 4, mend: mends.fountain }],
+      [fountain, { exit: [1, -1], deep: true, wide: 3, weight: 4, back: [1.04, 1.94], mend: mends.fountain }],
       [hammock, { exit: [2, 0], deep: true, back: [1, 2.14], rate: 1.1 }],
       [footbridge, { exit: [2, 0], deep: true, leans: [[0, -1], [1, -1], [2, -1]], mend: mends.footbridge }],
       [hose, { exit: [2, 0], deep: true, from: 0.05, leans: [[1, -1]], mend: mends.hose }],
@@ -482,8 +481,8 @@ const garden: Realm = {
         const a = clock * 1.4 + rng.next() * 6
         const x = 1 + Math.sin(a) * 0.72
         const y = 0.56 + Math.sin(a * 2) * 0.25
-        const face = facing(Math.max(-1, Math.min(1, Math.cos(a) * 4)))
-        frame(g, x, y, 0, () => bumble(g, p, LW(p) * 1.2, clock), face * 0.7, 0.7)
+        const face = Math.max(-1, Math.min(1, Math.cos(a) * 4))
+        frame(g, x, y, 0, () => bumble(g, p, LW(p) * 1.2, clock, face), 0.7, 0.7)
       },
     },
     stand(1, 2, { max: 1, rows: [2, 5] }, (g, p, lw) => {
@@ -685,7 +684,7 @@ const harbor: Realm = {
     locks,
     ...lend(HARBOR[0], [
       [springboard, { exit: [3, 0], deep: true, from: 0.25, weight: 1.2 }],
-      [serpent, { exit: [2, 0], deep: true, from: -0.1, weight: 1.4, mend: mends.serpent }],
+      [serpent, { exit: [2, 0], deep: true, from: -0.2, weight: 1.4, mend: mends.serpent }],
       [funnels, { exit: [2, 0], deep: true, from: 0.3 }],
       [blowhole, { exit: [1, -1], kind: 'whale', deep: true, wide: 3, from: 0.4, weight: 2.4 }],
       [buoy, { exit: [1, 0], deep: true, from: -0.25, back: [0.4, 2.35], rate: 1.2, hue: buoyRed }],
@@ -784,6 +783,8 @@ const harbor: Realm = {
     },
     stand(1, 1, { max: 1 }, (g, p, lw) => {
       disc(g, 0.5, 0.5, 0.36)
+      g.moveTo(0.68, 0.5)
+      g.arc(0.5, 0.5, 0.18, 0, -TAU, true)
       paint(g, p.e, p.ink, lw)
       for (let i = 0; i < 4; i++) {
         g.beginPath()
@@ -792,8 +793,6 @@ const harbor: Realm = {
         g.closePath()
         paint(g, p.b, p.ink, lw)
       }
-      disc(g, 0.5, 0.5, 0.18)
-      paint(g, p.ground, p.ink, lw)
     }),
     {
       // A mast on the quay, with something to say.
@@ -975,7 +974,7 @@ const harbor: Realm = {
       live(g, p, clock, rng) {
         const lw = LW(p)
         const o = rng.next() * 6
-        const x = 0.5 + Math.sin(clock * 0.5 + o) * 0.12
+        const x = 0.5 + Math.sin(clock * 0.5 + o) * 0.045
         // It puts its feet down one after another, as far apart as it has gone.
         const step = (x / 0.1) * TAU
         for (const s of [-1, 1]) {

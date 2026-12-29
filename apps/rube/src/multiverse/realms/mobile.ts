@@ -298,17 +298,21 @@ export const mobile: Realm = {
             // The wheel, and his feet going round with it.
             disc(g, 0, -0.17, 0.165)
             paint(g, null, ink(pal.black), 0.032)
-            for (let i = 0; i < 5; i++) { const a = turn + (i / 5) * TAU; line(g, ink(pal.wire), 0.011, [0, -0.17], [Math.cos(a) * 0.155, -0.17 + Math.sin(a) * 0.155]) }
-            line(g, ink(pal.wire), 0.024, [0, -0.17], [0, -0.52])
+            // Opposite pedals on opposite spokes.
+            for (const a of [turn, turn + Math.PI / 2]) {
+              const [dx, dy] = [Math.cos(a) * 0.155, Math.sin(a) * 0.155]
+              line(g, ink(pal.wire), 0.011, [-dx, -0.17 - dy], [dx, -0.17 + dy])
+            }
+            line(g, ink(pal.wire), 0.024, [0, -0.17], [0, -0.54])
             for (const [o, w] of [[Math.PI, 0.026], [0, 0.034]] as const) {
               const foot: Pt = [Math.cos(turn + o) * 0.075, -0.17 + Math.sin(turn + o) * 0.075]
               const hip: Pt = [0, -0.54]
               const [mx, my] = [(foot[0] + hip[0]) / 2 + 0.13, (foot[1] + hip[1]) / 2 - 0.02]
               line(g, ink(pal.black), w, hip, [mx, my], foot, [foot[0] + 0.07, foot[1]])
             }
-            line(g, ink(pal.black), 0.04, [-0.07, -0.53], [0.07, -0.53])
+            line(g, ink(pal.black), 0.04, [-0.07, -0.54], [0.07, -0.54])
             // A tin coat, a wire head, and a pole with a leaf at either end of it.
-            poly(g, [[-0.075, -0.55], [0.065, -0.55], [0.085, -0.82], [-0.085, -0.82]])
+            poly(g, [[-0.075, -0.55], [0.065, -0.55], [0.085, -0.84], [-0.085, -0.84]])
             paint(g, ink(pal.red))
             const rod = Math.sin(l.clock * 5.3 + 2.2) * 0.13
             for (const e of [-1, 1]) line(g, ink(pal.black), 0.028, [e * 0.08, -0.79], [e * 0.17, -0.68], [e * 0.2, -0.66 + e * rod * 0.2])
@@ -365,7 +369,7 @@ export const mobile: Realm = {
               const push = kick(l.since(s.gulp + 0.22 + i * 0.09), 0.08, 0.7) * 0.7
               frame(g, x, top, Math.sin(l.clock * 1.4 + i) * 0.12 - push, () => {
                 const d = 0.12 + (i % 3) * 0.07
-                line(g, ink(pal.wire), 0.012, [0, 0], [0, d])
+                line(g, ink(pal.wire), 0.012, [0, 0], [0, d + 0.02])
                 if (i % 2) disc(g, 0, d + 0.05, 0.055)
                 else poly(g, [[-0.05, d + 0.02], [0.06, d], [0.04, d + 0.13]])
                 paint(g, ink([pal.yellow, pal.red, pal.white, pal.brass, pal.black][i]))
@@ -457,8 +461,10 @@ export const mobile: Realm = {
         // It gives as it is gone over, being only made of plate; and then it says so for a while.
         const give = k < d ? Math.sin((k / d) * Math.PI) * 0.035 : wobble(k - d, Math.min(1.6, l.T - d), 1.6) * 0.03
         lit(g, (ink) => {
-          if (s.cx) strung(g, ink(pal.wire), [-0.5, 0], [s.cx - 0.34, 0])
-          if (ex > s.cx + 0.6) strung(g, ink(pal.wire), [s.cx + 0.44, 1], [ex, 1])
+          // Both wires tuck under the plate, even at the furthest point of its swing.
+          strung(g, ink(pal.wire), [-0.5, 0], [s.cx - 0.25, 0])
+          strung(g, ink(pal.wire), [s.cx + 0.41, 1], [ex, 1])
+          l.led = true
           frame(g, s.cx, 1.46, give, () => {
             g.translate(0, -1.46)
             const red = ink(pal.red)

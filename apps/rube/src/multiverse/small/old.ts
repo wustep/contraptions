@@ -1,5 +1,5 @@
 import { clamp } from '../../../../../src/core/ease'
-import { contraption, curve, disc, elbow, even, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, smooth, TAU, type G, type Pal, type Pt } from '../kit'
+import { contraption, curve, disc, even, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, row, runOf, smooth, TAU, type G, type Pal, type Pt } from '../kit'
 import { person, posed, stride, taper } from '../figures'
 
 /** One more thing for a level track, for each of the oldest five. */
@@ -45,8 +45,8 @@ export const drawn = contraption<null>({
         }
         f.addColorStop(0, thin(ink, a))
         const done = ramp01(u, DONE - 0.1, DONE + 0.06)
-        f.addColorStop(s(at - 0.24 * (1 - done)), thin(ink, a))
-        f.addColorStop(s(at + 0.02), thin(ink, a * done))
+        f.addColorStop(s(at - 0.08 * (1 - done)), thin(ink, a))
+        f.addColorStop(s(at + 0.07), thin(ink, a * done))
         return f
       }
       const sag = kick(Math.max(0, u - 0.62), 0.2, 0.8) * 0.02
@@ -76,20 +76,23 @@ export const drawn = contraption<null>({
       paint(g, null, some(pal.ink, 1), 0.085)
     }
     // There are two of them at it, turn about: one draws, and one is on the way back to begin the next.
-    const man = (x: number, face: number, hand: Pt, hue: string) => {
+    const man = (x: number, face: number, hue: string) => {
       const y = 1.42
       // His steps are of a length that has him standing square at either end of it.
       const step = (x + 0.68) * 1.75
-      const hip: Pt = [x, y - 0.33 - Math.abs(Math.sin(step * TAU)) * 0.02]
-      const neck: Pt = [x + face * 0.05, y - 0.66]
+      const bob = Math.abs(Math.sin(step * TAU)) * 0.02
+      const hip: Pt = [x, y - 0.33 - bob]
+      const neck: Pt = [x + face * 0.035, y - 0.66 - bob]
       const [a, b] = stride(x, y, step, 2 / 7, 0.5)
       line(g, hue, 0.05, a, [(a[0] + hip[0]) / 2 + face * 0.05, (a[1] + hip[1]) / 2], hip, [(b[0] + hip[0]) / 2 + face * 0.05, (b[1] + hip[1]) / 2], b)
       line(g, hue, 0.075, hip, neck)
       line(g, hue, 0.04, neck, [neck[0] - face * 0.14, neck[1] + 0.16], [neck[0] - face * 0.08, neck[1] + 0.3])
-      const q = elbow(neck, hand, 0.235, 0.235, 1)
-      line(g, hue, 0.042, neck, [(neck[0] + hand[0]) / 2 + (q[0] - (neck[0] + hand[0]) / 2) * face, q[1]], hand)
+      // The elbow comes out as he lowers the charcoal past his face.
+      const out = 1 - face * face
+      const hand: Pt = [x + 0.03 + 0.15 * face + 0.14 * out, 0.665 - 0.355 * face]
+      line(g, hue, 0.042, neck, [x + face * 0.2 + out * 0.2, (neck[1] + hand[1]) / 2 + out * 0.12], hand)
       line(g, pal.ink, 0.06, [hand[0] - face * 0.01, hand[1] + 0.04], [hand[0] + face * 0.035, hand[1] - 0.07])
-      disc(g, neck[0] + face * 0.02, neck[1] - 0.11, 0.075)
+      disc(g, neck[0] + face * 0.02, neck[1] - 0.1, 0.075)
       paint(g, hue)
     }
     const two = [pal.red, pal.dark]
@@ -98,11 +101,10 @@ export const drawn = contraption<null>({
     // On the way back: the whole of the next one's turn to do it in, and then he turns round and puts his hand up.
     const x1 = 1.32 - 2 * smooth(ramp01(w, 0, 0.88))
     const up = smooth(ramp01(w, 0.86, 1))
-    man(x1, 2 * up - 1, [x1 - 0.12 + up * 0.3, 1.02 - up * 0.71], two[turn ^ 1])
+    man(x1, 2 * up - 1, two[turn ^ 1])
     const x = at - 0.18
-    const y = 0.25
     const spent = smooth(ramp01(u, DONE, Math.min(DONE + 0.3, l.T - EARLY)))
-    man(x, 1 - 2 * spent, [at - spent * 0.3, y + 0.06 + spent * 0.71], two[turn])
+    man(x, 1 - 2 * spent, two[turn])
   },
 })
 

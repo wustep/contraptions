@@ -87,20 +87,22 @@ export const escapement: Contraption = contraption<{ on: number; m: number }>({
     const { g, pal, n } = l
     const w = LW(pal)
     const k = l.since(s.on)
-    const d = s.m * 0.23
-    // As many ticks again as will fit before the next, so that it never misses one.
-    const rest = Math.max(2, Math.round((l.T - d) / 0.23 / 2) * 2 + (s.m % 2 ? 1 : 0))
-    const beat = k < d ? k / 0.23 : s.m + ((k - d) / Math.max(0.01, l.T - d)) * rest
+    // One tick per tooth brings the rocker back to the first side. Only add whole pairs in the time left.
+    const teeth = s.m - 1
+    const d = teeth * 0.23
+    const pairs = Math.floor((l.T - d + 0.1) / 0.46)
+    const beat = k < d ? k / 0.23 : teeth + (pairs > 0 ? ((k - d) / (l.T - d)) * pairs * 2 : 0)
     const i = Math.floor(beat)
     const f = beat - i
     const go = smooth(ramp01(f, 0.36, 0.72))
-    const lean = i % 2 ? -1 + go * 2 : 1 - go * 2
+    // The first catch is on the left. Pull that tooth out of the way as the ball drops to the right.
+    const lean = i % 2 ? 1 - go * 2 : -1 + go * 2
     const gap = toothGap(n)
     for (const side of [-1, 1] as const) {
-      const x = side * 0.36 + lean * -0.09
+      const x = side * 0.38 - lean * 0.075
       const dy = (side * lean - 1) * 0.032
       rect(g, x - 0.045, -0.36 + dy, 0.09, n - 0.24, pal.c, pal.ink, w)
-      for (let q = side < 0 ? 0 : 1; q < s.m - 1; q += 2) {
+      for (let q = side < 0 ? 0 : 1; q < teeth; q += 2) {
         const y = TOOTH0 + 0.2 + q * gap + dy
         poly(g, [[x - side * 0.04, y - 0.01], [x - side * 0.27, y + 0.03], [x - side * 0.27, y + 0.07], [x - side * 0.04, y + 0.13]])
         paint(g, pal.a, pal.ink, w * 0.9)
@@ -807,8 +809,8 @@ export const pelican: Contraption = contraption<{ at: number; tip: number; out: 
       rect(g, s.cx + 0.37, 1.2, 0.14, 0.34, pal.c, pal.ink, w * 0.8)
       curve(g, [[s.cx + 0.24, 1.52], [s.cx + 0.34, 1.48], [s.cx + 0.44, 1.52], [s.cx + 0.54, 1.48], [s.cx + 0.64, 1.52]])
       paint(g, null, pal.sea ?? pal.a, w)
-      line(g, pal.ink, w, [s.cx + 0.34, 1.2], [ex, 1.2])
     }
+    line(g, pal.ink, w, [s.cx + 0.34, 1.2], [ex, 1.2])
     const b = bill(l, s)
     frame(g, s.cx, 0, 0, () => {
       // What it stands on.
@@ -841,8 +843,11 @@ export const pelican: Contraption = contraption<{ at: number; tip: number; out: 
       // The white of it runs on into the breast.
       curve(g, [[-0.06, 0.98], ...neck])
       paint(g, null, pal.e, 0.13)
-      // The upper half of the bill goes behind whatever is in it.
-      frame(g, NECK[0], NECK[1], b.a - b.open, () => {
+      // Turn the upper bill away under the end of the track until the ball has cleared it.
+      const k = l.since(s.tip)
+      const tuck = smooth(ramp01(k, 0.92, 1.22)) * (1 - smooth(ramp01(k, l.T - 0.25, l.T)))
+      frame(g, NECK[0], NECK[1], b.a - b.open - 0.3 * tuck, () => {
+        g.scale(1 - 0.43 * tuck, 1)
         curve(g, [[-0.02, -0.1], [0.3, -0.085], [0.66, -0.07], [0.74, -0.01], [0.72, 0.07], [0.62, 0.025], [0.3, 0.03], [-0.02, 0.05]], true)
         paint(g, pal.c, pal.ink, w)
       })

@@ -935,11 +935,13 @@ export const jazari: Realm = {
           if (f <= 0 || out >= 1) return
           // All the way in, past the post, before he is gone.
           const x = (age < s.on ? -0.02 : age > s.off ? n - 0.98 : bx) - 0.9 * (1 - smooth(f)) + 0.9 * smooth(out)
-          const bow = kick(age - s.off, 0.14, 0.4) * 0.05
-          // He walks: a step is as long as the floor that goes by under it.
-          const feet = stride(x - 0.23, 0.375, x / 0.36, 0.18, 0.3)
+          const bow = kick(age - s.off, 0.14, 0.4) * 0.03
+          // Fit whole steps between the two stops. Both shoes are down when the ball comes and goes.
+          const step = (n - 0.96) / Math.round((n - 0.96) / 0.2)
+          const feet = stride(x - 0.23, 0.375, (x + 0.02) / (2 * step), step, 0.28)
+          const rise = (0.375 - Math.min(feet[0][1], feet[1][1])) * 0.28
           for (const [k, [fx, fy]] of [[1, feet[1]], [0, feet[0]]] as const) {
-            const hip: Pt = [x - 0.19 - k * 0.04, 0.16]
+            const hip: Pt = [x - 0.19 - k * 0.04, 0.16 - rise]
             const ankle: Pt = [fx, fy - 0.045]
             const shin = [hip, elbow(hip, ankle, 0.098, 0.098, -1), ankle] as Pt[]
             line(g, pal.ink, 0.075 + LW, ...shin)
@@ -947,10 +949,11 @@ export const jazari: Realm = {
             curve(g, [[fx - 0.05, fy - 0.035], [fx + 0.03, fy - 0.03], [fx + 0.13, fy - 0.035], [fx + 0.08, fy + 0.02], [fx - 0.045, fy + 0.02]], true)
             paint(g, pal.saffron, pal.ink, LW * 0.7)
           }
-          figure(g, pal, x - 0.21, 0.24, 0.66, { robe: pal.red, cap: pal.saffron }, [[x - 0.14, 0.212 + bow], [x - 0.03, 0.21 + bow]], bow)
+          const grip: Pt = [x - 0.125, 0.23 + bow]
+          figure(g, pal, x - 0.21, 0.24 - rise, 0.66, { robe: pal.red, cap: pal.saffron }, [grip, [x + 0.07, 0.25 + bow]], bow * 2)
           oval(g, x + 0.02, 0.225 + bow, 0.2, 0.045)
           paint(g, pal.gold, pal.ink, LW * 0.8)
-          fist(g, pal, [x - 0.15, 0.218 + bow], 0.66)
+          fist(g, pal, grip, 0.66)
         })
         g.restore()
       },
@@ -1342,7 +1345,7 @@ export const jazari: Realm = {
       },
       live(g, pal, clock) {
         const gear = (x: number, y: number, n: number, a: number, fill: string, c: string, u: number, v: number) => {
-          const r = n * 0.0365
+          const r = n * 0.038
           star(g, x, y, r - 0.045, r + 0.04, n, a)
           paint(g, fill, pal.ink, LW * 0.8)
           disc(g, x, y, r * 0.66)

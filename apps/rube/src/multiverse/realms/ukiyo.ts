@@ -438,12 +438,11 @@ const crane = contraption<{ a: number; b: number; from: Pt; to: Pt }>({
     leg(-0.05)
     wing(-1)
     leg(0.05)
-    // Drawn out to its length when it is side on, and round when it is not.
-    const long = Math.max(0.36, Math.abs(turn)) * (turn < 0 ? -1 : 1)
-    const of = (u: number, v: number): Pt => { const q = u * long * 0.92; return [x - 0.02 * turn + q * Math.cos(a) - v * 0.92 * Math.sin(a), y - 0.36 - lift + q * Math.sin(a) + v * 0.92 * Math.cos(a)] }
-    curve(g, [of(-0.28, 0.0), of(-0.48, 0.05), of(-0.4, 0.1), of(-0.18, 0.06)], true)
+    // The tail passes behind her. The breast stays round when seen head on.
+    curve(g, [at(-0.28, 0, 0), at(-0.48, 0, 0.05), at(-0.4, 0, 0.1), at(-0.18, 0, 0.06)], true)
     paint(g, pal.ink)
-    curve(g, [of(-0.34, 0.0), of(-0.1, -0.1), of(0.16, -0.08), of(0.24, 0.0), of(0.06, 0.09), of(-0.18, 0.07)], true)
+    const side = (u: number, v: number): Pt => at(u * turn - 0.05, u * 0.36 * wide, v)
+    curve(g, [side(-0.29, 0), side(-0.05, -0.1), side(0.21, -0.08), side(0.29, 0), side(0.11, 0.09), side(-0.13, 0.07)], true)
     paint(g, pal.foam, pal.ink, 0.026)
     // The neck: broad at the breast and thin at the head, black down the throat and white down the nape.
     const neck = [at(0.13, 0, -0.02), at(0.28, 0, -0.05), at(0.37, 0, -0.13), at(0.43, 0, -0.23), at(0.55, 0, -0.27)]
@@ -1059,7 +1058,9 @@ export const ukiyo: Realm = {
         paint(g, pal.deepsea)
         curve(g, [[-0.1, 1.0], [0.6, 0.9], [1.4, 0.92], [2.2, 0.84], [3.1, 0.9], [3.1, 1.06], [-0.1, 1.1]], true)
         paint(g, pal.sea)
-        for (let i = 0; i < 4; i++) { const x = 0.34 + i * 0.78; for (const d of [0, 0.12]) line(g, pal.ink, 0.05, [x + d, 1.42 - Math.sin(((x + d) / 3) * Math.PI) * 0.2], [x + d, 1.95]) }
+        // The deck is a quadratic arch. Both feet and the heads of the posts meet that same curve.
+        const deck = (x: number) => 1.21 + 0.23 * ((x - 1.5) / 1.6) ** 2
+        for (let i = 0; i < 4; i++) { const x = 0.34 + i * 0.78; for (const d of [0, 0.12]) line(g, pal.ink, 0.05, [x + d, deck(x + d) + 0.06], [x + d, 1.95]) }
         g.beginPath()
         g.moveTo(-0.1, 1.44)
         g.quadraticCurveTo(1.5, 0.98, 3.1, 1.44)
@@ -1068,9 +1069,9 @@ export const ukiyo: Realm = {
         g.closePath()
         paint(g, pal.sky, pal.ink, 0.03)
         for (const [x, c, d] of [[0.86, pal.red, 1], [1.62, pal.foam, -1], [2.12, pal.green, -1]] as const) {
-          const y = 1.44 - Math.sin((x / 3) * Math.PI) * 0.21
-          line(g, pal.ink, 0.04, [x - 0.05, y - 0.2], [x - 0.09 * d, y])
-          line(g, pal.ink, 0.04, [x + 0.03, y - 0.2], [x + 0.1 * d, y])
+          const y = deck(x)
+          line(g, pal.ink, 0.04, [x - 0.05, y - 0.2], [x - 0.09, deck(x - 0.09)])
+          line(g, pal.ink, 0.04, [x + 0.03, y - 0.2], [x + 0.1, deck(x + 0.1)])
           poly(g, [[x - 0.11, y - 0.16], [x - 0.05, y - 0.42], [x + 0.07, y - 0.42], [x + 0.11, y - 0.16]])
           paint(g, WOOD, pal.ink, 0.024)
           curve(g, [[x - 0.28 + d * 0.05, y - 0.36], [x + d * 0.05, y - 0.62], [x + 0.28 + d * 0.05, y - 0.36]])

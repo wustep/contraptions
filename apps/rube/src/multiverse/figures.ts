@@ -27,6 +27,8 @@ export interface Pose {
   face?: 1 | -1
   /** Or, for somebody turning round, how far: the pose is given as it is facing right, at 1, and -1 is the same facing left. */
   turn?: number
+  /** How far to either side the hands and feet are seen as the shoulders come round. */
+  spread?: number
   /** Which way the elbows bend. */
   bend?: 1 | -1
 }
@@ -42,26 +44,28 @@ export function person(g: G, b: Build, p: Pose, dress?: (neck: Pt, head: Pt, r: 
   const arm = b.h * 0.21
   const bend = (p.bend ?? face) as 1 | -1
   // Somebody coming about is as thick as ever: it is only how far out from the middle everything is that changes.
-  const round = (q: Pt): Pt => (p.turn === undefined ? q : [p.hip[0] + (q[0] - p.hip[0]) * p.turn, q[1]])
-  const draw = (ink: string, lw: number, ...pts: Pt[]) => line(g, ink, lw, ...pts.map(round))
+  const round = (q: Pt, out = 0): Pt => (p.turn === undefined ? q : [p.hip[0] + (q[0] - p.hip[0]) * p.turn + out, q[1]])
+  const spread = p.spread ?? 0
   // An arm comes from the shoulder, which is a little way down from the neck, and has a hand at the end of it.
   const from: Pt = [neck[0] - Math.sin(a) * trunk * 0.1, neck[1] + Math.cos(a) * trunk * 0.1]
-  const reach = (hand: Pt) => {
-    draw(b.skin, b.limb, from, elbow(from, hand, arm, arm, bend), hand)
-    disc(g, ...round(hand), b.limb * 0.68)
+  const reach = (hand: Pt, out: number) => {
+    line(g, b.skin, b.limb, round(from, out * 0.5), round(elbow(from, hand, arm, arm, bend), out * 1.4), round(hand, out))
+    disc(g, ...round(hand, out), b.limb * 0.68)
     paint(g, b.skin)
   }
   // The far side first.
-  reach(p.hands[1])
-  if (b.legs !== false) for (const f of [p.feet[1], p.feet[0]]) {
-    draw(b.skin, b.limb * 1.25, p.hip, elbow(p.hip, f, leg, leg, (-face) as 1 | -1), f)
-    draw(b.skin, b.limb * 0.8, f, [f[0] + face * b.h * 0.07, f[1]])
+  reach(p.hands[1], -spread)
+  if (b.legs !== false) for (const i of [1, 0]) {
+    const f = p.feet[i]
+    const out = i ? spread : -spread
+    line(g, b.skin, b.limb * 1.25, round(p.hip), round(elbow(p.hip, f, leg, leg, (-face) as 1 | -1), out * 0.7), round(f, out))
+    line(g, b.skin, b.limb * 0.8, round(f, out), round([f[0] + face * b.h * 0.07, f[1]], out))
   }
-  draw(b.cloth ?? b.skin, b.trunk ?? b.limb * 2.1, p.hip, neck)
+  line(g, b.cloth ?? b.skin, b.trunk ?? b.limb * 2.1, round(p.hip), round(neck))
   disc(g, ...round(head), r)
   paint(g, b.skin)
   dress?.(round(neck), round(head), r, p.turn ?? face)
-  reach(p.hands[0])
+  reach(p.hands[0], spread)
 }
 
 /** Two feet walking on the flat under `x`, `f` of the way through a pair of steps. */

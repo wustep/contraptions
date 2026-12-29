@@ -459,7 +459,7 @@ export const pop: Realm = {
           shout(g, pal, 'BWONK!', Math.max(1.34, n - 1.25) - (l.flip < 0 ? 0.05 : 0), -0.78, 0.44 * said(k, 0.75), -0.14, l.flip)
         }
         // The reach of it: scissors from the corner.
-        const out = u < 0.07 ? 1 - u / 0.07 : k < 0.12 ? 1 : u < 0.5 ? -0.12 * smooth(1 - (u - 0.07) / 0.43) : 1 - smooth(ramp01(k, 0.12, 0.9))
+        const out = u < 0.07 ? 1 - 1.12 * u / 0.07 : k < 0.12 ? 1 : u < 0.5 ? -0.12 * smooth(1 - (u - 0.07) / 0.43) : 1 - smooth(ramp01(k, 0.12, 0.9))
         // It reaches as far as the back of the ball, and no farther.
         const bx = l.first ? -0.36 : -0.55
         const by = -1.42
@@ -654,7 +654,9 @@ export const pop: Realm = {
         const k = l.since(s.hit)
         const u = l.until(s.hit)
         const ex = l.at(1e9).x
-        for (const [a, b, y] of [[-0.5, s.cx - 0.34, 0.24], [s.cx + 0.36, ex, -0.76]]) if (b - a > 0.2) ledge(l, a, b, y)
+        // Bridge even the little gaps to a pipe, without leaving stubs where there isn't one.
+        if (s.cx > 0 || !l.first) ledge(l, -0.5, s.cx - 0.34)
+        if (ex - s.cx > 0.6 || !l.last) ledge(l, s.cx + 0.36, ex, -0.76)
         const press = u < 0.09 ? smooth(1 - u / 0.09) : k < 0.3 ? 1 : 1 - smooth(ramp01(k, 0.3, 0.7))
         const lift = u < 0.09 ? 0 : k < 0.07 ? smooth(k / 0.07) : k < 0.42 ? 1 : 1 - ramp01(k, 0.42, 0.62) ** 2
         const clap = kick(l.since(s.hit + 0.62), 0.03, 0.2)
@@ -666,12 +668,15 @@ export const pop: Realm = {
           g.rect(0.445, -0.395, 0.99, 1.81)
           g.clip()
           dots(g, 0.44, -0.4, 1, 1.84, 0.13, pal.white, (_, v) => 0.44 - v * 0.34)
-          g.translate(0, press * 0.1 - 0.07)
+          g.translate(0, press * 0.05 - 0.06)
           curve(g, [[0.98, -0.7], [0.92, -0.2], [0.96, 0.2], [0.92, 0.7], [0.86, 0.98], [1.06, 1.06], [1.13, 0.86], [1.26, 0.42], [1.32, 0.02], [1.3, -0.3], [1.36, -0.7]], true)
           paint(g, pal.skin, pal.ink, 0.045)
           curve(g, [[1.04, -0.3], [1.06, 0.2], [1.0, 0.66]])
           paint(g, null, pal.white, 0.035)
-          // A shoe that means it.
+          // Tip the toe onto the pedal without driving the heel through the frame.
+          g.translate(0.95, 1.07)
+          g.rotate(-press * 0.1)
+          g.translate(-0.95, -1.07)
           poly(g, [[1.06, 1.02], [1.2, 1.02], [1.16, 1.4], [1.1, 1.4]])
           paint(g, pal.red, pal.ink, 0.04)
           curve(g, [[0.8, 0.98], [0.94, 1.06], [1.1, 0.94], [1.22, 1.0], [1.18, 1.12], [1.0, 1.16], [0.84, 1.26], [0.62, 1.32], [0.5, 1.27], [0.56, 1.18], [0.7, 1.1]], true)
@@ -959,7 +964,7 @@ export const pop: Realm = {
             round(g, 0.18, -0.055, 0.08, 0.065, 0.03)
             paint(g, pal.red, pal.ink, 0.018)
           })
-          disc(g, -0.12, 0.0, 0.05)
+          disc(g, -0.115, 0.0, 0.065)
           paint(g, pal.skin)
         })
         g.restore()

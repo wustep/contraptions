@@ -508,7 +508,7 @@ function sprite(g: G, rows: string[], inks: Record<string, string>, x: number, y
     g.fill()
   }
 }
-/** The four floors, and how each one leans. */
+/** The three floors, and how each one leans. */
 const FLOOR: [Pt, Pt][] = [[[-0.5, 0], [3.0, 0.2]], [[3.2, 0.8], [0, 1.0]], [[-0.2, 1.8], [3.5, 2]]]
 /** The top of one of them at `x`: it goes down a dot at a time, by quarters of a cell. */
 const deck = (i: number, x: number): number => {
@@ -552,11 +552,14 @@ export const ape: Contraption = contraption<{ throw: number; jump: number; drops
         if (!k || at(k - 1)[1] !== y) {
           let w = 1
           while (k + w < n && at(k + w)[1] === y) w++
-          px(g, x, y, w * 0.25, 0.2, pal.lit)
-          px(g, x, y + Q, w * 0.25, 0.1, pal.pink)
+          const span = Math.min(w * 0.25, Math.max(a[0], b[0]) - x)
+          px(g, x, y, span, 0.2, pal.lit)
+          px(g, x, y + Q, span, 0.1, pal.pink)
         }
-        px(g, x + (k % 2 ? 0.05 : 0.15), y + 0.05, 0.05, 0.1, pal.dark)
-        px(g, x + 0.1, y + 0.1 - (k % 2 ? 0.05 : 0), 0.05, 0.05, pal.dark)
+        // Leave a post at the end of the last, sometimes shorter bay.
+        const brace = Math.min(x, Math.max(a[0], b[0]) - 0.25)
+        px(g, brace + (k % 2 ? 0.05 : 0.15), y + 0.05, 0.05, 0.1, pal.dark)
+        px(g, brace + 0.1, y + 0.1 - (k % 2 ? 0.05 : 0), 0.05, 0.05, pal.dark)
       }
       // A ladder between this one and the next, for whoever is coming up.
       if (i === 2) return
@@ -568,9 +571,9 @@ export const ape: Contraption = contraption<{ throw: number; jump: number; drops
     // The man, who has done this before.
     const u = l.until(s.jump)
     const up = u < 0.36 ? 1 - u / 0.36 : l.since(s.jump) < 0.36 ? 1 - l.since(s.jump) / 0.36 : 0
-    // There is just room for it over the ball, with his knees up.
-    const y = up > 0 ? 1.7 - 0.4 * (1 - (1 - up) ** 2) : 1.55
-    sprite(g, MAN[up > 0 ? 1 : 0], { R: pal.green, S: pal.skin, W: pal.white, K: pal.dark, B: pal.yellow }, 1.52, y, Q, true)
+    // Track the cap all the way through the jump. Tuck the knees once the feet are clear.
+    const y = snap(1.55 - 0.25 * (1 - (1 - up) ** 2))
+    sprite(g, MAN[y < 1.55 ? 1 : 0], { R: pal.green, S: pal.skin, W: pal.white, K: pal.dark, B: pal.yellow }, 1.52, y, Q, true)
     const k = l.since(s.jump)
     if (k > 0.45 && k < 1.15) sprite(g, HUNDRED, { X: pal.say }, 2.05, 1.6 - (k - 0.45) * 0.25, Q, l.flip < 0)
   },

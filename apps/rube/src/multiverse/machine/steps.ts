@@ -1,6 +1,6 @@
 import { BALL, TAU, contraption, curve, disc, elbow, exitOf, frame, kick, line, oval, paint, Path, poly, ramp01, rect, round, runOf, say, smooth, V, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
-import { facing, star } from '../figures'
-import { LW, night, only } from './great'
+import { star } from '../figures'
+import { LW, night, only, turned } from './great'
 
 /**
  * One step up and one step down, for each of Machine's own worlds, whose pieces mostly want more room than that; and two
@@ -40,10 +40,11 @@ export const mousetrap: Contraption = contraption<{ snap: number; cx: number }>(
     shelf(g, pal, s.cx + 0.34, ex, -1)
     frame(g, s.cx, 0, 0, () => {
       // It comes out of the hole, gets its nose under the bar, walks that over the top, turns round and goes home.
-      const [come, push, fall, go] = [0.36, 0.7, 1.1, 1.22]
-      const about = go + 0.14
-      const nose = k < come ? 1.2 : k < push ? lerp(1.2, HINGE[0] + BAR, smooth((k - come) / (push - come))) : k < fall ? lerp(HINGE[0] + BAR, HINGE[0] - 0.01, smooth((k - push) / (fall - push))) : k < go ? HINGE[0] - 0.01 : lerp(HINGE[0] + 0.63, 2.16, smooth(ramp01(k, about, about + 0.48)))
-      const x = nose + (k < go ? 0.32 : -0.32)
+      const [come, push, fall, go] = [0.29, 0.7, 1.1, 1.22]
+      const about = go + 0.22
+      // Start the nose and finish the tail beyond the far jamb of the hole.
+      const nose = k < push ? lerp(1.4, HINGE[0] + BAR, smooth(ramp01(k, come, push))) : lerp(HINGE[0] + BAR, HINGE[0] - 0.01, smooth(ramp01(k, push, fall)))
+      const x = lerp(nose + 0.32, 1.89, smooth(ramp01(k, about, 1.86)))
       // On the floor, or on the board, or with two feet on each. The bar lies on its nose, wherever that gets it to.
       const under = (q: number) => lerp(0.335, 0.175, smooth(ramp01(q, 0.68, 0.58)))
       const [left, right] = [under(x - 0.15), under(x + 0.15)]
@@ -76,14 +77,14 @@ export const mousetrap: Contraption = contraption<{ snap: number; cx: number }>(
         line(g, pal.ink, w * 1.5, [BAR, -0.05], [BAR, 0.05])
       })
       for (let i = 0; i < 4; i++) { oval(g, HINGE[0] - 0.06 + i * 0.04, HINGE[1] - 0.01, 0.022, 0.065); paint(g, pal.a, pal.ink, w * 0.6) }
-      if (k > come && k < about + 0.48) {
+      if (k > come && k < 1.86) {
         // In the room, or in the hole.
         g.save()
         g.beginPath()
         g.rect(-0.7, -0.8, 1.86, 1.6)
         hole()
         g.clip()
-        mouse(g, pal, x, y, tilt, facing(-Math.cos(ramp01(k, go, about) * Math.PI)), w)
+        mouse(g, pal, x, y, tilt, -Math.cos(ramp01(k, go, about) * Math.PI), w)
         g.restore()
         g.beginPath()
         g.arc(1.16, 0.09, 0.18, -Math.PI / 2, 0)
@@ -96,22 +97,29 @@ export const mousetrap: Contraption = contraption<{ snap: number; cx: number }>(
 /** On its toes at (x, y), looking the way it faces, and leaning by `tilt`. Its feet go by how far it has gone. */
 function mouse(g: G, p: Pal, x: number, y: number, tilt: number, face: number, w: number): void {
   frame(g, x, y, tilt, () => {
-    curve(g, [[-0.18, -0.12], [-0.32, -0.07], [-0.38, -0.2], [-0.5, -0.16]])
+    curve(g, [[-0.18 * face, -0.12], [-0.32 * face, -0.07], [-0.38 * face, -0.2], [-0.5 * face, -0.16]])
     paint(g, null, p.ink, w * 0.9)
     for (const [q, o] of [[-0.14, 0], [-0.07, 0.5], [0.08, 0.6], [0.15, 0.1]] as const) {
-      const a = (x / 0.24 + o) * TAU
-      const toe: Pt = [q + Math.sin(a) * 0.035, -Math.max(0, Math.cos(a)) * 0.02]
-      line(g, p.ink, w * 0.8, [q, -0.09], toe, [toe[0] + 0.025, toe[1]])
+      const f = (x / 0.2 + o) % 1
+      const toe: Pt = [q + 0.2 * (Math.abs(f - 0.5) - 0.25), -Math.max(0, -Math.sin(f * TAU)) * 0.027]
+      line(g, p.ink, w * 0.8, [q, -0.09], toe, [toe[0] + 0.025 * face, toe[1]])
     }
-    curve(g, [[-0.21, -0.11], [-0.2, -0.26], [-0.04, -0.33], [0.13, -0.3], [0.31, -0.16], [0.29, -0.11], [0.12, -0.07], [-0.12, -0.07]], true)
+    // He comes round nose first, with both ears and both eyes in view on the way.
+    curve(g, turned(face,
+      [[-0.21, -0.11], [-0.2, -0.26], [-0.04, -0.33], [0.13, -0.3], [0.31, -0.16], [0.29, -0.11], [0.12, -0.07], [-0.12, -0.07]],
+      [[-0.16, -0.12], [-0.16, -0.24], [-0.08, -0.32], [0.08, -0.32], [0.16, -0.24], [0.16, -0.12], [0.1, -0.07], [-0.1, -0.07]]), true)
     paint(g, p.e, p.ink, w * 0.9)
-    disc(g, 0.03, -0.32, 0.08)
-    paint(g, p.e, p.ink, w * 0.9)
-    disc(g, 0.17, -0.22, 0.021)
-    paint(g, p.ink)
-    disc(g, ...NOSE, 0.026)
+    for (const side of [-1, 1]) {
+      const near = smooth(ramp01(side * face, -0.8, 0))
+      if (!near) continue
+      disc(g, 0.03 * face + side * 0.12 * (1 - Math.abs(face)), -0.335, 0.078 * near)
+      paint(g, p.e, p.ink, w * 0.9 * near)
+      disc(g, 0.17 * face + side * 0.07 * (1 - Math.abs(face)), -0.2, 0.021 * near)
+      paint(g, p.ink)
+    }
+    disc(g, NOSE[0] * face, NOSE[1], 0.026)
     paint(g, p.b)
-  }, face, 1)
+  })
 }
 
 /** A ruler held down at one end: where `q` along it is, and which way it is going there, when its end is bent by `bent`, with `held` of it flat. */
@@ -565,21 +573,25 @@ export const dodgems: Contraption = contraption<{ go: number; hit: number; end: 
     // Mesh over them, that the poles run along, and what holds it up; floor under.
     for (const x of [-0.46, n - 0.54]) line(g, pal.ink, w, [x, -0.46], [x, 0.46])
     line(g, pal.ink, w * 0.8, [-0.46, -0.46], [n - 0.54, -0.46])
-    for (let x = -0.4; x < n - 0.6; x += 0.12) line(g, pal.ink, w * 0.4, [x, -0.46], [x + 0.06, -0.5], [x + 0.12, -0.46])
+    const pitch = (n - 0.2) / (n * 8 - 1)
+    for (let i = 0; i < n * 8 - 1; i++) {
+      const x = -0.4 + i * pitch
+      line(g, pal.ink, w * 0.4, [x, -0.46], [x + pitch / 2, -0.5], [x + pitch, -0.46])
+    }
     line(g, pal.ink, w, [-0.46, 0.46], [n - 0.54, 0.46])
-    for (let i = 0; i < n * 5; i++) line(g, pal.ink, w * 0.6, [-0.4 + i * 0.2, 0.46], [-0.46 + i * 0.2, 0.5])
     const xa = ka < da ? lerp(a[0], a[1], (ka / da) ** 2) : lerp(a[1], a[0], smooth(ramp01(ka, da + 0.12, Math.min(da + 0.95, l.T - 0.04)))) - kick(ka - da, 0.05, 0.3) * 0.06
     const xb = kb < 0.24 ? b[0] + 0.06 + kick(kb, 0.05, 0.24) * 0.05 : kb < db ? lerp(b[0] + 0.06, b[1], smooth((kb - 0.24) / (db - 0.24))) : lerp(b[1], b[0] + 0.06, smooth(ramp01(kb, db + 0.14, Math.min(db + 0.95, l.T - 0.04))))
-    dodgem(l, xb, pal.b, 7, kick(kb, 0.04, 0.35) * 0.12, w, 1)
-    dodgem(l, xa, pal.a, 3, kick(ka - da, 0.04, 0.35) * 0.14, w, 1)
+    dodgem(l, xb, pal.b, 7, -kick(kb, 0.04, 0.24) * 0.12, w)
+    dodgem(l, xa, pal.a, 3, kick(ka - da, 0.04, 0.35) * 0.14, w)
   },
 })
-function dodgem(l: Live, x: number, hue: string, number: number, jolt: number, w: number, back: 1 | -1): void {
+function dodgem(l: Live, x: number, hue: string, number: number, jolt: number, w: number): void {
   const { g, pal } = l
-  // A pole from the back of it, with a brush on.
-  const top: Pt = [x - back * 0.24, -0.45]
-  line(g, pal.ink, w, [x - back * 0.24, 0.16], top)
-  frame(g, x, 0.4, -jolt, () => {
+  // Rock on the end of the bumper that stays on the floor. The pole follows the seat.
+  const y = 0.4 - 0.24 * Math.abs(Math.sin(jolt))
+  const pole = x - 0.22 * Math.cos(jolt) + 0.2 * Math.sin(jolt)
+  line(g, pal.ink, w, [pole, -0.46], [pole, y - 0.15])
+  frame(g, x, y, jolt, () => {
     round(g, -0.29, -0.07, 0.6, 0.11, 0.055)
     paint(g, pal.ink)
     curve(g, [[-0.27, -0.06], [-0.27, -0.24], [-0.16, -0.27], [-0.12, -0.16], [0.08, -0.15], [0.14, -0.22], [0.26, -0.18], [0.3, -0.06]], true)
@@ -655,7 +667,14 @@ export const ghosts: Contraption = contraption<{ go: number; end: number }>({
     }, Math.min(1, boo * 3) * (0.6 + boo * 0.5))
   },
 })
-const cart = (l: Live, s: { go: number; end: number }): number => { const k = l.since(s.go); const d = s.end - s.go; return k < d ? l.at(s.go + k).x : lerp(l.n - 0.66, -0.34, smooth(ramp01(k, d + 0.16, l.T - 0.14))) }
+function cart(l: Live, s: { go: number; end: number }): number {
+  const k = l.since(s.go)
+  const d = s.end - s.go
+  if (k < d) return l.at(s.go + k).x
+  // On a fast track the waits at the two doors used to take up the whole way back.
+  const pause = Math.min(1, (l.T - d) / 0.6)
+  return lerp(l.n - 0.66, -0.34, smooth(ramp01(k, d + 0.16 * pause, l.T - 0.14 * pause)))
+}
 
 /* ------------------------------------------------------------------ the harbour */
 
