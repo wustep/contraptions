@@ -365,8 +365,8 @@ function creature(l: Live, s: { in: number; open: number; out: number; c: number
       beam(g, pal, [-0.48, 0.27], [-0.48, 0.39], 0.05)
       beam(g, pal, [o, 0.36], [o, 0.42], 0.05)
       beam(g, pal, [-0.52, 0.45], [o + 0.02, 0.45], 0.05)
-      leg(-0.24, 0.055, step(0.5), pal.wash)
-      leg(0.42, 0.055, step(0), pal.wash)
+      leg(-0.24, 0.07, step(0.5), pal.wash)
+      leg(0.42, 0.07, step(0), pal.wash)
       // The tail, which is a chain, and winds it up.
       const swing = Math.sin(walk * 1.5 * TAU) * 0.04
       curve(g, [[-0.46, -0.1], [-0.66, -0.12 + swing], [-0.66, -0.26], [-0.52, -0.33 - swing]])
@@ -387,8 +387,11 @@ function creature(l: Live, s: { in: number; open: number; out: number; c: number
     g.save()
     disc(g, -0.02, -0.03, 0.168)
     g.clip()
-    const turn = l.since(s.in) < d ? smooth(walk) * TAU : 0
-    for (const [x, y, r, m, a] of [[-0.07, -0.05, 0.12, 8, turn], [0.105, 0.05, 0.09, 6, 0.4 - turn * 1.33]] as const) frame(g, x, y, a, () => {
+    // The six-tooth wheel takes three visits to bring its spoke round to the same place.
+    const turn = (l.count(s.in) % 3 + smooth(Math.min(1, k / d))) * TAU
+    const axis = Math.atan2(0.1, 0.175)
+    const pinion = axis - Math.PI / 6 - (turn - axis) * 4 / 3
+    for (const [x, y, r, m, a] of [[-0.07, -0.05, 0.12, 8, turn], [0.105, 0.05, 0.09, 6, pinion]] as const) frame(g, x, y, a, () => {
       star(g, 0, 0, r * 0.74, r * 1.08, m)
       paint(g, pal.wood, pal.ink, 0.018)
       disc(g, 0, 0, r * 0.62)
@@ -584,15 +587,19 @@ export const vinci: Realm = {
         const f = shuttle(l, s.a, s.b)
         const y = 0.24 + (0.38 - n) * f + BALL
         for (const x of [-0.42, 0.42]) beam(g, pal, [x, 0.4], [x, 0.61 - n], 0.07)
-        for (const h of [0.45, 0.565 - n]) beam(g, pal, [-0.44, h], [0.44, h], 0.07)
+        beam(g, pal, [-0.44, 0.565 - n], [0.44, 0.565 - n], 0.07)
         // The rack goes up through the frame with the ball on its head, and there is as much of it as there is to go.
-        beam(g, pal, [0, y + 0.06], [0, 0.42], 0.1)
-        for (let i = 0; y + 0.14 + i * 0.1 < 0.44; i++) line(g, pal.ink, 0.03, [0.05, y + 0.14 + i * 0.1], [0.11, y + 0.14 + i * 0.1])
+        beam(g, pal, [0, Math.min(0.36, y + 0.06)], [0, 0.39], 0.1)
+        // A rack tooth meets a gap in the pinion at axle height, both ways.
+        const pitch = 0.14
+        const turn = ((0.25 - y) / pitch - 0.625) * TAU / 8
+        for (let h = y + pitch; h < 0.44; h += pitch) line(g, pal.ink, 0.03, [0.05, h], [0.11, h])
+        beam(g, pal, [-0.44, 0.45], [0.44, 0.45], 0.07)
+        gear(g, pal, 0.28, 0.25, 0.2, 8, turn)
+        frame(g, 0.28, 0.25, turn, () => { line(g, pal.ink, 0.04, [0, 0], [0.2, 0.06]); disc(g, 0.2, 0.06, 0.035); paint(g, pal.ink) })
         curve(g, [[-0.26, y - 0.08], [-0.16, y + 0.05], [0.16, y + 0.05], [0.26, y - 0.08]])
         paint(g, pal.wood, pal.ink, 0.03)
         line(g, pal.ink, 0.03, [-0.26, y - 0.08], [0.26, y - 0.08])
-        gear(g, pal, 0.33, 0.28, 0.2, 8, -y * 5.2)
-        frame(g, 0.33, 0.28, -y * 5.2, () => { line(g, pal.ink, 0.04, [0, 0], [0.24, 0.1]); disc(g, 0.24, 0.1, 0.035); paint(g, pal.ink) })
       },
     }),
     contraption<{ a: number; b: number }>({

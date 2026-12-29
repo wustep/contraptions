@@ -1,6 +1,6 @@
 import { makeRng } from '../../../../../src/core/rng'
 import { contraption, curve, disc, elbow, exitOf, frame, kick, line, oval, paint, Path, poly, ramp01, rect, smooth, TAU, wobble, type G, type Live, type Pal, type Pt } from '../kit'
-import { person, taper } from '../figures'
+import { person, stride, taper } from '../figures'
 import { shelf, stem } from '../great/middle'
 import { fingers } from '../great/old'
 
@@ -108,9 +108,9 @@ export const sledge = contraption<{ on: number; off: number; a: Pt; b: Pt }>({
     const ex = l.at(1e9).x
     const tilt = Math.atan2(b[1] - a[1], b[0] - a[0])
     const [x, y] = [a[0] + (b[0] - a[0]) * up, a[1] + (b[1] - a[1]) * up]
-    if (a[0] > 0) rect(g, -0.465, 0.21, 0.325, 0.08, pal.gold, pal.ink, 0.024)
     const m = (a[1] - b[1]) / (b[0] - a[0])
     const foot = a[0] - 0.17 / m
+    rect(g, -0.465, 0.21, a[0] + 0.465 + 0.1 / m, 0.08, pal.gold, pal.ink, 0.024)
     // The two of them are on the far side of the ramp, out of the way of everything that goes up it.
     const pull = k < d ? Math.min(1, k / 0.08, (d - k) / 0.08) : 0
     const haul = Math.sin((k / d) * TAU * 3 - 1.2) * pull
@@ -122,29 +122,51 @@ export const sledge = contraption<{ on: number; off: number; a: Pt; b: Pt }>({
     const hold = (q: number): Pt => [belt[0] + ((nose[0] - belt[0]) * q) / rope, belt[1] + ((nose[1] - belt[1]) * q) / rope]
     const past = Math.cos(up * Math.PI * 3) * 0.055
     const hands: [Pt, Pt] = [hold(0.072 + past), hold(0.072 - past)]
-    person(g, { h: 0.78, skin: pal.skin, limb: 0.054, trunk: 0.13, head: 0.062 }, { hip: [man[0] + haul * 0.05, man[1] - 0.34], lean: 0.2 + haul * 0.12, face: -1, hands, feet: [[man[0] - 0.14, man[1]], [man[0] + 0.06, man[1]]] }, (neck, head, r) => {
+    person(g, { h: 0.7, skin: pal.skin, limb: 0.054, trunk: 0.13, head: 0.062 }, { hip: [man[0] + haul * 0.05, man[1] - 0.37], lean: 0.2 + haul * 0.12, face: -1, hands, feet: [[man[0] - 0.14, -0.78], [man[0] + 0.07, -0.78]] }, (neck, head, r) => {
       poly(g, [[neck[0] + 0.0, neck[1] + 0.2], [neck[0] + 0.12, neck[1] + 0.22], [neck[0] + 0.14, neck[1] + 0.42], [neck[0] - 0.06, neck[1] + 0.42]])
       paint(g, pal.white, pal.ink, 0.018)
       g.beginPath()
       g.arc(head[0] + 0.008, head[1] - 0.008, r * 1.12, Math.PI * 0.95, Math.PI * 2.2)
       g.closePath()
       paint(g, pal.ink)
+      oval(g, head[0] - r * 0.48, head[1] + r * 0.25, r * 0.2, r * 0.12)
+      paint(g, pal.ink)
     })
     const pour = k < d ? smooth(ramp01(k, 0, 0.12)) : 1 - smooth(ramp01(k, d, d + 0.15))
-    const px = Math.min(x + 0.26, ex - 0.74)
+    // He reaches the level on the second pull. Each foot plants at its own height on the ramp.
+    const start = a[0] + 0.43
+    const distance = ex - 0.7 - start
+    const step = distance / Math.round(distance / 0.16)
+    const px = start + distance * (k < d ? Math.min(1, up * 1.5) : up)
     const ground = (at: number) => Math.max(-0.75, -0.75 + m * (b[0] + 0.05 / m - at))
-    const py = ground(px + 0.06) + 0.06 + Math.abs(Math.sin(px * 14)) * 0.015
-    if (pour > 0.9) { const w = l.clock * 5; const [qx, qy] = [px + 0.2, py - 0.38]; for (let i = 0; i < 6; i++) { const q = (w + i / 6) % 1; disc(g, qx + q * 0.05, qy + q * q * (ground(qx + 0.05) - qy), 0.02); paint(g, pal.green) } }
+    const f = (px - start) / (2 * step)
+    const py = ground(px - 0.03) - Math.abs(Math.sin(f * TAU)) * 0.015
+    const feet = stride(-0.03, -0.03, f, step, 0.45)
+    for (const p of feet) p[1] += ground(px + p[0]) - py
+    if (pour > 0.5) {
+      const [qx, qy] = [px + 0.2, py - 0.38]
+      const drop = 0.02 * smooth(ramp01(pour, 0.5, 1))
+      for (let i = 0; i < 6; i++) {
+        const q = (l.clock * 5 + i / 6) % 1
+        disc(g, qx + q * 0.05, qy + q * q * (ground(qx + 0.05) - qy), drop)
+        paint(g, pal.green)
+      }
+    }
     frame(g, px, py, 0, () => {
-      person(g, { h: 0.66, skin: pal.skin, limb: 0.046, trunk: 0.11, head: 0.054 }, { hip: [-0.03, -0.26], lean: 0.06 + pour * 0.1, face: 1, hands: [[0.12, -0.36 + pour * 0.02], [0.1, -0.4]], feet: [[0.06, 0.04], [-0.12, 0.04]] }, (neck, head, r) => {
+      const under: Pt = [0.11, -0.34 + pour * 0.01]
+      person(g, { h: 0.66, skin: pal.skin, limb: 0.046, trunk: 0.11, head: 0.054 }, { hip: [-0.03, -0.26], lean: 0.06 + pour * 0.1, face: 1, hands: [under, [0.1, -0.4]], feet }, (neck, head, r) => {
         poly(g, [[neck[0] - 0.09, -0.32], [neck[0] + 0.03, -0.32], [neck[0] + 0.05, -0.08], [neck[0] - 0.11, -0.08]])
         paint(g, pal.white, pal.ink, 0.018)
         g.beginPath()
         g.arc(head[0] - 0.008, head[1] - 0.008, r * 1.12, Math.PI * 0.8, Math.PI * 2.05)
         g.closePath()
         paint(g, pal.ink)
+        oval(g, head[0] + r * 0.48, head[1] + r * 0.25, r * 0.2, r * 0.12)
+        paint(g, pal.ink)
       })
       frame(g, 0.14, -0.38, pour * 1.5, () => { curve(g, [[-0.035, -0.09], [0.035, -0.09], [0.062, 0], [0, 0.09], [-0.062, 0]], true); paint(g, pal.green, pal.ink, 0.018) })
+      disc(g, ...under, 0.03)
+      paint(g, pal.skin)
     })
     // The ramp, which is brick, and its top.
     poly(g, [[foot, 0.47], [b[0] + 0.05 / m, -0.75], [ex - 0.035, -0.75], [ex - 0.035, -0.6], [b[0] + 0.3, -0.6], [b[0] + 0.3, 0.47]])

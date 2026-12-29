@@ -105,7 +105,7 @@ const boa = contraption<{ on: number; out: number; long: number }>({
   over(l, { on, out, long }) {
     const { g, pal: p } = l
     const inside: number[] = []
-    for (let age = l.tau; age < out + 0.1; age += l.T) if (age > on - 0.1) inside.push((age - on) / (out - on))
+    for (let age = l.tau; age < out + 0.36; age += l.T) if (age > on - 0.24) inside.push((age - on) / (out - on))
     // The tail has a mind of its own once it is empty.
     const lash = 0.12 * wobble(l.since(out), 0.8, 2.5)
     const fat = (f: number) => (0.36 + 0.08 * Math.sin(Math.PI * f)) * (1 - 0.84 * smooth(ramp01(f, 0.6, 1)))
@@ -594,7 +594,7 @@ const balsam = contraption<{ x: number; on: number; off: number }>({
   draw(l, { x, on, off }) {
     const { g, pal: p } = l
     rail(l, vine, [x + 0.34, -1], [l.at(1e9).x, -1])
-    lank(g, p, p.b, 0.055, [[x - 0.44, 0.1], [x - 0.42, 0.38], [x - 0.2, 0.56], [x - 0.02, 0.52], [x, seat(l, on, off).y + 0.03]])
+    lank(g, p, p.b, 0.055, [[x - 0.44, 0.1], [x - 0.42, 0.33], [x - 0.2, 0.43], [x - 0.04, 0.42], [x, seat(l, on, off).y + 0.03]])
     rail(l, vine, [-0.5, 0], [x - 0.4, 0])
     valves(l, x, on, off, [-1, 1], p.b)
   },
@@ -916,15 +916,21 @@ export const jungle: Realm = {
         for (const x of [0.8, 1.14]) for (const d of [-0.09, 0, 0.09]) lank(g, p, p.c, 0.045, [[x + d * 0.4, 0.22], [x + d, 0.36], [x + d * 1.1, 0.49]])
         oval(g, 1, -0.97, 0.98, 1.34, 0.28)
         paint(g, p.ink)
-        oval(g, 1.43, -1.51, 0.62, 0.88)
+        // The bib tapers into the cheek behind the hinge, clear of the open bill.
+        g.beginPath()
+        g.moveTo(1.25, -1.66)
+        g.bezierCurveTo(2.09, -1.19, 2.14, -0.63, 1.43, -0.63)
+        g.bezierCurveTo(1.09, -0.63, 0.81, -1.03, 0.81, -1.51)
+        g.closePath()
         paint(g, p.pale)
         dot(g, 1.18, -2.18, 1, p.ink)
         dot(g, 1.4, -2.11, 0.67, p.pale)
         frame(g, 1.79, -1.36, bill(t), () => {
           g.beginPath()
-          g.moveTo(-0.08, 0)
+          g.moveTo(-0.06, 0)
           g.lineTo(2.04, 0)
-          g.bezierCurveTo(1.87, 0.28, 0.52, 0.53, -0.08, 0)
+          g.bezierCurveTo(1.87, 0.28, 0.52, 0.53, -0.06, 0.15)
+          g.quadraticCurveTo(-0.18, 0.05, -0.06, 0)
           g.closePath()
           paint(g, p.a, p.ink, 0.051)
         })

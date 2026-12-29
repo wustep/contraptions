@@ -247,8 +247,8 @@ const icarus = contraption<{ on: number; off: number }>({
     cut(g, pal.green, () => curve(g, [[-0.4, 3.45], [-0.36, 2.98], [0.1, 3.08], [0.7, 3.24], [1.5, 3.2], [2.1, 3.1], [2.4, 3.16], [2.42, 3.46]], true), 0.012)
     // Stars, that he disturbs a little on the way.
     for (const [i, [x, y, r]] of ([[0.1, 0.78, 0.3], [2.04, 0.56, 0.34], [1.98, 1.5, 0.24], [0.02, 1.74, 0.22], [2.08, 2.36, 0.3], [0.16, 2.6, 0.2]] as const).entries()) {
-      const by = t < DROP ? DROP * Math.sqrt(Math.max(0, (y - HIGH) / (LOW - HIGH))) : 0
-      const hit = kick(((t - by + 2) % 2) + 0.02, 0.1, 0.6)
+      const by = DROP * Math.sqrt((y - HIGH) / (LOW - HIGH))
+      const hit = kick(l.since(s.on + by - 0.02), 0.1, 0.6)
       cut(g, i === 3 ? pal.white : pal.yellow, () => star(g, x, y, r * 0.42, r * (1 + hit * 0.14), 7, i + l.clock * 0.12 + hit * 0.16, (k) => 1 + 0.2 * Math.sin(k * 2.4 + i * 1.7)))
     }
     // What is left of the wings.
@@ -828,7 +828,7 @@ export const matisse: Realm = {
         const go = (a: number, c: number, d: number): number => (f < 1 ? a + (c - a) * f : c + (d - c) * up)
         const hip: Pt = [-0.06, 0.94 - up * 0.08 + b]
         const lean = 0.12 + Math.min(1, f) * 0.12
-        acrobat(g, pal.ink, 1, hip, lean, [[go(-0.37, -0.12, -0.03), go(0.5, 0.28, 0.08)], [0.5, go(0.84, 0.7, 0.66)]], [[-0.4, 1.39], [0.32 + up * 0.08, 1.38 - up * 0.1]], [-1, -1, 1, -1])
+        acrobat(g, pal.ink, 1, hip, lean, [[go(-0.37, -0.12, -0.03), go(0.5, 0.28, 0.08)], [0.5, go(0.84, 0.7, 0.66)]], [[-0.4, 1.41], [0.32 + up * 0.08, 1.4 - up * 0.1]], [-1, -1, 1, -1])
         cut(g, pal.pink, () => { g.beginPath(); g.ellipse(hip[0] + Math.sin(lean) * 0.31, hip[1] - Math.cos(lean) * 0.31, 0.035, 0.045, 0, 0, TAU) }, 0)
         cut(g, pal.ink, () => poly(g, [[n - 1.06, 0.22], [n - 0.5, 0.22], [n - 0.5, 0.29], [n - 1.06, 0.29]]))
         cut(g, pal.ink, () => poly(g, [[-0.62, 1.43], [0.54, 1.42], [0.55, 1.49], [-0.6, 1.5]]))

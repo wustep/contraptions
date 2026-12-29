@@ -178,9 +178,16 @@ const buggy = ferry(trail, { name: 'the moon buggy', on: 'RRDRRR', top: -1, bott
     })
     for (const i of [-1, 1]) {
       const u = x + i * 0.39 * Math.cos(tilt) - 0.12 * Math.sin(tilt)
-      const v = rim(u) + 0.45 - 0.206 * Math.hypot(1, (rim(u + 0.05) - rim(u - 0.05)) / 0.1)
+      const v = rim(u) + 0.45 - 0.195 * Math.hypot(1, (rim(u + 0.05) - rim(u - 0.05)) / 0.1)
       dot(g, u, v, 0.158, p.ink, p.pale)
-      around(g, u, v, 5, x * 6, () => dot(g, 0.09, 0, 0.021, p.b))
+      // Each wheel rolls the distance along the slope, including what it travels as the buggy pitches.
+      let rolled = u
+      for (let j = 1; j < terrain.length && u > terrain[j - 1][0]; j++) {
+        const [a, b] = terrain[j - 1]
+        const [c, d] = terrain[j]
+        rolled += (Math.hypot(c - a, d - b) - (c - a)) * ramp01(u, a, c)
+      }
+      around(g, u, v, 5, rolled / 0.173, () => dot(g, 0.09, 0, 0.021, p.b))
     }
   },
 })

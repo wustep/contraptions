@@ -210,17 +210,18 @@ const tramp = contraption<{ on: number; off: number }>({
     const y = jog(gone)
     frame(g, x, y, 0, () => {
       const [a, b] = stride(0.02, 1.4 - y, gone / PACE, PACE / 2, 0.5)
-      const swing = 0.16 * Math.sin((gone / PACE) * TAU)
-      const hand: Pt = [0.2, 0.74]
+      // Plant the cane for one step, carry it through with the other. His hand follows the top of the stick.
+      const [tip] = stride(0.27, 1.4 - y, (t < d ? gone : far + gone) / PACE, PACE / 2, 0.32)
+      const hand: Pt = [0.2, tip[1] - Math.sqrt(0.69 ** 2 - (tip[0] - 0.2) ** 2)]
       const turn = about(l, on, off, 0.2)
       const cane = (...pts: Pt[]) => { curve(g, pts.map(([u, v]): Pt => [-0.02 + (u + 0.02) * turn, v])); paint(g, null, p.ink, 0.034) }
-      cane(hand, [hand[0] + 0.1 + swing, 1.36 - Math.abs(swing) * 0.6])
+      cane(hand, tip)
       cane(hand, [hand[0] - 0.02, hand[1] - 0.09], [hand[0] - 0.07, hand[1] - 0.125], [hand[0] - 0.12, hand[1] - 0.08])
       player(g, p, 1.06, { hip: [-0.02, 0.86], lean: 0, hands: [hand, [-0.19, 0.78]], feet: [a, b], turn }, (hx, hy, r) => {
         rect(g, hx + 0.045 * turn - 0.025, hy + 0.03, 0.05, 0.03, p.ink)
         g.beginPath()
         g.moveTo(hx - 0.115, hy - r * 0.45)
-        g.bezierCurveTo(hx - 0.12, 0.18, hx + 0.12, 0.18, hx + 0.115, hy - r * 0.45)
+        g.bezierCurveTo(hx - 0.12, 0.157, hx + 0.12, 0.157, hx + 0.115, hy - r * 0.45)
         g.closePath()
         paint(g, p.ink)
         line(g, p.ink, 0.045, [hx - 0.18, hy - r * 0.45], [hx + 0.18, hy - r * 0.45])
@@ -391,7 +392,7 @@ const moon = contraption<{ sky: Sky; go: number; hit: number; off: number }>({
     const { g, pal: p } = l
     const t = l.since(hit)
     const d = off - hit
-    const sore = t < d ? 1 : 1 - smooth(ramp01(t, d + 0.3, d + 0.55))
+    const sore = smooth(ramp01(t, 0, 0.04)) - smooth(ramp01(t, d + 0.3, d + 0.55))
     const jolt = 0.09 * kick(t, 0.04, 0.3)
     frame(g, sky.x + jolt, sky.y - jolt * 0.6, 0.06 * wobble(t, 0.8, 2), () => {
       dot(g, 0, 0, 0.7, p.pale, p.ink, 0.045)
@@ -403,7 +404,7 @@ const moon = contraption<{ sky: Sky; go: number; hit: number; off: number }>({
         if (s < 0 && t < d) continue
         oval(g, x, -0.12, 0.105, 0.115 * wide)
         paint(g, p.pale, p.ink, 0.034)
-        if (wide > 0.4) dot(g, x - 0.03, -0.1, 0.042, p.ink)
+        if (wide > 0.25) dot(g, x - 0.03, -0.1, 0.042 * smooth(ramp01(wide, 0.25, 0.7)), p.ink)
       }
       line(g, p.ink, 0.05, [0.08, -0.3 + 0.06 * sore], [0.34, -0.3 - 0.05 * sore])
       // That brow is up out of the way of what is in there.
@@ -588,8 +589,8 @@ const title = contraption<{ x: number; on: number; off: number }>({
     rail(l, strip, [x + 0.34, 1], [l.at(1e9).x, 1])
     const t = l.since(on)
     const d = off - on
-    const a = t < d ? CARD.a * smooth(Math.min(1, (t / d) * 1.15)) : t < d + 0.18 ? CARD.a + 0.1 * wobble(t - d, 0.3, 1.5) : CARD.a * (1 - smooth(ramp01(t, d + 0.18, d + 0.5)))
-    line(g, p.ink, 0.034, [x - 0.3, -0.45], [x - 0.3, CARD.y + 0.02])
+    const a = t < d ? CARD.a * smooth(Math.min(1, (t / d) * 1.15)) : CARD.a * (1 - smooth(ramp01(t, d + 0.18, d + 0.5))) + 0.1 * wobble(t - d, 0.3, 1.5)
+    line(g, p.ink, 0.034, [x - 0.33, -0.45], [x - 0.33, CARD.y])
     line(g, p.ink, 0.06, [x - 0.4, -0.45], [x + 0.84, -0.45])
     // The hook that has let go of it, and the ring that goes on it.
     line(g, p.ink, 0.034, [x + 0.7, -0.45], [x + 0.7, 0.01])

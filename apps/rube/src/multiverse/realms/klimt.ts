@@ -760,23 +760,16 @@ export const klimt: Realm = {
         const ex = l.at(1e9).x
         const f = smooth(shuttle(l, s.at, s.top))
         rail(g, pal, [[-0.5, 0.24], [s.cx - 0.48, 0.24]], 'tail')
-        rail(g, pal, [[s.cx + 0.38, -0.76], [Math.max(ex, s.cx + 0.5), -0.76]], 'head')
         frame(g, s.cx, 0, 0, () => {
-          // It comes up behind the rail, and behind whatever goes on from there.
-          g.beginPath()
-          g.rect(-2, -3, 5, 5)
-          g.moveTo(0.38, -0.695)
-          g.arc(0.38, -0.76, 0.065, Math.PI / 2, -Math.PI / 2)
-          g.lineTo(1, -0.825)
-          g.lineTo(1, -0.695)
-          g.clip('evenodd')
-          const c = crook(f)
-          grown(g, pal, [[c.pts, 0.1, 0.06]])
+          // The tip flattens under the landing as the branch comes up.
+          const pts = crook(f).pts.map(([x, y]): Pt => [x - Math.max(0, x - 0.44) * smooth(ramp01(-y, 0.42, 0.72)), Math.max(y, -0.76)])
+          grown(g, pal, [[pts, 0.1, 0.06]])
           disc(g, -0.48, 0.275, 0.085)
           paint(g, pal.rust, pal.umber, 0.024)
           // Buds on the outer side of it.
-          c.pts.forEach(([x, y], i) => { if (i % 3 !== 1 || i < 3 || i > 14) return; const [q, w] = c.pts[i + 1]; const a = Math.atan2(w - y, q - x); const out = 0.107 - 0.034 * (i / 18); disc(g, x - Math.sin(a) * out, y + Math.cos(a) * out, 0.042); paint(g, i % 2 ? pal.rust : pal.ivory, pal.umber, 0.012) })
+          pts.forEach(([x, y], i) => { if (i % 3 !== 1 || i < 3 || i > 14) return; const [q, w] = pts[i + 1]; const a = Math.atan2(w - y, q - x); const out = 0.107 - 0.034 * (i / 18); disc(g, x - Math.sin(a) * out, y + Math.cos(a) * out, 0.042); paint(g, i % 2 ? pal.rust : pal.ivory, pal.umber, 0.012) })
         })
+        rail(g, pal, [[s.cx + 0.38, -0.76], [Math.max(ex, s.cx + 0.5), -0.76]], 'head')
       },
     }),
     contraption<{ on: number; off: number; cx: number }>({

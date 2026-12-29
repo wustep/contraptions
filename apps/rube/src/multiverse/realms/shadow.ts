@@ -71,13 +71,16 @@ const stilts = contraption<{ on: number; off: number }>({
     // Four strides there and four back, and never as far as the tray. A stilt is as long as it is.
     const at = x - 0.72
     const step = 0.65
-    const part = step * (0.5 - (((at / step) % 1) + 1) % 1)
+    const steps = 4 * f
+    const part = step * (0.5 - steps % 1)
     const hip: Pt = [at, 0.44 - Math.sqrt(1.44 - part * part)]
-    for (const [fx, fy] of stride(at, 0.44, at / step / 2, step, 0.3)) {
-      line(g, p.ink, 0.05, hip, [fx, fy])
-      const knee: Pt = [hip[0] + (fx - hip[0]) * 0.46, hip[1] + (fy - hip[1]) * 0.46]
-      line(g, p.ink, 0.15, hip, knee)
-      line(g, p.ink, 0.06, [knee[0] - 0.09, knee[1]], [knee[0] + 0.1, knee[1]])
+    for (const [fx, fy] of stride(at, 0.44, steps / 2, step, 0.3)) {
+      // Bend the knee to lift the stilt. Its footrest stays the same distance from the tip.
+      const k = 0.65 / Math.hypot(fx - hip[0], fy - hip[1])
+      const foot: Pt = [fx + (hip[0] - fx) * k, fy + (hip[1] - fy) * k]
+      line(g, p.ink, 0.05, foot, [fx, fy])
+      limb(g, hip, foot, 0.275, 0.275, -1, p.ink, 0.15)
+      line(g, p.ink, 0.06, [foot[0] - 0.09, foot[1]], [foot[0] + 0.1, foot[1]])
     }
     frame(g, hip[0], hip[1], 0, () => {
       shape(g, p.ink, [-0.12, 0.04], [0.12, 0.04], [0.15, -0.5], [-0.13, -0.5])
@@ -312,7 +315,7 @@ const sawn = contraption<{ in: number; off: number }>({
     // He leans on it as he goes.
     const work = smooth(ramp01(t, 0, 0.08)) * (1 - smooth(ramp01(t, SAW.cut, SAW.cut + 0.2)))
     const push = work * Math.sin((t / SAW.cut) * TAU * 3)
-    cutout(g, p, 1.24, { hip: [m - 0.12, -0.14], lean: 0.1 + 0.08 * push, hands: [[m + 0.27 + 0.14 * push, -0.53 + 0.18 * drop(t)], [m - 0.44, -0.4]], feet: [[m - 0.43, 0.42], [m - 0.26, 0.42]] }, (x, y, r) => {
+    cutout(g, p, 1.24, { hip: [m - 0.12, -0.14], lean: 0.1 + 0.08 * push, hands: [[m + 0.22 + 0.14 * push, -0.55 + 0.18 * drop(t)], [m - 0.44, -0.36]], feet: [[m - 0.43, 0.42], [m - 0.26, 0.42]] }, (x, y, r) => {
       rect(g, x - r * 0.95, y - r * 2.9, r * 1.9, r * 2.2, p.ink)
       rect(g, x - r * 1.6, y - r * 0.95, r * 3.2, 0.05, p.ink)
       rect(g, x - r * 0.95, y - r * 1.4, r * 1.9, 0.045, p.c)
@@ -335,7 +338,8 @@ const sawn = contraption<{ in: number; off: number }>({
     })
     for (const d of [-1, 1]) frame(g, m + d * (gap + wide / 2), 0, 0, () => {
       for (const x of [wide / 2 - 0.12, 0.06 - wide / 2]) line(g, p.ink, 0.06, [d * x, 0.3], [d * x, 0.47])
-      rect(g, -wide / 2, -0.33, wide, 0.66, p.ink)
+      // Lap the two halves at rest so there is no hairline before the first cut.
+      rect(g, -wide / 2 - (d > 0 ? 0.01 : 0), -0.33, wide + 0.01, 0.66, p.ink)
       star(g, 0, 0, 0.09, 0.21, 5, -Math.PI / 2)
       paint(g, p.c)
     })

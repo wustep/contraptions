@@ -10,17 +10,20 @@ import { shelf } from '../great/middle'
 /** Whole steps, two and a half to a cell or as near as it comes, so that it sets down level. */
 const paces = (cells: number): number => Math.round(cells * 2.5)
 /** Where they have got to with it, how far they have run in all, and how much of a run they are at: there with somebody, and back without. */
-function run(l: Live, s: { on: number; off: number }): { x: number; bob: number; went: number; pace: number } {
+function run(l: Live, s: { on: number; off: number }) {
   const far = l.n - 1
   const d = s.off - s.on
   const k = l.since(s.on)
   const rest = l.T - d
-  const v = clamp((k - d - 0.12) / (rest - 0.24))
-  const x = k < d ? (k / d) * far : far * (1 - v)
+  // On a short beat, leave them time to run back between the turns.
+  const pause = Math.min(0.12, rest * 0.15)
+  const v = clamp((k - d - pause) / (rest - 2 * pause))
+  const x = k < d ? (k / d) * far : far * (1 - 0.75 * v - 0.25 * smooth(v))
   const went = k < d ? x : 2 * far - x
-  const since = k < d ? k : k - d - 0.12
-  const left = k < d ? d - k : l.T - 0.12 - k
-  return { x, went, pace: smooth(clamp(Math.min(since, left) / 0.1)), bob: Math.abs(Math.sin((went / far) * Math.PI * paces(far))) * 0.035 }
+  const since = k < d ? k : k - d - pause
+  const left = k < d ? d - k : l.T - pause - k
+  const f = went * paces(far) / (2 * far)
+  return { x, f, pause, pace: smooth(clamp(Math.min(since, left) / 0.1)), bob: Math.abs(Math.sin(f * TAU)) * 0.035 }
 }
 /** Fifty-three stations to the capital, and there are people who will carry you between them at a run. */
 export const litter = contraption<{ on: number; off: number }>({
@@ -58,17 +61,21 @@ export const litter = contraption<{ on: number; off: number }>({
   },
   over(l, s) {
     const { g, pal } = l
-    const { x, bob, went, pace } = run(l, s)
-    const turn = about(l, s.on, s.off)
+    const { x, bob, f, pause, pace } = run(l, s)
+    const turn = about(l, s.on, s.off, 2 * pause)
+    const spread = 0.085 * (1 - turn * turn)
+    // One pole, on the shoulders and behind both heads.
+    g.lineCap = 'butt'
+    line(g, pal.ink, 0.085, [x - 0.66, -0.22 - bob], [x + 0.66, -0.22 - bob])
+    line(g, '#c98d5a', 0.045, [x - 0.64, -0.22 - bob], [x + 0.64, -0.22 - bob])
+    g.lineCap = 'round'
     // They go on this side of it, so whoever gets in or out does it behind them.
     const man = (at: number, hue: string) => frame(g, x + at, -bob, 0, () => {
-      const f = went * 1.25 + (at > 0 ? 0.25 : 0)
-      const step = stride(0, 0.45 + bob, f, 0.34, 0.6)
-      const on = (q: Pt, stand: number): Pt => [stand + (q[0] - stand) * pace, 0.45 + (q[1] - 0.45) * pace]
-      const feet: [Pt, Pt] = [on(step[0], -0.08), on(step[1], 0.09)]
+      const step = (l.n - 1) / paces(l.n - 1)
+      const feet = stride(0, 0.43 + bob, f, 0.16 + (step - 0.16) * pace, 0.4 * pace)
       const lean = 0.06 + 0.14 * pace
-      const hold: Pt = [0.14, -0.2]
-      const pose = { hip: [-0.03, 0.075] as Pt, lean, hands: [hold, [-0.1, 0.02 + Math.sin(f * TAU) * 0.05 * pace]] as [Pt, Pt], feet, turn }
+      const hold: Pt = [0.13, -0.21]
+      const pose = { hip: [-0.03, 0.075] as Pt, lean, hands: [hold, [-0.1, 0.02 + Math.sin(f * TAU) * 0.05 * pace]] as [Pt, Pt], feet, turn, spread }
       // The line round him first, and then him.
       person(g, { h: 0.86, skin: pal.ink, limb: 0.094, trunk: 0.19, head: 0.085 }, pose)
       person(g, { h: 0.86, skin: pal.foam, limb: 0.052, trunk: 0.15, cloth: hue, head: 0.068 }, pose, (neck, head, r) => {
@@ -81,14 +88,12 @@ export const litter = contraption<{ on: number; off: number }>({
           disc(g, -r * 0.5 * turn, -r * 1.35, r * 0.4)
           paint(g, pal.ink)
           line(g, pal.red, 0.03, [-r, r * (0.05 * turn - 0.3)], [r, r * (-0.05 * turn - 0.3)])
+          for (const side of [-1, 1]) {
+            disc(g, r * (side * 0.4 + turn * 0.13), r * 0.17, 0.011 * clamp(1 + side * turn))
+            paint(g, pal.ink)
+          }
         })
-        // His half of the pole, over the near shoulder, and a hand up to it.
-        const [a, b] = [Math.sign(at) * -0.01 - at, Math.sign(at) * 0.61 - at]
-        g.lineCap = 'butt'
-        line(g, pal.ink, 0.085, [a, -0.25], [b + Math.sign(at) * 0.02, -0.25])
-        line(g, '#c98d5a', 0.045, [a - Math.sign(at) * 0.01, -0.25], [b, -0.25])
-        g.lineCap = 'round'
-        disc(g, -0.03 + (hold[0] + 0.03) * turn, hold[1], 0.054)
+        disc(g, -0.03 + (hold[0] + 0.03) * turn + spread, hold[1], 0.054)
         paint(g, pal.ink)
       })
     })

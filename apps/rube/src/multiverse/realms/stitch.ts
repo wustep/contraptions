@@ -244,8 +244,10 @@ const tape = contraption<{ on: number; off: number; far: number }>({
     const { g, pal: p, n } = l
     const t = l.since(on)
     const d = off - on
-    const snap = off - on + 0.32
-    const x = t < d ? l.at(on + t).x : 0.02 + far * (1 - ramp01(t, snap, snap + 0.24) ** 2)
+    // Leave the hook time to stand back up even on the shortest beat.
+    const snap = d + Math.min(0.32, (l.T - d) * 0.43)
+    const home = snap + Math.min(0.24, (l.T - d) * 0.32)
+    const x = t < d ? l.at(on + t).x : 0.02 + far * (1 - ramp01(t, snap, home) ** 2)
     rail(l, seam, [-0.5, 0], [-0.3, 0])
     rail(l, seam, [n - 0.66, 0], [n - 0.5, 0])
     // The figures are on the tape, and go out with it.
@@ -256,9 +258,9 @@ const tape = contraption<{ on: number; off: number; far: number }>({
     for (let i = 0; i < 24; i++) { const u = tip - 0.13 - i * 0.1; if (u > 0.05) line(g, p.ink, 0.022, [u, 0.23], [u, i % 5 === 4 ? 0.36 : 0.29]) }
     g.restore()
     // Its hook stands in front of the ball, and lies down to let it by.
-    const down = smooth(ramp01(t, d, d + 0.06)) - smooth(ramp01(t, snap + 0.3, snap + 0.42))
+    const down = smooth(ramp01(t, d, d + 0.06)) - smooth(ramp01(t, home + 0.06, Math.min(l.T, home + 0.18)))
     frame(g, tip, 0.3, down * 1.6, () => { round(g, -0.045, -0.32, 0.09, 0.4, 0.04); paint(g, p.a, p.ink, 0.034) })
-    const jolt = 0.05 * wobble(Math.max(0, t - snap - 0.24), 0.5, 2)
+    const jolt = 0.05 * wobble(Math.max(0, t - home), Math.min(0.5, l.T - home), 2)
     frame(g, 0.02 - jolt, 0.72, 0, () => {
       // The case has a flat top as far as the mouth, which the ball rolls over and the tape comes out of.
       const mouth = () => { g.beginPath(); g.roundRect(-0.42, -0.5, 0.57, 0.5, [0.06, 0.03, 0.03, 0.06]) }
@@ -324,7 +326,7 @@ const kitten = contraption<{ x: number; hit: number[] }>({
     rail(l, seam, [x + 0.86, 0], [n - 0.5, 0])
     const push = (at: number): number => {
       const t = l.since(at)
-      return t < 0.17 ? l.at(at + t).y + BALL + 0.05 : t < 0.27 ? 0.27 - 0.1 * smooth((t - 0.17) / 0.1) : 0.17 + 0.2 * smooth(ramp01(t, 0.27, 0.5)) - 0.1 * smooth(1 - ramp01(l.until(at), 0, 0.2))
+      return t < 0.17 ? l.at(at + t).y + BALL + 0.05 : t < 0.27 ? 0.27 - 0.1 * smooth((t - 0.17) / 0.1) : 0.17 + 0.2 * smooth(ramp01(t, 0.27, 0.5)) - 0.08 * smooth(1 - ramp01(l.until(at), 0, 0.2))
     }
     frame(g, x, 0, 0, () => {
       // A cushion, a tail over the end of it, and a good deal of stomach.
@@ -607,8 +609,9 @@ const loose = contraption<{ x: number; on: number }>({
     rail(l, seam, [-0.5, 0], [x - 0.4, 0])
     rail(l, seam, [x + 0.24, 1], [l.at(1e9).x, 1])
     cross(g, x + 0.34, 0.2, p.ink, 0.036)
-    // The strap, sewn on at one end.
-    const give = u < 0.16 ? 0.05 * smooth(1 - u / 0.16) : 0
+    // The fixed end stays sewn to the lower edge even when the strap hangs straight down.
+    line(g, p.ink, 0.09, [x - 0.445, 0.21], [x - 0.445, 0.28])
+    const give = 0.05 * (smooth(ramp01(u, 0.16, 0)) + 1 - smooth(ramp01(t, 0, 0.08)))
     frame(g, x - 0.46, 0.27, a + give, () => {
       g.save()
       g.lineCap = 'butt'
@@ -618,7 +621,7 @@ const loose = contraption<{ x: number; on: number }>({
       line(g, p.ink, 0.034, [0.7, 0], [0.86, 0])
       g.restore()
     })
-    cross(g, x - 0.42, 0.27, p.pale, 0.045)
+    cross(g, x - 0.445, 0.24, p.pale, 0.045)
     // Off it comes, as far as its thread will let it.
     const hang = t < 0.05 ? t / 0.05 : 1 - smooth(ramp01(t, l.T - 0.72, l.T - 0.58))
     const swing = 0.9 * wobble(Math.max(0, t - 0.05), 1.1, 3)
@@ -668,9 +671,10 @@ const knitting = contraption<{ on: number; off: number; rows: number }>({
     // Cast off, and cast on.
     for (const y of [top + 0.014, 0.486]) line(g, p.ink, 0.028, [-0.296, y], [0.296, y])
     // Two needles, turn about.
-    const q = t < d ? t / CLICK : 0
+    const rock = t < d ? Math.cos(t / CLICK * Math.PI)
+      : Math.cos(rows * Math.PI) * (1 - smooth(ramp01(t, d, d + CLICK))) + smooth(ramp01(t, l.T - CLICK, l.T))
     for (const s of [-1, 1]) {
-      const dig = t < d ? 0.5 + 0.5 * Math.cos((q + (s > 0 ? 1 : 0)) * Math.PI) : 0.5
+      const dig = 0.5 - s * 0.5 * rock
       const y = top + 0.02
       frame(g, s * (0.1 - 0.12 * dig), y, s * (-0.5 - 0.14 * dig), () => {
         line(g, p.ink, 0.07, [0, 0], [s * 0.38, 0])
@@ -685,7 +689,8 @@ const knitting = contraption<{ on: number; off: number; rows: number }>({
       const pts = Array.from({ length: Math.ceil(loose / 0.04) + 1 }, (_, i): Pt => {
         const s = Math.min(loose, i * 0.04)
         const over = Math.min(1, s / 0.2)
-        return [0.27 + 0.13 * over + (s > 0.2 ? (i % 2 ? 0.03 : -0.03) : 0), top + 0.03 - 0.17 * Math.sin(over * 2.4) + Math.max(0, s - 0.2) * 1.05 * drop]
+        const crinkle = -0.03 * Math.cos(s / 0.04 * Math.PI) * ramp01(s, 0.2, 0.24)
+        return [0.27 + 0.13 * over + crinkle, top + 0.03 - 0.17 * Math.sin(over * 2.4) + Math.max(0, s - 0.2) * 1.05 * drop]
       })
       curve(g, pts)
       paint(g, null, p.ink, 0.05)

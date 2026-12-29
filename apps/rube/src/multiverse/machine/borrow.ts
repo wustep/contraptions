@@ -86,6 +86,8 @@ interface Borrowed {
   k: number
   /** Where its own origin is, in cells here. */
   ox: number
+  /** Time on the lead rail before the ball reaches the piece. */
+  approach: number
   /** What the ball is run on after it, to the edge of the next cell. */
   tail: Pt[] | null
   /** What it is like in each palette it has been seen in, by the ground of that. */
@@ -139,7 +141,7 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
     const { g, pal } = l
     const state = wearing(s, pal)
     const pen = penFor(g)
-    const own = l.tau * rate
+    const own = (l.tau - s.approach) * rate
     const T = l.T * rate
     const start = uneased(k, from)
     let t = eased(k, start + ((((own - start) % T) + T) % T))
@@ -184,6 +186,7 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
       const p = placed(piece, rng, theme, loan)
       const path = new Path()
       if (lead) path.to(ox - S / 2, 0, V * 1.5)
+      const approach = path.t
       const [one] = p.lane.segs
       const k = Math.min(0.999, (V / S / rate) * (one.dur / Math.max(1e-6, Math.hypot(one.to[0] - one.from[0], one.to[1] - one.from[1]))))
       // The first of it, a frame at a time, and what is left of the leg that this comes out in the middle of.
@@ -244,7 +247,7 @@ export function borrow(piece: Piece<any>, loan: Loan, dice: Rng, theme: Theme): 
         if (f < 1) path.add({ from: last.from, to: mid, dur: last.dur * (1 - f) })
         path.add({ from: mid, to: last.to, dur: (2 * far * f) / (v + 2.1), ramp: [v, 2.1] })
       }
-      return { path, s: { p, k, ox, tail, worn: new Map([[theme.bg, p.state]]) } }
+      return { path, s: { p, k, ox, approach, tail, worn: new Map([[theme.bg, p.state]]) } }
     },
     draw: (l, s) => draw(l, s, 'draw'),
     over: piece.over ? (l, s) => draw(l, s, 'over') : undefined,

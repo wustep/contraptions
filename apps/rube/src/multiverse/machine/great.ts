@@ -1,6 +1,6 @@
 import { BALL, Path, TAU, contraption, curve, disc, elbow, even, frame, kick, line, oval, paint, poly, ramp01, rect, round, row, smooth, wobble, type Contraption, type G, type Live, type Pal, type Pt } from '../kit'
 import { mixHex } from '../../parts'
-import { facing, star } from '../figures'
+import { star } from '../figures'
 
 /**
  * The great works of Machine's own four worlds: what its hand would have built if it had had this much wall. Each is
@@ -443,45 +443,53 @@ function bee(l: Live, w: number, t: number): void {
   const [x, y] = at(t)
   const [bx] = at(Math.min(ROUND, t + 0.06))
   const [ax] = at(Math.max(0, t - 0.06))
-  const loaded = t < LIFT + FLY + SET * 0.6
-  const face = facing(ABOUT.reduce((f, at) => f * Math.cos(ramp01(t, at - 0.12, at + 0.12) * Math.PI), 1))
+  const grip = smooth(ramp01(t, 0, LIFT * 0.75)) * smooth(ramp01(t, LIFT + FLY + SET, LIFT + FLY))
+  const face = ABOUT.reduce((f, at) => f * Math.cos(ramp01(t, at - 0.16, at + 0.16) * Math.PI), 1)
   const lean = Math.max(-0.4, Math.min(0.4, (bx - ax) * 0.4))
-  const top = y - 0.42 + Math.sin(l.clock * 9 + t) * 0.012
-  // Its legs come down out of the body, however that leans, and go round the ball.
-  if (loaded) for (const q of [-0.13, 0.02, 0.15]) {
-    const u = q * 0.8 * face
-    const a = (q / 0.15) * 1.1 * face
+  const top = y - 0.42 + Math.sin(l.clock * 9 + TAU * t / ROUND) * 0.012
+  // Keep the feet round the ball through a turn, and tuck them back under the body at the flower.
+  if (grip > 0) for (const q of [-0.14, 0, 0.14]) {
+    const u = q * 0.8
+    const a = q * 7.5
     const hip: Pt = [x + u * Math.cos(lean) - 0.1 * Math.sin(lean), top + u * Math.sin(lean) + 0.1 * Math.cos(lean)]
-    const toe: Pt = [x + Math.sin(a) * 0.215, y - Math.cos(a) * 0.215]
-    curve(g, [hip, [(hip[0] + toe[0]) / 2 + q * 0.5 * face, (hip[1] + toe[1]) / 2 - 0.02], toe])
+    const toe: Pt = [lerp(hip[0], x + Math.sin(a) * BALL, grip), lerp(hip[1], y - Math.cos(a) * BALL, grip)]
+    curve(g, [hip, [(hip[0] + toe[0]) / 2 + q * 0.5 * grip, (hip[1] + toe[1]) / 2 - 0.02], toe])
     paint(g, null, p.ink, w * 0.7)
   }
-  frame(g, x, top, lean, () => bumble(g, p, w, l.clock), face, 1)
+  frame(g, x, top, lean, () => bumble(g, p, w, l.clock, face))
 }
-/** All of it but the legs, facing right. */
-export function bumble(g: G, p: Pal, w: number, clock: number): void {
+/** The stripes and sting go round the back as the bee turns towards us. */
+export function bumble(g: G, p: Pal, w: number, clock: number, face: number): void {
+  const profile = Math.abs(face)
+  const width = 0.18 + 0.11 * profile
   for (const s of [0, 1]) {
     const flap = Math.sin(clock * 47 + s) * 0.35
     g.save()
     g.globalAlpha *= 0.85
-    oval(g, -0.06 + s * 0.08, -0.23, 0.1, 0.22, -0.35 + s * 0.5 + flap)
+    oval(g, (s - 0.5) * (0.23 - profile * 0.15) - face * 0.02, -0.23, 0.1, 0.22, (s - 0.5) * (1 - 0.5 * profile) - face * 0.1 + flap)
     paint(g, p.e, p.ink, w * 0.6)
     g.restore()
   }
-  oval(g, 0, 0, 0.29, 0.18)
+  poly(g, [[-0.28 * face, -0.03], [-0.38 * face, 0], [-0.28 * face, 0.04]])
+  paint(g, p.ink)
+  oval(g, 0, 0, width, 0.18)
   g.save()
   g.fillStyle = p.c
   g.fill()
   g.clip()
-  for (const q of [-0.16, -0.02]) rect(g, q - 0.035, -0.3, 0.075, 0.6, p.ink)
+  for (const q of [-0.16, -0.02]) rect(g, (face < 0 ? -1 : 1) * lerp(-0.25, q, profile) - 0.0375, -0.3, 0.075, 0.6, p.ink)
   g.restore()
-  oval(g, 0, 0, 0.29, 0.18)
+  oval(g, 0, 0, width, 0.18)
   paint(g, null, p.ink, w)
-  poly(g, [[-0.28, -0.03], [-0.38, 0.0], [-0.28, 0.04]])
-  paint(g, p.ink)
-  disc(g, 0.18, -0.05, 0.035)
-  paint(g, p.ink)
-  for (const q of [0, 0.07]) { curve(g, [[0.2 + q * 0.5, -0.14], [0.26 + q, -0.26], [0.33 + q, -0.27]]); paint(g, null, p.ink, w * 0.6) }
+  for (const side of [-1, 1]) {
+    const spread = side * (1 - profile)
+    const seen = smooth(ramp01(side * face, -0.65, 0))
+    disc(g, 0.18 * face + spread * 0.08, -0.05, 0.035 * seen)
+    paint(g, p.ink)
+    const q = side * (0.035 + 0.1 * (1 - profile))
+    curve(g, [[0.21 * face + q * 0.5, -0.12], [0.295 * face + q, -0.26], [0.365 * face + q, -0.27]])
+    paint(g, null, p.ink, w * 0.6)
+  }
 }
 
 /* ------------------------------------------------------------------ the harbour: a whale */

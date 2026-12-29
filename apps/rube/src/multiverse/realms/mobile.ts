@@ -298,15 +298,19 @@ export const mobile: Realm = {
             // The wheel, and his feet going round with it.
             disc(g, 0, -0.17, 0.165)
             paint(g, null, ink(pal.black), 0.032)
-            for (let i = 0; i < 5; i++) { const a = turn + (i / 5) * TAU; line(g, ink(pal.wire), 0.011, [0, -0.17], [Math.cos(a) * 0.155, -0.17 + Math.sin(a) * 0.155]) }
-            line(g, ink(pal.wire), 0.024, [0, -0.17], [0, -0.52])
+            // Opposite pedals on opposite spokes.
+            for (const a of [turn, turn + Math.PI / 2]) {
+              const [dx, dy] = [Math.cos(a) * 0.155, Math.sin(a) * 0.155]
+              line(g, ink(pal.wire), 0.011, [-dx, -0.17 - dy], [dx, -0.17 + dy])
+            }
+            line(g, ink(pal.wire), 0.024, [0, -0.17], [0, -0.54])
             for (const [o, w] of [[Math.PI, 0.026], [0, 0.034]] as const) {
               const foot: Pt = [Math.cos(turn + o) * 0.075, -0.17 + Math.sin(turn + o) * 0.075]
               const hip: Pt = [0, -0.54]
               const [mx, my] = [(foot[0] + hip[0]) / 2 + 0.13, (foot[1] + hip[1]) / 2 - 0.02]
               line(g, ink(pal.black), w, hip, [mx, my], foot, [foot[0] + 0.07, foot[1]])
             }
-            line(g, ink(pal.black), 0.04, [-0.07, -0.53], [0.07, -0.53])
+            line(g, ink(pal.black), 0.04, [-0.07, -0.54], [0.07, -0.54])
             // A tin coat, a wire head, and a pole with a leaf at either end of it.
             poly(g, [[-0.075, -0.55], [0.065, -0.55], [0.085, -0.84], [-0.085, -0.84]])
             paint(g, ink(pal.red))

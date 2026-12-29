@@ -208,7 +208,7 @@ const labyrinth = contraption<{ in: number; boot: number }>({
     const at = (p: Pt, q: Pt): Pt => [x + p[0] + (q[0] - p[0]) * k, y + p[1] + (q[1] - p[1]) * k]
     curve(g, [[hip[0] - 0.04, hip[1] + 0.0], [hip[0] - 0.26, hip[1] + 0.02], [hip[0] - 0.35, hip[1] + 0.26]])
     paint(g, null, pal.ink, 0.035)
-    person(g, { ...blackFigure, h: 1.18, limb: 0.09, trunk: 0.23, head: 0.12 }, { hip, hands: [at([-0.03, -0.02], [-0.76, 0.06]), at([-0.08, 0.07], [0.02, -0.22])], feet: [at([-0.24, 0.8], [0.1, 0.5]), [x - 0.54, y + 0.66]], face: 1, lean: 0.1 - k * 0.26 }, (neck, h, r) => {
+    person(g, { ...blackFigure, h: 1.18, limb: 0.09, trunk: 0.23, head: 0.12 }, { hip, hands: [at([-0.03, -0.02], [-0.76, 0.06]), at([-0.08, 0.07], [0.02, -0.22])], feet: [at([-0.24, 0.83], [0.1, 0.5]), [x - 0.54, y + 0.66]], face: 1, lean: 0.1 - k * 0.26 }, (neck, h, r) => {
       line(g, pal.red, 0.05, [hip[0] - 0.09, hip[1] - 0.02], [hip[0] + 0.09, hip[1] - 0.02])
       line(g, pal.ink, 0.19, neck, h)
       const on = (p: number, q: number): Pt => [h[0] + p * r, h[1] + q * r]
@@ -697,7 +697,7 @@ export const attic: Realm = {
         // There are two of them, turn about. One runs with it, a pace to every bounce, hands it on and walks back; and by then
         // the other has gone.
         const back = Math.round(n * 0.75 + far / 0.86) - n * 0.75
-        const man = (k: number, hue: string, front = false) => {
+        const man = (k: number, hue: string) => {
           const left = l.T * 2 - k
           const on = k < d
           const q = ramp01(k, d + 0.12, l.T * 2 - 0.34)
@@ -710,13 +710,15 @@ export const attic: Realm = {
           const go = on ? smooth(ramp01(k, 0, 0.16)) * (1 - smooth(ramp01(k, d - 0.12, d))) : Math.min(1, 7 * q * (1 - q))
           const step = 0.34 + ((on ? far / n / 1.5 : far / back / 2) - 0.34) * go
           const paces = on ? (k / d) * n * 0.75 : n * 0.75 + home * back
-          const bob = on ? Math.abs(Math.sin(paces * TAU)) * 0.05 : 0
-          const swing = Math.sin(paces * TAU) * 0.12 * (on ? 1 : go)
+          // On the longer run the handoff is halfway through a step. Finish it as he turns.
+          const bob = Math.abs(Math.sin(paces * TAU)) * 0.05 * (1 - smooth(ramp01(k, d, d + 0.12)))
+          const swing = Math.sin(paces * TAU) * 0.12 * go
           const hip: Pt = [x - mix(0.14, 0.2), mix(0.83, 0.9) - bob]
-          const feet = stride(x - 0.12, 1.4, paces, step, mix(0.25, 0.25 + go * 0.25))
-          const pose = { hip, lean: mix(0.06, 0.16), hands: [[x + 0.08 + swing * (1 - up), mix(0.82, 0.24 - bob)], [x + mix(-0.24 - swing, -0.44), mix(0.84, 0.66 + swing * 0.8)]] as [Pt, Pt], feet, turn }
-          // A line left round whoever is in front.
-          if (front) person(g, { h: 1.2, skin: pal.ground, limb: blackFigure.limb + 0.045, trunk: blackFigure.trunk + 0.045, head: 0.125 }, pose)
+          const finish = (n % 2) * 0.25 * smooth(ramp01(k, d - 0.1, d + 0.1)) * (1 - home)
+          const feet = stride(x - 0.12, 1.4, paces + finish, step, mix(0.25, 0.5) * go)
+          const pose = { hip, lean: mix(0.06, 0.16), hands: [[x + 0.08 + swing * (1 - up), mix(0.82, 0.24 - bob)], [x + mix(-0.24 - swing, -0.44), mix(0.84, 0.66 + swing * 0.8)]] as [Pt, Pt], feet, turn, spread: 0.115 * (1 - turn * turn) }
+          // Leave the same fine reserve round both of them as they change places.
+          person(g, { h: 1.2, skin: pal.ground, limb: blackFigure.limb + 0.045, trunk: blackFigure.trunk + 0.045, head: 0.125 }, pose)
           person(g, { ...blackFigure, h: 1.2 }, pose, (neck, head, r) => {
             line(g, hue, 0.032, [head[0] - r * 1.05, head[1] - 0.02], [head[0] + r * 1.05, head[1] - 0.05])
             line(g, pal.ground, 0.016, [hip[0] - 0.05 * turn, hip[1] - 0.1], [neck[0] - 0.02 * turn, neck[1] + 0.12])
@@ -725,7 +727,7 @@ export const attic: Realm = {
         const k = l.since(s.on)
         const odd = l.count(s.on) % 2
         man(k + l.T, odd ? pal.cream : pal.red)
-        man(k, odd ? pal.red : pal.cream, true)
+        man(k, odd ? pal.red : pal.cream)
         rect(g, -0.6, 1.42, n + 0.12, 0.07, pal.ink)
       },
     }),
@@ -808,7 +810,7 @@ export const attic: Realm = {
         line(g, pal.ink, 0.035, [0.82, 0.1], [0.82, 1.9])
         poly(g, [[0.82, 0.02], [0.88, 0.2], [0.76, 0.2]])
         paint(g, pal.ink)
-        person(g, { ...blackFigure, h: 1.5, limb: 0.1, trunk: 0.26 }, { hip: [0.46, 1.1], hands: [[0.8, 0.9], [0.42, 1.04]], feet: [[0.3, 1.84], [0.62, 1.84]] }, (_n, h, r) => crest(g, h, r, pal.red))
+        person(g, { ...blackFigure, h: 1.5, limb: 0.1, trunk: 0.26 }, { hip: [0.46, 1.1], hands: [[0.82, 0.9], [0.42, 1.04]], feet: [[0.3, 1.87], [0.62, 1.87]] }, (_n, h, r) => crest(g, h, r, pal.red))
         disc(g, 0.4, 0.98, 0.34)
         paint(g, pal.red, pal.ink, 0.06)
         if (c === 'star') star(g, 0.4, 0.98, 0.08, 0.24, 8)

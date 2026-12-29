@@ -554,17 +554,15 @@ export const op: Realm = {
         g.lineCap = 'butt'
         for (let i = 0; i <= n * 11 + 6; i++) {
           const y0 = -0.77 + i / 11
-          const pts: Pt[] = []
-          for (let j = 0; j <= 48; j++) {
-            const x = -0.5 + j / 48
-            let y = y0
-            for (const [bx, by, much] of balls) {
-              const dy = y0 - by
-              const dx = x - bx
-              const push = 0.42 * much * Math.exp(-(dx * dx) / 0.05)
-              y += Math.sign(dy || 1) * push * Math.exp(-Math.abs(dy) / 0.42)
+          const pts: Pt[] = Array.from({ length: 49 }, (_, j) => [-0.5 + j / 48, y0])
+          for (const [bx, by, much] of balls) {
+            const dy = y0 - by
+            // The bend changes sides behind the ball, without jumping across it in one frame.
+            const push = 0.3 * much * Math.tanh(dy / 0.11) * Math.exp(-Math.abs(dy) / 0.42)
+            for (const pt of pts) {
+              const dx = pt[0] - bx
+              pt[1] += push * Math.exp(-(dx * dx) / 0.05)
             }
-            pts.push([x, y])
           }
           line(g, pal.black, 0.047, ...pts)
         }

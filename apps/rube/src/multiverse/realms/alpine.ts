@@ -168,12 +168,12 @@ const handcar = contraption<{ on: number; off: number }>({
       line(g, p.ink, 0.06, [-0.15, 0.24], [0, pivot], [0.15, 0.24])
       for (const s of [-1, 1] as const) {
         const grip: Pt = [s * arm * Math.cos(a), pivot + s * arm * Math.sin(a)]
-        const dip = Math.max(0, s * Math.sin(a)) * 0.16
-        person(g, { h: 0.92, skin: p.ink, limb: 0.066, cloth: s < 0 ? p.a : p.b, trunk: 0.17, head: 0.085 }, {
-          hip: [s * 0.52, -0.16 + dip], lean: 0.12 + dip * 1.6, face: -s as 1 | -1, hands: [grip, grip], feet: [[s * 0.46, 0.2], [s * 0.58, 0.2]],
+        const dip = 0.065 * smooth(ramp01(s * Math.sin(a), 0, 0.41))
+        person(g, { h: 0.8, skin: p.ink, limb: 0.066, cloth: s < 0 ? p.a : p.b, trunk: 0.17, head: 0.085 }, {
+          hip: [s * 0.52, -0.23 + dip], lean: 0.12 + dip * 1.6, face: -s as 1 | -1, hands: [grip, grip], feet: [[s * 0.42, 0.165], [s * 0.62, 0.165]],
         }, (_neck, [hx, hy], r) => {
           dot(g, hx, hy, r, p.pale, p.ink, 0.024)
-          line(g, p.ink, 0.06, [hx - 0.1, hy - 0.06], [hx + 0.1, hy - 0.06])
+          line(g, p.ink, 0.06, [hx - 0.1, hy - 0.07], [hx + 0.1, hy - 0.07])
         })
       }
       const lever: Pt[] = [[-arm * Math.cos(a), pivot - arm * Math.sin(a)], [arm * Math.cos(a), pivot + arm * Math.sin(a)]]
@@ -481,9 +481,10 @@ const climber = contraption<{ on: number; off: number }>({
         const first = pulls % 2 ? 1 - 2 * hand : 0
         return [0.3 - ((k + hand) % 2 && t < d ? 0.05 * Math.sin(Math.PI * e) : 0), -0.37 + pull * (a - first * smooth(back))]
       }
-      // His feet push off the rope, and are drawn up to push off it again.
-      const push = 0.17 * (smooth(ramp01(f, 0.3, 0.7)) - smooth(ramp01(f, 0.7, 1)))
-      person(g, { h: 0.92, skin: p.ink, limb: 0.072, cloth: p.a, trunk: 0.18, head: 0.09 }, { hip: [0.12, 0.15], lean: 0.08, hands: [holds(0), holds(1)], feet: [[0.25, 0.36 + push], [0.29, 0.4 + push]] }, (_neck, [hx, hy], r) => {
+      // One boot over the other on the rope. Start the push on the bottom rung and duck under the departing ball.
+      const push = 0.17 * (smooth(ramp01(f, 0.25, 0.68)) - smooth(ramp01(f, 0.68, 1)))
+      const lean = 0.08 + 0.33 * (smooth(ramp01(t, d - 0.1, d + 0.08)) - smooth(ramp01(t, d + 0.18, d + 0.4)))
+      person(g, { h: 0.92, skin: p.ink, limb: 0.072, cloth: p.a, trunk: 0.18, head: 0.09 }, { hip: [0.12, 0.15], lean, hands: [holds(0), holds(1)], feet: [[0.25, 0.21 + push], [0.29, 0.31 + push]] }, (_neck, [hx, hy], r) => {
         dot(g, hx, hy, r, p.pale, p.ink, 0.024)
         g.beginPath()
         g.arc(hx, hy - 0.02, r + 0.01, Math.PI, 0)

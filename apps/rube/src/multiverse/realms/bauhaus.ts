@@ -82,8 +82,12 @@ leans: () => [[4, 3]],
       const at = (f: number): Pt => [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]
       const d = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + Math.PI / 2
       const side = (f: number, q: number): Pt => { const [u, v] = at(f); const w = (w0 + (w1 - w0) * f) * q; return [u + Math.cos(d) * w, v + Math.sin(d) * w] }
-      inks.forEach((ink, i) => { poly(g, [side(i / n, 1), side((i + 1) / n, 1), side((i + 1) / n, -1), side(i / n, -1)]); paint(g, ink) })
-      poly(g, [side(0, 1), side(1, 1), side(1, -1), side(0, -1)])
+      // One solid limb under the bands, so the stage can't show through at a join.
+      const stripe = (a: number, b: number) => poly(g, [side(a, 1), side(b, 1), side(b, -1), side(a, -1)])
+      stripe(0, 1)
+      paint(g, inks[0])
+      inks.forEach((ink, i) => { if (ink !== inks[0]) { stripe(i / n, (i + 1) / n); paint(g, ink) } })
+      stripe(0, 1)
       paint(g, null, pal.ink, 0.025)
     }
     const lifted: Pt = [x + knee * 0.44, 0.74]
@@ -365,14 +369,14 @@ export const bauhaus: Realm = {
         const { g, pal } = l
         const w = s.p[1][0] - s.p[0][0]
         const base = s.p[s.p.length - 1][1] + 0.5
-        const x0 = s.p[0][0] - w * 1.5
-        if (x0 > -0.4) ruled(l, [-0.5, 0.23], [x0 + 0.02, 0.23])
+        ruled(l, [-0.5, 0.23], [s.p[0][0] - w, 0.23])
         s.p.forEach(([x, y], i) => {
-          const d = kick(l.since(s.at[i]), 0.05, 0.4) * 0.06
+          // The last step still has to meet the outgoing rail when it gives.
+          const d = kick(l.since(s.at[i]), 0.05, 0.4) * (i === s.p.length - 1 ? 0.03 : 0.06)
           rect(g, x - w / 2 - 0.005, y + 0.21 + d, w + 0.01, base - y - 0.21 - d, [pal.red, pal.ochre, pal.ink][i % 3])
         })
         const [lx, ly] = s.p[s.p.length - 1]
-        ruled(l, [lx + w / 2, ly + 0.23], [l.at(1e9).x, ly + 0.23])
+        ruled(l, [lx + w / 2 - 0.01, ly + 0.23], [l.at(1e9).x, ly + 0.23])
       },
     }),
     contraption<{ a: number; b: number }>({

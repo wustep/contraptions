@@ -251,13 +251,14 @@ const organ = contraption<{ at: number }>({
     // The one who plays: a fox, in a cowl.
     const n = Math.floor(l.since(s.at) / NOTE)
     const beat = (l.since(s.at) % NOTE) / NOTE
-    const down = n < 7 ? 0.03 * Math.max(1 - ramp01(beat, 0, 0.5), n < 6 ? smooth(ramp01(beat, 0.85, 1)) : 0) : 0
+    const press = n < 6 ? smooth(ramp01(beat, 0.85, 1)) : 1 - smooth(ramp01(l.until(s.at), 0, NOTE * 0.15))
+    const down = 0.03 * Math.max(press, n < 7 ? 1 - ramp01(beat, 0, 0.5) : 0)
     const key = n < 7 ? n % 3 : 0
     const to = n < 7 ? key + (((n + 1) % 3) * (n < 6 ? 1 : 0) - key) * smooth(ramp01(beat, 0.4, 0.85)) : 0
     // Its keys stick out of the end of the case, and go down.
     rect(g, 0.18, 1.0, 0.24, 0.05, pal.brown, pal.ink, 0.024)
     for (let i = 0; i < 3; i++) rect(g, 0.19 + i * 0.075, 0.95 + (i === Math.round(to) ? down : 0), 0.066, 0.05, pal.white, pal.ink, 0.016)
-    const hand: Pt = [0.215 + to * 0.075, 0.9 + down]
+    const hand: Pt = [0.223 + to * 0.075, 0.906 + down]
     const brush = even([[-0.24, 1.32], [-0.36, 1.2], [-0.36, 1.0], [-0.42, 0.76]])
     taper(g, brush, (f) => 0.03 + 0.15 * Math.sin(Math.PI * Math.min(1, 0.1 + f * 0.88)) ** 0.8, 18, true)
     paint(g, pal.red, pal.ink, 0.03)
@@ -580,21 +581,21 @@ export const codex: Realm = {
         const [head, foot] = [-0.42, n - 0.55]
         for (const [ink, lw] of [[pal.ink, 0.1], [pal.brown, 0.055]] as const) {
           for (const y of [head, foot]) line(g, ink, lw, [-0.45, y], [0.45, y])
-          for (const x of [-0.42, 0.42]) line(g, ink, lw, [x, head], [x, foot])
+          for (const x of [-0.445, 0.445]) line(g, ink, lw, [x, head], [x, foot])
         }
         s.at.forEach((at, i) => {
           const d = i % 2 ? 1 : -1
           const k = l.since(at)
           // Away from the ball first.
-          const a = wobble(k, 1.4, 3) * 0.3
+          const a = wobble(k, 1.4, 3) * 0.22
           // The clapper is a little behind it, and comes up against the side.
           const c = Math.max(-0.42, Math.min(0.42, wobble(Math.max(0, k - 0.1), 1.3, 3) * 0.4 - a))
           // The lowest has the foot of the frame under it.
           const y = s.y[i] + 0.02 - (i / (s.at.length - 1)) * 0.16
-          line(g, pal.ink, 0.035, [d * 0.4, y - 0.12], [d * 0.25, y - 0.12])
-          frame(g, d * 0.27, y - 0.12, -a * d, () => {
+          line(g, pal.ink, 0.035, [d * 0.43, y - 0.12], [d * 0.22, y - 0.12])
+          frame(g, d * 0.23, y - 0.12, -a * d, () => {
             frame(g, 0, 0.06, -c * d, () => { line(g, pal.ink, 0.03, [0, 0], [0, 0.22]); disc(g, 0, 0.235, 0.034); paint(g, pal.ink) })
-            curve(g, [[-0.05, 0.02], [-0.09, 0.16], [-0.16, 0.28], [0.16, 0.28], [0.09, 0.16], [0.05, 0.02]], true)
+            curve(g, [[-0.05, 0.02], [-0.09, 0.16], [-0.14, 0.28], [0.14, 0.28], [0.09, 0.16], [0.05, 0.02]], true)
             paint(g, pal.gold, pal.ink, 0.026)
             line(g, pal.red, 0.02, [-0.1, 0.2], [0.1, 0.2])
           })
@@ -621,8 +622,8 @@ export const codex: Realm = {
       draw(l, s) {
         const { g, pal } = l
         const ex = l.at(1e9).x
-        if (s.cx) stem(l, [-0.5, 0.225], [s.cx - 0.45, 0.225])
-        if (ex > s.cx + 0.6) stem(l, [s.cx + 0.44, -0.775], [ex, -0.775])
+        if (s.cx || !l.first) stem(l, [-0.5, 0.225], [s.cx - 0.43, 0.225])
+        if (ex > s.cx + 0.6 || !l.last) stem(l, [s.cx + 0.43, -0.775], [ex, -0.775])
         frame(g, s.cx, 0, 0, () => {
           line(g, pal.ink, 0.05, [-0.5, 0.49], [1.42, 0.49])
           const f = smooth(shuttle(l, s.at, s.top))
@@ -690,7 +691,7 @@ export const codex: Realm = {
         const { g, pal } = l
         const ex = l.at(1e9).x
         if (s.cx) stem(l, [-0.5, 0.225], [s.cx - 0.38, 0.24])
-        if (ex > s.cx + 0.6) stem(l, [s.cx - 0.31, 1.29], [s.cx + 0.06, 1.29], [s.cx + 0.46, 1.24], [ex, 1.225])
+        stem(l, [s.cx - 0.31, 1.29], [s.cx + 0.06, 1.29], [Math.min(ex - 0.18, s.cx + 0.46), 1.24], [ex, 1.225])
         const spit = kick(l.since(s.out - 0.2), 0.18, 0.5)
         frame(g, s.cx, 0, 0, () => {
           const wing = Math.sin(l.clock * 1.4) * 0.05 + spit * 0.16

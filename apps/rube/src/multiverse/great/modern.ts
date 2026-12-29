@@ -326,9 +326,10 @@ const RX = 2
 /** A rail in the school: cut square, and right up against the dot that a track stops in. */
 export function ruled(l: Live, a: Pt, b: Pt): void {
   const { g, pal } = l
+  // Reach into the peg, even for the sliver of rail between a rising bar and its exit.
   const x0 = Math.abs(a[0] + 0.5) < 0.01 && !l.first ? a[0] + 0.035 : a[0]
   const x1 = Math.abs(b[0] - l.at(1e9).x) < 0.01 && !l.last ? b[0] - 0.035 : b[0]
-  if (x1 - x0 < 0.03) return
+  if (x1 <= x0) return
   g.save()
   g.lineCap = 'butt'
   line(g, pal.ink, 0.06, [x0, a[1]], [x1, b[1]])

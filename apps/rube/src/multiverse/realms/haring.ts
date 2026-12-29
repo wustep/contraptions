@@ -49,12 +49,19 @@ function rays(g: G, ink: string, x: number, y: number, r: number, len: number, a
     line(g, ink, w, [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(a) * (r + len), y + Math.sin(a) * (r + len)])
   }
 }
-/** `run` is how far its legs are out, front and back, and `wide` how much of its length is to be seen when it turns round. */
-function hound(g: G, pal: Pal, fill: string, x: number, y: number, s: number, jaw: number, hop: number, run = 0, wide = 1): void {
+// At the middle of a turn, two ears and two paws seen from the front.
+const FRONT: Pt[] = [[-0.19, -0.36], [-0.19, -0.56], [-0.19, -0.7], [-0.15, -0.78], [-0.08, -0.7], [0.08, -0.7], [0.15, -0.78], [0.19, -0.7], [0.19, -0.56], [0.19, -0.48], [0.19, -0.42], [0.19, -0.38], [0.19, -0.36], [0.18, 0], [0.08, 0], [0.08, -0.22], [-0.08, -0.22], [-0.08, 0], [-0.18, 0]]
+/** `run` is how far its legs are out, front and back, and `turn` how much of its length is to be seen when it turns round. */
+function hound(g: G, pal: Pal, fill: string, x: number, y: number, s: number, jaw: number, hop: number, run = 0, turn = 1): void {
   frame(g, x, y - hop, 0, () => {
     const [r, up] = [run * 0.15, -Math.abs(run) * 0.05]
     const body: Pt[] = [[-0.5, -0.36], [-0.62, -0.56], [-0.5, -0.5], [-0.3, -0.52], [0.12, -0.52], [0.2, -0.78], [0.3, -0.7], [0.62, -0.7 - jaw * 0.12], [0.62, -0.58 - jaw * 0.1], [0.42, -0.52], [0.62, -0.46 + jaw * 0.1], [0.58, -0.36 + jaw * 0.1], [0.34, -0.34], [0.32 + r, up], [0.16 + r, up], [0.14, -0.22], [-0.2, -0.22], [-0.24 - r, up], [-0.42 - r, up]]
-    poly(g, body.map(([a, b]): Pt => [a * wide, b]))
+    const wide = facing(turn)
+    const front = 1 - smooth(ramp01(Math.abs(turn), 0, 0.55))
+    poly(g, body.map(([a, b], i): Pt => {
+      const [u, v] = FRONT[i]
+      return [a * wide * (1 - front) + u * Math.sign(wide) * front, b + (v - b) * front]
+    }))
     g.lineJoin = 'round'
     // A big one has no thicker an edge than anybody else.
     paint(g, null, pal.ink, Math.min(LW * 2.6, (LW * 2) / s))
@@ -244,16 +251,17 @@ function face(l: Live, s: { in: number; out: number }): void {
   curve(g, [[0.34, -0.3], [0.5, -0.98 - jump], [1.5, -1.34 - jump], [2.5, -0.98 - jump], [2.66, -0.3], [2.6, 0.5], [2.16, 1.14], [1.5, 1.3], [0.84, 1.14], [0.4, 0.5]], true)
   paint(g, pal.b, pal.ink, 0.085)
   // Three eyes, which follow it round in there.
-  const chase = t < inside ? t * 9 : 0
-  const bored = l.until(s.in)
-  const idle: Pt = [-0.95 * smooth(1 - Math.min(1, bored / 0.8)) + 0.2, 0.25]
+  const chase = Math.min(t, inside) * 9
+  const ear: Pt = [-0.75, 0.25]
+  const lip: Pt = [0.7, 0.8]
   const blend = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
   for (const [i, ex] of [0.82, 1.5, 2.18].entries()) {
     const ey = -0.42 - (i === 1 ? 0.14 : 0) - jump
     disc(g, ex, ey, 0.29)
     paint(g, pal.c, pal.ink, 0.075)
-    const spun: Pt = [Math.cos((t < inside ? chase : inside * 9) + i * 2.1), Math.sin((t < inside ? chase : inside * 9) + i * 2.1)]
-    const turn = t < inside ? blend(idle, spun, smooth(ramp01(t, 0, 0.16))) : t < inside + 0.9 ? blend(spun, [0.7, 0.8], smooth(ramp01(t, inside, inside + 0.16))) : blend([0.7, 0.8], idle, smooth(ramp01(t, inside + 0.9, inside + 1.15)))
+    const spun: Pt = [Math.cos(chase + i * 2.1), Math.sin(chase + i * 2.1)]
+    // Watch it out along the tongue, then look back at the ear before the next one comes in.
+    const turn = t < inside ? blend(ear, spun, smooth(ramp01(t, 0, 0.16))) : t < inside + 0.16 ? blend(spun, lip, smooth(ramp01(t, inside, inside + 0.16))) : blend(lip, ear, smooth(ramp01(t, l.T - 0.34, l.T)))
     disc(g, ex + turn[0] * 0.12, ey + turn[1] * 0.12, 0.13)
     paint(g, pal.ink)
   }
@@ -356,7 +364,7 @@ function dog(g: G, pal: Pal, fill: string, w: number): void {
   // Its lowest paw is on the floor, unless it is in the air.
   const y = f < 1 ? 1.064 - 5.456 * f * (1 - f) : 1.4 - Math.abs(Math.sin(tilt)) * 0.2 - Math.cos(tilt) * 0.27 * (1 - land)
   const jaw = f < 1 ? 0.4 : w < 3.72 ? 0.3 + Math.max(0, Math.sin((w - 1.1) * 18)) * 0.3 * (1 - going) : 0.3
-  frame(g, f < 1 ? 0.5 + 3 * f : 3.5 - 3 * home, y, tilt, () => hound(g, pal, fill, 0, 0.27, 0.62, jaw, going * step * 0.1 + Math.sin(Math.acos(turn)) * 0.05, f < 1 ? Math.sin(f * Math.PI) * 0.9 : going * (step * 1.6 - 0.6), facing(turn)), 1 + land * 0.5, 1 - land)
+  frame(g, f < 1 ? 0.5 + 3 * f : 3.5 - 3 * home, y, tilt, () => hound(g, pal, fill, 0, 0.27, 0.62, jaw, going * step * 0.1, f < 1 ? Math.sin(f * Math.PI) * 0.9 : going * (step * 1.6 - 0.6), turn), 1 + land * 0.5, 1 - land)
 }
 /** A hand of his: under the ball for as long as he has it, on after it as far as `past` when it goes, and back to where the next one lands. */
 function palm(l: Live, got: number, off: number, past: Pt): Pt {
@@ -792,8 +800,9 @@ export const haring: Realm = {
         const d = s.out - s.into
         const top = GULLET
         const end = n - 0.62
-        const lump = k < d + 0.2 ? k / d : -1
-        const fat = (f: number) => (lump >= 0 ? 0.12 * Math.exp(-(((f - lump) * (end - top)) ** 2) / 0.03) : 0)
+        const lump = k / d
+        const swell = 0.12 * smooth(ramp01(k, 0, 0.08)) * (1 - smooth(ramp01(k, d, d + 0.2)))
+        const fat = (f: number) => swell * Math.exp(-(((f - lump) * (end - top)) ** 2) / 0.03)
         const w = (f: number) => 0.15 + fat(f)
         const mid = (f: number) => Math.sin(f * Math.PI * n * 1.0 + l.clock * Math.PI) * 0.12 * Math.sin(f * Math.PI)
         // Its jaws, open to the sky, are the same line as the rest of it.

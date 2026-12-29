@@ -191,8 +191,8 @@ const walking = contraption<{ from: number; k: number; go: number }>({
   draw(l, { from, k, go }) {
     const { g, pal: p, n } = l
     const { r, beat } = WALK
-    rail(l, rule, [-0.5, 0], [from - 0.26, 0])
-    rail(l, rule, [from + 2 * r * k + 0.26, 0], [n - 0.5, 0])
+    rail(l, rule, [-0.5, 0], [from - 0.23, 0])
+    rail(l, rule, [from + 2 * r * k + 0.23, 0], [n - 0.5, 0])
     const a = Math.PI + ((l.tau - go) / beat) * TAU
     const [x, y] = [from + r + r * Math.cos(a), r * Math.sin(a)]
     const mid = from + r * k
@@ -287,6 +287,8 @@ const yoke = contraption<{ x: number; on: number; off: number }>({
   },
   draw(l, { x, on, off }) {
     const { g, pal: p } = l
+    // The guide hangs from the track. Take it under the white rim.
+    line(g, p.b, 0.03, [x + 0.34, 0.42], [x + 0.34, -0.84])
     rail(l, rule, [-0.5, 0], [x - 0.3, 0])
     rail(l, rule, [x + 0.24, -1], [l.at(1e9).x, -1])
     const t = l.since(on)
@@ -295,8 +297,6 @@ const yoke = contraption<{ x: number; on: number; off: number }>({
     const a = Math.PI / 2 - Math.PI * (t < d ? t / d : 1 + smooth(ramp01(t, d + 0.32, l.T - 0.36)))
     const c: Pt = [x + 0.94, -0.12]
     const pin: Pt = [c[0] + 0.5 * Math.cos(a), c[1] + 0.5 * Math.sin(a)]
-    // What keeps the yoke upright hangs from the track.
-    line(g, p.b, 0.03, [x + 0.34, 0.42], [x + 0.34, -0.8])
     dot(g, ...c, 0.5, p.pale, p.ink, 0.036)
     centre(g, p, ...c, 0.47)
     // The slot is as wide as the wheel. The ball's end of it is bent up to where the ball is.
@@ -648,9 +648,10 @@ export const blueprint: Realm = {
           line(g, p.ink, 0.017, [1.91, 0], [i % 3 ? 1.98 : 2.03, 0])
         })
         // From the corner of the one track to the corner of the other.
-        if (a > Math.PI + 0.115) {
+        const corner = Math.asin(0.2 / 1.87)
+        if (a > Math.PI + corner) {
           g.beginPath()
-          g.arc(2, 0, 1.87, Math.PI + 0.115, Math.min(a, TAU - 0.115))
+          g.arc(2, 0, 1.87, Math.PI + corner, Math.min(a, TAU - corner))
           stripe(g, p.a, 0.054)
         }
         frame(g, 2, 0, a, () => {

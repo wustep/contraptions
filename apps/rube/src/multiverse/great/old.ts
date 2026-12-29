@@ -314,14 +314,14 @@ export const horse: Contraption = contraption<{ go: number; into: number; out: n
   draw(l, s) {
     const { g, pal } = l
     rect(g, -0.6, 0.355, 4.2, 0.09, pal.ink)
-    rect(g, 3.0, 0.21, 0.5, 0.1, pal.ink)
+    rect(g, 3.0, 0.21, 0.5, 0.16, pal.ink)
     // Whoever is outside, throwing.
     const k = l.since(s.go)
-    const heave = kick(k, 0.16, 0.7)
-    // His hands go up with it, and come down when it is in.
-    const up = smooth(ramp01(k, 0.04, 0.2)) * (1 - smooth(ramp01(k, 0.75, 1.15)))
+    // He crouches to take it in both hands, then straightens as it leaves.
+    const ready = 0.45 * smooth(ramp01(l.until(s.go), 0.04, 0.34))
+    const up = smooth(ramp01(k, 0.08, 0.24)) * (1 - (1 - ready) * smooth(ramp01(k, 0.75, 1.15)))
     const hand = (a: Pt, b: Pt): Pt => [a[0] + (b[0] - a[0]) * up, a[1] + (b[1] - a[1]) * up]
-    person(g, { h: 1.08, skin: pal.ink, limb: 0.08, trunk: 0.18 }, { hip: [-0.06, -0.05 - heave * 0.03], lean: 0.1 - heave * 0.3, hands: [hand([0.2, -0.08], [0.17, -0.6 - heave * 0.1]), hand([0.12, -0.03], [0.02, -0.64 - heave * 0.1])], feet: [[-0.22, 0.335], [0.16, 0.335]] }, (_n, h, r) => {
+    person(g, { h: 1.08, skin: pal.ink, limb: 0.08, trunk: 0.18 }, { hip: [-0.32, 0.01 - up * 0.14], lean: 0.54 - up * 0.47, hands: [hand([0.08, 0.18], [0.12, -0.54]), hand([-0.24, 0.18], [-0.02, -0.65])], feet: [[-0.41, 0.335], [-0.05, 0.335]] }, (_n, h, r) => {
       crest(g, h, r, pal.red)
       line(g, pal.cream, 0.016, [h[0] - r, h[1] - r * 0.2], [h[0] + r, h[1] - r * 0.2])
     })

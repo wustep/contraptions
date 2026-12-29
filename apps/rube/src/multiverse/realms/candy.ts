@@ -264,15 +264,16 @@ const pancake = contraption<{ x: number; on: number; up: number }>({
     dot(g, px, py, 0.06, p.pale, p.ink, 0.034)
     const f = ramp01(u, 0, 0.7)
     if (t >= d && f < 1) {
-      const [ax, ay] = inPan(x, PAN.flick)
-      const [bx, by] = inPan(x, 0)
-      frame(g, ax + (bx - ax) * f, ay + (by - ay) * f + 0.2 - 3.4 * f * (1 - f), PAN.flick * (1 - f) + Math.PI * 3 * f ** 1.5, () => { oval(g, 0, 0, 0.26, 0.055); paint(g, p.c, p.ink, 0.032) })
+      // Start and land at the centre of the pancake in the pan, even when the pan is tilted.
+      const [ax, ay] = inPan(x, PAN.flick, 0.075)
+      const [bx, by] = inPan(x, 0, 0.075)
+      frame(g, ax + (bx - ax) * f, ay + (by - ay) * f - 3.4 * f * (1 - f), PAN.flick * (1 - f) + Math.PI * 3 * f ** 1.5, () => { oval(g, 0, 0, 0.26, 0.055); paint(g, p.c, p.ink, 0.032) })
     }
   },
 })
 const PAN = { r: 0.84, y: 0.33, dip: -0.06, flick: 0.52 }
-/** Where a ball is that is in the pan, with the handle at that angle. */
-const inPan = (x: number, a: number): Pt => [x + PAN.r - PAN.r * Math.cos(a) + 0.33 * Math.sin(a), PAN.y - PAN.r * Math.sin(a) - 0.33 * Math.cos(a)]
+/** The ball or the pancake, so far off the pan with the handle at that angle. */
+const inPan = (x: number, a: number, height = 0.33): Pt => [x + PAN.r - PAN.r * Math.cos(a) + height * Math.sin(a), PAN.y - PAN.r * Math.sin(a) - height * Math.cos(a)]
 
 /** Nothing crosses a jelly without its being mentioned for some time afterwards. */
 const jelly = contraption<{ off: number; v: number }>({
@@ -331,10 +332,12 @@ const macaroon = contraption<{ x: number; on: number; off: number }>({
   },
   draw(l, { x }) {
     const { g, pal: p, n } = l
-    // The shelf hangs from the two rails.
-    line(g, p.ink, 0.06, [x - 0.465, 0.1], [x - 0.465, 0.474], [x + 1.465, 0.474], [x + 1.465, 0.1])
-    rail(l, twist, [-0.5, 0], [x - 0.44, 0])
-    rail(l, twist, [x + 1.44, 0], [n - 0.5, 0])
+    // Hang the shelf from the rails. Leave its end open where it rolls straight into another machine.
+    const left = x > 0 || !l.first
+    const right = x > 0 || !l.last
+    line(g, p.ink, 0.06, [x - 0.465, left ? 0.1 : 0.47], [x - 0.465, 0.47], [x + 1.465, 0.47], [x + 1.465, right ? 0.1 : 0.47])
+    if (left) rail(l, twist, [-0.5, 0], [x - 0.44, 0])
+    if (right) rail(l, twist, [x + 1.44, 0], [n - 0.5, 0])
   },
   over(l, { x, on, off }) {
     const { g, pal: p } = l
@@ -534,7 +537,7 @@ const bear = contraption<{ x: number; on: number; off: number }>({
   },
   draw(l, { x, on, off }) {
     const { g, pal: p } = l
-    rail(l, twist, [-0.5, 0], [x - 0.42, 0])
+    if (x || !l.first) rail(l, twist, [-0.5, 0], [x - 0.42, 0])
     rail(l, twist, [x + 0.46, 1], [l.at(1e9).x, 1])
     round(g, x - 0.46, 1.41, 0.92, 0.07, 0.035)
     paint(g, p.b, p.ink, 0.036)

@@ -399,18 +399,18 @@ function thrower(l: Live, t: number): void {
   }
   // He looks at it on the way round, then after it, and then for another.
   const face = -1 + 2 * smooth(ramp01(t, 0.36, 0.6)) - 2 * smooth(ramp01(t, 1.2, 1.5))
-  person(l.g, overall(l, 1.12), { hip: [hx, hy], lean, hands: [hand, [ax, ay]], feet: [[0.86, 0.2], [fx, fy]], bend: -1 }, capped(l, face))
+  person(l.g, overall(l, 1.12), { hip: [hx, hy], lean, hands: [[ax, ay], hand], feet: [[0.86, 0.2], [fx, fy]], bend: -1 }, capped(l, face))
 }
 /** Over his head from one side to the other, and he looks round for the next. */
 function catcher(l: Live, t: number): void {
   const a = 3.24 + 2.8 * smooth(ramp01(t, 0, 0.46))
   const low = kick(Math.max(0, t - 0.36), 0.12, 0.44) * 0.16
-  const ball: Pt = [2.72 + Math.cos(a) * 0.48, -1.62 + Math.sin(a) * 0.52 + low]
+  const ball: Pt = [2.72 + Math.cos(a) * 0.48, -1.62 + Math.sin(a) * 0.52]
   // When it has gone he lets his hands down in front of him, and comes round with them there.
   const side = t < 0.46 ? Math.cos(a) : posed(t, [[0.46, 0.97], [0.76, 0.97], [1.4, -0.995], [2, -0.995]])[0]
   const hip: Pt = [2.72 - side * 0.03, -1.5 + low * 0.4]
   const lean = side * 0.34
-  const [x, y, q] = posed(t, [[0.46, 3.06, -1.566, -1.814], [0.64, 3.06, -1.5, -2.2], [0.95, 2.88, -1.45, -3.1], [1.4, 2.54, -1.46, -3.1], [1.68, 2.46, -1.5, -3.6], [2, 2.371, -1.658, -4.614]])
+  const [x, y, q] = posed(t, [[0.46, 3.06, -1.714, -1.814], [0.64, 3.06, -1.5, -2.2], [0.95, 2.88, -1.45, -3.1], [1.4, 2.54, -1.46, -3.1], [1.68, 2.46, -1.5, -3.6], [2, 2.371, -1.658, -4.614]])
   const grip = (d: number): Pt => (t < 0.46 ? [ball[0] - Math.cos(a) * 0.13 + d * Math.sin(a) * 0.12, ball[1] - Math.sin(a) * 0.13 - d * Math.cos(a) * 0.12] : [x + d * Math.cos(q) * 0.12, y + d * Math.sin(q) * 0.12])
   person(l.g, overall(l, 0.92), { hip, lean, hands: [grip(-1), grip(1)], feet: [[2.5, -1.09], [2.92, -1.09 - kick(t, 0.2, 0.5) * 0.14]], face: 1, bend: 1 }, capped(l, Math.max(-1, Math.min(1, side * 1.8))))
 }
@@ -1017,18 +1017,30 @@ export const agit: Realm = {
       w: 1, h: 2, max: 1, weight: 0.05,
       draw(g, pal) {
         // One hammer, one man, one minute to go.
+        const arms: [Pt, Pt][] = [[[0.14, 0.9], [0.28, 1.1]], [[0.885, 0.81], [0.664, 0.44]]]
+        // Leave paper between the arms and the diagonal stripe on the poster.
+        for (const [e, h] of arms) {
+          poly(g, [[0.52, 0.8], e, h])
+          paint(g, pal.ground, pal.ground, 0.19)
+        }
+        line(g, pal.ground, 0.17, [0.2, 1.24], [0.78, 0.24])
         line(g, pal.red, 0.09, [0.2, 1.24], [0.78, 0.24])
         frame(g, 0.76, 0.26, 0.52, () => rect(g, -0.21, -0.12, 0.42, 0.24, pal.red))
         for (const [k, f] of [[[0.4, 1.54], [0.3, 1.82]], [[0.68, 1.52], [0.74, 1.82]]] as [Pt, Pt][]) { line(g, pal.ink, 0.15, [0.52, 1.2], k, f); line(g, pal.ink, 0.11, [f[0] - 0.01, 1.86], [f[0] + 0.1, 1.86]) }
         poly(g, [[0.32, 0.74], [0.72, 0.74], [0.68, 1.3], [0.38, 1.3]])
         paint(g, pal.ink)
-        for (const [e, h] of [[[0.14, 0.9], [0.28, 1.1]], [[0.86, 0.84], [0.62, 0.52]]] as [Pt, Pt][]) line(g, pal.ink, 0.11, [0.52, 0.8], e, h)
-        rect(g, 0.46, 0.62, 0.12, 0.16, pal.ink)
-        disc(g, 0.52, 0.56, 0.13)
+        // The upper hand grips the shaft just above the brim.
+        for (const [e, h] of arms) {
+          line(g, pal.ink, 0.11, [0.52, 0.8], e, h)
+          disc(g, ...h, 0.065)
+          paint(g, pal.ink)
+        }
+        rect(g, 0.42, 0.62, 0.12, 0.16, pal.ink)
+        disc(g, 0.46, 0.56, 0.13)
         paint(g, pal.ink)
-        poly(g, [[0.36, 0.54], [0.4, 0.4], [0.62, 0.4], [0.76, 0.54]])
+        poly(g, [[0.3, 0.54], [0.34, 0.4], [0.53, 0.4], [0.62, 0.54]])
         paint(g, pal.ink)
-        line(g, pal.paper, 0.022, [0.4, 0.53], [0.7, 0.53])
+        line(g, pal.paper, 0.022, [0.34, 0.53], [0.59, 0.53])
         rect(g, 0.44, 0.84, 0.17, 0.22, pal.red)
         line(g, pal.ink, 0.06, [0.06, 1.93], [0.94, 1.93])
       },

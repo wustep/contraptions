@@ -69,7 +69,7 @@ export const dividers = contraption<{ on: number; off: number; one: number; a: n
     disc(g, x, 0.36, 0.035)
     paint(g, pal.paper)
     // The knurled bit at the top, that a ball will just sit on.
-    poly(g, [[x - 0.045, 0.27], [x + 0.045, 0.27], [x + 0.13, 0.17], [x, 0.215], [x - 0.13, 0.17]])
+    poly(g, [[x - 0.045, 0.27], [x + 0.045, 0.27], [x + 0.13, 0.15], [x, 0.2], [x - 0.13, 0.15]])
     paint(g, pal.ink)
   },
 })

@@ -27,8 +27,8 @@ function print(g: G, ink: string, x: number, y: number, s: number, a: number): v
   frame(g, x, y, a, () => {
     curve(g, [[-0.14, 0.02], [-0.1, 0.24], [0.1, 0.24], [0.14, 0.02], [0, -0.06]], true)
     paint(g, ink)
-    for (const [fx, fy, l] of [[-0.11, -0.02, 0.24], [-0.04, -0.05, 0.31], [0.04, -0.05, 0.3], [0.11, -0.02, 0.23]] as const) line(g, ink, 0.065, [fx, fy + 0.05], [fx * 1.5, fy - l])
-    line(g, ink, 0.07, [0.1, 0.14], [0.27, -0.02])
+    for (const [fx, fy, w] of [[-0.11, -0.22, 0.058], [-0.04, -0.32, 0.065], [0.04, -0.36, 0.067], [0.11, -0.31, 0.065]]) line(g, ink, w, [fx, 0.02], [fx * 1.5, fy])
+    line(g, ink, 0.073, [0.08, 0.16], [0.17, 0.06], [0.27, -0.01])
   }, s)
 }
 /** Charcoal: one line, and it had better be right. */
@@ -48,6 +48,8 @@ function beast(g: G, pal: Pal, rng: Rng, kind: 'horse' | 'deer'): void {
   paint(g, fill)
   g.globalAlpha = 1
   coal(g, pal.ink, 0.035, body, true)
+  disc(g, 0.38, 0.59, 0.022)
+  paint(g, pal.ink)
   // From the line of the belly, which is lower on a deer.
   const belly = kind === 'horse' ? [0.985, 1.015, 0.985, 0.965] : [1.04, 1.055, 1.02, 0.985]
   for (const [i, x, d] of [[0, 0.82, -0.12], [1, 0.98, 0.1], [2, 1.45, -0.1], [3, 1.6, 0.14]] as const) coal(g, pal.ink, 0.045, [[x, belly[i]], [x + d * 0.3, 1.14], [x + d, 1.4]])
@@ -178,7 +180,7 @@ const slinger = contraption<{ on: number }>({
     fingers(g, pal, -0.5, 1.54)
     fingers(g, pal, 2.8, 4.5)
     // Big in the leg and no waist to speak of: that is how they saw themselves.
-    for (const [knee, foot] of [[[1.66, 0.86], [1.52, 1.4]], [[2.38, 0.82], [2.42, 1.4]]] as [Pt, Pt][]) {
+    for (const [knee, foot] of [[[1.66, 0.86], [1.52, 1.425]], [[2.38, 0.82], [2.42, 1.425]]] as [Pt, Pt][]) {
       taper(hip, knee, 0.13, 0.11)
       taper(knee, foot, 0.11, 0.035)
       line(g, skin, 0.055, foot, [foot[0] + 0.15, foot[1] + 0.01])
@@ -187,7 +189,7 @@ const slinger = contraption<{ on: number }>({
     poly(g, [[hip[0] - 0.13, hip[1] - 0.06], [hip[0] + 0.13, hip[1] - 0.06], [hip[0] + 0.2, hip[1] + 0.2], [hip[0] + 0.02, hip[1] + 0.12], [hip[0] - 0.18, hip[1] + 0.22]])
     paint(g, pal.red, pal.ink, 0.025)
     // One hand on his waist, and the other going round.
-    const left: Pt = [hip[0] - 0.14 + lean * 0.3, hip[1] - 0.3]
+    const left: Pt = [hip[0] - 0.12 + lean * 0.3, hip[1] - 0.3]
     const [ls, rs]: [Pt, Pt] = [[neck[0] - 0.12, neck[1] + 0.03], [neck[0] + 0.12, neck[1] + 0.03]]
     taper(ls, elbow(ls, left, 0.34, 0.34, 1), 0.07, 0.05)
     taper(elbow(ls, left, 0.34, 0.34, 1), left, 0.05, 0.03)
@@ -346,8 +348,8 @@ export const cave: Realm = {
           frame(g, x, y, d * -0.62, () => {
             curve(g, [[-0.13, 0], [-0.11, 0.18], [-0.05, 0.36], [0.07, 0.36], [0.11, 0.18], [0.13, 0], [0, -0.06]], true)
             paint(g, pal.white)
-            for (const [fx, len] of [[-0.1, 0.2], [-0.035, 0.27], [0.035, 0.26], [0.1, 0.19]] as const) line(g, pal.white, 0.06, [fx, 0.02], [fx * (1.5 + k * 0.7), -len])
-            line(g, pal.white, 0.064, [d * -0.07, 0.14], [d * -0.24, 0.0])
+            for (const [fx, len] of [[-0.1, 0.17], [-0.035, 0.24], [0.035, 0.27], [0.1, 0.23]] as const) line(g, pal.white, 0.06, [-d * fx, 0.02], [-d * fx * (1.5 + k * 0.7), -len])
+            line(g, pal.white, 0.064, [d * -0.07, 0.14], [d * -0.15, 0.05], [d * -0.24, 0.0])
           }, 0.92 + k * 0.08)
         })
       },
@@ -445,7 +447,10 @@ export const cave: Realm = {
           curve(g, body, true)
           paint(g, pal.ochre, pal.ink, 0.042)
           g.globalAlpha *= 0.45
-          for (let i = 0; i < 7; i++) line(g, pal.ink, 0.024, [0.78 + i * 0.1, -0.18], [0.76 + i * 0.1, -0.05 + (i % 2) * 0.05])
+          for (let i = 0; i < 7; i++) {
+            const drop = y * Math.max(0, 1 - i / 3)
+            line(g, pal.ink, 0.024, [0.78 + i * 0.1, -0.18 + drop], [0.76 + i * 0.1, -0.05 + drop + (i % 2) * 0.05])
+          }
           g.globalAlpha /= 0.45
           curve(g, [[1.46, -0.1], [1.56, -0.18], [1.54, -0.04]])
           paint(g, null, pal.ink, 0.04)

@@ -88,7 +88,7 @@ const chair = contraption<{ on: number; off: number }>({
     // Together for as long as there is somebody on it, and out along its own axes when there is not.
     const k = l.since(s.on)
     const held = s.off - s.on + 0.1
-    const e = k < held ? 0 : Math.sin(ramp01(k, held, l.T - 0.24) * Math.PI) ** 0.6
+    const e = Math.sin(smooth(ramp01(k, held, l.T - 0.24)) * Math.PI)
     // The back goes down out of the way, and up again under the next one as it comes off the step: that is what throws it over the top.
     const up = smooth(ramp01(k < held ? k : -l.until(s.on), -0.26, 0.17))
     const down = Math.min(1 - up, k < held ? 1 : smooth(ramp01(k, held, l.T - 0.42)))
@@ -98,12 +98,11 @@ const chair = contraption<{ on: number; off: number }>({
     for (const { at: [x, y, w, h], off } of STICKS) {
       const [a, b] = [x + off[0] * e, y + off[1] * e]
       // They were all painted yellow where they had been cut.
+      rect(g, a, b, w, h, pal.dark)
       if (w > h) {
         for (const q of [a, a + w - 0.1]) rect(g, q, b, 0.1, h, cap)
-        rect(g, a + 0.1, b, w - 0.2, h, pal.dark)
       } else {
-        rect(g, a, b, w, 0.11, cap)
-        rect(g, a, b + 0.1, w, h - 0.1, pal.dark)
+        rect(g, a, b, w, 0.1, cap)
       }
     }
     step(g, pal, 2.2, 2.555, 2)

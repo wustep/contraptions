@@ -529,7 +529,7 @@ const champagne = contraption<{ x: number; on: number; pop: number }>({
     rail(l, brass, [x + 0.34, -1], [l.at(1e9).x, -1])
     const t = l.since(on)
     const d = pop - on
-    const press = t < d ? ramp01(t, 0.04, d) : 0
+    const press = ramp01(t, 0.04, d) * (1 - smooth(ramp01(t, d, d + 0.05)))
     const s = l.since(pop)
     const jolt = 0.07 * kick(s, 0.04, 0.3)
     frame(g, x + 0.03 * press * Math.sin(t * 58), jolt, 0, () => {
@@ -673,7 +673,7 @@ function pailed(l: Live, caught: number, go: number): Pt {
   const s = l.since(caught - 0.22)
   const d = go - caught + 0.22
   const away = 1 - smooth(ramp01(s, 0, 0.18)) + smooth(ramp01(s, d + 0.04, d + 0.26))
-  const lift = s > 0.22 && s < d ? l.at(caught - 0.22 + s).y - (top + 0.02) : s >= d ? -0.14 * (1 - smooth(ramp01(s, d + 0.1, d + 0.5))) : 0
+  const lift = s > 0.22 && s < d ? l.at(caught - 0.22 + s).y - (top + 0.02) : s >= d ? -0.12 * (1 - smooth(ramp01(s, d + 0.1, d + 0.5))) : 0
   return [0.46 * away, top + 0.02 + lift + 0.01 * away]
 }
 /** One heats and one holds, and what goes between them is no business of anybody underneath. */
@@ -744,9 +744,11 @@ const fountain = contraption<{ off: number }>({
     // It is as high as the ball it has, and falls when there is none, and there is a little of it always.
     const t = l.tau
     const over = t - off
-    const y = Math.min(0.12, over < 0 ? l.at(t).y : 0.5 - n + 6.4 * over * over)
+    // At a brisk tempo the water still needs to get all the way back into the basin before the next lift.
+    const fall = Math.max(6.4, (n - 0.33) / (l.T - off) ** 2)
+    const y = Math.min(0.17, over < 0 ? l.at(t).y : 0.5 - n + fall * over * over)
     const up = 0.37 - (y + BALL)
-    if (up > 0.07) [p.b, p.a, p.ink].forEach((ink, i) => {
+    if (up > 0) [p.b, p.a, p.ink].forEach((ink, i) => {
       // Three to a side, each a little shorter than the one inside it, and all of them turned over at the top.
       const h = up * (0.4 + 0.3 * i)
       const x = 0.27 - 0.11 * i

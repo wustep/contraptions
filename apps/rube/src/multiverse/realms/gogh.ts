@@ -203,6 +203,8 @@ const cafe = contraption<{ set: number; shot: number }>({
       for (let i = 0; i < 6; i++) stroke(g, x + rng.range(-0.03, 0.05), 0.02 + i * 0.16, Math.PI / 2, 0.16, 0.035, rng.pick(['#8a978f', '#4a5856', '#748580']))
       line(g, pal.ink, 0.11, [x - 0.06, y + 0.1], [x + 0.1, y + 0.11])
     }
+    line(g, pal.ink, 0.14, up(0.49, -1.14), up(0.51, -1.27))
+    line(g, '#d9a05a', 0.08, up(0.49, -1.14), up(0.51, -1.27))
     const smock = () => poly(g, [[0.18, -0.1], up(0.24, -1.06), up(0.44, -1.2), up(0.72, -1.02), [0.8, -0.1]])
     smock()
     paint(g, '#cfd8c4')
@@ -981,6 +983,7 @@ export const gogh: Realm = {
           const heel: Pt = [toe[0] - Math.cos(a) * 0.1 + Math.sin(a) * 0.05, toe[1] - Math.sin(a) * 0.1 - Math.cos(a) * 0.05]
           limbs(cloth, 0.105, hip, elbow(hip, heel, 0.325, 0.325, -1), heel, toe)
         }
+        line(g, pal.ink, 0.085, arm, [neck[0] + 0.04, neck[1] - 0.05])
         limbs(cloth, 0.24, hip, [mix(hip[0], neck[0], 0.45), -0.52], [neck[0] - 0.01, neck[1] + 0.12])
         const bag = new Loaded()
         for (let i = 0; i < 13; i++) { const v = i / 12; bag.add(mix(neck[0], hip[0], v) + rng.range(-0.06, 0.06), mix(-0.56, -0.32, v), 1.45 + rng.range(-0.3, 0.3), 0.12, rng.pick([pal.teal, pal.green, pal.mid])) }
@@ -1000,7 +1003,9 @@ export const gogh: Realm = {
         paint(g, pal.orange, pal.ink, 0.03)
         curve(g, [[neck[0] - 0.1, neck[1] - 0.15], [neck[0] - 0.04, neck[1] - 0.26], [neck[0] + 0.09, neck[1] - 0.27], [neck[0] + 0.21, neck[1] - 0.12], [neck[0] + 0.05, neck[1] - 0.13]], true)
         paint(g, pal.pine, pal.ink, 0.032)
-        const palm: Pt = [SOW.x + Math.cos(a) * SOW.arm, SOW.y + Math.sin(a) * SOW.arm]
+        // Show the palm beneath it, right up to the instant of release.
+        const [bx, by] = inHand(a)
+        const palm: Pt = [bx - 0.05, by + 0.21]
         limbs(cloth, 0.08, arm, elbow(arm, palm, 0.255, 0.255, 1), palm)
         disc(g, ...palm, 0.055)
         paint(g, pal.orange, pal.ink, 0.024)
@@ -1211,7 +1216,7 @@ export const gogh: Realm = {
         const stone = [pal.pale, pal.teal, pal.mid, pal.green]
         thick(g, pal, rng, stone, () => poly(g, [[0.24, 1.6], [0.3, 1.0], [0.62, 0.78], [0.66, 0.44], [1.06, 0.4], [1.12, 0.8], [1.68, 0.94], [1.74, 1.62], [1.2, 1.56], [0.7, 1.6]]), [0.2, 0.3, 1.6, 1.4], () => 1.5, 120, 0.16, true)
         thick(g, pal, rng, [pal.orange, '#a63a24', pal.dark], () => poly(g, [[0.22, 1.04], [0.42, 0.72], [0.62, 0.74], [0.64, 0.9]]), [0.2, 0.7, 0.5, 0.4], () => -0.7, 22, 0.14, true)
-        thick(g, pal, rng, [pal.orange, '#a63a24', pal.dark], () => poly(g, [[1.1, 0.86], [1.18, 0.62], [1.62, 0.7], [1.76, 0.98]]), [1.0, 0.6, 0.8, 0.5], () => 0.5, 30, 0.14, true)
+        thick(g, pal, rng, [pal.orange, '#a63a24', pal.dark], () => poly(g, [[1.12, 0.86], [1.09, 0.62], [1.62, 0.7], [1.76, 0.98]]), [1.0, 0.6, 0.8, 0.5], () => 0.5, 30, 0.14, true)
         thick(g, pal, rng, [pal.mid, pal.dark, '#6d5aa0'], () => poly(g, [[0.6, 0.48], [0.84, 0.06], [1.12, 0.44]]), [0.5, 0, 0.7, 0.5], () => -1.0, 24, 0.12, true)
         for (const [x, y, h] of [[0.44, 1.12, 0.26], [0.86, 0.96, 0.36], [1.26, 1.06, 0.28], [1.52, 1.1, 0.26]] as const) { g.beginPath(); g.moveTo(x - 0.075, y + h); g.lineTo(x - 0.075, y + 0.08); g.quadraticCurveTo(x, y - 0.06, x + 0.075, y + 0.08); g.lineTo(x + 0.075, y + h); g.closePath(); paint(g, pal.dark, pal.ink, 0.03) }
         for (const x of [0.78, 0.94]) line(g, pal.ink, 0.06, [x, 0.56], [x, 0.7])

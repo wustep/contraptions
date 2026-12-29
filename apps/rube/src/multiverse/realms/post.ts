@@ -24,7 +24,7 @@ function road(l: Live, from: Pt, to: Pt): boolean {
 function letter(g: G, p: Pal, x: number, y: number, a: number): void {
   frame(g, x, y, a, () => {
     rect(g, -0.4, -0.25, 0.8, 0.5, p.pale)
-    for (const d of [-1, 1]) line(g, p.b, 0.016, [d * 0.4, 0.23], [0, -0.09])
+    for (const d of [-1, 1]) line(g, p.b, 0.016, [d * 0.4, 0.24], [d * 0.1, -0.01])
     line(g, p.ink, 0.024, [-0.4, -0.24], [0, 0.071], [0.4, -0.24])
     rect(g, -0.4, -0.25, 0.8, 0.5, null, p.ink, 0.035)
     dot(g, 0, 0.071, 0.061, p.a)
@@ -169,28 +169,40 @@ const bicycle = contraption<{ on: number; off: number }>({
     const crank = Math.PI * (gone + turned)
     const [u, v] = [0.085 * Math.cos(crank), 0.075 * Math.sin(crank)]
     // The road, as far as he goes along it.
-    line(g, p.ink, 0.05, [-0.02, 0.485], [l.n - 0.98, 0.485])
+    line(g, p.ink, 0.05, [-0.02, 0.475], [l.n - 0.98, 0.475])
     frame(g, x, 0, 0, () => {
-      frame(g, 0, 0, 0, () => {
-        for (const w of [-0.36, 0.34]) {
-          dot(g, w, 0.27, 0.19, p.pale, p.ink, 0.045)
-          for (const a of [0, 1, 2]) frame(g, w, 0.27, roll + a * TAU / 6, () => line(g, p.ink, 0.016, [-0.17, 0], [0.17, 0]))
+      // Seen end on, the wheels line up. The tubes and tyres keep their thickness as he turns through the middle.
+      const tube = (ink: string, lw: number, ...pts: Pt[]) => line(g, ink, lw, ...pts.map(([a, b]): Pt => [a * face, b]))
+      for (const w of [-0.36, 0.34]) {
+        oval(g, w * face, 0.27, 0.19 * Math.abs(face), 0.19)
+        paint(g, p.pale, p.ink, 0.045)
+        for (const i of [0, 1, 2]) {
+          const a = roll + i * TAU / 6
+          const [dx, dy] = [0.17 * Math.cos(a), 0.17 * Math.sin(a)]
+          tube(p.ink, 0.016, [w - dx, 0.27 - dy], [w + dx, 0.27 + dy])
         }
-        line(g, p.a, 0.055, [-0.36, 0.27], [-0.16, -0.08], [0.24, -0.08], [0, 0.27], [-0.36, 0.27])
-        line(g, p.a, 0.055, [0.34, 0.27], [0.22, -0.26])
-        line(g, p.a, 0.055, [0, 0.27], [-0.18, -0.16])
-        line(g, p.ink, 0.07, [-0.28, -0.17], [-0.08, -0.17])
-        // The carrier, out over the front wheel.
-        line(g, p.ink, 0.04, [0.28, 0], [0.5, 0.21])
-        line(g, p.ink, 0.06, [0.46, -0.06], [0.5, 0.23], [0.93, 0.23])
-        dot(g, 0, 0.27, 0.065, p.c, p.ink, 0.026)
-        line(g, p.ink, 0.034, [u, 0.27 + v], [-u, 0.27 - v])
-        for (const s of [-1, 1]) line(g, p.ink, 0.045, [s * u - 0.05, 0.285 + s * v], [s * u + 0.07, 0.285 + s * v])
-      }, (face < 0 ? -1 : 1) * Math.max(0.1, Math.abs(face)), 1)
+      }
+      tube(p.a, 0.055, [-0.36, 0.27], [-0.16, -0.08], [0.26, -0.08], [0, 0.27], [-0.36, 0.27])
+      tube(p.a, 0.055, [0.34, 0.27], [0.22, -0.26])
+      tube(p.a, 0.055, [0, 0.27], [-0.18, -0.16])
+      tube(p.ink, 0.07, [-0.28, -0.17], [-0.08, -0.17])
+      const spread = 0.13 * (1 - face * face)
+      line(g, p.ink, 0.045, [0.22 * face - spread, -0.27], [0.22 * face + spread, -0.27])
+      // The carrier, out over the front wheel.
+      tube(p.ink, 0.04, [0.28, 0], [0.5, 0.21])
+      tube(p.ink, 0.06, [0.46, -0.06], [0.5, 0.23], [0.93, 0.23])
+      dot(g, 0, 0.27, 0.065, p.c, p.ink, 0.026)
+      tube(p.ink, 0.034, [u, 0.27 + v], [-u, 0.27 - v])
+      for (const s of [-1, 1]) {
+        const pedal = s * (u * face - spread)
+        const y = 0.285 + s * v
+        line(g, p.ink, 0.045, [s * u * face, y], [pedal, y])
+        line(g, p.ink, 0.045, [pedal - 0.05, y], [pedal + 0.05, y])
+      }
       // He comes about with it, hands on the bars and feet on the pedals.
       const seat = -0.17
       frame(g, seat * (face - 1), 0, 0, () => {
-        person(g, postman(p, 1.12), { hip: [seat, -0.2], lean: 0.2, turn: face, hands: [[0.22, -0.28], [0.22, -0.28]], feet: [[u, 0.25 + v], [-u, 0.25 - v]] }, (neck, at, r) => {
+        person(g, postman(p, 1.12), { hip: [seat, -0.2], lean: 0.2, turn: face, spread, hands: [[0.22, -0.28], [0.22, -0.28]], feet: [[u, 0.25 + v], [-u, 0.25 - v]] }, (neck, at, r) => {
           const bag = seat + (-0.24 - seat) * face
           line(g, p.c, 0.04, [neck[0] + 0.06 * face, neck[1] - 0.06], [bag, -0.34])
           cap(g, p, at, r, face)
@@ -273,7 +285,7 @@ const dogAtTheDoor = contraption<{ on: number; off: number; x: number }>({
       const ear = (s: number) => {
         const gone = Math.max(0, s * face)
         const thick = 1 - ramp01(gone, 0, 0.6)
-        if (thick < 0.35) return
+        if (!thick) return
         const at = s * 0.2 * wide + (gone ? s * 0.04 * gone : -0.12 * face)
         curve(g, ([[0.05 * face - s * 0.04 * wide, -0.15], [-0.06, -0.09], [-0.075 + 0.02 * s * wide, 0.1], [0.02 * s * wide, 0.19], [0.07 + 0.02 * s * wide, 0.06]] as Pt[]).map(([u, v]): Pt => [at + u * thick, v]), true)
         paint(g, p.ink)
@@ -290,7 +302,11 @@ const dogAtTheDoor = contraption<{ on: number; off: number; x: number }>({
       if (wide > 0.05) paint(g, null, p.ink, 0.032 * wide * wide)
       oval(g, nose[0] + 0.045 * face, nose[1] - 0.03 - 0.03 * wide, 0.048, 0.04)
       paint(g, p.ink)
-      for (const s of [-1, 1]) dot(g, 0.06 * face + s * 0.095 * wide, -0.1, 0.03, p.ink)
+      // The far eye goes out of sight behind the muzzle before he is in profile.
+      for (const s of [-1, 1]) {
+        const seen = 1 - smooth(ramp01(s * face, 0.19, 0.52))
+        if (seen) dot(g, 0.06 * face + s * 0.095 * wide, -0.1 - 0.02 * wide, 0.03 * seen, p.ink)
+      }
       ear(face < 0 ? 1 : -1)
     })
   },
@@ -539,7 +555,7 @@ const porter = contraption<{ x: number; on: number; off: number }>({
     const d = off - on
     const y = t < d ? l.at(on + t).y : -0.78 - 0.05 * Math.sin(Math.PI * ramp01(t, d, d + 0.14)) + 0.78 * smooth(ramp01(t, d + 0.16, Math.min(l.T - 0.04, d + 0.68)))
     const up = -y / 0.78
-    const strain = t > 0.08 && t < d ? 0.018 * Math.sin(t * 46) : 0
+    const strain = 0.018 * Math.sin(t * 46) * (smooth(ramp01(t, 0.08, 0.14)) - smooth(ramp01(t, d - 0.06, d)))
     const tip = t > d - 0.05 ? 0.13 * kick(t - d + 0.05, 0.08, 0.36) : 0
     frame(g, x, 0, 0, () => {
       const hip: Pt = [0, 1.28 - 0.515 * smooth(Math.min(1, up * 1.15))]

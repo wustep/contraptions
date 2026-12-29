@@ -539,9 +539,11 @@ const treadwheel = contraption<{ x: number; on: number }>({
     paint(g, null, p.c, 0.065)
     around(g, cx, cy, 6, turn, () => line(g, p.ink, 0.034, [0.07, 0], [r - 0.05, 0]))
     dot(g, cx, cy, 0.06, p.c, p.ink, 0.03)
-    // He is the engine.
-    const floor = cy + r - 0.11
-    const feet = stride(cx, floor, turn * 0.75, 0.3, 0.6)
+    // Five steps along the inside of the wheel. Both feet are down at either rest.
+    const tread = r - 0.13
+    const floor = cy + tread
+    const feet = stride(0, 0, f * 2.5, 4.2 * tread / 5, 0.44).map(([s, lift]): Pt =>
+      [cx + tread * Math.sin(s / tread), cy + tread * Math.cos(s / tread) + lift]) as [Pt, Pt]
     const lean = 0.22 - 0.32 * (smooth(ramp01(t, HOIST - 0.04, HOIST + 0.2)) - smooth(ramp01(t, l.T - 0.3, l.T)))
     // Each arm goes forward as the leg on that side goes back.
     const swing = ([fx]: Pt): Pt => [2 * cx + 0.06 - fx, floor - 0.27]
