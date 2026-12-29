@@ -39,7 +39,7 @@ It plays on every visit, and again from the start whenever the page is refreshed
 - Click a ball to ride it, and drag to get off. Click a round window to go through it. Double-click to go in on a universe, and again to go back out.
 - The bar at the foot says where you are. The button on it (`O`) opens the only panel there is: the worlds, live and in colour once you have been there, any of which can be flown to; home, zoom, pause, sound; and another multiverse.
 - Left alone, all of that goes away. Any movement of the hand brings it back.
-- By key: `R` rides the nearest ball, `H` home, `Z` in or out, space to pause, `M` sound (off until asked for), `N` another multiverse.
+- By key: `R` rides the nearest ball, `H` home, `Z` in or out, space to pause, `M` sound (on unless turned off), `N` another multiverse.
 - The address holds the seed and the place, so anywhere is a link. (Refreshed, it opens on its name again.)
 
 For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides the chrome, and `window.multiverse` holds the clock and the camera. While the opening is on, `multiverse.hold(true)` stops it and `multiverse.opening.seek(4.2, { w: innerWidth, h: innerHeight })` goes to any second of it.
@@ -64,7 +64,7 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 **Ground, plate, live.** Grounds, fringes, props and plain track are painted once, off the main thread (`bake.ts`). Near by, the machines, doors and balls are drawn over them on every frame (`stage.ts`). From further off each universe has a plate, which is a small picture of it with its machines as they were a moment ago. Plates are painted again in turn, as many on a frame as there is time for, and the balls go over them live. So nothing stands still at any distance. When there is too much to do it is the machines that go in larger steps first, down to four a second; then the frames that come slower; and a computer that still cannot keep up gets a softer picture.
 
-**The music.** Sound, off until asked for, plays the Goldberg Variations on the piano: Kimiko Ishizaka's Open Goldberg Variations (CC0), the Aria, then Variatio 1 and Variatio 4, joined into one recording of about eight minutes that goes round and round (`sound.ts`, `goldberg-ishizaka.m4a`, `ATTRIBUTION.txt`). It is fetched only when sound is first turned on, starts on that tap or key, waits while the multiverse is paused, and is started again when the page comes back or is touched after a phone has stopped it.
+**The music.** Sound, on unless turned off, plays the Goldberg Variations on the piano: Kimiko Ishizaka's Open Goldberg Variations (CC0), the Aria, then Variatio 1 and Variatio 4, joined into one recording of about eight minutes that goes round and round (`sound.ts`, `goldberg-ishizaka.m4a`, `ATTRIBUTION.txt`). It begins to load once the first picture is painted. The soundtrack begins on load where the browser allows it, and otherwise on the first touch or key anywhere; meanwhile, during the opening, a play button on the blue ball starts it without interrupting the opening. Turning sound off is remembered for the next visit, and then nothing of it loads until sound is turned on. It waits while the multiverse is paused, and is started again when the page comes back or is touched after a phone has stopped it.
 
 ## A realm
 

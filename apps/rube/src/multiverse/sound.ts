@@ -1,17 +1,18 @@
 import recording from './goldberg-ishizaka.m4a'
 
 /**
- * What it all sounds like, if it is asked for.
+ * What it all sounds like.
  *
  * The Goldberg Variations, played on the piano by Kimiko Ishizaka (the Open Goldberg Variations, CC0): the Aria, then
  * Variatio 1 and Variatio 4, joined into one recording of about eight minutes that plays round and round
  * (`goldberg-ishizaka.m4a`, `ATTRIBUTION.txt`).
  *
- * It is one audio element, made and fetched only when sound is first asked for, so nothing of it is loaded before.
- * Sound is asked for by a tap or a key, and `play()` is called inside that gesture, which is what lets a phone start
- * it. A phone may stop it later without being asked: the page goes to the background, a call or another app takes the
- * sound, the screen locks. So whenever the page is looked at again, and on every later touch or key, it is started
- * again if it should be playing and is not. It plays while it is on and the multiverse is not paused.
+ * It is one audio element. Sound is on unless whoever is here turned it off before, which is kept in localStorage.
+ * It begins to load after the first picture is painted, and tries to play at once. Where the browser will not let it
+ * play without a hand on the page, the first touch or key anywhere starts it. A phone may stop it later without being
+ * asked: the page goes to the background, a call or another app takes the sound, the screen locks. So whenever the page
+ * is looked at again, and on every later touch or key, it is started again if it should be playing and is not. It plays
+ * while it is on and the multiverse is not paused.
  */
 
 /** How loud the recording is played, of its own level. */
@@ -19,9 +20,28 @@ const LEVEL = 0.9
 /** Seconds it takes to come in, and to go. */
 const FADE_IN = 1.2
 const FADE_OUT = 0.25
+const KEPT = 'multiverse:sound'
+/**
+ * What may be taken for a hand on the page. A phone may allow none of the beginnings of a touch, only its end; a wheel
+ * is hardly ever allowed, but is tried as well.
+ */
+const FIRST = ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown', 'wheel'] as const
+/** Later touches and keys, for when the phone has stopped it. */
+const LATER = ['pointerup', 'touchend', 'keydown'] as const
+
+function kept(): boolean {
+  try {
+    return localStorage.getItem(KEPT) !== 'off'
+  } catch {
+    // Nowhere to have written it.
+    return true
+  }
+}
 
 export class Sound {
-  on = false
+  on = kept()
+  /** The browser would not play it, and it waits for a touch or a key. */
+  blocked = false
   private audio: HTMLAudioElement | null = null
   private held = false
   /** Where the fade has got to, 0 to 1, and when it was last moved on. */
@@ -30,9 +50,13 @@ export class Sound {
   private fading = 0
   /** A play that was refused, so it is not asked for again on every frame, only on a gesture or a return. */
   private refused = false
+  private waiting = false
+  private asked = 0
+  private initial = true
 
   constructor() {
     const again = () => {
+      if (!this.audio && this.on && !this.initial) this.make()
       this.refused = false
       this.settle()
     }
@@ -43,16 +67,53 @@ export class Sound {
     addEventListener('pageshow', again)
     addEventListener('focus', again)
     // Any later touch or key is a gesture a phone will let sound start on.
-    for (const type of ['pointerup', 'touchend', 'keydown'] as const) addEventListener(type, again, { passive: true, capture: true })
+    for (const type of LATER) addEventListener(type, (e) => {
+      if (this.waiting || this.turnsOff(e)) return
+      this.gesture()
+    }, { passive: true, capture: true })
+
+    if (this.on) this.wait()
+    // The first picture and the opening come first; the recording is fetched after them.
+    requestAnimationFrame(() => setTimeout(() => {
+      this.initial = false
+      if (this.on && !this.audio) {
+        this.make()
+        this.settle()
+      }
+    }, 0))
   }
 
-  /** Sound on or off. Called from the tap or key that asked, so the first play is inside that gesture. */
+  /** Sound on or off. Called from the tap or key that asked, so the play is inside that gesture. Remembered for the next visit. */
   toggle(): boolean {
     this.on = !this.on
+    try {
+      localStorage.setItem(KEPT, this.on ? 'on' : 'off')
+    } catch {
+      // Then it is only for now.
+    }
     this.refused = false
-    if (this.on) this.make()
+    this.blocked = false
+    if (this.on) {
+      this.make()
+      this.wait()
+      // Turned on again before the fade out was over.
+      const audio = this.audio!
+      if (!audio.paused && this.wanted()) {
+        if (this.pending) this.play()
+        else this.started()
+      }
+    } else {
+      this.asked++
+      this.done()
+    }
     this.settle()
     return this.on
+  }
+
+  /** The play button on the opening: start the music, inside the tap. */
+  start(): void {
+    if (!this.on) return
+    this.gesture()
   }
 
   /** Whether the multiverse is paused: the music waits with it. */
@@ -61,6 +122,53 @@ export class Sound {
     this.held = paused
     this.refused = false
     this.settle()
+  }
+
+  private readonly first = (e: Event): void => {
+    if (!this.on || this.turnsOff(e)) return
+    this.gesture()
+  }
+
+  /** A hand that is about to turn sound off should not start it first. During the opening it only hurries the opening on. */
+  private turnsOff(e: Event): boolean {
+    if (!this.on || document.documentElement.classList.contains('opening')) return false
+    if (e instanceof KeyboardEvent) return !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'm'
+    return e.target instanceof Element && !!e.target.closest('[data-key="m"]')
+  }
+
+  private gesture(): void {
+    if (!this.wanted()) return
+    this.make()
+    this.refused = false
+    const audio = this.audio!
+    // A touch that began before may have left a play waiting, which the phone will refuse; the end of the touch is asked again.
+    if (this.waiting && this.blocked && audio.paused === false && this.pending) this.play()
+    this.settle()
+  }
+
+  private pending = false
+
+  private wait(): void {
+    if (this.waiting) return
+    this.waiting = true
+    // Before the canvas and anything else hear of it.
+    for (const type of FIRST) window.addEventListener(type, this.first, { passive: true, capture: true })
+  }
+
+  private done(): void {
+    if (!this.waiting) return
+    this.waiting = false
+    for (const type of FIRST) window.removeEventListener(type, this.first, { capture: true })
+  }
+
+  private started(): void {
+    const audio = this.audio
+    if (!audio || audio.paused || !this.wanted()) return
+    this.pending = false
+    this.refused = false
+    this.blocked = false
+    this.done()
+    this.fade()
   }
 
   private make(): void {
@@ -86,24 +194,47 @@ export class Sound {
     audio.addEventListener('pause', () => {
       if (this.wanted() && !document.hidden) setTimeout(() => this.settle(), 50)
     })
+    audio.addEventListener('playing', () => this.started())
     this.audio = audio
   }
+
 
   private wanted(): boolean {
     return this.on && !this.held
   }
+
+  private play(): void {
+    const audio = this.audio!
+    const id = ++this.asked
+    this.pending = true
+    const no = (error: unknown) => {
+      if (id !== this.asked) return
+      this.pending = false
+      this.refused = true
+      if (!this.on) return
+      this.blocked = this.blocked || (error instanceof DOMException && error.name === 'NotAllowedError') || !this.everPlayed
+      this.wait()
+    }
+    try {
+      const p = audio.play()
+      if (p) p.then(() => {
+        if (id !== this.asked) return
+        this.everPlayed = true
+        this.started()
+      }, no)
+    } catch (error) {
+      no(error)
+    }
+  }
+
+  private everPlayed = false
 
   /** Start or stop the element to match what is wanted, and fade to it. */
   private settle(): void {
     const audio = this.audio
     if (!audio) return
     if (this.wanted()) {
-      if (audio.paused && !this.refused) {
-        const p = audio.play()
-        p?.catch(() => {
-          this.refused = true
-        })
-      }
+      if (audio.paused && !this.refused) this.play()
     }
     this.fade()
   }

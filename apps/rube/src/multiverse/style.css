@@ -74,3 +74,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   #shelf { grid-template-columns: repeat(12, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .bar, #panel, .ride canvas, #shelf canvas { transition: none; } }
+
+/* The music, where it waits for a first touch: a plain triangle on the ball of the opening. */
+.play-music { position: fixed; left: 0; top: 0; z-index: 2; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; color: #f4ecdb; touch-action: manipulation; }
+.play-music svg { width: var(--icon, 40px); height: var(--icon, 40px); fill: currentColor; stroke: currentColor; stroke-width: 1; }

@@ -378,6 +378,8 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down'> = {
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
+  // The keyboard starts the music from its own button without hurrying the opening.
+  if (e.target === playMusic && (e.key === 'Enter' || e.key === ' ')) return
   if (opening) return opening.hurry()
   const way = KEYS[e.key]
   if (way) {
@@ -450,6 +452,32 @@ function hear(): void {
   sound.toggle()
   sync()
 }
+/** Where the browser will not start the music by itself: a play button on the ball, until the music plays or the opening is over. */
+const playMusic = document.createElement('button')
+playMusic.type = 'button'
+playMusic.className = 'play-music'
+playMusic.setAttribute('aria-label', 'Play music')
+playMusic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.8v14.4L19.2 12z"/></svg>'
+playMusic.hidden = true
+playMusic.addEventListener('click', () => sound.start())
+document.body.append(playMusic)
+
+function showPlay(): void {
+  const c = opening?.center
+  // Once the camera is so far back that the ball is too small for it, it waits until the ball is near again.
+  const show = !bare && !!c && c.r >= 60 && sound.on && sound.blocked
+  if (playMusic.hidden === show) playMusic.hidden = !show
+  if (!show || !c) return
+  const { w, h } = size()
+  // Above the word BLUE, on the same blue, so that the word can still be read.
+  const y0 = c.y - Math.min(c.r * 0.52, h * 0.19, 150)
+  const icon = clamp(c.r * 0.4, 24, 40)
+  const x = clamp(c.x, 28, Math.max(28, w - 28))
+  const y = clamp(y0, 28, Math.max(28, h - 28))
+  playMusic.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
+  playMusic.style.setProperty('--icon', `${icon.toFixed(1)}px`)
+}
+
 const COMMANDS: Record<string, () => void> = {
   r: rideNearest,
   z: whole,
@@ -659,8 +687,10 @@ function step(dt: number): void {
       opened(left)
       look()
     }
+    showPlay()
     return
   }
+  showPlay()
   if (!paused) t += dt * speed
   clock += dt
   move(dt)
