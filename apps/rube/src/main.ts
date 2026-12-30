@@ -15,7 +15,7 @@ import { WORLDS, builtWorlds, nextWorld, worldByName } from './worlds'
 /**
  * The entry: Machine mode. A seed in the URL, the canvas filling everything
  * the panel leaves, and the panel itself: the same chrome as Explorations —
- * brand, mode switch, seed card, transport — with the show's own sections in
+ * mode switch, seed card, transport — with the show's own sections in
  * between: a readout of where the ball is and which world comes next, the
  * loop as four chips with the current one lit, world-to-world jumps, the
  * catalog and the overview, and the same Export at the foot: the frame as a
