@@ -13,7 +13,7 @@ import { FRAME_SIZES, createShowStage, type FrameSize } from './stage'
 /**
  * The entry: Shows. Machine set to music — a machine choreographed to a
  * piece of music, the soundtrack locked to it — in the same chrome as the
- * other modes: brand, mode switch, and then the show's own sections. Which
+ * other modes: the mode switch, and then the show's own sections. Which
  * show and which version of it, since the same music may have several takes
  * side by side (`registry.ts`); a transport over the whole show, from ¼× to
  * 4×, with the music on unless it is turned off; and Save video, which saves the

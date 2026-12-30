@@ -15,7 +15,7 @@ import { cardPath, showCard, showPath, type ShareCard } from './apps/rube/src/sh
  *   /theater/        the ticked shows (the favourites to begin with), shuffled; off the mode switch until visited (`shell.ts`)
  *   /playground/     pieces and worlds waiting to be let into Machine (apps/rube/src/playground)
  *   /builder/        where new pieces and worlds are made (apps/rube/src/builder); not on the switch
- *   /multiverse/      Blue Ball Multiverse, an endless plane of universes (apps/rube/src/multiverse); not on the switch
+ *   /multiverse/      Blue Ball Multiverse, an endless plane of universes (apps/rube/src/multiverse); the last tab on the switch
  *
  * `/` forwards to Clair de Lune (`/shows/clair-de-lune/`, Take B), `/sandbox/`
  * (where Explorations used to live) to `/explorations/`, and `/rube/` (where

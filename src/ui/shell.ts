@@ -1,7 +1,7 @@
 /**
  * The chrome the modes share. One panel down the right edge, the full
- * height of the window, with the brand and the mode switch at its head and
- * a byline at its foot (Explorations keeps the Okazz credit just above it);
+ * height of the window, with the mode switch at its head and a byline at
+ * its foot (Explorations keeps the Okazz credit just above it);
  * the stage takes whatever the panel leaves. Machine
  * (the show, in the code), Explorations (the sandbox), Shows (Machine set
  * to music), the Builder and the Playground (where pieces and worlds wait
@@ -9,8 +9,8 @@
  * from the same helpers, so they read as siblings — one frame, different
  * dials — and moving between them is a switch at the top of the panel. A
  * switch starts the mode afresh: it does not carry a seed across. On those four, a tab click stays in this
- * document: the address changes and the stage is swapped, and the brand,
- * the switch and the panel's open or closed state are not built again.
+ * document: the address changes and the stage is swapped, and the switch
+ * and the panel's open or closed state are not built again.
  * The links stay real addresses, so a deep link, a modified click and the
  * back button land where they always did. The Builder is still its own
  * page. Machine, Explorations, Shows and the Playground
@@ -31,8 +31,10 @@
  * the head's end, or F) is in every mode, and takes the whole page rather
  * than the stage alone: the panel, its handle and whatever stands on the
  * stage stay where they are, so the panel away or ` leaves the picture on its
- * own. The switch is four
- * icon-only buttons beside the brand, each named on hover. The Builder is off it for now.
+ * own. The switch has the head's line to itself, but for Fullscreen: a tab a mode, and after them Blue Ball
+ * Multiverse, a page by itself. Beside the stage the tab you are on says its name, and the others are named on hover;
+ * on a phone, where nothing hovers, they all say theirs. The site's name is not printed: it is the panel's heading,
+ * for a screen reader. The Builder is off the switch for now.
  * Theater (the ticked shows, the favourites to begin with, shuffled, one after another) is not a tab: it is a way
  * of watching Shows, so its door is on the Shows player, and while it is on
  * the Shows tab stays lit.
@@ -63,6 +65,12 @@ export const HIDDEN_LINKS: readonly (ModeLink & { under: ShellMode })[] = [
   { mode: 'theater', label: 'Theater', path: '/theater/', under: 'shows' },
 ]
 
+/**
+ * The last tab on the switch, and not a mode: Blue Ball Multiverse is a page by itself, with none of this chrome round
+ * it. So its tab is a plain link, and is never the one that is lit.
+ */
+export const MULTIVERSE_LINK = { label: 'Multiverse', path: '/multiverse/' } as const
+
 /** The tab that is lit for a mode: its own, or the one it is reached from. */
 export function tabOf(mode: ShellMode): ShellMode {
   return HIDDEN_LINKS.find((m) => m.mode === mode)?.under ?? mode
@@ -73,7 +81,7 @@ export interface Shell {
   setMode(mode: ShellMode): void
   /** The panel's scrolling column, inside the frame that slides and carries the handle. */
   root: HTMLElement
-  /** Where a mode puts its sections. A switch clears this and leaves the brand and the byline. */
+  /** Where a mode puts its sections. A switch clears this and leaves the head and the byline. */
   body: HTMLElement
   /** Hide the panel, or bring it back. */
   toggle(): void
@@ -145,6 +153,8 @@ export const ICON = {
   playground: ['M6.5 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z', 'M1.6 12.4 2.4 10l20 6.6-.8 2.4z', 'M12 15.5 17 22H7z'],
   // A proscenium: the valance, and a curtain drawn back to either side.
   theater: ['M2 3h20v3.5H2z', 'M3 7.5h5.5c-.3 5.5-2.2 10.5-5.5 13.5z', 'M21 7.5h-5.5c.3 5.5 2.2 10.5 5.5 13.5z'],
+  // Two worlds side by side, and the ball on its way from one to the other.
+  multiverse: ['M2 3h9v2.7a6.4 6.4 0 0 0 0 12.6V21H2z', 'M22 3h-9v2.7a6.4 6.4 0 0 1 0 12.6V21h9z', 'M12 7.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8z'],
   next: ['M5 5l9 7-9 7z', 'M15.5 5H19v14h-3.5z'],
   // Back to the top: the bar the show starts at, and the way to it.
   restart: ['M5 5h3.4v14H5z', 'M19.5 5v14L9.5 12z'],
@@ -410,10 +420,10 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
 
   // The mode switch: a tab a mode, the one you are on lit. Real links, so
   // the address is the mode and the back button undoes a switch. On the four
-  // tabs a plain click is handled here and the page does not reload; a
-  // modified click still navigates. Four marks, each named on hover and for
-  // a screen reader. Native title waits a beat and is easy to miss on a 32px
-  // icon; the name is a small label we place ourselves (`mode-tip`).
+  // modes a plain click is handled here and the page does not reload; a
+  // modified click still navigates. A mark whose name is not shown is named
+  // on hover. Native title waits a beat and is easy to miss on a 32px icon;
+  // the name is a small label we place ourselves (`mode-tip`).
   const tip = el('div', { class: 'mode-tip', hidden: '' })
   document.body.append(tip)
   let slidAt = 0
@@ -437,25 +447,29 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
       tip.style.transform = 'translate(-50%, -100%)'
     }
   }
-  const dress = (a: HTMLAnchorElement, m: ModeLink) => {
-    a.classList.add('icon')
-    a.replaceChildren(icon(ICON[m.mode]))
-    a.setAttribute('aria-label', m.label)
-    a.removeAttribute('title')
-    hideTip()
+  /** A tab: its mark and its name. The stylesheet shows the names there is room for. */
+  const makeTab = (label: string, path: string, mark: string[]) => {
+    const name = el('span', {}, [label])
+    const a = el('a', { href: path, class: 'mode-tab', 'aria-label': label }, [icon(mark), name])
+    const tell = (e: Event) => {
+      if (!name.getClientRects().length) showTip(a, label, e)
+    }
+    a.addEventListener('pointerenter', tell)
+    a.addEventListener('pointerleave', hideTip)
+    a.addEventListener('focus', tell)
+    a.addEventListener('blur', hideTip)
+    a.addEventListener('click', () => {
+      hideTip()
+      // Remember before the page changes, so a real navigation, and Back from one, opens as this one stood.
+      rememberPanel(!document.body.classList.contains('hide-panel'))
+    })
+    return a
   }
   let currentMode = mode
   const makeLink = (m: ModeLink) => {
-    const a = el('a', { href: m.path, class: `mode-tab${m.mode === tabOf(mode) ? ' on' : ''}${m.mode === tabOf(mode) && m.mode !== mode ? ' back' : ''}` })
-    dress(a, m)
-    a.addEventListener('pointerenter', (e) => showTip(a, m.label, e))
-    a.addEventListener('pointerleave', hideTip)
-    a.addEventListener('focus', () => showTip(a, m.label))
-    a.addEventListener('blur', hideTip)
+    const a = makeTab(m.label, m.path, ICON[m.mode])
     a.addEventListener('click', (e) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-      // Remember before the page changes, so a real navigation opens as this one stood.
-      rememberPanel(!document.body.classList.contains('hide-panel'))
       // The tab you are on is a label, not a reload. Lit for a mode reached from it (Theater), it is the way back.
       if (m.mode === currentMode) {
         e.preventDefault()
@@ -463,10 +477,8 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
       }
       if (!clientGo) return
       e.preventDefault()
-      hideTip()
       clientGo(m.mode, a.href)
     })
-    if (m.mode === tabOf(mode)) a.setAttribute('aria-current', 'page')
     return { m, a }
   }
   const links = MODE_LINKS.map(makeLink)
@@ -480,7 +492,9 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
       else a.removeAttribute('aria-current')
     }
   }
-  const switcher = el('nav', { class: 'seg mode-switch icons', 'aria-label': 'Mode' }, links.map((l) => l.a))
+  setMode(mode)
+  const multiverse = makeTab(MULTIVERSE_LINK.label, MULTIVERSE_LINK.path, ICON.multiverse)
+  const switcher = el('nav', { class: 'seg mode-switch', 'aria-label': 'Mode' }, [...links.map((l) => l.a), multiverse])
 
   // Fullscreen, at the head's end: the same in every mode, so it is the chrome's and not a mode's. Named on hover as
   // the tabs are. It follows whatever changed it — the button, F, Esc, or the browser's own exit.
@@ -521,10 +535,11 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
   const handle = el('button', { type: 'button', class: 'panel-handle', 'aria-label': 'Panel' }, [chevron])
   if (root.id) handle.setAttribute('aria-controls', root.id)
 
-  // The frame slides; the column inside it scrolls. The brand and the switch share the head: one line of chrome.
+  // The frame slides; the column inside it scrolls. The head is one line of chrome: the switch, and Fullscreen at its
+  // end. The site's name is its heading, and only a screen reader is told it: the pages have no other.
   const scroll = el('div', { class: 'panel-scroll' })
   const body = el('div', { class: 'panel-body' })
-  scroll.append(el('header', { class: 'brand' }, [el('h1', {}, ['contraptions']), el('div', { class: 'head-controls' }, [switcher, fsBtn])]), body)
+  scroll.append(el('header', { class: 'panel-head' }, [el('h1', {}, ['contraptions']), switcher, fsBtn]), body)
   byline(scroll)
   root.append(handle, scroll)
 

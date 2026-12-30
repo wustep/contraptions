@@ -32,7 +32,7 @@ export function checkTheater(check: Check, works: Work[]): void {
   check('its address is its mode, with or without the slash', modeFromPath('/theater/') === 'theater' && modeFromPath('/theater') === 'theater' && modeFromPath('/theater/index.html') === 'theater')
   check('Shows\' own addresses are still Shows', modeFromPath('/shows/') === 'shows' && modeFromPath('/shows/clair-de-lune/') === 'shows' && modeFromPath('/shows/cornfield-chase/opus55/') === 'shows')
   const shell = readFileSync(join(process.cwd(), 'src/ui/shell.ts'), 'utf8')
-  check('the switch is the four tabs, whatever has been visited', /const links = MODE_LINKS\.map\(makeLink\)/.test(shell) && !/sessionStorage\.setItem\(VISITED_STORE/.test(shell))
+  check('the switch is the four modes, whatever has been visited', /const links = MODE_LINKS\.map\(makeLink\)/.test(shell) && !/sessionStorage\.setItem\(VISITED_STORE/.test(shell))
   const page = readFileSync(join(process.cwd(), 'theater/index.html'), 'utf8')
   check('the page loads Theater', page.includes('src="/apps/rube/src/shows/theater.ts"') && page.includes('name="robots" content="noindex"'))
   const vite = readFileSync(join(process.cwd(), 'vite.config.ts'), 'utf8')

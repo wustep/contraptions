@@ -114,8 +114,8 @@ body.bare #panel {
    in the panel's own dress, so the two read as one piece and move as one.
    Visible while its panel is hidden: it is how the panel comes back. Its
    chevron points where a press will send the panel, and turns as it goes.
-   It sits on the header's line: level with the brand and the switch (the
-   column's top padding), and the switch's height. It stands over the piece
+   It sits on the header's line: level with the switch (the column's top
+   padding), and the switch's height. It stands over the piece
    out or away, so it casts the same shadow either way. */
 .panel-handle {
   position: absolute;
@@ -256,63 +256,71 @@ body.bare .stage-note { display: none; }
 .panel-scroll::-webkit-scrollbar { display: none; }
 
 /* A mode fills this. It is not a box: its sections are flex items of the
-   panel, between the brand and the byline, so a switch can clear them
+   panel, between the head and the byline, so a switch can clear them
    without touching the chrome or the panel's layout. */
 .panel-body { display: contents; }
 
-/* ---- header: brand and the mode switch ------------------------------ */
+/* ---- header: the mode switch ---------------------------------------- */
 
-/* One line of chrome: the name, and the switch beside it. */
-.brand {
+/* One line of chrome: the switch, and Fullscreen at its end. The site's name
+   is the panel's heading, and is there for a screen reader alone. */
+.panel-head { position: relative; display: flex; gap: 6px; }
+.panel-head h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A tab a mode, and the Multiverse after them; the one you are on lit. Same
+   sunken track as every other segmented dial, so switching modes reads as
+   turning a dial on the product rather than leaving for another site. The
+   switch has the whole line, and a tab is its mark and, where there is room,
+   its name. A name gives way before a tab does. */
+.mode-switch { flex: 1; min-width: 0; }
+.mode-tab {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 34px;
-}
-.brand h1 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 650;
-  letter-spacing: 0.03em;
-}
-/* A tab a mode, the one you are on lit. Same sunken track as every other
-   segmented dial, so switching modes reads as turning a dial on the product
-   rather than leaving for another site. Icon-only cells, square, at the
-   brand's right. */
-.seg.mode-switch { display: grid; grid-auto-flow: column; grid-auto-columns: auto; }
-.seg.mode-switch.icons { grid-auto-columns: 32px; flex: none; }
-.mode-tab {
-  display: block;
-  padding: 6px 0;
+  justify-content: center;
+  gap: 6px;
+  min-height: 28px;
   border-radius: 4px;
-  text-align: center;
   text-decoration: none;
   color: var(--dim);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
-.mode-tab.icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 28px;
-  padding: 0;
-}
-.mode-tab.icon svg { width: 14px; height: 14px; fill: currentColor; display: block; }
+.mode-tab svg { flex: none; width: 14px; height: 14px; fill: currentColor; display: block; }
+.mode-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .mode-tab:hover { background: var(--raised); color: var(--text); }
 .mode-tab.on { background: var(--accent-soft); color: var(--accent); cursor: default; }
 /* Lit for a mode reached from it (Shows, in Theater): still the way back to it. */
 .mode-tab.on.back { cursor: pointer; }
 .mode-tab:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
-/* The switch and, at the head's end, Fullscreen: a control of the chrome
-   and not a mode, so it stands apart from the switch, in the same sunken
-   dress and at its height. */
-.head-controls { display: flex; align-items: center; gap: 6px; flex: none; }
+/* Beside the stage, and on the narrowest phones, there is room for one name,
+   and it goes to the tab you are on. The other marks are as wide in every mode,
+   so the tab you press is under the pointer when it lights; the Builder has no
+   tab, and there they share the line. */
+@media not all and (min-width: 351px) and (max-width: 820px) {
+  .mode-tab { flex: 1 0 32px; }
+  .mode-tab.on { flex-grow: 1000; }
+  .mode-tab:not(.on) span { display: none; }
+}
+/* On a phone nothing hovers, so a mark cannot be asked its name: every tab
+   shows it, under the mark, as a phone's own tabs do. */
+@media (min-width: 351px) and (max-width: 539px) {
+  .mode-tab { flex-direction: column; gap: 1px; padding: 4px 0 3px; font-size: 10px; line-height: 12px; }
+}
+/* Fullscreen: a control of the chrome and not a mode, so it stands apart from
+   the switch, in the same sunken dress and at its height. */
 .head-btn {
+  flex: none;
   width: 32px;
-  height: 34px;
   padding: 0;
   background: var(--sunken);
   border-color: var(--line);
@@ -739,8 +747,10 @@ button.chip { padding: 3px 8px; font-size: 11px; flex: none; }
     .panel-handle:hover svg { translate: 0 2px; }
     body.hide-panel .panel-handle:hover svg { translate: 0 -2px; }
   }
-  /* The stacked panel's foot clears the home indicator too. */
+  /* The stacked panel's foot clears the home indicator too. Its head is nearer the edge than at a desk: the tabs are
+     taller here, by their names, and the show's controls still have to be above the fold. */
   .panel-scroll {
+    padding-top: 10px;
     padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
   }
 }

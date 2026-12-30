@@ -21,7 +21,7 @@ Two more rows hang beneath those. Their first showpieces, in order across the wa
 | Air mail | `post` | A biplane takes it across the map. |
 | Deco | `deco` | A ballroom staircase rises under it, one step at a time. |
 
-`npm run dev`, then <http://localhost:8791/multiverse/>. It is not on the mode switch, and it asks not to be indexed.
+`npm run dev`, then <http://localhost:8791/multiverse/>. It is the last tab on the mode switch, and it asks not to be indexed.
 
 ## The opening
 
