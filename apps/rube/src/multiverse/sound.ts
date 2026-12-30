@@ -38,6 +38,16 @@ function kept(): boolean {
   }
 }
 
+/** Browsers that can tell whether sound may start by itself. Ask for audible media: the recording starts at volume 0. */
+function autoplayAllowed(): boolean {
+  const nav = navigator as Navigator & { getAutoplayPolicy?: (type: 'mediaelement') => string }
+  try {
+    return nav.getAutoplayPolicy?.('mediaelement') === 'allowed'
+  } catch {
+    return false
+  }
+}
+
 export class Sound {
   on = kept()
   /** The browser would not play it, and it waits for a touch or a key. */
@@ -212,14 +222,36 @@ export class Sound {
       this.pending = false
       this.refused = true
       if (!this.on) return
-      this.blocked = this.blocked || (error instanceof DOMException && error.name === 'NotAllowedError') || !this.everPlayed
+      const denied = typeof error === 'object' && error !== null && 'name' in error && error.name === 'NotAllowedError'
+      const interrupted = typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
+      // Loading can interrupt a play, and the first attempt can fail before the recording is ready.
+      // Neither means the browser refused autoplay when it says that autoplay is allowed.
+      if (this.wanted() && !this.retried && !audio.error && (interrupted || (denied && autoplayAllowed()))) {
+        this.retried = true
+        const again = () => {
+          audio.removeEventListener('canplay', again)
+          audio.removeEventListener('error', again)
+          clearTimeout(timer)
+          if (id !== this.asked) return
+          this.refused = false
+          if (this.wanted()) this.settle()
+        }
+        let timer: ReturnType<typeof setTimeout> | undefined
+        if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) timer = setTimeout(again, 0)
+        else {
+          audio.addEventListener('canplay', again)
+          audio.addEventListener('error', again)
+        }
+        this.wait()
+        return
+      }
+      this.blocked = this.blocked || denied
       this.wait()
     }
     try {
       const p = audio.play()
       if (p) p.then(() => {
         if (id !== this.asked) return
-        this.everPlayed = true
         this.started()
       }, no)
     } catch (error) {
@@ -227,7 +259,8 @@ export class Sound {
     }
   }
 
-  private everPlayed = false
+  /** One more try by itself, after a first play that was interrupted or came too early. */
+  private retried = false
 
   /** Start or stop the element to match what is wanted, and fade to it. */
   private settle(): void {
