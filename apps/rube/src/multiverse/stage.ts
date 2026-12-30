@@ -1,10 +1,10 @@
-import { clamp } from '../../../../src/core/ease'
+import { clamp, lerp } from '../../../../src/core/ease'
 import { makeRng, type Rng } from '../../../../src/core/rng'
 import { BEAT, DX, DY, H, W, type Atlas, type Dir } from './atlas'
 import { SIZES, bake, hung, lay, type Print } from './bake'
 import type { Done } from './bake.worker'
 import BakeWorker from './bake.worker?worker&inline'
-import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
+import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, smooth, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
 import { HOLE, ballsOn, beatOf, castOf, makeUniverse, palOf, rollAt, rollPast, trackAt, type Placed, type Rider, type Universe } from './plan'
 
 /**
@@ -58,6 +58,8 @@ const COMES = 0.45
 const CLOSE = 64
 /** Pixels a cell under which a ball is a small picture of itself. */
 const SMALL = 40
+/** Cells across the shorter side of the screen: a little more than on a ride, and enough of them to lose a ball in. */
+const [RIDE, WALL] = [9, 26]
 /** Seconds for which a ball is still seen on this side of a door it has gone through. */
 const ACROSS = 0.16
 /** Memory for grounds, in pixels. */
@@ -99,6 +101,8 @@ interface Plate {
 interface Box { x0: number; y0: number; x1: number; y1: number }
 interface Going { p: Placed; l: Live }
 interface Shown { look: BallLook; mine: boolean; alpha: number }
+/** The ball you are on: where it was drawn, in pixels, at how many of them to a cell, and how much of it there was. */
+interface On { x: number; y: number; r: number; k: number; alpha: number }
 
 const key = (i: number, j: number) => `${i},${j}`
 const mod = (v: number, m: number) => ((v % m) + m) % m
@@ -124,8 +128,7 @@ export class Stage {
   private now = 0
   private began = 0
   private frame = 0
-  /** Where the ball you are on was drawn, in pixels. */
-  private on: { x: number; y: number; r: number } | null = null
+  private on: On | null = null
   private made = new Map<string, Universe>()
   /** Which way each universe is laid out, as whoever painted its ground found it, and those whose colours are known. */
   private lays = new Map<string, number>()
@@ -744,8 +747,9 @@ export class Stage {
         const mouth = dive && u.hole && dive.i === u.i && dive.j === u.j && Math.hypot(p.x - u.hole.x, p.y - u.hole.y) < HOLE + 0.5
         const look = { x: p.x, y: p.y, r: BALL * scale, spin: past ? rollPast(u, track, b.age, (i, j) => this.made.get(key(i, j))) : rollAt(track, b.age), stretch: 1, angle: p.angle }
         const mine = !!rider && !depth && rider.i === u.i && rider.j === u.j && rider.track === n && rider.n === b.n && !past
-        if (mine) this.on = { x: L + (look.x + 0.5) * k, y: Tp + (look.y + 0.5) * k, r: look.r * k }
-        out.push({ look, mine, alpha: mouth ? 1 - clamp(dive.f * 2.6) : 1 })
+        const alpha = mouth ? 1 - clamp(dive.f * 2.6) : 1
+        if (mine) this.on = { x: L + (look.x + 0.5) * k, y: Tp + (look.y + 0.5) * k, r: look.r * k, k, alpha }
+        out.push({ look, mine, alpha })
       }
     })
     return out
@@ -789,17 +793,24 @@ export class Stage {
   }
 
   /** The ball you are on: one thin ring round it, over everything, in pixels. */
-  private sight({ x, y, r }: { x: number; y: number; r: number }): void {
-    const { g } = this
-    const f = this.act ? this.act.ring : 1
-    if (f <= 0) return
-    const lw = Math.max(1.5 * this.dpr, r * 0.075)
+  private sight({ x, y, r, k, alpha }: On): void {
+    const { g, canvas } = this
+    const out = this.act ? this.act.ring : 1
+    if (out <= 0) return
+    // The nearer the camera, the fainter: on a ride the ball is in the middle of the screen anyway.
+    const px = this.dpr
+    const far = smooth(ramp01(Math.min(canvas.width, canvas.height) / k, RIDE, WALL))
+    const lw = Math.max(px * lerp(1.1, 1.3, far), r * 0.034)
+    const gap = r * lerp(0.28, 0.44, far) + px * 0.7
+    const at = r + (gap + lw / 2) * out
     g.save()
-    // It comes out from behind the ball.
-    g.globalAlpha = Math.min(1, f * 3)
-    disc(g, x, y, r * (1 + 0.52 * f) + lw * f)
-    paint(g, null, 'rgba(14,18,40,0.3)', lw * 2.4)
-    paint(g, null, 'rgba(255,255,255,0.92)', lw)
+    // It comes out from behind the ball, and down a wormhole it goes when the ball does.
+    g.globalAlpha = Math.min(1, out * 3) * alpha
+    // The dark line is outside the light one only: the light one is seen on dark worlds, and the dark one on light worlds.
+    disc(g, x, y, at + lw)
+    paint(g, null, `rgba(14,18,40,${lerp(0.3, 0.44, far)})`, lw)
+    disc(g, x, y, at)
+    paint(g, null, `rgba(255,255,255,${lerp(0.5, 0.82, far)})`, lw)
     g.restore()
   }
 
