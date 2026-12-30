@@ -1,5 +1,6 @@
 import { makeRng } from '../../../../../src/core/rng'
 import { contraption, curve, disc, elbow, exitOf, frame, kick, line, oval, paint, Path, poly, ramp01, rect, smooth, TAU, wobble, type G, type Live, type Pal, type Pt } from '../kit'
+import { figure, type Step } from '../canon'
 import { person, stride, taper } from '../figures'
 import { shelf, stem } from '../great/middle'
 import { fingers } from '../great/old'
@@ -107,44 +108,46 @@ export const sledge = contraption<{ on: number; off: number; a: Pt; b: Pt }>({
     const up = k < d ? heaved(k / d) : 1 - smooth(ramp01(k, d + 0.14, l.T - 0.12))
     const ex = l.at(1e9).x
     const tilt = Math.atan2(b[1] - a[1], b[0] - a[0])
-    const [x, y] = [a[0] + (b[0] - a[0]) * up, a[1] + (b[1] - a[1]) * up]
+    const [c, n] = [Math.cos(tilt), Math.sin(tilt)]
     const m = (a[1] - b[1]) / (b[0] - a[0])
-    const foot = a[0] - 0.17 / m
-    rect(g, -0.465, 0.21, a[0] + 0.465 + 0.1 / m, 0.08, pal.gold, pal.ink, 0.024)
+    // The ramp is as far below the ball as the sledge is thick, and comes up to the level here.
+    const [LEVEL, FLOOR] = [-0.75, 0.47]
+    const brow = b[0] + (0.277 - 0.25 * c) / -n
+    const ground = (at: number) => Math.max(LEVEL, LEVEL + m * (brow - at))
+    const foot = brow - (FLOOR - LEVEL) / m
+    rect(g, -0.465, 0.21, brow - (0.29 - LEVEL) / m + 0.53, 0.08, pal.gold, pal.ink, 0.024)
+    // Where the ball sits on the sledge, and the nose of that, that the rope is tied to.
+    const seat: Pt = [a[0] + (b[0] - a[0]) * up - n * 0.2, a[1] + (b[1] - a[1]) * up + c * 0.2]
+    const nose: Pt = [seat[0] + 0.385 * c + 0.09 * n, seat[1] + 0.385 * n - 0.09 * c]
     // The two of them are on the far side of the ramp, out of the way of everything that goes up it.
     const pull = k < d ? Math.min(1, k / 0.08, (d - k) / 0.08) : 0
     const haul = Math.sin((k / d) * TAU * 3 - 1.2) * pull
-    const man: Pt = [ex - 0.16, -0.68]
-    // The rope, from the nose of the sledge to his belt: his hands go past each other along it with every pull, and back again when he lets it out.
-    const nose: Pt = [x + 0.4 * Math.cos(tilt) + 0.09 * Math.sin(tilt), y + 0.24 + 0.4 * Math.sin(tilt) - 0.09 * Math.cos(tilt)]
-    const belt: Pt = [man[0] - 0.17 + haul * 0.03, man[1] - 0.42]
+    const man: Pt = [ex - 0.2, LEVEL - 0.025]
+    // The rope comes up to his belt: his hands go past each other along it with every pull, and back again when he lets it out.
+    const belt: Pt = [man[0] - 0.12 + haul * 0.03, man[1] - 0.4]
     const rope = Math.hypot(nose[0] - belt[0], nose[1] - belt[1])
     const hold = (q: number): Pt => [belt[0] + ((nose[0] - belt[0]) * q) / rope, belt[1] + ((nose[1] - belt[1]) * q) / rope]
-    const past = Math.cos(up * Math.PI * 3) * 0.055
-    const hands: [Pt, Pt] = [hold(0.072 + past), hold(0.072 - past)]
-    person(g, { h: 0.7, skin: pal.skin, limb: 0.054, trunk: 0.13, head: 0.062 }, { hip: [man[0] + haul * 0.05, man[1] - 0.37], lean: 0.2 + haul * 0.12, face: -1, hands, feet: [[man[0] - 0.14, -0.78], [man[0] + 0.07, -0.78]] }, (neck, head, r) => {
-      poly(g, [[neck[0] + 0.0, neck[1] + 0.2], [neck[0] + 0.12, neck[1] + 0.22], [neck[0] + 0.14, neck[1] + 0.42], [neck[0] - 0.06, neck[1] + 0.42]])
-      paint(g, pal.white, pal.ink, 0.018)
-      g.beginPath()
-      g.arc(head[0] + 0.008, head[1] - 0.008, r * 1.12, Math.PI * 0.95, Math.PI * 2.2)
-      g.closePath()
-      paint(g, pal.ink)
-      oval(g, head[0] - r * 0.48, head[1] + r * 0.25, r * 0.2, r * 0.12)
-      paint(g, pal.ink)
-    })
-    const pour = k < d ? smooth(ramp01(k, 0, 0.12)) : 1 - smooth(ramp01(k, d, d + 0.15))
-    // He reaches the level on the second pull. Each foot plants at its own height on the ramp.
-    const start = a[0] + 0.43
+    const past = Math.cos(up * Math.PI * 3) * 0.05
+    const hands: [Pt, Pt] = [hold(0.055 + past), hold(0.055 - past)]
+    const both = { skin: pal.skin, ink: pal.ink, lw: 0.016, stout: 1.15, kilt: pal.white, hair: 'round' } as const
+    figure(g, { h: 0.74, ...both }, { hip: [man[0] + 0.01 + haul * 0.04, man[1] - 0.35], face: -1, lean: -0.2 - haul * 0.12, square: 0.6, hands, feet: [[man[0] + 0.09, man[1]], [man[0] - 0.1, man[1]]] })
+    // He reaches the level on the second pull, lets the sledge by, and goes back down after it, with his feet together to turn. Each foot plants at its own height on the ramp, and as that lies.
+    const start = a[0] + 0.46
     const distance = ex - 0.7 - start
     const step = distance / Math.round(distance / 0.16)
-    const px = start + distance * (k < d ? Math.min(1, up * 1.5) : up)
-    const ground = (at: number) => Math.max(-0.75, -0.75 + m * (b[0] + 0.05 / m - at))
+    const px = start + (k < d ? distance * Math.min(1, up * 1.5) : Math.min(distance, (b[0] - a[0]) * up))
+    const face = k < d ? 1 : 1 - 2 * (1 - smooth(ramp01(up, 0.6, 0.85))) * (1 - smooth(ramp01(k, l.T - 0.16, l.T)))
     const f = (px - start) / (2 * step)
-    const py = ground(px - 0.03) - Math.abs(Math.sin(f * TAU)) * 0.015
-    const feet = stride(-0.03, -0.03, f, step, 0.45)
-    for (const p of feet) p[1] += ground(px + p[0]) - py
+    const py = ground(px) - 0.025 - Math.abs(Math.sin(f * TAU)) * 0.012
+    const feet = stride(0, 0, f, step, 0.45).map(([u, v]): Step => {
+      const at = px + u * Math.abs(face)
+      const lie = at < brow ? tilt : 0
+      return [at + Math.sin(lie) * 0.029, ground(at) - 0.022 + v + 0.029 * (1 - Math.cos(lie)), lie * Math.sign(face)]
+    }) as [Step, Step]
+    const pour = k < d ? smooth(ramp01(k, 0, 0.12)) : 1 - smooth(ramp01(k, d, d + 0.15))
+    const jar: Pt = [px + 0.175 * face, py - 0.4]
     if (pour > 0.5) {
-      const [qx, qy] = [px + 0.2, py - 0.38]
+      const [qx, qy] = [jar[0] + 0.1, jar[1] + 0.01]
       const drop = 0.02 * smooth(ramp01(pour, 0.5, 1))
       for (let i = 0; i < 6; i++) {
         const q = (l.clock * 5 + i / 6) % 1
@@ -152,47 +155,39 @@ export const sledge = contraption<{ on: number; off: number; a: Pt; b: Pt }>({
         paint(g, pal.green)
       }
     }
-    frame(g, px, py, 0, () => {
-      const under: Pt = [0.11, -0.34 + pour * 0.01]
-      person(g, { h: 0.66, skin: pal.skin, limb: 0.046, trunk: 0.11, head: 0.054 }, { hip: [-0.03, -0.26], lean: 0.06 + pour * 0.1, face: 1, hands: [under, [0.1, -0.4]], feet }, (neck, head, r) => {
-        poly(g, [[neck[0] - 0.09, -0.32], [neck[0] + 0.03, -0.32], [neck[0] + 0.05, -0.08], [neck[0] - 0.11, -0.08]])
-        paint(g, pal.white, pal.ink, 0.018)
-        g.beginPath()
-        g.arc(head[0] - 0.008, head[1] - 0.008, r * 1.12, Math.PI * 0.8, Math.PI * 2.05)
-        g.closePath()
-        paint(g, pal.ink)
-        oval(g, head[0] + r * 0.48, head[1] + r * 0.25, r * 0.2, r * 0.12)
-        paint(g, pal.ink)
-      })
-      frame(g, 0.14, -0.38, pour * 1.5, () => { curve(g, [[-0.035, -0.09], [0.035, -0.09], [0.062, 0], [0, 0.09], [-0.062, 0]], true); paint(g, pal.green, pal.ink, 0.018) })
-      disc(g, ...under, 0.03)
-      paint(g, pal.skin)
+    const grip: Pt = [px + 0.14 * face, py - 0.425]
+    figure(g, { h: 0.68, ...both }, { hip: [px - 0.02 * face, py - 0.32], face, lean: 0.08 + pour * 0.08, square: 0.7, hands: [grip, [px + 0.17 * face, py - 0.34]], feet })
+    frame(g, ...jar, pour * 1.5, () => {
+      curve(g, [[-0.026, -0.105], [0.026, -0.105], [0.02, -0.075], [0.058, -0.03], [0.05, 0.035], [0.022, 0.09], [-0.022, 0.09], [-0.05, 0.035], [-0.058, -0.03], [-0.02, -0.075]], true)
+      paint(g, pal.green, pal.ink, 0.018)
     })
+    disc(g, ...grip, 0.022)
+    paint(g, pal.skin, pal.ink, 0.014)
     // The ramp, which is brick, and its top.
-    poly(g, [[foot, 0.47], [b[0] + 0.05 / m, -0.75], [ex - 0.035, -0.75], [ex - 0.035, -0.6], [b[0] + 0.3, -0.6], [b[0] + 0.3, 0.47]])
+    poly(g, [[foot, FLOOR], [brow, LEVEL], [ex - 0.035, LEVEL], [ex - 0.035, -0.6], [b[0] + 0.3, -0.6], [b[0] + 0.3, FLOOR]])
     paint(g, pal.pale, pal.ink, 0.026)
     g.save()
     g.clip()
     for (let r = 0; r < 9; r++) { const v = 0.46 - r * 0.14; line(g, pal.ink, 0.014, [foot, v], [ex, v]); for (let q = 0; q < 12; q++) { const u = foot + q * 0.24 + (r % 2) * 0.12; line(g, pal.ink, 0.014, [u, v], [u, v - 0.14]) } }
     g.restore()
-    line(g, pal.ink, 0.05, [foot - 0.02, 0.47], [b[0] + 0.05 / m, -0.75], [ex - 0.05, -0.75])
+    line(g, pal.ink, 0.05, [foot, FLOOR], [brow, LEVEL], [ex - 0.05, LEVEL])
     // What he has of the rope is in front of him, a turn on top of a turn.
     const fore = hands[past > 0 ? 0 : 1]
     const turns = 0.4 + up * 3
-    const coil = Array.from({ length: 25 }, (_, i): Pt => { const q = (i / 24) * turns; return [man[0] - 0.25 + 0.07 * Math.cos(q * TAU), -0.8 - q * 0.034 + 0.02 * Math.sin(q * TAU)] })
+    const coil = Array.from({ length: 25 }, (_, i): Pt => { const q = (i / 24) * turns; return [man[0] - 0.25 + 0.065 * Math.cos(q * TAU), -0.8 - q * 0.034 + 0.02 * Math.sin(q * TAU)] })
     const last = coil[24]
     curve(g, [...coil, [(last[0] + belt[0]) / 2 + 0.02, (last[1] + belt[1]) / 2], belt])
     paint(g, null, pal.ink, 0.024)
     curve(g, [nose, [(nose[0] + fore[0]) / 2, (nose[1] + fore[1]) / 2 + 0.02 + 0.06 * (1 - pull)], fore])
     paint(g, null, pal.ink, 0.026)
     line(g, pal.ink, 0.026, fore, belt)
-    for (const h of hands) { disc(g, ...h, 0.037); paint(g, pal.skin) }
-    // The sledge, which lies along the slope to the last.
-    frame(g, x, y + 0.24, tilt, () => {
-      curve(g, [[-0.3, 0.045], [0.28, 0.045], [0.38, 0.0], [0.4, -0.09]])
-      paint(g, null, pal.ink, 0.075)
-      paint(g, null, pal.red, 0.034)
-      for (const q of [-0.2, 0.2]) { poly(g, [[q - 0.05, 0], [q + 0.05, 0], [q + (q < 0 ? -0.02 : 0.02), -0.09]]); paint(g, pal.gold, pal.ink, 0.018) }
+    for (const h of hands) { disc(g, ...h, 0.025); paint(g, pal.skin, pal.ink, 0.014) }
+    // The sledge, which lies along the slope to the last, and has a wedge on it either side of the ball.
+    frame(g, ...seat, tilt, () => {
+      for (const q of [-1, 1]) { poly(g, [[q * 0.1, 0.02], [q * 0.27, 0.02], [q * 0.18, -0.085]]); paint(g, pal.gold, pal.ink, 0.018) }
+      curve(g, [[-0.34, 0.03], [0.24, 0.03], [0.35, -0.012], [0.385, -0.09]])
+      paint(g, null, pal.ink, 0.064)
+      paint(g, null, pal.red, 0.03)
     })
   },
 })

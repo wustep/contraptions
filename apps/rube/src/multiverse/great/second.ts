@@ -74,6 +74,10 @@ export const riverScrew = dressed(
       const [x0, x1] = [Math.max(a - 0.05, -0.465), Math.min(b + 0.05, 3.465)]
       rect(l.g, x0, y + 0.21, x1 - x0, 0.09, l.pal.gold, l.pal.ink, 0.03)
     },
+    post(g, h, a, b, w) {
+      // Gilt, like the rest, and a leg stops short enough to be inside the foot of it.
+      for (const [hue, d] of [[h.ink, w * 1.3], [h.a, w * 1.3 - 0.052]] as const) line(g, hue, d, a, [b[0], b[1] - (a[1] === b[1] ? 0 : 0.012)])
+    },
   }),
   {
     on(l) {

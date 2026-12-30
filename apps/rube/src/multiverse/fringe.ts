@@ -1,4 +1,4 @@
-import { hash, type Atlas, type RealmId } from './atlas'
+import { W, hash, type Atlas, type RealmId } from './atlas'
 import { star, taper } from './figures'
 import { claws } from './great/middle'
 import { TAU, curve, disc, frame, line, paint, poly, rect, type G, type Pal, type Pt, type Rng } from './kit'
@@ -7,9 +7,10 @@ import { TAU, curve, disc, frame, line, paint, poly, rect, type G, type Pal, typ
  * What a realm does at its edges. No border here is quite kept to: one of the two sides always gets a little way over
  * into the other, in its own manner. Foam runs up, pixels crumble off, gold curls, grass comes through.
  *
- * Each is drawn with the border along y = 0, from x = 0 to `len`, and the ground it is getting into below it.
+ * Each is drawn with the border along y = 0, from x = 0 to `len`, and the ground it is getting into below it, which is
+ * sometimes one of its `own` kind.
  */
-type Fringe = (g: G, pal: Pal, rng: Rng, len: number) => void
+type Fringe = (g: G, pal: Pal, rng: Rng, len: number, own: boolean) => void
 
 /** Which side of a border gets over it: the left one or the upper one, or else the other. */
 export const over = (atlas: Atlas, i: number, j: number, upright: boolean): boolean => hash(atlas.n, i, j, upright ? 41 : 42) < 0.5
@@ -62,8 +63,9 @@ export const FRINGE: Record<RealmId, Fringe> = {
     lying(g, p.ground, () => poly(g, e))
     for (let i = 0; i < len * 90; i++) { const y = Math.abs(rng.next() + rng.next() - 1) * 0.62; disc(g, rng.next() * len, y, rng.range(0.006, 0.022)); paint(g, rng.pick([p.red, p.ochre, p.ochre, p.ground, p.dark])) }
   },
-  nile(g, p, rng, len) {
-    // A hem of lotus, bud and flower.
+  nile(g, p, rng, len, own) {
+    // A hem of lotus, bud and flower. A wall of its own kind has a border there already, that has to come off for it.
+    if (own && len === W) rect(g, 0, 0, len, 0.44, p.white, p.ink, 0.03)
     lying(g, p.ground, () => poly(g, [[0, -0.2], [len, -0.2], [len, 0.07], [0, 0.07]]))
     const n = Math.round(len / 0.36)
     const w = len / n
