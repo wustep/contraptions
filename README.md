@@ -77,10 +77,10 @@ apps/rube/                    Machine, and the modes built on it
   src/multiverse/              Blue Ball Multiverse: its README, and a file per realm
   builds/                     the Builder's shipped builds
   checks/                     headless checks, run by npm run build and CI (not on Vercel)
-scripts/                      Explorations' check, and new-contraption
+scripts/                      Explorations' check, new-contraption, the modes' share cards, and the tab icons
   shows/                      arrangements, onset measurements, audio mixes, share cards
     plans/                    piece orders and measured onsets the shows are built from
-public/                       share cards (public/shows/<work>/<take>.png) and other files served at the root
+public/                       share cards (public/shows/<work>/<take>.png), tab icons (public/icons) and other files served at the root
 ```
 
 Each show's notes live beside it, in `apps/rube/src/shows/versions/<work>/`. The recordings there are for private demos only; see each `ATTRIBUTION.txt`.

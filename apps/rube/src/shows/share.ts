@@ -15,7 +15,7 @@ import { pickVersion, type Work } from './registry'
  * Pure: the build reads it as well as the page.
  */
 
-export const SITE = 'https://contraptions-wustep.vercel.app'
+export const SITE = 'https://contraptions.wustep.me'
 
 /** The address of a take: the work's own when it is the work's first take. */
 export function showPath(works: Work[], work: string, take: string): string {

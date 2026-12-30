@@ -23,6 +23,13 @@ const TITLE: Record<ShellMode, string> = {
   theater: 'contraptions · theater',
 }
 
+/** The tab's icon, which goes with its title: `/icons/<mode>.svg`, and the same name at each size for the rest. */
+function setIcon(mode: ShellMode): void {
+  for (const link of document.querySelectorAll('link[href^="/icons/"]')) {
+    link.setAttribute('href', link.getAttribute('href')!.replace(/^\/icons\/[a-z]+/, `/icons/${mode}`))
+  }
+}
+
 const mounts = new Map<ShellMode, ModeMount>()
 let shell: Shell | null = null
 let stop: (() => void) | null = null
@@ -71,6 +78,7 @@ async function activate(mode: ShellMode): Promise<void> {
   if (shell) {
     shell.setMode(mode)
     document.title = TITLE[mode]
+    setIcon(mode)
   }
   let mount: ModeMount
   try {

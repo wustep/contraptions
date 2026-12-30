@@ -25,9 +25,10 @@ import { cardPath, showCard, showPath, type ShareCard } from './apps/rube/src/sh
  * forwarding pages carry that card too, for any other host.
  * `/shows/?show=<work>&take=<take>` still opens a show.
  *
- * Every page's share card is in its own `<head>`: Machine's still at /og.png,
+ * Every page's share card is in its own `<head>`: Machine's at /og.png and
  * the other modes' at /<mode>/card.png (`scripts/mode-cards.mjs`), the Shows
- * page's and each show's from `scripts/shows/show-cards.mjs`.
+ * page's and each show's from `scripts/shows/show-cards.mjs`. So is its tab
+ * icon, from /icons/ (`scripts/icons.mjs`), with /favicon.ico for the rest.
  * One dev server serves all of it, and one `vite build` writes all of it
  * into dist/ with the core the modes share split into common chunks.
  */
