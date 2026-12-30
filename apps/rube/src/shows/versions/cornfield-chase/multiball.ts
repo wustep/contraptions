@@ -4,6 +4,8 @@ import type { ShowBall, ShowPoint } from '../../../show'
 import { Show } from '../../../show'
 import { extentOf, universeAt, type Universe } from '../../../universe'
 import type { Framing, Performance } from '../../registry'
+// The garden is one of the loop's.
+import '../../../worlds'
 
 /**
  * Cornfield Chase, as four kinematic riders on one garden.

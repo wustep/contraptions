@@ -1,4 +1,4 @@
-import { garden } from '../../../pieces/garden'
+import { place } from '../../../pieces/garden/place'
 import { additions, type Shelf } from '../../staging'
 import { beetle } from './beetle'
 import { birdbath } from './birdbath'
@@ -15,7 +15,7 @@ import { woodpecker } from './woodpecker'
  * then the ones a craft pass took out of the garden, newest cut first,
  * each as it stood on the day it went.
  */
-export const shelf: Shelf = additions(garden, [
+export const shelf: Shelf = additions(place, [
   [woodpecker, 'new', 'the pecking-bird toy: the ball stops on a tray off a loose collar on a pole, a woodpecker sprung off its other side; the bird nods and the collar judders down the pole, a rock and a drop, the beak knocking, a floor or two; the collar lands on its stop, the tray tips, and the ball rolls off, on or back'],
   [flytrap, 'new', 'a Venus flytrap on a tall stalk gapes at the path\u2019s end; the ball stops on its lower lobe, the dome snaps down and the teeth lace shut in front of it; the stalk bows over under the weight and lowers the trap a floor, the head coming round if the ball is to go on; it gapes again and the ball rolls out down its chin'],
   [mimosa, 'new', 'a sensitive plant holds a frond back over two cells of path; the ball brushes its lowest leaflets and the touch runs along the rib ahead of it, pair after pair folding shut, and the frond droops at its joint behind the ball; it lifts and opens again long after'],

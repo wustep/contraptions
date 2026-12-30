@@ -1,4 +1,4 @@
-import { harbor } from '../../../pieces/harbor'
+import { place } from '../../../pieces/harbor/place'
 import { additions, type Shelf } from '../../staging'
 import { bottle } from './bottle'
 import { breach } from './breach'
@@ -21,7 +21,7 @@ import { wave } from './wave'
  * then the ones a craft pass took out of the harbor, newest cut first,
  * each as it stood on the day it went.
  */
-export const shelf: Shelf = additions(harbor, [
+export const shelf: Shelf = additions(place, [
   [breach, 'new', 'off the deck\u2019s end into deep water and down onto the head of a marker buoy held under by a slip hook on the bed of the sea; the buoy ducks, the hook falls open, and it goes up like a cork, a whole length clear of the water with the ball on its head, and the ball goes on up onto the deck a floor above; the buoy falls back, bobs and settles afloat'],
   [skimmer, 'new', 'out along the last plank of the deck, which is the arm of a clay trap lying flush in it on a drawn spring; the thump hops the latch and the arm whips up and over and lets the ball go low, flat and fast; it skips the open water three times, each skip shorter, a ring at every touch, and runs up the far pier\u2019s slip onto the deck'],
   [plughole, 'new', 'off the deck into a tub afloat on a walled pool, brim-full; the tub\u2019s chain goes over a davit to a bath plug in the pool\u2019s bed, and the plug comes out; the pool runs away down the hole and the tub goes down on it with the ball aboard; it grounds on a stone and topples, and the ball rolls out along the wet bed and up the far slip; the plug drops back and hauls the empty tub up over an empty pool'],

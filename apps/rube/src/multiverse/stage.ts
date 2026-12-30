@@ -2,8 +2,7 @@ import { clamp, lerp } from '../../../../src/core/ease'
 import { makeRng, type Rng } from '../../../../src/core/rng'
 import { BEAT, DX, DY, H, W, type Atlas, type Dir } from './atlas'
 import { SIZES, bake, hung, lay, type Print } from './bake'
-import type { Done } from './bake.worker'
-import BakeWorker from './bake.worker?worker&inline'
+import { hand, type Done } from './bake.worker'
 import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, smooth, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
 import { HOLE, ballsOn, beatOf, castOf, makeUniverse, palOf, rollAt, rollPast, trackAt, type Placed, type Rider, type Universe } from './plan'
 
@@ -172,7 +171,7 @@ export class Stage {
     const n = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 3)
     for (let w = 0; w < n; w++) {
       try {
-        const worker = new BakeWorker()
+        const worker = hand()
         worker.onmessage = (e: MessageEvent<Done>) => this.took(e.data)
         // A page that may not run a worker paints its grounds itself, one a frame.
         worker.onerror = () => this.fire()

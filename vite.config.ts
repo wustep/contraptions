@@ -217,7 +217,11 @@ export default defineConfig({
         multiverse: `${here}multiverse/index.html`,
         sandbox: `${here}sandbox/index.html`,
         rube: `${here}rube/index.html`,
+        // Not a page, but what paints the Multiverse's grounds: the pages' own copy of it is run as a worker (`bake.worker.ts`).
+        painter: `${here}apps/rube/src/multiverse/bake.worker.ts`,
       },
+      // p5 on its own, or the bundler keeps its own few helpers, which every page needs, in the same file: a page with no use for p5 then fetches it.
+      output: { codeSplitting: { groups: [{ name: 'p5', test: /node_modules[\\/]p5[\\/]/ }] } },
     },
   },
 })

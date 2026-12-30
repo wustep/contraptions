@@ -3,10 +3,10 @@ import { savePng } from '../../../src/core/capture'
 import { clamp } from '../../../src/core/ease'
 import { room } from '../../../src/core/room'
 import type { Theme } from '../../../src/core/themes'
-import { drawWorld, exportScale, exportSize, setupCanvas, type Clock, type Viewport } from './engine'
+import { anew, drawWorld, exportScale, exportSize, setupCanvas, type Clock, type Viewport } from './engine'
 import { Show } from './show'
 import { extentOf, type Universe } from './universe'
-import { WORLDS, builtWorlds, worldByName, type World } from './worlds'
+import { WORLDS, builtWorlds, worldByName, type World } from './world'
 
 /**
  * The catalog: a sheet of every piece, grouped by world, each looping on
@@ -61,6 +61,11 @@ export interface CatalogOptions {
 interface Cell {
   name: string
   world: World
+  /** What there is to draw of it. It is made the first time it is asked for: most of a long sheet is out of sight. */
+  solo(): Solo
+}
+
+interface Solo {
   show: Show
   u: Universe
   /** The extent to fit, in cells: the footprint, plus wherever the ball flies. */
@@ -134,9 +139,13 @@ const ORDINAL = ['first', 'second', 'third', 'fourth']
 const LIT = 1.8
 
 function buildCell(seed: string, world: World, name: string, i: number): Cell {
-  const show = new Show(seed, { solo: name, world: world.name })
-  const u = show.universe(0)
-  return { name, world, show, u, ...extentOf(u), offset: (i * 0.618 * u.journey) % u.journey }
+  let made: Solo | null = null
+  const make = (): Solo => {
+    const show = new Show(seed, { solo: name, world: world.name })
+    const u = show.universe(0)
+    return { show, u, ...extentOf(u), offset: (i * 0.618 * u.journey) % u.journey }
+  }
+  return { name, world, solo: () => (made ??= make()) }
 }
 
 /** Every world with a band on the sheet: the loop, then the builds. */
@@ -161,7 +170,7 @@ function buildGroups(seed: string, worlds: readonly World[]): Group[] {
   return worlds.flatMap((world) => {
     const own = cells.filter((cell) => cell.world === world)
     // A build with nothing in it yet has no band.
-    return own.length ? [{ world, theme: own[0].u.theme, cells: own }] : []
+    return own.length ? [{ world, theme: own[0].solo().u.theme, cells: own }] : []
   })
 }
 
@@ -252,6 +261,9 @@ export function createCatalog(
   const focus = options.focus ? groups.flatMap((g) => g.cells).find((c) => c.name === options.focus!.name && c.world.name === options.focus!.world) ?? null : null
   let landed = false
   const opened = performance.now()
+  const fresh = anew()
+  /** Made one a frame from the first, in sight or not: a scroll would otherwise stop to make every row it comes to. */
+  const unmade = groups.flatMap((g) => g.cells)
 
   const maxScroll = () => (sheet ? Math.max(0, sheet.height - (sheet.bottom - sheet.top)) : 0)
   const hit = (x: number, y: number): Cell | null => {
@@ -313,7 +325,8 @@ export function createCatalog(
         p.background(getComputedStyle(host).getPropertyValue('--paper') || '#EBF1F4')
         return
       }
-      sheet = layout(p.width, p.height, filing ? 0 : options.beside ? Math.min(room.foot, BAR) : room.foot, groups)
+      const foot = filing ? 0 : options.beside ? Math.min(room.foot, BAR) : room.foot
+      sheet = layout(p.width, p.height, foot, groups)
       // The first frame: if the piece come back from is off screen where the
       // sheet was left, bring its row to the middle.
       if (!landed && focus) {
@@ -326,6 +339,8 @@ export function createCatalog(
       landed = true
       scroll = clamp(scroll, 0, maxScroll())
       const lit = focus ? clamp(1 - (performance.now() - opened) / 1000 / LIT) : 0
+      unmade.shift()?.solo()
+      if (!fresh(t, p.width, p.height, p.pixelDensity(), foot, scroll, hover, lit)) return
       drawSheet(p, sheet, scroll, t, hover, lit > 0 ? { cell: focus!, lit } : null, `${total} ${total === 1 ? 'PIECE' : 'PIECES'} · ${scope} · ${seed}`)
     }
   }
@@ -449,19 +464,19 @@ function drawSheet(
 
 /** One piece's world, fitted into its slot and stood on the shelf. */
 function drawCell(p: p5, cell: Cell, slot: Slot, shift: number, t: number): void {
-  const { u } = cell
-  const local = (t + cell.offset) % u.journey
-  const here = cell.show.at(local)
-  const bw = cell.x1 - cell.x0 + 2 * SIDE
-  const bh = cell.y1 - cell.y0 + ABOVE
+  const { show, u, x0, y0, x1, y1, offset } = cell.solo()
+  const local = (t + offset) % u.journey
+  const here = show.at(local)
+  const bw = x1 - x0 + 2 * SIDE
+  const bh = y1 - y0 + ABOVE
   // Fit the extent, but never blow a small piece up past the sheet's scale.
   const k = Math.min(slot.box.w / bw, slot.box.h / bh, slot.box.h / 2.2)
   const w = bw * k
   const h = bh * k
   const view = { x: slot.box.x + (slot.box.w - w) / 2, y: slot.shelf + shift - h, w, h }
   // The lowest cell's ground line lands on the shelf.
-  const cam = { x: (cell.x0 + cell.x1) / 2, y: cell.y1 - bh / 2 }
-  drawWorld(p, cell.show, local, here, cam, k, view, false)
+  const cam = { x: (x0 + x1) / 2, y: y1 - bh / 2 }
+  drawWorld(p, show, local, here, cam, k, view, false)
 }
 
 function drawBandCaptions(p: p5, band: Band, shift: number, hover: Cell | null): void {

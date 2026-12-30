@@ -1,6 +1,5 @@
 import { clamp } from '../../../../src/core/ease'
-import type { Alone, Done } from '../multiverse/bake.worker'
-import BakeWorker from '../multiverse/bake.worker?worker&inline'
+import { hand as another, type Alone, type Done } from '../multiverse/bake.worker'
 import { groundOf, type Box, type Solo } from '../multiverse/solo'
 
 /** Something painted, to be drawn on what is seen. */
@@ -70,7 +69,7 @@ export function createPainters(): Painters {
     if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return all
     try {
       for (let n = clamp((navigator.hardwareConcurrency || 4) - 1, 1, 3); n > 0; n--) {
-        const hand: (typeof all)[number] = { worker: new BakeWorker(), job: null }
+        const hand: (typeof all)[number] = { worker: another(), job: null }
         hand.worker.onmessage = (e: MessageEvent<Done>) => {
           const { job } = hand
           hand.job = null

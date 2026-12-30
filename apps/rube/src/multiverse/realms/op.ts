@@ -202,13 +202,17 @@ export const op: Realm = {
     rim(g, b, pal.black, 0.012 * q, 0.05 * q)
     flat(g, b)
   },
-  ground(g, pal, rng, { free, runs, scale }) {
+  ground(g, pal, rng, { free, runs, scale, sight = { x0: 0, y0: 0, x1: W, y1: H } }) {
     const k = Math.min(200, scale)
     const w = Math.round(W * k)
     const h = Math.round(H * k)
-    const c = makeCanvas(w, h)
+    // It is made a pixel at a time, so only of what is to be seen, and a little round it.
+    const [l0, t0] = [Math.max(0, Math.floor((sight.x0 / W) * w) - 2), Math.max(0, Math.floor((sight.y0 / H) * h) - 2)]
+    const [r0, b0] = [Math.min(w, Math.ceil((sight.x1 / W) * w) + 2), Math.min(h, Math.ceil((sight.y1 / H) * h) + 2)]
+    const c = makeCanvas(r0 - l0, b0 - t0)
     const s = ctxOf(c)
-    const img = s.createImageData(w, h)
+    const img = s.createImageData(r0 - l0, b0 - t0)
+    const { data } = img
     const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
     const black = rgb(pal.black)
     const white = rgb(pal.white)
@@ -235,7 +239,7 @@ export const op: Realm = {
       hills.push({ x: cx, y: cy, r: size / 2 - 0.04, up: near ? -near.up : up })
     }
     const aa = 2
-    for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+    for (let py = t0; py < b0; py++) for (let px = l0; px < r0; px++) {
       let sum = 0
       let shade = 0
       for (let i = 0; i < aa * aa; i++) {
@@ -252,7 +256,7 @@ export const op: Realm = {
         } else for (const q of hills) {
           const dx = x - q.x
           const dy = y - q.y
-          const d = Math.hypot(dx, dy) / q.r
+          const d = Math.sqrt(dx * dx + dy * dy) / q.r
           if (d >= 1) continue
           const m = q.up > 0 ? (Math.asin(d) * 2) / Math.PI / (d || 1) : d ** 0.55 / (d || 1)
           x = q.x + dx * (d ? m : 1)
@@ -263,12 +267,12 @@ export const op: Realm = {
       }
       const f = sum / (aa * aa)
       const l = 1 + shade / (aa * aa)
-      const o = (py * w + px) * 4
-      for (let i = 0; i < 3; i++) img.data[o + i] = (white[i] * (1 - f) + black[i] * f) * l
-      img.data[o + 3] = 255
+      const o = ((py - t0) * (r0 - l0) + px - l0) * 4
+      for (let i = 0; i < 3; i++) data[o + i] = (white[i] * (1 - f) + black[i] * f) * l
+      data[o + 3] = 255
     }
     s.putImageData(img, 0, 0)
-    g.drawImage(c as CanvasImageSource, 0, 0, W, H)
+    g.drawImage(c as CanvasImageSource, (l0 / w) * W, (t0 / h) * H, ((r0 - l0) / w) * W, ((b0 - t0) / h) * H)
   },
   track() {},
   kit: [

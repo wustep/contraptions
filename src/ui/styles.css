@@ -86,7 +86,10 @@ body.small #stage { right: var(--room-r); bottom: var(--room-b); }
 .band h2 button { letter-spacing: inherit; text-transform: inherit; }
 .band h2 span { opacity: 0.8; }
 .band h2 button:hover b { text-decoration: underline; text-underline-offset: 4px; }
-.tiles { position: relative; display: grid; grid-template-columns: repeat(var(--halves), var(--half)); justify-content: center; }
+/* A band is laid out and drawn only about the window. It is told how tall it is (`lay` in `playground/sheet.ts`), so nothing moves when it is; its rows
+   are as tall as what is in them, whatever it was last told; and the browser is not to scroll after a tile that moved in a band while that was out of sight. */
+.sheet { overflow-anchor: none; }
+.tiles { position: relative; display: grid; grid-template-columns: repeat(var(--halves), var(--half)); place-content: start center; content-visibility: auto; }
 .tile { grid-column-end: span 2; min-width: 0; padding: 6px 6px 8px; border-radius: 14px; }
 #stage .tile canvas { width: 100%; aspect-ratio: 9 / 7; border-radius: 8px; opacity: 0; }
 #stage .tile.up canvas { opacity: 1; transition: opacity 200ms; }

@@ -133,12 +133,51 @@ export function followCamera(show: Show, t: number, here: ShowPoint): { x: numbe
   return { x: cam.x, y: cam.y, cells: VISIBLE / cam.zoom }
 }
 
+/**
+ * p5 reads a colour out of its string each time it is given one, and a sheet of pieces gives it the same few some two
+ * thousand times a frame. Here `fill` and `stroke` hand it the colour it made of that string the first time.
+ */
+function readOnce(p: p5): void {
+  const known = new Map<string, p5.Color>()
+  const read = (name: string): p5.Color => {
+    let color = known.get(name)
+    if (!color) {
+      // A colour worked out afresh every frame would otherwise be kept for good.
+      if (known.size > 500) known.clear()
+      known.set(name, (color = p.color(name)))
+    }
+    return color
+  }
+  for (const set of ['fill', 'stroke'] as const) {
+    const plain = p[set].bind(p) as (...args: unknown[]) => p5
+    p[set] = (...args: unknown[]) => (args.length === 1 && typeof args[0] === 'string' ? plain(read(args[0])) : plain(...args))
+  }
+}
+
 /** The drawing modes every piece here is drawn in. A canvas of any size sets them once. */
 export function drawingModes(p: p5): void {
+  readOnce(p)
   p.rectMode(p.CENTER)
   p.angleMode(p.RADIANS)
   p.strokeCap(p.ROUND)
   p.strokeJoin(p.ROUND)
+}
+
+/**
+ * Whether a frame is to be drawn anew: told all that the picture is made from, it says if any of that is not as it was
+ * when it last said yes. A paused view is then not painted over and over with what is already on it. Once in a while it
+ * says yes all the same, so that a canvas the browser has wiped, as it may one that was out of sight, is not left so.
+ */
+export function anew(): (...from: unknown[]) => boolean {
+  let last: unknown[] = []
+  let at = -Infinity
+  return (...from) => {
+    const now = performance.now()
+    if (now - at < 1000 && from.every((v, i) => v === last[i])) return false
+    last = from
+    at = now
+    return true
+  }
 }
 
 /**
@@ -177,6 +216,7 @@ export function createStage(host: HTMLElement, show: Show, clock: Clock): Stage 
   // A solo world's extent is walked once, not every frame.
   const extents = new WeakMap<Universe, ReturnType<typeof extentOf>>()
   const extent = (u: Universe) => extents.get(u) ?? (extents.set(u, extentOf(u)), extents.get(u)!)
+  const fresh = anew()
 
   const sketch = (p: p5) => {
     p.setup = () => {
@@ -185,9 +225,10 @@ export function createStage(host: HTMLElement, show: Show, clock: Clock): Stage 
 
     p.draw = () => {
       const t = held ?? clock.time()
-      const here = show.at(t)
       // The picture sits in what the player leaves of the stage, and runs on under it. A file is the whole of it.
       const { w: W, h: H, view } = held === null ? framed(p.width, p.height) : whole(p.width, p.height)
+      if (!fresh(t, p.width, p.height, p.pixelDensity(), W, view.x, overview, looped)) return
+      const here = show.at(t)
 
       let cam = cameraAt(show, t, here)
       let k = (Math.min(W, H) / VISIBLE) * cam.zoom
@@ -538,10 +579,12 @@ function drawBackdrop(
 ): void {
   if (u.backdrop === 'plain') return
   const { w: W, h: H } = view
-  const c0 = Math.floor(cam.x - W / 2 / k) - 1
-  const c1 = Math.ceil(cam.x + W / 2 / k) + 1
-  const r0 = Math.floor(cam.y - H / 2 / k) - 1
-  const r1 = Math.ceil(cam.y + H / 2 / k) + 1
+  // The cells the view has any of, and no more: every mark is in its own cell, or over its edge by less than `over`.
+  const over = 0.05 + 4 / k
+  const c0 = Math.floor(cam.x - W / 2 / k - over + 0.5)
+  const c1 = Math.ceil(cam.x + W / 2 / k + over - 0.5)
+  const r0 = Math.floor(cam.y - H / 2 / k - over + 0.5)
+  const r1 = Math.ceil(cam.y + H / 2 / k + over - 0.5)
   const ink = p.color(u.theme.ink)
   p.push()
   if (u.backdrop === 'dots') {

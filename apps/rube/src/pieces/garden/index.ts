@@ -1,4 +1,3 @@
-import type { Theme } from '../../../../../src/core/themes'
 import type { World } from '../../worlds'
 import { portal } from '../portal'
 import { appletree } from './appletree'
@@ -19,6 +18,7 @@ import { hammock } from './hammock'
 import { hose } from './hose'
 import { maple } from './maple'
 import { pinwheel } from './pinwheel'
+import { place } from './place'
 import { pod } from './pod'
 import { pond } from './pond'
 import { pumpkin } from './pumpkin'
@@ -91,36 +91,8 @@ import { wheelbarrow } from './wheelbarrow'
  *   portal       the door at either end of a map; the far side is always a new map
  */
 
-/**
- * Leaf, terracotta and marigold: the palettes the garden is painted in.
- * Cream under glass and kraft out on the plot; things grow in daylight,
- * and night is the arcade's.
- */
-const THEMES: Theme[] = [
-  {
-    name: 'greenhouse',
-    label: 'Greenhouse',
-    bg: '#F3F1E4',
-    ink: '#233A1F',
-    colors: ['#5C9E4A', '#C9643B', '#F0B429', '#9A7BC4', '#E5647E'],
-    note: 'leaf and terracotta under glass',
-  },
-  {
-    name: 'allotment',
-    label: 'Allotment',
-    bg: '#E9DCC4',
-    ink: '#3A2B1E',
-    colors: ['#6B8E3D', '#B6452C', '#DDA63A', '#8FBBD9', '#F4EEE2'],
-    note: 'kraft paper, soil and radish',
-  },
-]
-
 export const garden: World = {
-  name: 'garden',
-  label: 'Forest',
-  note: 'the greenhouse: soil, water and bloom',
-  themes: THEMES,
-  backdrops: ['sprigs', 'plain', 'dots'],
+  ...place,
   tastes: {
     greenhouse: {
       vine: 1.7, bloom: 1.6, fern: 1.6, wateringcan: 1.5, sunflower: 1.4, cocoon: 1.4, dandelion: 1.4, pod: 1.3, bumblebee: 1.3, pond: 1.3, fountain: 1.3, sprinkler: 1.2, maple: 1.2, web: 1.2, 'lift-tall': 1.8,

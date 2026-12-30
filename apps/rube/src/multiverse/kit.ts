@@ -350,6 +350,8 @@ export interface Realm {
   /** Plain track. Baked. */
   track(g: G, pal: Pal, run: Run, rng: Rng): void
   props: Prop[]
+  /** Paints that take a while to mix, and are then kept: for whoever has the time to have them mixed before they are wanted. */
+  paints?: ((g: G) => unknown)[]
   /** Whether the ground has a border of its own along the head and the foot: `bare` pictures keep off that too. */
   frieze?: true
   /** What moves on its own behind the machines. */
@@ -365,6 +367,8 @@ export interface Ground {
   runs: Run[]
   /** Pixels in a cell: for a texture that is made of dots, not of lines. */
   scale: number
+  /** The part of it that is to be seen, in cells, if that is not all: what is outside it need not be painted. */
+  sight?: { x0: number; y0: number; x1: number; y1: number }
 }
 
 export const pick = (pal: Pal, name: string): string => pal[name] ?? '#ff00ff'

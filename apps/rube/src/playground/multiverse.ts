@@ -11,7 +11,7 @@ import { createAlone } from './alone'
 import type { Ground } from './main'
 import { createPainters } from './painters'
 import { createSheet, type Sheet } from './sheet'
-import { Tile, density } from './tile'
+import { Tile, density, inTurn } from './tile'
 import { createWorld } from './world'
 
 /**
@@ -225,16 +225,21 @@ export function multiverse({ shell, stage: root, swap, mine, kept }: Ground): ()
   })
   const name = el('span')
   ui.title.append(places.node, name)
-  /** The pictures in the list, while it is open. */
+  /** Those of its pictures that are in sight, which is none of them while it is shut. */
+  let hung: typeof faces = []
+  const seen = new Set<Element>()
+  const eye = new IntersectionObserver((news) => {
+    for (const { target, isIntersecting } of news) seen[isIntersecting ? 'add' : 'delete'](target)
+    hung = faces.filter(({ canvas }) => seen.has(canvas))
+  })
+  for (const { canvas } of faces) eye.observe(canvas)
+  const turns = inTurn()
   function hang(t: number): void {
-    const [{ canvas }] = faces
-    const wide = canvas.clientWidth
-    if (!wide) return
-    const w = Math.round(wide * density())
-    faces.forEach(({ tile }, i) => {
-      tile.ready(seed, w, Math.round((w * H) / W), () => (canvas.clientWidth ? i : null))
-      tile.paint(t)
-    })
+    if (!hung.length) return
+    const w = Math.round(hung[0].canvas.clientWidth * density())
+    turns.make(hung, (f) => f.tile.ready(seed, w, Math.round((w * H) / W), () => (seen.has(f.canvas) ? faces.indexOf(f) : null)))
+    const tiles = hung.map(({ tile }) => tile)
+    turns.paint(tiles, t, tiles.filter((tile) => tile.bare && tile.paint(t)).length)
   }
 
   const map = (dir: 1 | -1) => {
@@ -455,6 +460,7 @@ export function multiverse({ shell, stage: root, swap, mine, kept }: Ground): ()
     window.removeEventListener('keydown', onKey)
     ui.destroy()
     wayBack.node.remove()
+    eye.disconnect()
     for (const { tile } of faces) tile.rest(true)
     sheet?.destroy()
     alone.destroy()

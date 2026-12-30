@@ -607,6 +607,7 @@ export const seurat: Realm = {
     { ground: '#7fa07a', ink: '#33304a', sun: '#b6c98a', lawn: '#7ea57c', shade: '#47706a', water: '#c6cfd0', far: '#82a39a', path: '#e4d8c0', deep: '#cf4a34', glow: '#efe6da' },
   ],
   ring: { fill: '#e6bb52', ink: '#5a3f3a', lw: 0.035, bead: '#cf4a34', n: 22 },
+  paints: Object.values(wear),
   ball: (g, b) => {
     inBall(g, b, BLUE, (h, r) => {
       // The dabs go round with it, and so do the paler ones, which are the sliver there is in every ball. The light stays.

@@ -1,11 +1,11 @@
-import { clamp } from '../../../../src/core/ease'
 import { room } from '../../../../src/core/room'
 import { el } from '../../../../src/ui/shell'
 import { EVERY, type RealmId } from '../multiverse/atlas'
+import { ctxOf, makeCanvas, type G } from '../multiverse/kit'
 import { CALLED, REALMS } from '../multiverse/realms'
 import { EACH, coloursOf, type Which } from '../multiverse/solo'
 import type { Painters } from './painters'
-import { SETTLED, Tile, density } from './tile'
+import { SETTLED, Tile, density, inTurn } from './tile'
 
 /**
  * The ground floor of the Multiverse's side: every contraption it has, each running by itself, a band a world in that
@@ -47,15 +47,17 @@ export interface SheetConfig {
   run(realm: RealmId): void
 }
 
-/** Milliseconds between frames past which there are fewer tiles painted on each; and the fewest, as a share of those in sight. */
-const SLOW = 36
-const FEW = 1 / 8
 /** The least a tile and the space round it is across, in pixels, and the most of them side by side. */
 const CELL = 188
 const [FEWEST, MOST] = [2, 9]
-/** How many screens off a tile's ground is painted, and how many off it is let go of again. */
+/**
+ * How many screens off a tile's ground is painted, and how many off it is let go of again: as far off as that it is painted
+ * too, on the side that things come in at, while the sheet goes by. And how many off a tile is itself painted then, so that
+ * it does not come in empty.
+ */
 const AHEAD = 0.6
 const FAR = 1.5
+const SOON = 0.2
 /** How far in from the top of a band is still the top of it, for the step back. */
 const TOP = 40
 
@@ -75,6 +77,10 @@ interface Band {
   slots: Slot[]
   y0: number
   y1: number
+  /** Whether it is near enough to be gone through on a frame. */
+  near: boolean
+  /** What there is still to mix of the paints that its world keeps: whoever goes through them goes on from where they were left. */
+  paints: IterableIterator<(g: G) => unknown>
 }
 
 /** How light a colour is to the eye, and how far one stands out from another: WCAG's own sums. */
@@ -117,7 +123,7 @@ export function createSheet({ host, painters, seed: first, scroll, pick, run }: 
     })
     const tiles = el('div', { class: 'tiles' }, slots.map((s) => s.button))
     const section = el('section', { class: 'band' }, [el('h2', {}, [name]), tiles])
-    return { realm, section, tiles, slots, y0: 0, y1: 0 }
+    return { realm, section, tiles, slots, y0: 0, y1: 0, near: false, paints: (REALMS[realm].paints ?? []).values() }
   })
   const every = bands.flatMap((b) => b.slots)
   node.append(...bands.map((b) => b.section))
@@ -147,7 +153,13 @@ export function createSheet({ host, painters, seed: first, scroll, pick, run }: 
   let pic = { w: 0, h: 0 }
   let since = 0
 
-  /** Laid out for the window it is in, and then measured: nothing is asked of the page again until that changes. */
+  /**
+   * Laid out for the window it is in, and then measured: nothing is asked of the page again until that changes. A tile is
+   * as tall as any other, so where each of them is, and how tall that makes its band, is counted from the first: the page
+   * then need lay out no band but those about the window (`content-visibility`), and none of them moves when it does. The
+   * band is given that height outright. As a hint (`contain-intrinsic-height`) it would lose to what the browser remembers
+   * of the band, which is how tall it was before the window changed.
+   */
   function lay(): void {
     wide = node.clientWidth
     tall = node.clientHeight
@@ -157,7 +169,7 @@ export function createSheet({ host, painters, seed: first, scroll, pick, run }: 
     const cols = Math.max(FEWEST, Math.min(MOST, Math.floor(inner / CELL)))
     node.style.setProperty('--pad', `${pad}px`)
     node.style.setProperty('--half', `${inner / cols / 2}px`)
-    for (const { tiles, slots } of bands) {
+    const rowed = bands.map(({ tiles, slots }) => {
       // Shared out evenly over its rows, the longer of them first, and each in the middle: a tile is two columns across,
       // so a row that is one short begins one column in.
       const rows = Math.ceil(slots.length / cols)
@@ -166,17 +178,22 @@ export function createSheet({ host, painters, seed: first, scroll, pick, run }: 
       tiles.style.setProperty('--halves', String(longest * 2))
       const starts = new Set(over ? Array.from({ length: rows - over }, (_, r) => over * longest + r * least) : [])
       slots.forEach(({ button }, i) => (button.style.gridColumnStart = starts.has(i) ? '2' : ''))
-    }
-    for (const band of bands) {
+      const row = (i: number) => (i < over * longest ? Math.floor(i / longest) : over + Math.floor((i - over * longest) / least))
+      return { rows, row }
+    })
+    const [{ button, tile: { canvas } }] = every
+    const each = button.getBoundingClientRect().height
+    pic = { w: canvas.offsetWidth, h: canvas.offsetHeight }
+    bands.forEach(({ tiles }, n) => (tiles.style.height = `${rowed[n].rows * each}px`))
+    bands.forEach((band, n) => {
       band.y0 = band.section.offsetTop
       band.y1 = band.y0 + band.section.offsetHeight
-      for (const s of band.slots) {
-        s.y0 = band.tiles.offsetTop + s.button.offsetTop
-        s.y1 = s.y0 + s.button.offsetHeight
-      }
-    }
-    const { canvas } = every[0].tile
-    pic = { w: canvas.offsetWidth, h: canvas.offsetHeight }
+      const from = band.tiles.offsetTop
+      band.slots.forEach((s, i) => {
+        s.y0 = from + rowed[n].row(i) * each
+        s.y1 = s.y0 + each
+      })
+    })
   }
   lay()
   node.scrollTop = scroll
@@ -209,53 +226,71 @@ export function createSheet({ host, painters, seed: first, scroll, pick, run }: 
   let top = scroll
   let clear = -1
   let paper = ''
-  /** When this frame began, and milliseconds from one to the next as it has been going; and how many tiles are painted on one. */
-  let began = 0
-  let gap = 0
-  let quota = Infinity
   const last = bands[bands.length - 1].section
-  let turn = 0
+  const turns = inTurn()
+  const spare = ctxOf(makeCanvas(1, 1))
 
-  const away = (s: Slot): number => (s.y1 < top ? top - s.y1 : Math.max(0, s.y0 - top - tall))
-  /** For the painters: how far off it is, unless it is too far to be wanted. */
-  const near = (s: Slot) => (): number | null => (shown && away(s) < tall ? away(s) : null)
+  const away = (s: Slot | Band): number => (s.y1 < top ? top - s.y1 : Math.max(0, s.y0 - top - tall))
+  /** Which way it is going by, down or up or not at all, and when it last moved. */
+  let going = 0
+  let moved = 0
+  /** Whether it is on the side that things come in at. */
+  const coming = (s: Slot): boolean => going !== 0 && s.y0 > top === going > 0
+  /**
+   * For the painters: how far off it is, unless it is too far to be wanted. While the sheet goes by, it is how far it is from
+   * the edge that things come in at: what is about to go out at the other would be painted for nobody.
+   */
+  const near = (s: Slot) => (): number | null => {
+    const off = away(s)
+    if (!shown || off > FAR * tall) return null
+    return !going ? off : going > 0 ? Math.abs(s.y0 - top - tall) : Math.abs(s.y1 - top)
+  }
 
   function frame(t: number): void {
     if (!shown || !tall) return
+    const now = performance.now()
+    const from = top
     top = node.scrollTop
+    // More than a screen at once is not a way it is going but a jump.
+    if (top !== from) [going, moved] = [Math.abs(top - from) < tall ? Math.sign(top - from) : 0, now]
+    else if (now - moved > 100) going = 0
     // The last of it can be scrolled clear of the player.
     if (clear !== room.foot) last.style.paddingBottom = `${Math.max(18, (clear = room.foot))}px`
     // What there is beyond the ends of it is the paper of the band it runs on from.
     const { ground } = coloursOf(bandAt(top).realm, seed)
     if (ground !== paper) node.style.backgroundColor = paper = ground
 
-    const now = performance.now()
     const px = density()
     const [w, h] = [Math.round(pic.w * px), Math.round(pic.h * px)]
     const seen: Slot[] = []
-    for (const s of every) {
-      const off = away(s)
-      if (off > AHEAD * tall) {
-        s.tile.rest(off > FAR * tall)
-        continue
+    const beside: Slot[] = []
+    const fresh: Slot[] = []
+    for (const band of bands) {
+      const was = band.near
+      band.near = away(band) <= FAR * tall
+      if (!band.near && !was) continue
+      // A few on a frame, or they would all be mixed on the one that its first tile comes into sight on.
+      turns.make(band.paints, (mix) => !!mix(spare))
+      for (const s of band.slots) {
+        const off = away(s)
+        if (off > (coming(s) ? FAR : AHEAD) * tall) {
+          s.tile.rest(off > FAR * tall)
+          continue
+        }
+        ;(off ? beside : seen).push(s)
+        if (s.tile.bare && (!off || (off < SOON * tall && coming(s)))) fresh.push(s)
       }
-      if (now - since > SETTLED) s.tile.ready(seed, w, h, near(s))
-      if (!off) seen.push(s)
     }
-    gap += (Math.min(100, now - began) - gap) * 0.15
-    began = now
-    quota = clamp(gap > SLOW ? quota * 0.94 : quota + 0.5, seen.length * FEW, seen.length)
-    // Those that have nothing on them yet first, and then the rest, round from the one it got to last time.
-    let left = Math.ceil(quota)
-    for (const s of seen) {
-      if (!s.tile.bare) continue
+    if (now - since > SETTLED) turns.make([...seen, ...beside], (s) => s.tile.ready(seed, w, h, near(s)))
+    // Those that have nothing on them yet first, all that can be, and then the rest.
+    let done = 0
+    for (const s of fresh) {
       s.button.classList.remove('up')
-      if (left > 0 && s.tile.paint(t)) {
-        s.button.classList.add('up')
-        left--
-      }
+      if (!s.tile.paint(t)) continue
+      s.button.classList.add('up')
+      done++
     }
-    for (let i = 0; i < seen.length && left > 0; i++) if (seen[turn++ % seen.length].tile.paint(t)) left--
+    turns.paint(seen.map((s) => s.tile), t, done)
   }
 
   /* ------------------------------------------------------------------ finding the way */

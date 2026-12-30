@@ -1,5 +1,5 @@
 import type { Piece } from '../parts'
-import { registerWorld, type World } from '../worlds'
+import { registerWorld, type World } from '../world'
 
 /**
  * The Playground's shelves. Everything here is waiting: pieces made for one
