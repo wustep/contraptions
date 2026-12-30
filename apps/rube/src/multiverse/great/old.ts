@@ -172,22 +172,34 @@ export const mammoth: Contraption = contraption<{ up: number; top: number; off: 
 /** The ground they are all on. */
 const SOLE = 0.36
 /** The night she has on. This is up the back of the nearer leg and along her back, a ball's width in from its way over her. */
-const BACK: Pt[] = [[0.292, 0.09], [0.252, -0.12], [0.238, -0.34], [0.29, -0.68], [0.264, -0.98], [0.248, -1.32], [0.252, -1.6], [0.28, -1.727], [0.336, -1.814], [0.44, -1.85], [0.58, -1.866], [0.84, -1.866], [1.4, -1.866], [2.24, -1.866]]
+const BACK: Pt[] = [[0.292, 0.09], [0.252, -0.12], [0.238, -0.34], [0.29, -0.68], [0.264, -0.98], [0.248, -1.32], [0.252, -1.6], [0.28, -1.727], [0.336, -1.814], [0.44, -1.85], [0.58, -1.866], [0.84, -1.866], [1.4, -1.866], [2.14, -1.866]]
 /** And home again, by the breast, the waist, the belly and the knee. */
-const FRONT: Pt[] = [[2.19, -1.475], [2.06, -1.445], [1.92, -1.47], [1.76, -1.55], [1.42, -1.612], [1.1, -1.588], [0.86, -1.495], [0.71, -1.33], [0.63, -1.04], [0.556, -0.79], [0.524, -0.67], [0.472, -0.42], [0.438, -0.16], [0.402, 0.09]]
-/** Her shoulder, and her arm down from it, and her hand at the end of that: flat, along to the track, with the thumb on top. */
+const FRONT: Pt[] = [[2.102, -1.486], [2.01, -1.446], [1.9, -1.472], [1.76, -1.55], [1.42, -1.612], [1.1, -1.588], [0.86, -1.495], [0.71, -1.33], [0.63, -1.04], [0.556, -0.79], [0.524, -0.67], [0.472, -0.42], [0.438, -0.16], [0.402, 0.09]]
+/** Her shoulder, and her arm down from it, and her hand at the end of that: flat, along to the track, with the thumb on top. Then back up as far as her brow. */
 const ARM: Pt[] = [
-  [1.9, -1.8], [2.2, -1.862], [2.46, -1.866], [2.59, -1.844], [2.682, -1.8], [2.748, -1.72], [2.784, -1.62], [2.798, -1.4], [2.801, -1.14], [2.797, -0.93], [2.818, -0.68], [2.824, -0.3], [2.846, -0.17], [2.9, -0.055], [2.968, 0.052], [3.05, 0.13], [3.15, 0.172], [3.196, 0.206],
+  [1.9, -1.866], [2.2, -1.866], [2.46, -1.866], [2.59, -1.844], [2.682, -1.8], [2.748, -1.72], [2.784, -1.62], [2.798, -1.4], [2.801, -1.14], [2.797, -0.93], [2.818, -0.68], [2.824, -0.3], [2.846, -0.17], [2.9, -0.055], [2.968, 0.052], [3.05, 0.13], [3.15, 0.172], [3.196, 0.206],
   [3.34, 0.216], [3.43, 0.224], [3.452, 0.242], [3.463, 0.268], [3.458, 0.296], [3.436, 0.322], [3.38, 0.346], [3.26, 0.358], [3.08, 0.342], [2.95, 0.286], [2.84, 0.19], [2.765, 0.06], [2.722, -0.1],
-  [2.69, -0.36], [2.664, -0.66], [2.674, -0.92], [2.65, -1.14], [2.632, -1.3], [2.57, -1.415], [2.45, -1.46], [2.26, -1.462], [2.1, -1.52], [1.9, -1.65],
+  [2.69, -0.36], [2.664, -0.66], [2.674, -0.92], [2.655, -1.14], [2.65, -1.3], [2.652, -1.47],
 ]
-/** The other arm, a little way in from it and straight down, so that its hand is there to be seen as well. */
+/**
+ * Her head is on from the line of her back, with the crown of it to her arms and her face to the ground, as it is in the
+ * Greenfield Papyrus. This is the middle of it, and how big it is.
+ */
+const [HEAD, SIZE] = [[2.482, -1.555] as Pt, 0.195]
+/** Where a point of a head that is upright comes in hers. */
+const lying = ([x, y]: Pt): Pt => [HEAD[0] - y * SIZE, HEAD[1] + x * SIZE]
+/** From her brow to her chin, along her throat, and in under her dress. */
+const FACING: Pt[] = [...FACE.slice(5, 13).map(lying), [2.288, -1.462], [2.262, -1.498], [2.205, -1.508], [2.145, -1.487], [2.09, -1.49], [1.9, -1.65]]
+/** Her hair lies along her neck, and is cut straight across: the outside of it from her brow to there, and the inside of it back. */
+const HAIR: Pt[] = [[2.65, -1.404], [2.688, -1.51], [2.672, -1.612], [2.604, -1.7], [2.505, -1.737], [2.4, -1.74], [2.256, -1.735]]
+const HAIRLINE: Pt[] = [[2.241, -1.588], [2.38, -1.592], [2.46, -1.588], [2.53, -1.568], [2.588, -1.522], [2.614, -1.462], [2.606, -1.4]]
+/** The other arm, from behind her face and straight down a little way in from it, so that its hand is there to be seen as well. */
 const OTHER: Pt[] = [
-  ...ARM.slice(0, 12).map(([x, y]): Pt => [x - 0.14, y]), [2.75, -0.1], [2.86, 0.06], [2.96, 0.17], [3.06, 0.22], [3.09, 0.28], [3.0, 0.345], [2.86, 0.358], [2.74, 0.34], [2.655, 0.28], [2.612, 0.18], [2.59, 0.04],
-  ...ARM.slice(30).map(([x, y]): Pt => [x - 0.14, y]),
+  [2.5, -1.7], ...ARM.slice(6, 12).map(([x, y]): Pt => [x - 0.14, y]), [2.75, -0.1], [2.86, 0.06], [2.96, 0.17], [3.06, 0.22], [3.09, 0.28], [3.0, 0.345], [2.86, 0.358], [2.74, 0.34], [2.655, 0.28], [2.612, 0.18], [2.59, 0.04],
+  [2.582, -0.1], [2.55, -0.36], [2.526, -0.66], [2.542, -0.92], [2.552, -1.14], [2.556, -1.34], [2.54, -1.55],
 ]
 /** She is all stars: these are the ones that show. */
-const STARS: Pt[] = [[0.36, -0.2], [0.33, -0.47], [0.44, -0.72], [0.35, -0.94], [0.5, -1.13], [0.36, -1.36], [0.54, -1.52], [0.44, -1.72], [0.72, -1.71], [0.9, -1.6], [1.07, -1.77], [1.25, -1.67], [1.43, -1.78], [1.61, -1.67], [1.79, -1.78], [1.96, -1.62], [2.12, -1.76]]
+const STARS: Pt[] = [[0.36, -0.2], [0.33, -0.47], [0.44, -0.72], [0.35, -0.94], [0.5, -1.13], [0.36, -1.36], [0.54, -1.52], [0.44, -1.72], [0.72, -1.71], [0.9, -1.6], [1.07, -1.77], [1.25, -1.67], [1.43, -1.78], [1.61, -1.67], [1.79, -1.78], [1.95, -1.63]]
 
 export const nut: Contraption = contraption<{ up: number; top: number }>({
   name: 'the sky, who swallows the sun',
@@ -242,37 +254,39 @@ export const nut: Contraption = contraption<{ up: number; top: number }>({
       })
     }
     whole(g, pale, ink, 0.03, step)
-    // Her neck and her shoulder and her arm are one piece.
-    whole(g, pale, ink, 0.034, () => { curveOn(g, ARM, true); bone(g, [2.37, -1.56], [2.27, -1.2], 0.13, 0.08) })
+    // Her shoulder, her arm, her face and her throat are one piece, with a finer line to the face.
+    curve(g, ARM)
+    paint(g, null, ink, 0.068)
+    curve(g, FACING)
+    paint(g, null, ink, 0.054)
+    curve(g, ARM)
+    curveTo(g, [ARM[ARM.length - 1], ...FACING])
+    paint(g, pale)
     ring(-0.035, 2.75, 2.886)
-    curve(g, [[2.603, -1.362], [2.572, -1.47], [2.565, -1.62]])
-    paint(g, null, ink, 0.02)
     fingers(0)
     line(g, ink, 0.016, [3.09, 0.198], [3.196, 0.214])
-    // Her head hangs from it between them, looking down at her hands, and her hair hangs the way that hair does.
-    frame(g, 2.26, -1.09, 0.55, () => {
-      whole(g, pale, ink, 0.15, () => curveOn(g, FACE, true))
+    frame(g, ...HEAD, Math.PI / 2, () => {
       eye(g, ink, pal.white)
-      curve(g, [[0.1, -0.42], [0.45, -0.52], [0.78, -0.4]])
+      curve(g, [[0.14, -0.45], [0.42, -0.5], [0.68, -0.41]])
       paint(g, null, ink, 0.09)
       line(g, ink, 0.06, [0.72, 0.5], [0.95, 0.48])
-    }, 0.18)
-    g.beginPath()
-    curveOn(g, [[2.38, -1.17], [2.385, -1.26], [2.27, -1.315], [2.14, -1.28], [2.05, -1.14], [2.02, -0.92], [2.02, -0.62]])
-    g.lineTo(2.205, -0.6)
-    for (const q of [[2.21, -0.84, 2.21, -1.0], [2.25, -1.14, 2.38, -1.17]]) g.quadraticCurveTo(q[0], q[1], q[2], q[3])
+    }, SIZE)
+    curve(g, HAIR)
+    g.lineTo(...HAIRLINE[0])
+    curveTo(g, HAIRLINE)
+    g.closePath()
     paint(g, ink)
     // Her dress is the night.
     whole(g, deep, ink, 0.034, () => {
       curveOn(g, BACK)
-      g.quadraticCurveTo(2.3, -1.67, ...FRONT[0])
+      g.quadraticCurveTo(2.2, -1.67, ...FRONT[0])
       curveTo(g, FRONT)
       g.closePath()
     })
     for (const [hue, d] of [[gold, 0.06], [ink, 0.016]] as const) {
       g.beginPath()
-      g.moveTo(2.22, -1.85)
-      g.quadraticCurveTo(2.275, -1.67, 2.17, -1.49)
+      g.moveTo(2.124, -1.836)
+      g.quadraticCurveTo(2.176, -1.67, 2.092, -1.516)
       paint(g, null, hue, d)
     }
     ring(0.085, 0.295, 0.4)
