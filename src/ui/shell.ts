@@ -38,6 +38,7 @@
  * the Shows tab stays lit.
  */
 
+import { MULTIVERSE, wayIn } from './entry'
 import { createListbox } from './listbox'
 import { SPEEDS, speedLabel } from './view'
 
@@ -145,6 +146,8 @@ export const ICON = {
   playground: ['M6.5 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z', 'M1.6 12.4 2.4 10l20 6.6-.8 2.4z', 'M12 15.5 17 22H7z'],
   // A proscenium: the valance, and a curtain drawn back to either side.
   theater: ['M2 3h20v3.5H2z', 'M3 7.5h5.5c-.3 5.5-2.2 10.5-5.5 13.5z', 'M21 7.5h-5.5c.3 5.5 2.2 10.5 5.5 13.5z'],
+  // Two worlds side by side, and the ball on its way from one to the other.
+  multiverse: ['M2 3h9v2.7a6.4 6.4 0 0 0 0 12.6V21H2z', 'M22 3h-9v2.7a6.4 6.4 0 0 1 0 12.6V21h9z', 'M12 7.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8z'],
   next: ['M5 5l9 7-9 7z', 'M15.5 5H19v14h-3.5z'],
   // Back to the top: the bar the show starts at, and the way to it.
   restart: ['M5 5h3.4v14H5z', 'M19.5 5v14L9.5 12z'],
@@ -444,14 +447,17 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
     a.removeAttribute('title')
     hideTip()
   }
+  const named = (a: HTMLElement, label: string) => {
+    a.addEventListener('pointerenter', (e) => showTip(a, label, e))
+    a.addEventListener('pointerleave', hideTip)
+    a.addEventListener('focus', () => showTip(a, label))
+    a.addEventListener('blur', hideTip)
+  }
   let currentMode = mode
   const makeLink = (m: ModeLink) => {
     const a = el('a', { href: m.path, class: `mode-tab${m.mode === tabOf(mode) ? ' on' : ''}${m.mode === tabOf(mode) && m.mode !== mode ? ' back' : ''}` })
     dress(a, m)
-    a.addEventListener('pointerenter', (e) => showTip(a, m.label, e))
-    a.addEventListener('pointerleave', hideTip)
-    a.addEventListener('focus', () => showTip(a, m.label))
-    a.addEventListener('blur', hideTip)
+    named(a, m.label)
     a.addEventListener('click', (e) => {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       // Remember before the page changes, so a real navigation opens as this one stood.
@@ -481,6 +487,15 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
     }
   }
   const switcher = el('nav', { class: 'seg mode-switch icons', 'aria-label': 'Mode' }, links.map((l) => l.a))
+  // The Multiverse's own mark, where that is the way in (`entry.ts`). It is a page by itself with none of this round it,
+  // so its mark is a plain link, and is never the one that is lit.
+  if (wayIn().way === 'tab') {
+    const a = el('a', { href: MULTIVERSE, class: 'mode-tab icon', 'aria-label': 'Multiverse' }, [icon(ICON.multiverse)])
+    named(a, 'Multiverse')
+    a.addEventListener('click', () => rememberPanel(!document.body.classList.contains('hide-panel')))
+    switcher.append(a)
+    switcher.classList.add('five')
+  }
 
   // Fullscreen, at the head's end: the same in every mode, so it is the chrome's and not a mode's. Named on hover as
   // the tabs are. It follows whatever changed it — the button, F, Esc, or the browser's own exit.

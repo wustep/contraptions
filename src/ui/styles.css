@@ -282,6 +282,9 @@ body.bare .stage-note { display: none; }
    brand's right. */
 .seg.mode-switch { display: grid; grid-auto-flow: column; grid-auto-columns: auto; }
 .seg.mode-switch.icons { grid-auto-columns: 32px; flex: none; }
+/* With the Multiverse's mark on it (`entry.ts`) there are five, and at a desk, as on the narrowest phones, the panel is
+   only so wide. */
+@media (min-width: 821px), (max-width: 350px) { .seg.mode-switch.icons.five { grid-auto-columns: 27px; } }
 .mode-tab {
   display: block;
   padding: 6px 0;

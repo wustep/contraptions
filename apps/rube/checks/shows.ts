@@ -7,6 +7,7 @@
  */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { USUAL, wayAsked } from '../../../src/ui/entry'
 import { modeFromPath } from '../../../src/ui/mode-path'
 import { MODE_LINKS } from '../../../src/ui/shell'
 import { SHOW_SPEEDS, Transport, clockText } from '../src/shows/clock'
@@ -116,6 +117,9 @@ async function main(): Promise<void> {
   const machinePage = readFileSync(join(process.cwd(), 'machine/index.html'), 'utf8')
   check('Machine is its own page', machinePage.includes('src="/apps/rube/src/main.ts"'))
   check('the Builder is not a tab', modeFromPath('/builder/') === null)
+  // The ways into the Multiverse from here (`src/ui/entry.ts`).
+  check('/?entry=1 to 6 are the six ways into the Multiverse, and each stays on the address', [1, 2, 3, 4, 5, 6].map((n) => wayAsked(`?entry=${n}`)).map((w, i) => (w.asked === String(i + 1) ? w.way : '')).join() === 'tab,shelf,corner,window,door,ball')
+  check('with none asked for, or one there is not, it is the usual one and the address is left alone', ['', '?entry=', '?entry=0', '?entry=7', '?entry=1.5', '?entry=ball', '?music=file'].every((q) => wayAsked(q).way === USUAL && wayAsked(q).asked === null))
   const page = readFileSync(join(process.cwd(), 'shows/index.html'), 'utf8')
   const player = readFileSync(join(process.cwd(), 'apps/rube/src/shows/player.ts'), 'utf8')
   const stage = readFileSync(join(process.cwd(), 'apps/rube/src/shows/stage.ts'), 'utf8')

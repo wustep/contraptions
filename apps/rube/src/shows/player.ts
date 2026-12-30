@@ -9,6 +9,8 @@ import { showCard as shareCard, showFromPath, showPath } from './share'
 import { createSoundtrack, prefetchSoundtrack } from './soundtrack'
 import './youtube.css'
 import { FRAME_SIZES, createShowStage, type FrameSize } from './stage'
+import { MULTIVERSE, wayIn } from '../../../../src/ui/entry'
+import { onTheShelf, standWayIn } from './way-in'
 
 /**
  * The entry: Shows. Machine set to music — a machine choreographed to a
@@ -163,11 +165,13 @@ function warmNext(): void {
   }, WARM_NEXT)
 }
 
-/** The show's own address (`share.ts`), keeping only the dev's `?music=`. */
+/** The show's own address (`share.ts`), keeping only the dev's `?music=` and the way in that was asked for (`entry.ts`). */
 function writeUrl(): void {
   const q = new URLSearchParams()
   const musicParam = params.get('music')
   if (musicParam) q.set('music', musicParam)
+  const { asked } = wayIn()
+  if (asked && !host) q.set('entry', asked)
   const query = q.toString()
   const path = host ? host.path : current ? showPath(works, current.work, current.take) : '/shows/'
   history.replaceState(history.state, '', `${path}${query ? `?${query}` : ''}`)
@@ -287,6 +291,8 @@ async function soundIn(): Promise<void> {
 function armSound(): void {
   releaseSound()
   const unlock = (e: Event) => {
+    // The way into the Multiverse is the way out of here: no music is wanted for the moment it takes.
+    if (e.target instanceof Element && e.target.closest('.way-in')) return
     const key = e instanceof KeyboardEvent ? e.key : ''
     const musicControl = (e.target instanceof Element && !!e.target.closest('button.music')) || key === 'm' || key === 'M'
     releaseSound()
@@ -434,8 +440,17 @@ const workList = createListbox({
   value: current?.work ?? '',
   // On their shelves (`registry.ts`): Machine, Movies, Ambient, each with its favourites starred and first, and a
   // film's work with the film it is after.
-  items: shelves(works).flatMap((s) => s.works.map((w) => ({ value: w.work, label: w.title, aside: w.film, group: s.section, mark: w.favorite === undefined ? undefined : icon(ICON.star) }))),
+  items: [
+    ...shelves(works).flatMap((s) => s.works.map((w) => ({ value: w.work, label: w.title, aside: w.film, group: s.section, mark: w.favorite === undefined ? undefined : icon(ICON.star) }))),
+    ...(host ? [] : onTheShelf()),
+  ],
   onChange: (work) => {
+    if (work === MULTIVERSE) {
+      // The list goes back to what is on the stage, for whoever comes back to it.
+      sync()
+      if (!recording) location.assign(MULTIVERSE)
+      return
+    }
     const next = pickVersion(works, work, null)
     // Under a host a pick goes on as its next one would, and the running order carries on after it.
     if (next && !recording) void open(next, host ? 'link' : true)
@@ -466,6 +481,7 @@ bigPlay.addEventListener('click', () => {
   void play()
 })
 stageRoot.append(bigPlay)
+const wayInGone = host ? () => {} : standWayIn(stageRoot)
 // On a stage much wider than the show's 16:9 (a phone on its side with the panel up, an ultrawide screen) the composed
 // frame stands in the middle at full height, and the button, centred low, sat over whoever stands on its floor (Married
 // Life's opening couple, hidden behind Sound). Where the world beside the frame has room for it, it goes there.
@@ -1246,6 +1262,7 @@ if (import.meta.env.DEV) {
 
   return () => {
     alive = false
+    wayInGone()
     besideFrame.disconnect()
     window.clearTimeout(warmTimer)
     window.clearInterval(behind)
