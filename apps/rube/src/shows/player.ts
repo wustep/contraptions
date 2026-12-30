@@ -1,6 +1,7 @@
 import '../../../../src/ui/styles.css'
-import { ICON, el, guardWheel, icon, playButton, segmented, setOn, speedPicker, type Shell } from '../../../../src/ui/shell'
+import { ICON, SMALL, el, icon, setOn, type Shell } from '../../../../src/ui/shell'
 import { createListbox } from '../../../../src/ui/listbox'
+import { act, acts, camera, chips, createPlayer, mark, remark, said, setting, speeds, toggle as onOff, type Player } from '../../../../src/ui/player'
 import { Transport, clockText } from './clock'
 import { discoverShows } from './discover'
 import { recordingFormat } from './record'
@@ -12,14 +13,14 @@ import { FRAME_SIZES, createShowStage, type FrameSize } from './stage'
 
 /**
  * The entry: Shows. Machine set to music — a machine choreographed to a
- * piece of music, the soundtrack locked to it — in the same chrome as the
- * other modes: the mode switch, and then the show's own sections. Which
- * show and which version of it, since the same music may have several takes
- * side by side (`registry.ts`); a transport over the whole show, from ¼× to
- * 4×, with the music on unless it is turned off; and Save video, which saves the
- * frame or the whole show as **picture and music only**. Nothing is ever
- * written on a show's canvas (`stage.ts`), so what is in the panel — the
- * title, the credit, the clock — is in the panel and nowhere else.
+ * piece of music, the soundtrack locked to it — in the same player as the
+ * other modes (`src/ui/player.ts`). Which show and which version of it,
+ * since the same music may have several takes side by side (`registry.ts`);
+ * a clock over the whole show, from ¼× to 4×, with the music on unless it
+ * is turned off; and Save, which saves the frame or the whole show as
+ * **picture and music only**. Nothing is ever written on a show's canvas
+ * (`stage.ts`), so what is in the player — the title, the credit, the
+ * clock — is in the player and nowhere else.
  *
  * A show has its own address, `/shows/<work>/` or `/shows/<work>/<take>/`,
  * a page of its own with its own share card (`share.ts`), and the address
@@ -28,13 +29,13 @@ import { FRAME_SIZES, createShowStage, type FrameSize } from './stage'
  * Clair de Lune, Take B.
  *
  * The stage is the play button: a click or a tap anywhere on it plays or
- * pauses. On a phone the panel stacks under the stage and would cover half
- * the show, so it goes away while a show plays and comes back when it is
- * paused. At a desk the panel's handle stands out on the edge while paused.
+ * pauses. On a phone the card would take half the show, so it goes away
+ * while a show plays and comes back when it is paused. The bar goes too,
+ * left alone over a show that is playing, and stays over one that is not.
  *
- * The panel reads as the show's title card and its player: the title (the
- * picker too) in the face of the credits, the take and a line on it, then
- * the bar and one deck of controls, each doing one thing, Save video among them.
+ * What a viewer reaches for mid-show is in the player's row: the top of the
+ * show, the sound, the camera, Theater. The speed, a show's dialogue and
+ * captions, and Save are its settings.
  *
  * A show opens playing, music and all, where the browser lets it. Where it
  * wants a gesture first, the show waits at the top with a play button on
@@ -43,10 +44,10 @@ import { FRAME_SIZES, createShowStage, type FrameSize } from './stage'
  * show is the exception. That visit should already be going when it is
  * seen: sound if the browser allows it, and if it does not, the picture
  * anyway, with the sound brought in on the next click or key — and a
- * Sound button on the stage so a phone with the panel away still says so.
+ * Sound button on the stage so a phone with the card away still says so.
  *
  * Theater (`theater.ts`) runs this same player with a host: the host picks
- * each show, keeps its own address, adds its own section to the panel, and
+ * each show, keeps its own address, adds what is its own to the player, and
  * is told when a show has played through so it can put on the next. Its
  * door is on this player (T): Theater is a way of watching Shows, not a tab.
  */
@@ -59,8 +60,8 @@ export interface ShowsHost {
   first(named: Version | null): Version | null
   /** The take after this one: a show has played through, or is being skipped. Null leaves the stage as it is. */
   next(): Version | null
-  /** The host's own section in the panel, after the Show card. `skip` puts the next take on now; `play` puts this one on. */
-  panel(root: HTMLElement, skip: () => void, play: (version: Version) => void): void
+  /** What the host adds to the player. `skip` puts the next take on now; `play` puts this one on. */
+  player(ui: Player, skip: () => void, play: (version: Version) => void): void
   /** A take is going on the stage. */
   opened?(version: Version): void
   /** The take `next()` would give, without moving on: loaded, and its music fetched, while this one plays. */
@@ -72,20 +73,19 @@ const WARM_NEXT = 15000
 
 /** Where the camera stands, widest first: the whole world, the ball followed, or close on it. */
 type Camera = 'overview' | 'follow' | 'zoom'
-const CAMERAS: readonly { name: Camera; label: string; title: string }[] = [
-  { name: 'overview', label: 'Overview', title: 'Zoom out to the whole world (O)' },
-  { name: 'follow', label: 'Follow', title: 'Follow the ball, as the show was framed' },
-  { name: 'zoom', label: 'Zoom', title: 'Zoom in on the action (Z)' },
+const CAMERAS: readonly { at: Camera; title: string }[] = [
+  { at: 'overview', title: 'Zoom out to the whole world (O)' },
+  { at: 'follow', title: 'Follow the ball, as the show was framed' },
+  { at: 'zoom', title: 'Zoom in on the action (Z)' },
 ]
 
 /** Every take the page found, once: Shows and Theater hold the same versions, so a load is shared between them. */
 export const { works, problems } = discoverShows()
 for (const problem of problems) console.warn(`shows: ${problem}`)
 
-/** One visit. The chrome is already up; this fills the stage and the panel, and the return stops the music. */
+/** One visit. The chrome is already up; this fills the stage and the player, and the return stops the music. */
 export function start(shell: Shell, host?: ShowsHost): () => void {
   const stageRoot = document.getElementById('stage')!
-  const panelRoot = shell.body
   let alive = true
 
   const params = new URLSearchParams(location.search)
@@ -121,7 +121,7 @@ let zoom = false
 let size: FrameSize = FRAME_SIZES.find((s) => s.label === '1080p') ?? FRAME_SIZES[FRAME_SIZES.length - 1]
 let recording: AbortController | null = null
 
-// YouTube's player for the music, where a version names its upload. Shown, in the Show card: its terms want it seen.
+// YouTube's player for the music, where a version names its upload. Shown, in the card: its terms want it seen.
 const playerHost = el('div', { class: 'yt-host' })
 playerHost.hidden = true
 /** `?music=file` plays the site's own file even where YouTube could, to hear the two side by side. */
@@ -175,8 +175,8 @@ function writeUrl(): void {
 
 /* ------------------------------------------------------------------ transport */
 
-/** A phone: the panel stacks under the stage. */
-const phone = window.matchMedia('(max-width: 820px)')
+/** A phone, either way up: the card takes its room from the show. */
+const phone = window.matchMedia(SMALL)
 
 /** Music a recording can take: a file the site serves, or music made in the page, which renders one for it. */
 const hasFile = (p: Performance | null): boolean => !!(p?.soundtrack?.src || p?.soundtrack?.live)
@@ -206,7 +206,7 @@ function pause(): void {
 }
 
 // A pause by hand, so the press that picks the show back up is known from its first start. On a phone that press puts
-// the panel away at once, before the picture has moved a frame; the pause that brought the panel out stays as it was.
+// the card away at once, before the picture has moved a frame; the pause that brought the card out stays as it was.
 let pausedByHand = false
 function toggle(): void {
   if (transport?.playing) {
@@ -358,6 +358,7 @@ async function open(version: Version, thenPlay: boolean | 'link'): Promise<void>
   loading = true
   failed = ''
   blocked = false
+  saving = { text: '' }
   writeUrl()
   sync()
   try {
@@ -421,14 +422,22 @@ function advance(): void {
   if (next) void open(next, 'link')
 }
 
-/* ------------------------------------------------------------------ panel */
+/* ------------------------------------------------------------------ the player */
 
+const ui = createPlayer(shell, {
+  key: 'space',
+  clock: 'Position in the show',
+  // A recording under way: the button is the way to stop it.
+  play: () => (recording ? recording.abort() : toggle()),
+  seek(share) {
+    if (!transport) return
+    pause()
+    seek(share * transport.duration)
+  },
+})
 
-// Show — which music, and which take of it. It leads, as the seed does elsewhere: a title card, its title in the face
-// of the show's own credits. The title is the picker, so the name is said once; a take row stands under it only
-// where there are takes to choose between.
-const showCard = el('section', { class: 'seed-card show-card' })
-panelRoot.append(showCard)
+// Which music, and which take of it. The title is the picker, so the name is said once; a take row stands under it
+// only where there are takes to choose between.
 const workList = createListbox({
   label: 'Show',
   value: current?.work ?? '',
@@ -443,20 +452,17 @@ const workList = createListbox({
     else sync()
   },
 })
-workList.node.classList.add('show-title')
-const takeRow = el('div', { class: 'seg wrap takes', role: 'group', 'aria-label': 'Take' })
+const takeRow = el('div', { class: 'chips takes', role: 'group', 'aria-label': 'Take' })
 let takeChips: { version: Version; b: HTMLButtonElement }[] = []
-const about = el('div', { class: 'about' })
-const empty = el('div', { class: 'status' }, [
-  'No shows yet. A show is a file: apps/rube/src/shows/versions/<work>/<take>.show.ts.',
-])
-// Under a host the title is still the picker: the host chooses what comes next, and any show can be put on now.
-if (host) showCard.append(el('div', { class: 'section-title' }, ['Now playing']))
-showCard.append(workList.node, takeRow, about, playerHost, empty)
+const note = el('p')
+if (works.length) ui.title.append(workList.node)
+else ui.title.append('No shows yet')
+ui.about.append(takeRow, note, playerHost)
 
 // The one thing to do on a stage that is standing still at either end of a show.
 const bigPlayLabel = el('span', {}, ['Play'])
-const bigPlay = el('button', { type: 'button', class: 'stage-play' }, [icon(ICON.play), bigPlayLabel, el('kbd', {}, ['space'])])
+const bigPlayMark = el('span', { class: 'token' }, [icon(ICON.play)])
+const bigPlay = el('button', { type: 'button', class: 'stage-play' }, [bigPlayMark, bigPlayLabel])
 bigPlay.addEventListener('click', () => {
   bigPlay.blur()
   if (soundHeld) {
@@ -468,16 +474,17 @@ bigPlay.addEventListener('click', () => {
 stageRoot.append(bigPlay)
 // On a stage much wider than the show's 16:9 (a phone on its side with the panel up, an ultrawide screen) the composed
 // frame stands in the middle at full height, and the button, centred low, sat over whoever stands on its floor (Married
-// Life's opening couple, hidden behind Sound). Where the world beside the frame has room for it, it goes there.
+// Life's opening couple, hidden behind Sound). Where the world beside the frame has room for it, it goes there: on the
+// left, clear of the player.
 const besideFrame = new ResizeObserver(() => {
   const w = stageRoot.clientWidth
   const half = (stageRoot.clientHeight * 8) / 9
   const side = w / 2 - half
-  bigPlay.style.left = side >= 150 ? `${w / 2 + half + side / 2}px` : ''
+  bigPlay.style.left = side >= 150 ? `${side / 2}px` : ''
 })
 besideFrame.observe(stageRoot)
 
-// While a show loads, or when it would not, the stage says so: the panel says it too, but the panel starts hidden,
+// While a show loads, or when it would not, the stage says so: the player says it too, but the card starts away,
 // and a blank stage reads as broken. A failed load is tried again by a reload: the browser keeps a module that would
 // not fetch as failed for the life of the page, so asking again here gets the same answer. The address is the show.
 const stageNoteText = el('span')
@@ -498,47 +505,29 @@ const onStageClick = (e: MouseEvent) => {
 }
 stageRoot.addEventListener('click', onStageClick)
 
-// On a phone the panel stacks under the stage: away while a show plays, back when it stops. At a desk the panel's
-// handle stands out while paused. Only on a change, so the panel can still be opened or closed by hand in between.
+// On a phone the card takes its room from the show: away while it plays, back when it stops. And the bar stays on the
+// stage while a show stands still. Only on a change, so the card can still be opened or closed by hand in between.
 let wasPlaying: boolean | null = null
 function followPanel(playing: boolean): void {
   if (playing === wasPlaying) return
   wasPlaying = playing
   if (phone.matches) shell.setPanel(!playing)
-  shell.holdHandle(!playing)
+  shell.hold(!playing)
 }
 
-// Transport — the clock, over the whole show, right under the title it plays: the bar, then one deck, as a player
-// has. What runs it on the left (play, back to the top, where it is); how it is heard on the right (sound, speed).
-// Every control here is one job, its key in its title.
-const transportSec = el('section', { class: 'group transport', 'aria-label': 'Transport' })
-panelRoot.append(transportSec)
-const time = el('span', { class: 'time' }, ['0:00 / 0:00'])
-const scrub = el('input', { type: 'range', class: 'scrub', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Position in the show' })
-scrub.addEventListener('input', () => {
-  if (!transport) return
-  pause()
-  scrub.style.setProperty('--p', `${Number(scrub.value) / 10}%`)
-  seek((Number(scrub.value) / 1000) * transport.duration)
-})
-guardWheel(shell.root, scrub)
-let scrubbing = false
-scrub.addEventListener('pointerdown', () => { scrubbing = true })
-const endScrub = () => { scrubbing = false }
-window.addEventListener('pointerup', endScrub)
-// A touch that turns into a pan of the panel ends in a cancel, not an up: without this the bar stops following the show.
-window.addEventListener('pointercancel', endScrub)
-const { node: playBtn, set: showPaused } = playButton('space')
-playBtn.addEventListener('click', toggle)
-const speedBox = speedPicker(setSpeed)
-const musicBtn = el('button', { type: 'button', class: 'tbtn music', 'aria-label': 'Music' })
-musicBtn.addEventListener('click', () => {
+// The row, with the key of each in its title. On the left what runs the show: the top of it, its sound, and the camera.
+const restartBtn = mark(ICON.previous, 'Back to the top of the show', () => seek(0), 'Home')
+const musicBtn = mark(ICON.sound, 'Music', () => {
   if (!soundHeld) {
     setMuted(!muted)
     return
   }
   void soundIn()
 })
+musicBtn.classList.add('music')
+const lens = camera(CAMERAS, setCamera)
+ui.left.append(restartBtn, musicBtn, lens.out, lens.in)
+const speedChips = speeds(setSpeed)
 // Sound captions, for a show that has them (`Performance.captions`): off unless the viewer turns them on, and
 // remembered in this browser.
 const CAPTIONS_KEY = 'shows-captions'
@@ -549,9 +538,8 @@ let captions = (() => {
     return false
   }
 })()
-const ccState = el('span', { class: 'cc-state' }, ['Off'])
-const ccBtn = el('button', { type: 'button', class: 'chip cc', 'aria-label': 'Sound captions' }, [el('span', {}, ['Sound captions']), ccState])
-const ccRow = el('div', { class: 'row cc' }, [ccBtn])
+const ccChips = onOff('Sound captions', (on) => on !== captions && toggleCaptions())
+const ccRow = setting('Captions', ccChips.node)
 function toggleCaptions(): void {
   captions = !captions
   try {
@@ -560,7 +548,6 @@ function toggleCaptions(): void {
   sync()
   if (transport) renderWords(transport.now())
 }
-ccBtn.addEventListener('click', toggleCaptions)
 // Dialogue, for a show that has it (`Performance.dialogue`): off unless the viewer turns it on, and remembered in this
 // browser. The show plays straight through without it.
 const DIALOGUE_KEY = 'shows-dialogue'
@@ -571,9 +558,8 @@ let dialogue = (() => {
     return false
   }
 })()
-const dlState = el('span', { class: 'cc-state' }, ['Off'])
-const dlBtn = el('button', { type: 'button', class: 'chip cc', 'aria-label': 'Dialogue' }, [el('span', {}, ['Dialogue']), dlState])
-const dlRow = el('div', { class: 'row cc' }, [dlBtn])
+const dlChips = onOff('Dialogue', (on) => on !== dialogue && toggleDialogue())
+const dlRow = setting('Dialogue', dlChips.node)
 function toggleDialogue(): void {
   dialogue = !dialogue
   try {
@@ -584,125 +570,63 @@ function toggleDialogue(): void {
   sync()
   if (transport) renderWords(transport.now())
 }
-dlBtn.addEventListener('click', toggleDialogue)
-const restartBtn = el('button', { type: 'button', class: 'tbtn', title: 'Back to the top of the show (Home)', 'aria-label': 'Restart' }, [icon(ICON.restart)])
-restartBtn.addEventListener('click', () => seek(0))
-// Overview and Zoom were two toggles that turned each other off: one choice of three, so one control.
-const cameraSeg = segmented(CAMERAS.map((_, i) => i), (i) => CAMERAS[i].label, (i) => setCamera(CAMERAS[i].name))
-cameraSeg.node.classList.add('camera')
-cameraSeg.node.setAttribute('aria-label', 'Camera')
-const cameraButtons = [...cameraSeg.node.querySelectorAll('button')]
-cameraButtons.forEach((b, i) => (b.title = CAMERAS[i].title))
 // Theater is a way of watching Shows, not a mode beside it, so its door is on the player: in, with the show that is
 // on going first and the rest shuffled after it; out, to the page of whichever show is on by then.
-const doorBtn = el('button', { type: 'button', class: 'chip' })
-if (host) {
-  doorBtn.title = 'Back to Shows, on the show that is on (T)'
-  doorBtn.replaceChildren(icon(ICON.shows), 'Leave theater', el('kbd', {}, ['T']))
-} else {
-  doorBtn.title = 'Theater: the ticked shows (the favourites to begin with), shuffled, one after another, starting with this one (T)'
-  doorBtn.replaceChildren(icon(ICON.theater), 'Theater', el('span', { class: 'door-note' }, ['shows, shuffled']), el('kbd', {}, ['T']))
-}
+const doorBtn = mark(ICON.theater, host ? 'Leave theater' : 'Theater: one show after another, shuffled, starting with this one', () => goThrough(), 'T')
+if (host) setOn(doorBtn, true)
+ui.right.append(doorBtn)
 function goThrough(): void {
   if (!alive || recording) return
   if (host) shell.go('shows', current ? showPath(works, current.work, current.take) : '/shows/')
   else shell.go('theater', current ? `/theater/?show=${current.work}&take=${current.take}` : '/theater/')
 }
-doorBtn.addEventListener('click', goThrough)
 
-// Saving — the frame, and the show. Picture and music; nothing written on either. Save video opens them: the size,
-// the frame as a PNG, and the show recorded. While a recording runs, the same button stops it.
-const dims = el('div', { class: 'dims' }, ['—'])
-const sizeSeg = segmented(FRAME_SIZES.map((_, i) => i), (i) => FRAME_SIZES[i].label, (i) => {
-  size = FRAME_SIZES[i]
+// Saving — the frame, and the show. Picture and music; nothing written on either. While a recording runs, the button
+// that started it stops it, and so does the player's own.
+const sizeChips = chips('Size', FRAME_SIZES, (s) => s.label, (s) => {
+  size = s
   sync()
 })
-sizeSeg.node.setAttribute('aria-label', 'Size')
+sizeChips.buttons.forEach((b, i) => (b.title = `${FRAME_SIZES[i].w} × ${FRAME_SIZES[i].h}`))
 const exportName = (): string => `contraptions-show-${current?.work}-${current?.take}`
-const pngBtn = el('button', { type: 'button', title: 'This frame as a PNG: the picture alone, nothing written on it' }, ['Save PNG'])
-pngBtn.addEventListener('click', () => {
+/** What came of a save, until the next one or another show. */
+let saving: { text: string; bad?: boolean } = { text: '' }
+const saves = (text: string, bad = false): void => {
+  saving = { text, bad }
+  sync()
+}
+const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+const pngBtn = act('Picture', 'This frame as a PNG: the picture alone, nothing written on it', () => {
   if (!perf || !transport || recording) return
   const at = transport.now()
-  void stage.savePng(`${exportName()}-${at.toFixed(2)}s`, size, at).then(
-    () => {
-      pngBtn.classList.add('ok')
-      pngBtn.textContent = 'Saved'
-      window.setTimeout(() => {
-        pngBtn.textContent = 'Save PNG'
-        pngBtn.classList.remove('ok')
-      }, 1200)
-    },
-    (err) => say(exportNote, err instanceof Error ? err.message : String(err), 'bad'),
-  )
+  void stage.savePng(`${exportName()}-${at.toFixed(2)}s`, size, at).then(() => said(pngBtn, 'Saved'), (err) => saves(errText(err), true))
 })
-const recordBtn = el('button', { type: 'button', class: 'primary' }, ['Record video'])
-const savePop = el('div', { class: 'save-pop', id: 'save-pop', role: 'dialog', 'aria-label': 'Save' }, [
-  dims,
-  sizeSeg.node,
-  el('div', { class: 'row' }, [pngBtn, recordBtn]),
-])
-savePop.hidden = true
-const videoLabel = el('span', {}, ['Save video'])
-const videoChevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-videoChevron.setAttribute('viewBox', '0 0 24 24')
-videoChevron.setAttribute('aria-hidden', 'true')
-videoChevron.classList.add('lb-chevron')
-const videoChev = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-videoChev.setAttribute('d', 'M6 9.5l6 6 6-6')
-videoChevron.append(videoChev)
-const videoBtn = el('button', { type: 'button', 'aria-haspopup': 'dialog', 'aria-controls': 'save-pop', 'aria-expanded': 'false' }, [videoLabel, videoChevron])
-const saveRow = el('div', { class: 'row save' }, [videoBtn, savePop])
-const exportNote = el('div', { class: 'status' })
-function say(node: HTMLElement, text: string, tone: 'ok' | 'bad' | '' = ''): void {
-  node.textContent = text
-  if (tone) node.dataset.tone = tone
-  else delete node.dataset.tone
-}
-function setSaveOpen(open: boolean, refocus = false): void {
-  if (savePop.hidden === !open) return
-  savePop.hidden = !open
-  videoBtn.setAttribute('aria-expanded', String(open))
-  if (open) {
-    ;(savePop.querySelector<HTMLButtonElement>('.seg button.on') ?? pngBtn).focus()
-    savePop.scrollIntoView({ block: 'nearest' })
-  } else if (refocus) videoBtn.focus()
-}
-// Away from it, by a click or by Tab, puts it away; so does Escape (`onKey`).
-const onAwayPress = (e: PointerEvent) => {
-  if (!savePop.hidden && !saveRow.contains(e.target as Node)) setSaveOpen(false)
-}
-document.addEventListener('pointerdown', onAwayPress)
-saveRow.addEventListener('focusout', (e) => {
-  if (!savePop.hidden && e.relatedTarget instanceof Node && !saveRow.contains(e.relatedTarget)) setSaveOpen(false)
-})
-videoBtn.addEventListener('click', () => {
-  // A recording under way: its button is the way to stop it.
+const recordBtn = act('Video', '', () => {
   if (recording) {
     recording.abort()
     return
   }
-  setSaveOpen(savePop.hidden)
-})
-recordBtn.addEventListener('click', () => {
-  if (!perf || recording) return
-  setSaveOpen(false, true)
+  if (!perf) return
   pause()
   // The press the browser was waiting for has now been made.
   blocked = false
   const mine = (recording = new AbortController())
+  recorded = 0
   const name = `${exportName()}${speed === 1 ? '' : `-${speed}x`}`
   const words = credited() ? ', and the credits' : ', nothing written on it'
-  say(exportNote, 'Playing the show through once to record it. Keep this tab in front.')
-  sync()
+  ui.open(false)
+  saves('Playing the show through once to record it. Keep this tab in front.')
   void stage
     .saveVideo(name, size, speed, !muted, mine.signal, (done) => {
-      videoLabel.textContent = `Stop · ${Math.round(done * 100)}%`
+      if (Math.round(done * 100) === Math.round(recorded * 100)) return
+      recorded = done
+      sync()
     })
     .then(
-      (saved) => say(exportNote, saved ? `Saved: ${hasFile(perf) ? 'picture and music' : perf?.soundtrack ? 'the picture, silent (the music is YouTube’s)' : 'the picture'}${words}.` : 'Stopped. No file was kept.', saved ? 'ok' : ''),
+      (saved) => saves(saved ? `Saved: ${hasFile(perf) ? 'picture and music' : perf?.soundtrack ? 'the picture, silent (the music is YouTube’s)' : 'the picture'}${words}.` : 'Stopped. No file was kept.'),
       (err) => {
         console.error(err)
-        say(exportNote, err instanceof Error ? err.message : String(err), 'bad')
+        saves(errText(err), true)
       },
     )
     .finally(() => {
@@ -710,25 +634,15 @@ recordBtn.addEventListener('click', () => {
       sync()
     })
 })
+/** How much of the show the recording has, 0 to 1. */
+let recorded = 0
 
-const transportNote = el('div', { class: 'status' })
-transportSec.append(
-  scrub,
-  el('div', { class: 'row deck player' }, [playBtn, restartBtn, time, musicBtn, speedBox.node]),
-  cameraSeg.node,
-  // Dialogue and sound captions: a row each, shown only for a show that has them.
-  dlRow,
-  ccRow,
-  saveRow,
-  el('div', { class: 'row door' }, [doorBtn]),
-  transportNote,
-  exportNote,
-)
-// A host's own section (Theater: what is next, and the running order) follows the controls for what is on now.
-host?.panel(panelRoot, advance, playNow)
+ui.settings.append(setting('Speed', speedChips.node), dlRow, ccRow)
+// Theater is for watching: nothing to save.
+if (!host) ui.settings.append(setting('Size', sizeChips.node), setting('Save', acts(pngBtn, recordBtn)))
+// A host's own part (Theater: what is next, and the running order).
+host?.player(ui, advance, playNow)
 
-const soundIcon = icon(ICON.sound)
-const mutedIcon = icon(ICON.muted)
 music.onChange(() => sync())
 // The browser stopped the music mid-show for want of a gesture (a cue coming in that no press was behind): hold the
 // sound, as a link that is refused holds it, the picture going on muted and the Sound button up for the press.
@@ -751,6 +665,13 @@ music.onPlayer((playing) => {
   else if (!playing && transport.playing) pause()
 })
 
+/** Whose music it is, with the way to it. No line of it starts with a dot or a year, and a licence is not broken over two. */
+function musicBy(): Node | string {
+  const { credit = '', href } = perf?.soundtrack ?? {}
+  const words = credit.replace(/ (?=· |\(\d{4}\)|BY\b|\d\.0\b)/g, '\u00a0').replace('BY-SA', 'BY\u2011SA')
+  return href ? el('a', { href, target: '_blank', rel: 'noreferrer', title: credit }, [words]) : words
+}
+
 function sync(): void {
   const work = works.find((w) => w.work === current?.work) ?? null
   const busy = recording !== null
@@ -766,9 +687,8 @@ function sync(): void {
     if (canvas.getAttribute('aria-label') !== name) canvas.setAttribute('aria-label', name)
   }
 
-  // The title card.
-  empty.hidden = works.length > 0
-  workList.node.hidden = takeRow.hidden = works.length === 0
+  // What is on.
+  takeRow.hidden = works.length === 0
   // A work with one take has no takes to pick between: no row.
   if (!work || work.versions.length < 2) takeRow.hidden = true
   if (current) workList.set(current.work)
@@ -788,54 +708,37 @@ function sync(): void {
     setOn(b, version === current)
     b.disabled = busy
   }
-  // Under the title, in the panel's own face: what this take is, and whose music. The title is not said again.
-  const lines: HTMLElement[] = []
-  if (current) {
-    if (loading) lines.push(el('p', {}, ['Loading…']))
-    else if (failed) lines.push(el('p', { class: 'bad' }, [`Would not load: ${failed}`]))
-    else {
-      if (current.note) lines.push(el('p', {}, [current.note]))
-      const credit = perf?.soundtrack?.credit
-      if (credit) {
-        const href = perf?.soundtrack?.href
-        lines.push(el('p', { class: 'by' }, [href ? el('a', { href, target: '_blank', rel: 'noreferrer' }, [credit]) : credit]))
-      }
-    }
-  }
-  about.replaceChildren(...lines)
-  about.hidden = !lines.length
+  // Under the title, whose music it is, and the way to it: as much as two lines hold, and all of it while the settings
+  // are open. On the bar, the film, or the first of it.
+  const credit = perf?.soundtrack?.credit ?? ''
+  const line = busy ? `Recording · ${Math.round(recorded * 100)}%` : loading ? 'Loading…' : failed ? 'Would not load' : current?.film ?? credit.split(' · ')[0]
+  ui.say(current?.title ?? 'Shows', line, busy || loading ? line : failed ? el('span', { class: 'bad' }, [`Would not load: ${failed}`]) : musicBy())
+  note.textContent = loading || failed ? '' : current?.note ?? ''
+  note.hidden = !note.textContent
   // The tab says what a link to it says (`share.ts`).
   document.title = host
     ? `${current ? `${current.title} · ` : ''}Theater · contraptions`
     : (current && shareCard(works, current.work, current.take)?.title) || 'Shows · contraptions'
 
-  // The transport.
-  transportSec.hidden = works.length === 0
-  // Theater is for watching: nothing to save.
-  saveRow.hidden = !!host
-  showPaused(!playing)
-  playBtn.disabled = restartBtn.disabled = scrub.disabled = !ready || busy
-  cameraSeg.set(overview ? 0 : zoom ? 2 : 1)
-  for (const b of cameraButtons) b.disabled = !ready || busy
-  speedBox.set(speed)
-  speedBox.setDisabled(busy)
+  ui.show(busy ? 'stop' : playing ? 'pause' : 'play', !ready && !busy)
+  restartBtn.disabled = ui.scrub.disabled = !ready || busy
+  lens.set(overview ? 'overview' : zoom ? 'zoom' : 'follow', !ready || busy)
+  speedChips.set(speed)
+  speedChips.disable(busy)
   doorBtn.disabled = busy
-  dlBtn.disabled = busy || !perf?.dialogue
   dlRow.hidden = !perf?.dialogue
-  dlBtn.setAttribute('aria-pressed', String(!!perf?.dialogue && dialogue))
-  dlState.textContent = dialogue ? 'On' : 'Off'
-  dlBtn.title = dialogue ? 'Turn the dialogue off (D)' : 'Turn on the dialogue: the family’s words, in subtitles (D)'
-  ccBtn.disabled = !perf?.captions
+  dlChips.set(dialogue)
+  dlChips.disable(busy)
+  dlChips.node.title = 'The family’s words, in subtitles (D)'
   ccRow.hidden = !perf?.captions
-  ccBtn.setAttribute('aria-pressed', String(!!perf?.captions && captions))
-  ccState.textContent = captions ? 'On' : 'Off'
-  ccBtn.title = captions ? 'Turn the sound captions off (C)' : 'Turn on sound captions: words for what the music does (C)'
+  ccChips.set(captions)
+  ccChips.node.title = 'Words for what the music does (C)'
   const hasMusic = !!perf?.soundtrack && music.state() !== 'failed'
   musicBtn.disabled = !hasMusic
-  musicBtn.setAttribute('aria-pressed', String(hasMusic && !muted && !soundHeld))
-  // Held by the browser, the sound is the one thing to press for, and says so in the accent; otherwise a quiet speaker.
+  // Held by the browser, the sound is the one thing to press for, and says so; otherwise a quiet speaker.
   musicBtn.classList.toggle('held', hasMusic && soundHeld)
-  musicBtn.replaceChildren(hasMusic && !muted ? soundIcon : mutedIcon)
+  remark(musicBtn, hasMusic && !muted ? ICON.sound : ICON.muted, 'Music')
+  musicBtn.setAttribute('aria-pressed', String(hasMusic && !muted && !soundHeld))
   musicBtn.title = hasMusic
     ? soundHeld
       ? 'The browser is holding the sound. Click or press M to bring it in.'
@@ -845,21 +748,17 @@ function sync(): void {
     : perf?.soundtrack
       ? 'The soundtrack would not load, so the show runs silent'
       : 'This version has no soundtrack'
-  say(
-    transportNote,
-    perf?.soundtrack && music.state() === 'failed'
+  const silent = !!perf?.soundtrack && music.state() === 'failed'
+  ui.tell(saving.text
+    || (silent
       ? 'The soundtrack would not load. The show runs silent, on the wall clock.'
       : music.fellBack()
         ? "YouTube would not play the music here, so the site's own copy is playing it."
         : perf?.soundtrack && music.source() === 'youtube' && music.state() === 'loading'
           ? 'Loading the music from YouTube…'
-          : soundHeld
-            ? 'Playing. The browser is holding the sound until the next click or key.'
-            : blocked
-              ? 'The browser wants a press before it plays music. Press play.'
-              : '',
-    perf?.soundtrack && music.state() === 'failed' ? 'bad' : '',
-  )
+          : blocked && !soundHeld
+            ? 'The browser wants a press before it plays music. Press play.'
+            : ''), saving.text ? !!saving.bad : silent)
 
   // The stage's own word while there is no show on it.
   // (Not while the browser holds the sound: then the stage's own Sound button says what is wanted, and the note sat on it.)
@@ -881,27 +780,23 @@ function sync(): void {
   const t = transport?.now() ?? 0
   const atEnd = !!transport && !transport.loop && t >= transport.duration
   bigPlay.hidden = !ready || busy || (playing ? !soundHeld : !(blocked || t <= 0 || atEnd))
-  bigPlayLabel.textContent = soundHeld ? 'Sound' : atEnd ? 'Replay' : 'Play'
+  const wants = soundHeld ? 'Sound' : atEnd ? 'Replay' : 'Play'
+  if (bigPlayLabel.textContent !== wants) {
+    bigPlayLabel.textContent = wants
+    bigPlayMark.replaceChildren(icon(soundHeld ? ICON.sound : ICON.play))
+  }
 
   // Saving.
-  sizeSeg.set(FRAME_SIZES.indexOf(size))
+  sizeChips.set(size)
+  sizeChips.disable(busy)
   const canRecord = recordingFormat(hasFile(perf)) !== null || recordingFormat(false) !== null
   pngBtn.disabled = !ready || busy
-  recordBtn.disabled = !ready || busy || !canRecord
-  // The button opens the saves while there is a show to save; a recording makes it the way to stop.
-  videoBtn.disabled = !ready && !busy
-  if (videoBtn.disabled || busy) setSaveOpen(false)
-  videoBtn.classList.toggle('stop', busy)
-  videoChevron.style.display = busy ? 'none' : ''
-  if (busy) videoBtn.removeAttribute('aria-haspopup')
-  else {
-    videoBtn.setAttribute('aria-haspopup', 'dialog')
-    videoLabel.textContent = 'Save video'
-  }
+  recordBtn.disabled = !busy && (!ready || !canRecord)
+  recordBtn.textContent = busy ? 'Stop' : 'Video'
   const length = perf ? clockText(perf.duration / speed) : ''
-  dims.textContent = perf ? `${size.w} × ${size.h} · ${length}${speed === 1 ? '' : ` at ${speed}×`}` : '—'
-  videoBtn.title = busy ? 'Stop the recording. No file is kept.' : 'Save this frame, or the whole show as a video'
-  recordBtn.title = canRecord
+  recordBtn.title = busy
+    ? 'Stop the recording. No file is kept.'
+    : canRecord
     ? `The whole show as a video${hasFile(perf) ? ', picture and music' : ''}${credited() ? ', with its credits' : ', nothing written on it'}. It is played through once to be recorded, so it takes ${length}${speed === 1 ? '' : ` at ${speed}×`}.${perf?.soundtrack && !hasFile(perf) ? ' It is silent: the music plays from YouTube, which a recording cannot take.' : ''}`
     : 'Video export needs a browser that can record the canvas.'
 }
@@ -1036,8 +931,6 @@ function renderWords(t: number): void {
   }
 }
 
-// The clock prints whole seconds; writing it on every frame is wasted work.
-let lastTime = ''
 /** Where the clock was on the frame before, so a loop coming round its seam is seen as a pass. */
 let lastT = 0
 /**
@@ -1081,17 +974,7 @@ function tick(): void {
     if (transport.playing && !transport.loop && t >= transport.duration) {
       pause()
     }
-    const text = `${clockText(t)} / ${clockText(transport.duration)}`
-    if (text !== lastTime) {
-      lastTime = text
-      time.textContent = text
-    }
-    // Written only when the bar moves a step: a style written every frame is a style recalculated every frame.
-    const step = String(Math.round((t / transport.duration) * 1000))
-    if (!scrubbing && scrub.value !== step) {
-      scrub.value = step
-      scrub.style.setProperty('--p', `${Number(step) / 10}%`)
-    }
+    ui.at(t / transport.duration, clockText(t), clockText(transport.duration))
     // Leaving the top hides the stage's play button, and coming back to it shows it.
     const wantBig = !recording && (soundHeld || (!transport.playing && (blocked || t <= 0 || (!transport.loop && t >= transport.duration))))
     if (wantBig === bigPlay.hidden) sync()
@@ -1117,11 +1000,6 @@ const behind = host
 const HELD_ONCE = new Set([' ', 'p', 'm', 'c', 'd', 'o', 'z', 't'])
 const onKey = (e: KeyboardEvent) => {
   if (!alive) return
-  // Escape puts the saves away, wherever focus is: a mouse click leaves none in them (`shell.ts`).
-  if (e.key === 'Escape' && !savePop.hidden) {
-    setSaveOpen(false, true)
-    return
-  }
   // Never shadow browser chrome (cmd+S, ctrl+R, ...).
   if (e.metaKey || e.ctrlKey || e.altKey) return
   const t = e.target
@@ -1251,13 +1129,11 @@ if (import.meta.env.DEV) {
     window.clearInterval(behind)
     window.clearTimeout(skipTimer)
     releaseSound()
-    shell.holdHandle(false)
+    shell.hold(false)
+    ui.destroy()
     cancelAnimationFrame(raf)
     stageRoot.removeEventListener('click', onStageClick)
-    window.removeEventListener('pointerup', endScrub)
-    window.removeEventListener('pointercancel', endScrub)
     window.removeEventListener('keydown', onKey)
-    document.removeEventListener('pointerdown', onAwayPress)
     recording?.abort()
     music.destroy()
     stage.destroy()

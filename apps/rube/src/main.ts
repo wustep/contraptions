@@ -2,9 +2,11 @@ import '../../../src/ui/styles.css'
 import { randomSeed } from '../../../src/core/seed'
 import { registerMode } from '../../../src/ui/mode-host'
 import { modeFromPath } from '../../../src/ui/mode-path'
-import { copyButton, el, guardWheel, playButton, section, seedCard, segmented, setOn, speedPicker, type Shell } from '../../../src/ui/shell'
+import { ICON, el, setOn, type Shell } from '../../../src/ui/shell'
+import { act, acts, camera, chips, createPlayer, crumb, mark, remark, said, seedRow, setting, speeds, toggle } from '../../../src/ui/player'
+import { createListbox } from '../../../src/ui/listbox'
 import { webmMime } from '../../../src/core/capture'
-import { EXPORT_SCALES, loadView, saveView } from '../../../src/ui/view'
+import { EXPORT_SCALES, loadView, saveView, timeText } from '../../../src/ui/view'
 import { folderBuilds } from './builder/discover'
 import { installBuilds } from './builder/registry'
 import { catalogOrder, createCatalog, type Entry } from './catalog'
@@ -13,14 +15,14 @@ import { Show } from './show'
 import { WORLDS, builtWorlds, nextWorld, worldByName } from './worlds'
 
 /**
- * The entry: Machine mode. A seed in the URL, the canvas filling everything
- * the panel leaves, and the panel itself: the same chrome as Explorations —
- * mode switch, seed card, transport — with the show's own sections in
- * between: a readout of where the ball is and which world comes next, the
- * loop as four chips with the current one lit, world-to-world jumps, the
- * catalog and the overview, and the same Export at the foot: the frame as a
- * PNG, or the world the ball is in as a WebM. `P` hides the panel for the
- * show alone.
+ * The entry: Machine mode. A seed in the URL, the canvas filling the
+ * window, and the player every mode shares (`src/ui/player.ts`) over it.
+ * The title is the world the ball is in, and the way to another; under it
+ * the palette, the taste and the piece in hand; the clock runs over the one
+ * world. In the row, the show again from the top, the camera, the catalog
+ * and another seed. In the settings, the seed itself, whether to stay in
+ * this world, the speed, and Save: the frame as a PNG, or the world the
+ * ball is in as a WebM. `P` puts the player away for the show alone.
  * `?catalog=1` opens the sheet of every piece instead of the show;
  * `?solo=<piece>` shows one piece's worlds; `?world=<name>` keeps the show
  * in one world instead of going round the loop. Builds — worlds made in the
@@ -30,7 +32,7 @@ import { WORLDS, builtWorlds, nextWorld, worldByName } from './worlds'
  *
  * The three views are a stack — the machine, the catalog over it, a piece
  * alone over that — and there is one way back down it, which every door
- * shares: Escape, the way-back button in the stage's corner, the panel's
+ * shares: Escape, the way-back button in the stage's corner, the player's
  * button and the browser's own Back all do the same thing and land in the
  * same place. Going up is a step in the history; the way back down is going
  * back in it. And a view is left the way it will be found again: the show
@@ -40,10 +42,9 @@ import { WORLDS, builtWorlds, nextWorld, worldByName } from './worlds'
 
 installBuilds(folderBuilds())
 
-/** One visit. The chrome is already up; this fills the stage and the panel, and the return stops it. */
+/** One visit. The chrome is already up; this fills the stage and the player, and the return stops it. */
 export function start(shell: Shell): () => void {
   const stage = document.getElementById('stage')!
-  const panelRoot = shell.body
   let alive = true
 
 
@@ -268,60 +269,42 @@ const onPop = () => {
 }
 window.addEventListener('popstate', onPop)
 
-/* ------------------------------------------------------------------ panel */
+/* ------------------------------------------------------------------ the player */
 
-// Seed — one string fixes the whole future, so it leads.
-const seedInput = el('input', {
-  type: 'text',
-  class: 'seed',
-  spellcheck: 'false',
-  autocomplete: 'off',
-  'aria-label': 'Seed',
-  value: seed,
+const ui = createPlayer(shell, {
+  key: 'space',
+  clock: 'Position in this world',
+  play: () => setPaused(!paused),
+  seek(share) {
+    const i = show.indexAt(now())
+    setPaused(true)
+    seek(show.begin(i) + share * show.universe(i).journey)
+  },
 })
-seedInput.addEventListener('change', () => {
-  const next = seedInput.value.trim()
-  if (next && next !== seed) reroll(next)
-  // An emptied field is not a seed: the show keeps its own, and the field says it again.
-  else if (!next) seedInput.value = seed
-})
-const rerollBtn = el('button', { class: 'primary', title: 'A new seed, a new show (R)' }, ['Reroll', el('kbd', {}, ['R'])])
-rerollBtn.addEventListener('click', () => reroll())
-const copyBtn = copyButton(() => navigator.clipboard.writeText(location.href), 'Copy a link to this show')
-seedCard(panelRoot, seedInput, [rerollBtn, copyBtn])
 
-// World — where the ball is, the loop, and the jumps.
-const worldSec = section(panelRoot, 'World')
-const worldTitle = worldSec.querySelector('.section-title')!
-const readout = el('div', { class: 'readout' })
-// The loop: one chip a world, in order, the current one lit. A chip jumps
-// to the next visit to that world; Pin keeps the show there.
-const chips = WORLDS.map((w) => {
-  const b = el('button', { type: 'button', title: `Skip to the next visit to ${w.label}` }, [w.label])
-  b.addEventListener('click', () => {
-    if (show.pinned && show.pinned !== w) return
+// The title is the world the ball is in, and the list of the others: the loop, in its order, and beside it the builds.
+// A world of the loop is skipped to at its next visit. A build is never on the loop's way, so it is stayed in; and a
+// world picked while the show is staying in one is the one it stays in instead.
+const builds = builtWorlds()
+const worlds = createListbox({
+  label: 'World',
+  value: show.at(now()).universe.world.name,
+  items: [
+    ...WORLDS.map((w) => ({ value: w.name, label: w.label, note: w.note, group: builds.length ? 'The loop' : undefined })),
+    // Two builds may be the same place; then each is told apart by its name.
+    ...builds.map((w) => ({ value: w.name, label: builds.some((o) => o !== w && o.label === w.label) ? `${w.label} · ${w.name}` : w.label, note: w.note, group: 'Builds' })),
+  ],
+  onChange(name) {
+    const w = WORLDS.find((o) => o.name === name)
+    if (!w || WORLDS.some((o) => o === show.pinned)) return pinWorld(name)
+    // Off a build and back on the loop, at the first visit to the world picked.
+    if (show.pinned) pinWorld(null)
     seek(show.begin(show.nextVisit(show.indexAt(now()), w)))
-  })
-  return b
+  },
 })
-const loopSeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'The loop' }, chips)
-const pinBtn = el('button', { class: 'chip', title: 'Stay in this world instead of going round the loop' }, ['Pin'])
-pinBtn.addEventListener('click', () => pinWorld(world ? null : show.at(now()).universe.world.name))
-const loop = el('div', { class: 'row deck' }, [loopSeg, pinBtn])
-// The builds stand beside the loop: a chip pins the show to one, and again lets it go.
-const buildChips = builtWorlds().map((w, _i, all) => {
-  // Two builds may be the same place; then each is told apart by its name.
-  const twin = all.some((o) => o !== w && o.label === w.label)
-  const b = el('button', { type: 'button', title: `Stay in ${w.label} (${w.name}), a build: ${w.note}` }, [twin ? `${w.label} · ${w.name}` : w.label])
-  b.addEventListener('click', () => pinWorld(world === w.name ? null : w.name))
-  return { w, b }
-})
-// TODO: Builder is rough — re-enable when ready
-// const builderLink = el('a', { href: '/builder/', class: 'more' }, ['Builder \u2192'])
-const buildsRow = el('div', { class: 'field builds' }, [
-  el('label', {}, [el('span', {}, ['Builds'])]),
-  el('div', { class: 'seg wrap', role: 'group', 'aria-label': 'Builds' }, buildChips.map((c) => c.b)),
-])
+const piece = el('span')
+ui.title.append(worlds.node, piece)
+
 // Back is a player's back: to the top of this world first, and only from
 // there to the world before it, so one press never loses the place.
 const prevWorld = () => {
@@ -330,85 +313,33 @@ const prevWorld = () => {
   seek(show.begin(here.local > 2 ? i : Math.max(0, i - 1)))
 }
 const nextWorldNow = () => seek(show.begin(show.indexAt(now()) + 1))
-const prevBtn = el('button', { title: 'Back to the top of this world, then to the world before it (\u21e7N)' }, ['\u2190 world'])
-prevBtn.addEventListener('click', prevWorld)
-const nextBtn = el('button', { title: 'Skip to the next world (N)' }, ['world \u2192', el('kbd', {}, ['N'])])
-nextBtn.addEventListener('click', nextWorldNow)
-const restartBtn = el('button', { title: 'Back to the top of the show' }, ['Restart'])
-restartBtn.addEventListener('click', () => seek(0))
 // A piece alone steps piece to piece where the show steps world to world.
-const prevPieceBtn = el('button', { title: 'The piece before this one on the sheet ([)' }, ['\u2190 piece', el('kbd', {}, ['['])])
-prevPieceBtn.addEventListener('click', () => step(-1))
-const nextPieceBtn = el('button', { title: 'The piece after this one on the sheet (])' }, ['piece \u2192', el('kbd', {}, [']'])])
-nextPieceBtn.addEventListener('click', () => step(1))
+const go = (dir: 1 | -1) => () => (viewName() === 'solo' ? step(dir) : dir < 0 ? prevWorld() : nextWorldNow())
+const prevBtn = mark(ICON.previous, 'Back', go(-1))
+const nextBtn = mark(ICON.next, 'Next', go(1))
+ui.steps.append(prevBtn, nextBtn)
+
+const restartBtn = mark(ICON.again, 'The show again, from the top', () => seek(0))
+const lens = camera(
+  [{ at: true, title: 'Zoom out to the whole world (O)' }, { at: false, title: 'Follow the ball (O)' }],
+  setOverview,
+)
 // One button, one door: into the catalog from the show, and the way back from anywhere above it.
-const catalogBtn = el('button')
-catalogBtn.addEventListener('click', () => (viewName() === 'show' ? openCatalog() : back()))
-const overviewBtn = el('button', { title: 'Zoom out to the whole world (O)' }, ['Overview', el('kbd', {}, ['O'])])
-overviewBtn.addEventListener('click', () => setOverview(!overview))
-const jumps = el('div', { class: 'row' }, [prevBtn, nextBtn, restartBtn])
-const steps = el('div', { class: 'row' }, [prevPieceBtn, nextPieceBtn])
-const views = el('div', { class: 'row' }, [catalogBtn, overviewBtn])
-worldSec.append(readout, loop, buildsRow, jumps, steps, views)
+const toggleCatalog = () => (viewName() === 'show' ? openCatalog() : back())
+const catalogBtn = mark(ICON.catalog, 'Every piece', toggleCatalog, 'C')
+ui.left.append(restartBtn, lens.out, lens.in, catalogBtn)
+ui.right.append(mark(ICON.reroll, 'A new seed, a new show', () => reroll(), 'R'))
 
-// The way back, on the stage itself. Both modes open with the panel away,
-// so a view that can only be left from the panel, or by a key nobody was
-// told about, is a view that cannot be left.
-const crumbBack = el('button', { type: 'button' })
-crumbBack.addEventListener('click', back)
-const crumbHere = el('span', { class: 'crumb-here' })
-const crumbPrev = el('button', { type: 'button', class: 'crumb-step', title: 'The piece before ([)', 'aria-label': 'Previous piece' }, ['\u2039'])
-crumbPrev.addEventListener('click', () => step(-1))
-const crumbNext = el('button', { type: 'button', class: 'crumb-step', title: 'The piece after (])', 'aria-label': 'Next piece' }, ['\u203a'])
-crumbNext.addEventListener('click', () => step(1))
-const crumb = el('nav', { class: 'crumb', 'aria-label': 'The way back' }, [crumbBack, crumbHere, crumbPrev, crumbNext])
-// As in the panel: a clicked button must not keep the focus, or it swallows space.
-crumb.addEventListener('click', (e) => {
-  if (e.detail > 0) (e.target as Element).closest('button')?.blur()
-})
-stage.append(crumb)
+const seedLine = seedRow(() => seed, reroll, 'Copy a link to this show')
+const stay = toggle('Stay in this world', (on) => pinWorld(on ? show.at(now()).universe.world.name : null))
+const stayRow = setting('Stay in this world', stay.node)
+const speedChips = speeds(setSpeed)
 
-// Transport — the clock, over the current world.
-const transport = section(panelRoot, 'Transport', 'transport')
-const time = el('span', { class: 'time' }, ['0.0 / 0s'])
-transport.querySelector('.section-title')!.append(time)
-const scrub = el('input', {
-  type: 'range',
-  class: 'scrub',
-  min: '0',
-  max: '1000',
-  step: '1',
-  value: '0',
-  'aria-label': 'Position in this world',
-})
-scrub.addEventListener('input', () => {
-  const i = show.indexAt(now())
-  const u = show.universe(i)
-  setPaused(true)
-  scrub.style.setProperty('--p', `${Number(scrub.value) / 10}%`)
-  seek(show.begin(i) + (Number(scrub.value) / 1000) * u.journey)
-})
-guardWheel(shell.root, scrub)
-let scrubbing = false
-scrub.addEventListener('pointerdown', () => { scrubbing = true })
-const endScrub = () => { scrubbing = false }
-window.addEventListener('pointerup', endScrub)
-// A touch that turns into a pan of the panel ends in a cancel, not an up: without this the bar stops following the show.
-window.addEventListener('pointercancel', endScrub)
-const { node: play, set: showPaused } = playButton('space')
-play.addEventListener('click', () => setPaused(!paused))
-// The same five stops as Explorations; the clock is continuous, so any rate is fine.
-const speedBox = speedPicker(setSpeed)
-transport.append(scrub, el('div', { class: 'row deck' }, [play, speedBox.node]))
-
-// Export — the same two as Explorations: the frame, and the loop. The
-// loop here is a world, from the cut that opens it to the cut that closes it.
-const exportSec = section(panelRoot, 'Export')
-const dims = el('span', { class: 'dims' }, ['\u2014'])
-exportSec.querySelector('.section-title')!.append(dims)
-// The scale is one preference across both modes, kept where Explorations keeps it.
+// Saving: the frame, and the loop. The loop here is a world, from the cut that opens it to the cut that closes it.
+const dims = el('span')
+// The scale is one preference across the modes, kept where Explorations keeps it.
 let exportScale = loadView().exportScale
-const scaleSeg = segmented(EXPORT_SCALES, (v) => `${v}\u00d7`, (v) => {
+const scaleChips = chips('Size', EXPORT_SCALES, (v) => `${v}×`, (v) => {
   exportScale = v
   saveView({ ...loadView(), exportScale })
   sync()
@@ -420,101 +351,108 @@ const exportName = (): string => {
   const u = show.at(now()).universe
   return `contraptions-machine-${seed}-${u.index}-${u.world.name}`
 }
-const saveBtn = el('button', {}, ['Save PNG'])
-saveBtn.addEventListener('click', () => {
+const saveBtn = act('Picture', 'This frame as a PNG', () => {
   view.savePng(exportName(), exportScale)
-  saveBtn.classList.add('ok')
-  saveBtn.textContent = 'Saved'
-  window.setTimeout(() => {
-    saveBtn.textContent = 'Save PNG'
-    saveBtn.classList.remove('ok')
-  }, 1200)
+  said(saveBtn, 'Saved')
 })
-const saveLoopBtn = el('button', {}, ['Save loop'])
 const canWebm = webmMime() !== null
-let recording = false
-saveLoopBtn.addEventListener('click', () => {
+/** How much of the loop has been recorded, 0 to 1, while it is. */
+let recording: number | null = null
+const saveLoopBtn = act('Loop', '', () => {
   const stage = view
-  if (recording || !stage.saveLoop) return
+  if (recording !== null || !stage.saveLoop) return
   void (async () => {
     // The clock is held for the encode and put back after it, so the show
     // picks up where it was and the readout does not run on under the recording.
     const wasPaused = paused
     const from = now()
-    recording = true
+    recording = 0
     setPaused(true)
-    saveLoopBtn.textContent = 'Saving 0%'
+    sync()
     try {
       await stage.saveLoop!(exportName(), (done) => {
-        saveLoopBtn.textContent = `Saving ${Math.round(done * 100)}%`
+        recording = done
+        sync()
       })
-      saveLoopBtn.textContent = 'Save loop'
+      recording = null
+      sync()
+      said(saveLoopBtn, 'Saved')
     } catch (err) {
       console.error(err)
-      saveLoopBtn.textContent = 'Failed'
-      window.setTimeout(() => {
-        if (!recording) saveLoopBtn.textContent = 'Save loop'
-      }, 1600)
+      recording = null
+      sync()
+      said(saveLoopBtn, 'Failed')
     } finally {
-      recording = false
       // Only if the stage recorded is still the stage: a reroll mid-way has its own clock.
       if (view === stage) {
         seek(from)
         setPaused(wasPaused)
       }
-      sync()
     }
   })()
 })
-exportSec.append(el('div', { class: 'row export-row' }, [scaleSeg.node, saveBtn, saveLoopBtn]))
+ui.settings.append(
+  seedLine.node,
+  stayRow,
+  setting('Speed', speedChips.node),
+  setting('Size', scaleChips.node, dims),
+  setting('Save', acts(saveBtn, saveLoopBtn)),
+)
 
+// The way back, on the stage itself, with the pieces either side of the one that is on it.
+const wayBack = crumb(stage, back)
+const besides = [
+  mark(ICON.previous, 'The piece before', () => step(-1), '['),
+  mark(ICON.next, 'The piece after', () => step(1), ']'),
+]
+wayBack.node.append(...besides)
+
+/** What is on the stage, where it is not the show: a piece's name is the code's, so it is given its capital. */
+const titled = (): string => (solo ? solo[0].toUpperCase() + solo.slice(1) : 'Catalog')
 
 function sync(): void {
-  if (document.activeElement !== seedInput) seedInput.value = seed
-  showPaused(paused)
-  speedBox.set(speed)
-  setOn(overviewBtn, overview)
-  pinBtn.textContent = world ? 'Unpin' : 'Pin'
-  pinBtn.classList.toggle('on', !!world)
-  // The way back says where it goes, the same words in the panel and on the stage.
+  seedLine.sync()
+  ui.show(paused ? 'play' : 'pause', recording !== null)
+  speedChips.set(speed)
+  stay.set(!!world)
   const v = viewName()
-  const under = v === 'solo' ? 'Catalog' : 'Machine'
-  if (v === 'show') {
-    catalogBtn.replaceChildren('Catalog', el('kbd', {}, ['C']))
-    catalogBtn.title = 'The sheet of every piece (C)'
-  } else {
-    catalogBtn.replaceChildren(`\u2190 ${under}`, el('kbd', {}, ['esc']))
-    catalogBtn.title = `Back to the ${under.toLowerCase()} (esc)`
-  }
-  // The section is named for what is on the stage, and so is the tab: the
-  // views are steps in the history, and a history of three entries all
-  // called the same thing is no help in getting back.
-  worldTitle.textContent = v === 'show' ? 'World' : v === 'catalog' ? 'Catalog' : 'Piece'
+  lens.set(overview)
+  // The way back says where it goes, the same words in the player and on the stage.
+  const under = v === 'solo' ? 'the catalog' : 'the machine'
+  remark(catalogBtn, ICON.catalog, v === 'show' ? 'Every piece' : `Back to ${under}`, v === 'show' ? 'C' : 'esc')
+  setOn(catalogBtn, v !== 'show')
+  wayBack.say(v === 'show' ? null : v === 'solo' ? 'Catalog' : 'Machine')
+  // The tab is named for what is on the stage: the views are steps in the
+  // history, and a history of three entries all called the same thing is no
+  // help in getting back.
   document.title = v === 'show' ? 'contraptions' : `${v === 'catalog' ? 'catalog' : solo} \u00b7 contraptions`
-  crumb.hidden = v === 'show'
-  crumbBack.replaceChildren(`\u2190 ${under}`, el('kbd', {}, ['esc']))
-  crumbBack.title = `Back to the ${under.toLowerCase()} (esc)`
-  crumbHere.textContent = solo ?? ''
-  crumbHere.hidden = crumbPrev.hidden = crumbNext.hidden = v !== 'solo'
-  // The loop, its jumps and the overview are the show's; a piece alone steps
+  // The loop, its jumps and the camera are the show's; a piece alone steps
   // through pieces instead; the sheet has no world to jump between or scrub.
-  loop.hidden = v !== 'show'
-  buildsRow.hidden = v !== 'show' || !buildChips.length
-  for (const { w, b } of buildChips) setOn(b, world === w.name)
-  jumps.hidden = v !== 'show'
-  overviewBtn.hidden = v !== 'show'
-  steps.hidden = v !== 'solo'
-  scrub.hidden = v === 'catalog'
-  scaleSeg.set(exportScale)
-  saveBtn.disabled = recording
-  saveLoopBtn.hidden = v === 'catalog'
-  saveLoopBtn.disabled = recording || !canWebm
+  worlds.node.hidden = v !== 'show'
+  piece.hidden = v === 'show'
+  piece.textContent = titled()
+  ui.steps.hidden = ui.scrub.parentElement!.hidden = saveLoopBtn.hidden = v === 'catalog'
+  restartBtn.hidden = lens.out.hidden = lens.in.hidden = stayRow.hidden = v !== 'show'
+  for (const b of besides) b.hidden = v !== 'solo'
+  if (v === 'solo') {
+    remark(prevBtn, ICON.previous, 'The piece before', '[')
+    remark(nextBtn, ICON.next, 'The piece after', ']')
+  } else {
+    remark(prevBtn, ICON.previous, 'Back to the top of this world, then to the world before it', '\u21e7N')
+    lastWorld = null
+  }
+  scaleChips.set(exportScale)
+  saveBtn.disabled = recording !== null
+  if (recording !== null) saveLoopBtn.textContent = `${Math.round(recording * 100)}%`
+  else if (!saveLoopBtn.dataset.word) saveLoopBtn.textContent = 'Loop'
+  saveLoopBtn.disabled = recording !== null || !canWebm
 }
 
-// The readout and the clock print tenths of a second; writing them on every
-// frame is wasted work, so skip until the text would change.
-let lastReadout = ''
-let lastTime = ''
+const pieces = catalogOrder().length
+// What the player says changes a few times a second at most; writing it on
+// every frame is wasted work, so skip until the text would change.
+let lastSaid = ''
+let lastWorld: object | null = null
 let lastPaper = ''
 let lastDims = ''
 let raf = 0
@@ -523,42 +461,30 @@ function tick(): void {
   const t = now()
   const here = show.at(t)
   const u = here.universe
-  // Which world, and which comes next (or that the show is pinned here).
-  const next = show.pinned ? null : nextWorld(u.world)
-  const text = catalogOn
-    ? `catalog · ${WORLDS.map((w) => w.label.toLowerCase()).join(' → ')}`
-    : solo
-      ? `${solo} · alone · ${u.world.label.toLowerCase()}\n${u.theme.label} · take ${u.index + 1}`
-      : `world ${u.index} · ${u.world.label.toLowerCase()}${next ? ` → ${next.label.toLowerCase()}` : ' · pinned'}\n${u.theme.label} · ${u.taste} · ${here.placed.piece.name}`
-  if (text !== lastReadout) {
-    lastReadout = text
-    const [head, tail] = text.split('\n')
-    readout.replaceChildren(el('b', {}, [head]), ...(tail ? [el('br'), tail] : []))
-    chips.forEach((chip, i) => chip.classList.toggle('on', WORLDS[i] === u.world))
+  const title = viewName() === 'show' ? u.world.label : titled()
+  const line = catalogOn ? `${pieces} pieces` : solo ? `${u.world.label} · ${u.theme.label}` : `${u.theme.label} · ${u.taste} · ${here.placed.piece.name}`
+  if (title + line !== lastSaid) {
+    lastSaid = title + line
+    ui.say(title, line)
   }
-  const clock = catalogOn ? `${t.toFixed(1)}s` : `${here.local.toFixed(1)} / ${u.journey.toFixed(0)}s`
-  if (clock !== lastTime) {
-    lastTime = clock
-    time.textContent = clock
+  // Which world, and which comes next (or that the show is staying here).
+  if (viewName() === 'show' && u !== lastWorld) {
+    lastWorld = u
+    worlds.set(u.world.name)
+    remark(nextBtn, ICON.next, `Next: ${show.pinned ? `${u.world.label} again` : nextWorld(u.world).label}`, 'N')
   }
-  // What Export would write: the PNG's pixels and, where there is one, the loop's length.
-  const [ew, eh] = view.exportSize(exportScale)
-  const size = `${ew} \u00d7 ${eh}px${catalogOn ? '' : ` \u00b7 ${u.journey.toFixed(1)}s`}`
-  if (size !== lastDims) {
-    lastDims = size
+  if (!catalogOn) ui.at(here.local / u.journey, timeText(here.local, u.journey), timeText(u.journey, u.journey))
+  // What Save would write: the picture's pixels, and the loop's length.
+  const size = view.exportSize(exportScale).join(' × ')
+  if (size + u.journey !== lastDims) {
+    lastDims = size + u.journey
     dims.textContent = size
     saveLoopBtn.title = canWebm
-      ? `WebM of this world, cut to cut: ${u.journey.toFixed(1)}s at the current canvas size. Scale is for PNG only.`
+      ? `WebM of this world, cut to cut: ${u.journey.toFixed(1)}s at the size it is on the screen`
       : 'WebM export needs a browser that can record the canvas.'
   }
-  // Written only when the bar moves a step: a style written every frame is a style recalculated every frame.
-  const step = String(Math.round((here.local / u.journey) * 1000))
-  if (!catalogOn && !scrubbing && scrub.value !== step) {
-    scrub.value = step
-    scrub.style.setProperty('--p', `${Number(step) / 10}%`)
-  }
   // The stage behind the canvas is this world's paper, so a resize never
-  // flashes the panel's dark behind the picture.
+  // flashes the page's ink behind the picture.
   if (u.theme.bg !== lastPaper) {
     lastPaper = u.theme.bg
     stage.style.setProperty('--paper', u.theme.bg)
@@ -580,13 +506,13 @@ const onKey = (e: KeyboardEvent) => {
   // focused button keeps only its activation keys, so the rest still work.
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return
   if (t instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return
-  // A held toggle is one press: play, Overview, the catalog and the panel do not strobe. Steps (R, N, the arrows) repeat.
+  // A held toggle is one press: play, Overview, the catalog and the card do not strobe. Steps (R, N, the arrows) repeat.
   if (e.repeat && HELD_ONCE.has(e.key.toLowerCase())) {
     if (e.key === ' ') e.preventDefault()
     return
   }
   // N / n are deliberate opposites (previous / next world). Caps Lock must
-  // not silence every other key on the panel.
+  // not silence every other key.
   if (e.key === 'N') {
     if (!catalogOn) prevWorld()
     return
@@ -609,7 +535,7 @@ const onKey = (e: KeyboardEvent) => {
       if (viewName() === 'show') setOverview(!overview)
       break
     case 'c':
-      catalogBtn.click()
+      toggleCatalog()
       break
     case '[':
       step(-1)
@@ -657,9 +583,8 @@ if (import.meta.env.DEV) {
     alive = false
     cancelAnimationFrame(raf)
     window.removeEventListener('popstate', onPop)
-    window.removeEventListener('pointerup', endScrub)
-    window.removeEventListener('pointercancel', endScrub)
     window.removeEventListener('keydown', onKey)
+    ui.destroy()
     view.destroy()
     if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).rube
   }

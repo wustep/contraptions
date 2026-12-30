@@ -6,7 +6,7 @@ import { clientNavigation, createShell, type Shell, type ShellMode } from './she
  * One document for the four modes, and Theater, which is reached from Shows. Each page still has its own address and
  * its own entry, so a deep link loads that mode directly. A tab click does
  * not. The chrome is built once; the mode that is leaving stops its clock,
- * its keys and its canvas; the one that is arriving fills the same panel
+ * its keys and its canvas; the one that is arriving fills the same card
  * and the same stage. The back button is a switch too, except when the
  * path did not change — that is a step inside the mode, and the mode's own
  * listener reads it.
@@ -98,16 +98,15 @@ async function activate(mode: ShellMode): Promise<void> {
   } finally {
     stop = null
   }
-  // A press inside the old mode's panel (Theater's door, its Next) is about to lose its button. The keyboard goes to
-  // the lit tab of the mode switch, where the panel begins, and not to the top of the page.
-  const focusWasHere = shell.body.contains(document.activeElement)
-  shell.body.replaceChildren()
+  // A press inside the old mode's player (Theater's door, its Next) is about to lose its button. The keyboard goes to
+  // the lit tab of the mode switch, which stays, and not to the top of the page.
+  const focusWasHere = shell.root.contains(document.activeElement)
+  shell.clear()
   clearStage()
-  shell.root.scrollTop = 0
   target = mode
   pending = false
   stop = mount(shell)
-  if (focusWasHere && !shell.hidden()) shell.root.querySelector<HTMLElement>('.mode-tab[aria-current="page"]')?.focus()
+  if (focusWasHere && !shell.hidden()) document.querySelector<HTMLElement>('.mode-tab[aria-current="page"]')?.focus()
 }
 
 function onPop(): void {

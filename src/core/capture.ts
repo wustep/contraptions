@@ -94,12 +94,14 @@ export async function saveWebm(
     recorder.start()
     await waitFrame()
     const origin = performance.now()
-    for (let i = 0; i < frames; i++) {
+    for (let i = 0; i < frames; ) {
       paint(i)
       progress?.((i + 1) / frames)
-      const target = origin + ((i + 1) * 1000) / FPS
-      const delay = target - performance.now()
-      if (delay > 0) await new Promise<void>((resolve) => window.setTimeout(resolve, delay))
+      // Where a frame takes longer to paint than it lasts, on to the one that is due by now. The page has a turn after
+      // every one of them, late or not: without it nothing is captured.
+      i = Math.max(i + 1, Math.floor(((performance.now() - origin) * FPS) / 1000))
+      const delay = origin + (i * 1000) / FPS - performance.now()
+      await new Promise<void>((resolve) => window.setTimeout(resolve, Math.max(0, delay)))
     }
     await new Promise<void>((resolve) => window.setTimeout(resolve, 1000 / FPS))
     if (recorder.state === 'recording') recorder.requestData()

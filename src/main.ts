@@ -5,7 +5,7 @@ import { createEngine } from './core/engine'
 import { randomSeed, readUrl, rollOptions, writeUrl } from './core/seed'
 import { registerMode } from './ui/mode-host'
 import { createPanel } from './ui/panel'
-import type { Shell } from './ui/shell'
+import { el, type Shell } from './ui/shell'
 import { loadView, saveView, type ViewState } from './ui/view'
 
 /**
@@ -16,18 +16,21 @@ import { loadView, saveView, type ViewState } from './ui/view'
  */
 export function start(shell: Shell): () => void {
   const stage = document.getElementById('stage')!
+  // The piece is centred in what the player leaves of the stage, and moves over as the card comes and goes.
+  const clear = el('div', { class: 'clear' })
+  stage.append(clear)
   let alive = true
 
   /**
    * The canvas is built at exactly the size it will be displayed, so the browser
-   * never resamples it. A piece is square, so it takes the stage's shorter side;
+   * never resamples it. A piece is square, so it takes the shorter side of its room;
    * the piece carries its own paper margin (ART_INSET), and the stage is painted
    * in the same paper, so it reads as one sheet however wide the window is.
    * Composition geometry is all proportional, so changing this changes the
    * resolution of the piece rather than its design.
    */
   function measure(): number {
-    return Math.max(MIN_CANVAS, Math.floor(Math.min(stage.clientWidth, stage.clientHeight)))
+    return Math.max(MIN_CANVAS, Math.floor(Math.min(clear.clientWidth, clear.clientHeight)))
   }
 
   let options: Options = readUrl()
@@ -41,7 +44,7 @@ export function start(shell: Shell): () => void {
   }
   paper()
 
-  const engine = createEngine(stage, comp, canvasSize)
+  const engine = createEngine(clear, comp, canvasSize)
   engine.setSpeed(view.speed)
 
   /** Composition changes rebuild the piece and land in the URL. */
@@ -98,8 +101,8 @@ export function start(shell: Shell): () => void {
     return engine.saveLoop(`contraptions-${options.mode}-${options.seed}`)
   }
 
-  // The stage, not the window: hiding the panel changes the stage's size
-  // without a resize event, and the piece should take the room it gets.
+  // Its room, not the window: the card coming or going changes that without
+  // a resize event, and the piece should take the room it gets.
   let resizeTimer = 0
   const stageSize = new ResizeObserver(() => {
     window.clearTimeout(resizeTimer)
@@ -114,7 +117,7 @@ export function start(shell: Shell): () => void {
       panel.sync(comp, view)
     }, 120)
   })
-  stageSize.observe(stage)
+  stageSize.observe(clear)
 
   const panel = createPanel(shell, options, view, {
     onChange: apply,
@@ -126,7 +129,6 @@ export function start(shell: Shell): () => void {
     onScrub: (u) => engine.setProgress(u),
     onStep: step,
     onBeat: stepBeat,
-    onCopy: () => navigator.clipboard.writeText(location.href),
     exportSize: (scale) => Math.round(canvasSize * (window.devicePixelRatio || 1) * scale),
   })
 
@@ -154,7 +156,7 @@ export function start(shell: Shell): () => void {
         if (e.shiftKey) apply(rollOptions(options))
         else apply({ seed: randomSeed() })
         break
-      // K for pause, as video players do: P is the panel in both modes.
+      // K for pause, as video players do: P is the player in every mode.
       case 'k':
         applyView({ paused: !view.paused })
         break
@@ -162,7 +164,7 @@ export function start(shell: Shell): () => void {
         applyView({ grid: !view.grid })
         break
       case 'p':
-        panel.toggle()
+        shell.toggle()
         break
       case 'arrowright':
         if (e.shiftKey) stepBeat(1)

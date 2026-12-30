@@ -1,5 +1,6 @@
 import { registerMode } from '../../../../src/ui/mode-host'
-import { ICON, el, icon, section, type Shell } from '../../../../src/ui/shell'
+import { ICON, el, icon, type Shell } from '../../../../src/ui/shell'
+import { mark, setting } from '../../../../src/ui/player'
 import { start, works } from './player'
 import { createPlaylist } from './playlist'
 import { currentTake, favoriteTakes, SECTIONS, sectionOf, type Version } from './registry'
@@ -9,11 +10,10 @@ import { currentTake, favoriteTakes, SECTIONS, sectionOf, type Version } from '.
  * player (`player.ts`) with the choosing taken over: the running order is
  * every take in the pool, shuffled, each once before any comes round again
  * (`playlist.ts`), and a show that plays through puts the next one on. The
- * panel says what is next, skips to it, and lets takes out of the pool or
- * back in; what is left out is kept in this browser, so a new take found
- * later starts in. Any show can be put on at once, from the title (the
- * picker, as in Shows) or by its name in the running order, and the
- * shuffle carries on after it.
+ * player says what is next and skips to it (Next, or N); its settings let
+ * takes out of the running order or back in. Any show can be put on at
+ * once, from the title (the picker, as in Shows) or by its name in the
+ * running order, and the shuffle carries on after it.
  *
  * It lives at `/theater/` and is not on the mode switch: it is a way of
  * watching Shows, entered from the Shows player (its Theater button, or T),
@@ -87,14 +87,14 @@ function mount(shell: Shell): () => void {
   const poolOf = (): string[] => takes.map(idOf).filter((id) => on.has(id))
   const playlist = createPlaylist(poolOf())
 
-  let nextName: HTMLElement | null = null
-  let count: HTMLElement | null = null
+  const nextUp = el('p')
+  const count = el('span')
   let rows: { id: string; box: HTMLInputElement; row: HTMLElement }[] = []
 
   function sync(): void {
     const up = playlist.peek()
-    if (nextName) nextName.replaceChildren(...(up ? titleOf(byId.get(up)!) : ['—']))
-    if (count) count.textContent = `${playlist.pool.length} of ${takes.length}`
+    nextUp.replaceChildren(...(up ? ['Next in Theater: ', ...titleOf(byId.get(up)!)] : []))
+    count.textContent = `${playlist.pool.length} of ${takes.length}`
     for (const { id, box, row } of rows) {
       box.checked = on.has(id)
       // The last one in stays in: an empty pool has nothing to play.
@@ -134,14 +134,9 @@ function mount(shell: Shell): () => void {
       if (playlist.current !== idOf(version)) playlist.play(idOf(version))
       sync()
     },
-    panel(root, skip, play) {
-      const sec = section(root, 'Theater', 'theater')
-      count = el('span', { class: 'dims' })
-      sec.querySelector('.section-title')!.append(count)
-      nextName = el('b')
-      const nextBtn = el('button', { type: 'button', class: 'chip', title: 'Skip to the next show (N)' }, [icon(ICON.next), 'Next', el('kbd', {}, ['N'])])
-      nextBtn.addEventListener('click', skip)
-      const upNext = el('div', { class: 'row up-next' }, [el('div', { class: 'readout' }, ['Up next', el('br'), nextName]), nextBtn])
+    player(ui, skip, play) {
+      ui.steps.append(mark(ICON.next, 'Skip to the next show', skip, 'N'))
+      ui.about.append(nextUp)
       const list = el('div', { class: 'pool', role: 'group', 'aria-label': 'Shows in the running order' })
       // On the picker's shelves (Machine, Movies, Ambient), and by title on each, as it reads: a work's folder is
       // not always its title. Within a work, keep the registry's take order so the preferred take leads here too.
@@ -154,8 +149,8 @@ function mount(shell: Shell): () => void {
           return nameOf(a).localeCompare(nameOf(b))
         })
         if (!shelfTakes.length) return []
-        const head = el('div', { class: 'pool-group-head', id: `pool-${shelf.toLowerCase()}` }, [shelf])
-        const group = el('div', { class: 'pool-group', role: 'group', 'aria-labelledby': head.id }, [head])
+        const head = el('div', { class: 'lb-group-head', id: `pool-${shelf.toLowerCase()}` }, [shelf])
+        const group = el('div', { role: 'group', 'aria-labelledby': head.id }, [head])
         list.append(group)
         return shelfTakes.map((v) => {
           const id = idOf(v)
@@ -174,13 +169,12 @@ function mount(shell: Shell): () => void {
           return { id, box, row }
         })
       })
-      sec.append(upNext, list)
+      ui.settings.append(setting('Running order', count), list)
       sync()
     },
   })
   return () => {
     stop()
-    nextName = count = null
     rows = []
   }
 }

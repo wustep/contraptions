@@ -18,13 +18,13 @@ The chain visits four worlds, always in the same order: Regular, Forest, Aqua, A
 
 ![A grid of looping machines](.github/readme/explorations.png)
 
-There are six modes. Classic is a field of separate machines, wired together. Ports, Tracks, Cascade, Workshop, and Circus each build a different kind of grid. The panel is the same one Machine uses.
+There are six modes. Classic is a field of separate machines, wired together. Ports, Tracks, Cascade, Workshop, and Circus each build a different kind of grid. The player is the same one every mode has, and its settings hold the dials.
 
 ## Shows and Playground
 
 [Shows](https://contraptions-wustep.vercel.app/shows/) is Machine set to music. A chain is choreographed to a piece, the soundtrack stays locked to the picture, and you can keep as many takes as you want side by side.
 
-[Playground](https://contraptions-wustep.vercel.app/playground/) is where pieces and worlds wait to be let into Machine: new ones, ones that were cut, and worlds that are not in the loop yet. You can watch them the way Machine would.
+[Playground](https://contraptions-wustep.vercel.app/playground/) is where pieces and worlds wait to be let into Machine: new ones, ones that were cut, and worlds that are not in the loop yet. You can watch them the way Machine would. Its other side is what Blue Ball Multiverse is made of, to be looked at the same way: every contraption running on one sheet, any one of them alone, or a whole world run.
 
 The Builder is in the repo, but it is hidden for now. It is not ready.
 
@@ -55,7 +55,7 @@ Vercel runs only the site build (`npm run build:site`, set in `vercel.json`), an
 | `/shows/<work>/` | a show: the work's first take, with its own share card |
 | `/shows/<work>/<take>/` | one take of a show, with its own share card |
 | `/theater/` | every show is listed with a box, shuffled one after another over the ticked ones; the favourites (starred, each in its starred take) are ticked to begin with, and what is ticked is remembered. It joins the mode switch only once you have been there |
-| `/playground/` | Playground |
+| `/playground/` | Playground; `?view=multiverse` is its Multiverse side. On both, `&world=<world>` runs one world and `&solo=<name>` opens one machine alone |
 | `/builder/` | the Builder (hidden) |
 | `/multiverse/` | Blue Ball Multiverse: an endless plane of universes, each with its own machines; see `apps/rube/src/multiverse/README.md`. It is the last tab on the mode switch, and a page by itself |
 
@@ -67,12 +67,13 @@ Vercel runs only the site build (`npm run build:site`, set in `vercel.json`), an
 machine/, explorations/, shows/, theater/, playground/, builder/, multiverse/   one page per mode
 index.html, sandbox/, rube/     forwarding addresses, which only redirect
 src/                          Explorations, and what every mode shares
-  core/  contraptions/  worlds/  ui/
+  core/  contraptions/  worlds/
+  ui/                         the bar with the mode switch (shell.ts), and the one player every mode fills (player.ts)
 apps/rube/                    Machine, and the modes built on it
   src/pieces/                 the pieces, a folder per world
   src/shows/                  Shows and Theater: player, soundtrack, share cards; STOCK_SHOWS_PLAN.md, REVIEW_STATUS.md
     versions/<work>/          one piece of music: its takes (*.show.ts), recording, attribution and write-ups
-  src/playground/             pieces and worlds waiting to be let in; REJECTED.md
+  src/playground/             pieces and worlds waiting to be let in, and the Multiverse's contraptions; REJECTED.md
   src/builder/                the Builder (hidden)
   src/multiverse/              Blue Ball Multiverse: its README, and a file per realm
   builds/                     the Builder's shipped builds

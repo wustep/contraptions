@@ -467,8 +467,8 @@ function showPlay(): void {
   if (playMusic.hidden === show) playMusic.hidden = !show
   if (!show || !c) return
   const { w, h } = size()
-  // Above the word BLUE, on the same blue, so that the word can still be read.
-  const y0 = c.y - Math.min(c.r * 0.52, h * 0.19, 150)
+  // Above the word BLUE, on the same blue, so that both can be seen: on a wide screen the word is taller than the rest allows for.
+  const y0 = c.y - Math.max(Math.min(c.r * 0.52, h * 0.19, 150), c.word + 56)
   const icon = clamp(c.r * 0.4, 24, 40)
   const x = clamp(c.x, 28, Math.max(28, w - 28))
   const y = clamp(y0, 28, Math.max(28, h - 28))

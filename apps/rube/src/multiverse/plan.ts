@@ -213,7 +213,7 @@ interface Draft {
 }
 
 /** What a contraption takes up, turned one way, about its first cell; places are x, y, x, y. */
-interface Shape {
+export interface Shape {
   c: Contraption<any>
   on: string
   flip: 1 | -1
@@ -247,7 +247,7 @@ const turned = (m: string, flip: 1 | -1): Dir => {
 }
 const shapes = new Map<Contraption<any>, Shape[]>()
 /** Every way of turning one: each turn of track it takes, to the right and then to the left. */
-function shapesOf(c: Contraption<any>): Shape[] {
+export function shapesOf(c: Contraption<any>): Shape[] {
   let known = shapes.get(c)
   if (known) return known
   known = c.on.flatMap((on) => ([1, -1] as const).map((flip): Shape => {
@@ -277,7 +277,7 @@ function shut(places: number[], x: number, y: number, taken: Uint8Array): boolea
 
 const holds = (places: number[], x: number, y: number): boolean => places.some((v, k) => !(k & 1) && v === x && places[k + 1] === y)
 /** A contraption on a grid: how it is turned, and where. */
-interface Stand {
+export interface Stand {
   shape: Shape
   x: number
   y: number
@@ -578,7 +578,7 @@ function draft(rng: Rng, atlas: Atlas, i: number, j: number, cast: Cast, kit: Sm
 }
 
 const isPlaced = (x: Placed | TrackCell): x is Placed => 'c' in x
-const cellTime = (c: TrackCell): number => (c.half ? 0.5 : c.in === c.out ? 1 : Math.PI / 4) / V
+export const cellTime = (c: TrackCell): number => (c.half ? 0.5 : c.in === c.out ? 1 : Math.PI / 4) / V
 const laneOf = (x: Placed | Stand | TrackCell): number => ('dur' in x ? x.dur : 'shape' in x ? x.shape.dur : cellTime(x))
 
 /**
@@ -805,6 +805,66 @@ function dealt(id: RealmId, without: number): Small[] {
 /** A universe's colours, which are known before anything else about it is. */
 export const palOf = (atlas: Atlas, i: number, j: number): Pal => castOf(atlas, i, j).pal
 
+/** A way that has been laid, built and timed: its machines go on `stands`, and the plain track between them on `runs`. */
+export function trackOf(rng: Rng, way: (Stand | TrackCell)[], [from, to]: [End, End], stands: Universe['stands'], runs: Run[]): Track {
+  const items = way.map((x) => (isStand(x) ? build(rng, x) : x))
+  // A wormhole is taken on the beat, whichever side of it you are.
+  const p0 = from?.door.phase ?? 0
+  const p1 = to?.door.phase ?? 0
+  const { beats, dur, rate } = fitTime(items, p0, p1)
+  let t = 0
+  let run: Run | null = null
+  const on: Placed[] = []
+  const laid = items.map((x, n): Item => {
+    const lane = laneOf(x)
+    if (isPlaced(x)) {
+      x.rate = x.c.firm ? 1 : rate
+      x.start = t
+      const next = items[n + 1]
+      if (next && isPlaced(next)) {
+        x.next = true
+        next.prev = x
+      }
+      on.push(x)
+      if (run) run.tail = 'stand'
+      run = null
+      const item = { start: t, dur: lane / x.rate, lane, placed: x }
+      t += item.dur
+      return item
+    }
+    if (!run) runs.push((run = { cells: [], head: n ? 'stand' : from ? 'door' : 'hole', tail: to ? 'door' : 'hole' }))
+    run.cells.push(x)
+    const item = { start: t, dur: lane / rate, lane, cell: x }
+    t += item.dur
+    return item
+  })
+  // Which way it rolls, and how far round it has got by the start of each.
+  let hand = 0
+  for (const x of laid) {
+    const c = x.cell
+    hand = x.placed ? x.placed.flip : c!.out === 0 || c!.in === 0 ? 1 : c!.out === 2 || c!.in === 2 ? -1 : hand || 1
+    if (x.placed) x.rolled = rolling(x.placed, x.dur)
+    x.turn = hand / BALL
+  }
+  const far = (x: Item) => rolledAt(x, x.dur)
+  // It comes out at so many whole turns, where the next universe starts from. On a rail it only ever rolls as far as it
+  // goes, so what there is to make up is made up in the contraptions, if there are any.
+  const round = laid.reduce((sum, x) => sum + far(x) * x.turn!, 0)
+  const some = on.length > 0
+  const over = laid.filter((x) => !!x.placed === some)
+  const more = (Math.round(round / TAU) * TAU - round) / over.reduce((sum, x) => sum + far(x), 0)
+  for (const x of over) x.turn! += more
+  let roll = 0
+  for (const x of laid) {
+    x.roll = roll
+    roll += far(x) * x.turn!
+  }
+  const cells = way.flatMap((x) => (isStand(x) ? ownCells(x) : [x]))
+  const track = { from, to, cells, items: laid, phase: p0, dur, rate, beats }
+  for (const p of on) stands.push({ placed: p, track })
+  return track
+}
+
 /** The universe at a place. `lay` is which of the ways it could be laid out is the one, if that is known: to find out is most of the work. */
 function layUniverse(atlas: Atlas, i: number, j: number, lay?: number, repaired?: Draft): Universe {
   const realm = REALMS[atlas.realm(i, j)]
@@ -844,65 +904,7 @@ function layUniverse(atlas: Atlas, i: number, j: number, lay?: number, repaired?
   const stands: Universe['stands'] = []
   const runs: Run[] = []
   const making = rng.fork('make')
-  const tracks = best.ways.map((way, k): Track => {
-    const items = way.items.map((x) => (isStand(x) ? build(making, x) : x))
-    const [from, to] = ends[k]
-    // A wormhole is taken on the beat, whichever side of it you are.
-    const p0 = from?.door.phase ?? 0
-    const p1 = to?.door.phase ?? 0
-    const { beats, dur, rate } = fitTime(items, p0, p1)
-    let t = 0
-    let run: Run | null = null
-    const on: Placed[] = []
-    const laid = items.map((x, n): Item => {
-      const lane = laneOf(x)
-      if (isPlaced(x)) {
-        x.rate = x.c.firm ? 1 : rate
-        x.start = t
-        const next = items[n + 1]
-        if (next && isPlaced(next)) {
-          x.next = true
-          next.prev = x
-        }
-        on.push(x)
-        if (run) run.tail = 'stand'
-        run = null
-        const item = { start: t, dur: lane / x.rate, lane, placed: x }
-        t += item.dur
-        return item
-      }
-      if (!run) runs.push((run = { cells: [], head: n ? 'stand' : from ? 'door' : 'hole', tail: to ? 'door' : 'hole' }))
-      run.cells.push(x)
-      const item = { start: t, dur: lane / rate, lane, cell: x }
-      t += item.dur
-      return item
-    })
-    // Which way it rolls, and how far round it has got by the start of each.
-    let hand = 0
-    for (const x of laid) {
-      const c = x.cell
-      hand = x.placed ? x.placed.flip : c!.out === 0 || c!.in === 0 ? 1 : c!.out === 2 || c!.in === 2 ? -1 : hand || 1
-      if (x.placed) x.rolled = rolling(x.placed, x.dur)
-      x.turn = hand / BALL
-    }
-    const far = (x: Item) => rolledAt(x, x.dur)
-    // It comes out at so many whole turns, where the next universe starts from. On a rail it only ever rolls as far as it
-    // goes, so what there is to make up is made up in the contraptions, if there are any.
-    const round = laid.reduce((sum, x) => sum + far(x) * x.turn!, 0)
-    const some = on.length > 0
-    const over = laid.filter((x) => !!x.placed === some)
-    const more = (Math.round(round / TAU) * TAU - round) / over.reduce((sum, x) => sum + far(x), 0)
-    for (const x of over) x.turn! += more
-    let roll = 0
-    for (const x of laid) {
-      x.roll = roll
-      roll += far(x) * x.turn!
-    }
-    const cells = way.items.flatMap((x) => (isStand(x) ? ownCells(x) : [x]))
-    const track = { from, to, cells, items: laid, phase: p0, dur, rate, beats }
-    for (const p of on) stands.push({ placed: p, track })
-    return track
-  })
+  const tracks = best.ways.map((way, k) => trackOf(making, way.items, ends[k], stands, runs))
   const free = Array.from(best.taken, (v) => !v)
   const crossed: Universe['crossed'] = [!over(atlas, i, j, true), !over(atlas, i, j, false), over(atlas, i - 1, j, true), over(atlas, i, j - 1, false)]
   return { i, j, realm, pal, name, tracks, stands, runs, free, hole: best.hole, crossed, seed, lay: which }

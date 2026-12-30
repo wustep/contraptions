@@ -1,12 +1,14 @@
 /**
  * A select-only combobox, after the APG pattern: focus stays on the trigger,
  * the active option is conveyed through aria-activedescendant, and the popup
- * is fixed-positioned so it never fights the panel's own scrolling.
+ * is fixed-positioned so it never fights the player's own scrolling.
  *
  * Native <select> can only render text, which is a poor way to choose a
- * palette. Options here can carry a swatch pill or a leading glyph, so the
- * user picks by looking rather than by name.
+ * palette. Options here can carry a swatch pill or a leading glyph, or be a
+ * picture and nothing else (`cols`), so the user picks by looking rather than
+ * by name.
  */
+import { cutThrough } from './cut'
 
 export interface ListboxSwatches {
   /** Fill palette, drawn as dots. */
@@ -31,6 +33,8 @@ export interface ListboxItem {
   group?: string
   /** Small trailing glyph set just after the option's label, e.g. a favourite's star. Cloned per use. */
   mark?: SVGSVGElement
+  /** The picture it is picked by, in a list of pictures (`cols`). */
+  picture?: HTMLElement
 }
 
 export interface Listbox {
@@ -42,15 +46,17 @@ export interface Listbox {
 
 let uid = 0
 
-/** Clear of the viewport's edges, and the least room a list is squeezed into before it would sooner flip. */
+/** Clear of the viewport's top and foot, and of its sides, where it lines up with the card. */
 const EDGE = 8
+const SIDE = 14
+/** The gap to its trigger, and the least room a list is squeezed into before it would sooner flip. */
 const GAP = 4
 const MIN_ROOM = 120
 
 /**
  * Where the popup goes for a trigger at `top`..`bottom` in a viewport `viewport` tall: below it, or above it when
  * there is more room there and not enough below, and never taller than the room on its side, so it scrolls inside
- * itself rather than running off the screen. On a phone the panel is a short strip at the foot of the screen, and a
+ * itself rather than running off the screen. On a phone the player is a short strip at the foot of the screen, and a
  * list that only flipped would still overhang the top.
  */
 export function fitPopup(top: number, bottom: number, height: number, viewport: number): { top: number; maxHeight: number } {
@@ -116,8 +122,11 @@ export function createListbox(config: {
   value: string
   /** Accessible name for the control. */
   label: string
+  /** For a list of pictures, how many across. The words are said under them, for the one in hand. An item with no picture is a line to itself, and comes before them. */
+  cols?: number
   onChange(value: string): void
 }): Listbox {
+  const { cols = 0 } = config
   let items = config.items
   const id = `lb-${uid++}`
   let value = config.value
@@ -144,12 +153,16 @@ export function createListbox(config: {
   chevron.append(chev)
   trigger.append(triggerContent, chevron)
 
-  const pop = make('div', 'lb-pop')
+  const pop = make('div', cols ? 'lb-pop pictures' : 'lb-pop')
+  pop.style.setProperty('--cols', String(cols))
   pop.id = id
   pop.setAttribute('role', 'listbox')
   pop.setAttribute('aria-label', config.label)
 
   let optionEls: HTMLElement[] = []
+  /** What the picture in hand is of. An option has its name already, for whoever is read it. */
+  const says = make('p', 'lb-says')
+  says.setAttribute('aria-hidden', 'true')
 
   /** A finger down on an option: it is chosen on lifting, unless the finger scrolled the list instead. */
   let touched: { i: number; y: number } | null = null
@@ -158,7 +171,10 @@ export function createListbox(config: {
     const opt = make('div', 'lb-opt')
     opt.id = `${id}-${i}`
     opt.setAttribute('role', 'option')
-    renderContent(opt, item, true)
+    if (item.picture) {
+      opt.setAttribute('aria-label', item.label)
+      opt.append(item.picture)
+    } else renderContent(opt, item, true)
     opt.addEventListener('pointerenter', () => setActive(i, false))
     // A mouse chooses on pointerdown, not click: it wins the race against the
     // outside-click closer, and feels as immediate as a native select. A
@@ -166,13 +182,13 @@ export function createListbox(config: {
     // so a touch chooses on lifting, and not at all if the list moved.
     opt.addEventListener('pointerdown', (e) => {
       e.preventDefault()
-      if (e.pointerType === 'mouse') choose(i)
+      if (e.pointerType === 'mouse') choose(i, true)
       else touched = { i, y: e.clientY }
     })
     opt.addEventListener('pointerup', (e) => {
       const t = touched
       touched = null
-      if (t && t.i === i && Math.abs(e.clientY - t.y) < 10) choose(i)
+      if (t && t.i === i && Math.abs(e.clientY - t.y) < 10) choose(i, true)
     })
     parent.append(opt)
     return opt
@@ -195,6 +211,7 @@ export function createListbox(config: {
       } else if (item.group === undefined) group = pop
       return bindOption(item, i, group)
     })
+    if (cols) pop.append(says)
   }
 
   rebuildOptions()
@@ -205,17 +222,26 @@ export function createListbox(config: {
   // The browser took the finger for a scroll.
   pop.addEventListener('pointercancel', () => (touched = null))
   pop.addEventListener('scroll', () => (touched = null), { passive: true })
+  // A finger has picked, and the list is gone: the click the browser makes of that tap next would go to whatever was
+  // under the list, which on a phone on its side is the tabs.
+  pop.addEventListener('touchend', (e) => {
+    if (!open) e.preventDefault()
+  })
 
   node.append(trigger, pop)
 
+  // Drawn again only when it is another item: a label swapped for its twin between a press and its release takes the
+  // click with it.
+  let shown: ListboxItem | null = null
   const paint = () => {
     const current = items.find((i) => i.value === value) ?? items[0]
-    if (current) renderContent(triggerContent, current)
+    if (current && current !== shown) renderContent(triggerContent, (shown = current))
     optionEls.forEach((opt, i) => {
       opt.setAttribute('aria-selected', String(items[i].value === value))
       opt.classList.toggle('sel', items[i].value === value)
-      opt.classList.toggle('act', open && i === active)
+      opt.classList.toggle('at', open && i === active)
     })
+    if (cols && items[active]) renderContent(says, items[active], true)
     trigger.setAttribute('aria-expanded', String(open))
     if (open) trigger.setAttribute('aria-activedescendant', `${id}-${active}`)
     else trigger.removeAttribute('aria-activedescendant')
@@ -232,20 +258,27 @@ export function createListbox(config: {
     const r = trigger.getBoundingClientRect()
     pop.style.minWidth = `${r.width}px`
     // Measure invisibly at full height, then drop below the trigger or flip
-    // above it, cut to the room on that side (`fitPopup`).
+    // above it, cut to the room on that side (`fitPopup`) and through a line.
     pop.style.visibility = 'hidden'
-    pop.style.display = 'block'
+    pop.style.display = cols ? 'grid' : 'block'
     pop.style.maxHeight = ''
+    // From the window's edge, or it is measured squeezed into what is right of the trigger.
+    pop.style.left = '0'
     const scrolled = pop.scrollTop
-    const fit = fitPopup(r.top, r.bottom, pop.offsetHeight, window.innerHeight)
+    let fit = fitPopup(r.top, r.bottom, pop.offsetHeight, window.innerHeight)
     pop.style.maxHeight = `${fit.maxHeight}px`
+    const cut = cutThrough(pop)
+    if (cut) {
+      fit = fitPopup(r.top, r.bottom, cut, window.innerHeight)
+      pop.style.maxHeight = `${fit.maxHeight}px`
+    }
     pop.style.top = `${fit.top}px`
-    pop.style.left = `${Math.round(Math.max(EDGE, Math.min(r.left, window.innerWidth - pop.offsetWidth - EDGE)))}px`
+    pop.style.left = `${Math.round(Math.max(SIDE, Math.min(r.left - EDGE, window.innerWidth - pop.offsetWidth - SIDE)))}px`
     pop.scrollTop = scrolled
     pop.style.visibility = ''
   }
 
-  /** Where the trigger can be seen: the window, cut to each scrolling box it sits in (the panel). */
+  /** Where the trigger can be seen: the window, cut to each scrolling box it sits in (the player's). */
   const sight = (): { top: number; bottom: number } => {
     let top = 0
     let bottom = window.innerHeight
@@ -258,7 +291,7 @@ export function createListbox(config: {
     return { top, bottom }
   }
 
-  // A scroll outside the list (the panel, the page) or a resize (a phone's
+  // A scroll outside the list (the player, the page) or a resize (a phone's
   // toolbar folding away as the finger moves) would leave the fixed popup
   // behind its trigger. It follows the trigger instead, and closes only once
   // the trigger has gone out of sight: closing on any scroll shut the list
@@ -284,6 +317,14 @@ export function createListbox(config: {
     if (e.target instanceof Node && pop.contains(e.target)) return
     onMove()
   }
+  // Escape puts an open list away and does nothing else, wherever the keyboard is: a finger opens one without taking
+  // the keyboard to it.
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    close()
+  }
 
   const show = () => {
     if (open) return
@@ -296,6 +337,7 @@ export function createListbox(config: {
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onMove)
     window.addEventListener('blur', close)
+    window.addEventListener('keydown', onEscape, true)
   }
 
   function close() {
@@ -308,11 +350,14 @@ export function createListbox(config: {
     window.removeEventListener('scroll', onScroll, true)
     window.removeEventListener('resize', onMove)
     window.removeEventListener('blur', close)
+    window.removeEventListener('keydown', onEscape, true)
   }
 
-  const choose = (i: number) => {
+  /** `byHand`: a pointer is done with the trigger, which would otherwise take the mode's next key for a name being typed. */
+  const choose = (i: number, byHand = false) => {
     const next = items[i]?.value
     close()
+    if (byHand) trigger.blur()
     if (next === undefined || next === value) return
     value = next
     paint()
@@ -334,7 +379,11 @@ export function createListbox(config: {
     }
   }
 
-  trigger.addEventListener('click', () => (open ? close() : show()))
+  trigger.addEventListener('click', () => {
+    if (!open) return show()
+    close()
+    trigger.blur()
+  })
   trigger.addEventListener('blur', close)
   trigger.addEventListener('keydown', (e) => {
     const handled = () => {
@@ -350,14 +399,22 @@ export function createListbox(config: {
         else show()
         break
       case 'ArrowDown':
+      case 'ArrowUp': {
         handled()
-        if (open) setActive(active + 1)
-        else show()
+        const [by, lines] = [e.key === 'ArrowDown' ? 1 : -1, items.filter((i) => !i.picture).length]
+        // From the lines over the pictures to the first of those, and back up to the lines from the top row of them.
+        const to = !cols || active < lines ? active + by : by < 0 && active - cols < lines ? lines - 1 : active + cols * by
+        if (!open) show()
+        // Off the last row of pictures there is nowhere to go; off the end of a list is its end.
+        else if (!cols || items[to]) setActive(to)
         break
-      case 'ArrowUp':
-        handled()
-        if (open) setActive(active - 1)
-        else show()
+      }
+      case 'ArrowRight':
+      case 'ArrowLeft':
+        if (open && cols) {
+          handled()
+          setActive(active + (e.key === 'ArrowRight' ? 1 : -1))
+        }
         break
       case 'Home':
         if (open) {
@@ -369,12 +426,6 @@ export function createListbox(config: {
         if (open) {
           handled()
           setActive(items.length - 1)
-        }
-        break
-      case 'Escape':
-        if (open) {
-          handled()
-          close()
         }
         break
       case 'Tab':

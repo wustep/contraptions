@@ -76,8 +76,8 @@ interface Shots { all: number; one: number; many: number; near: number; blue: nu
 export class Opening {
   /** Seconds in. */
   s = 0
-  /** Where the middle of the ball was last drawn on the screen, and how large the ball is there. */
-  center = { x: 0, y: 0, r: 0 }
+  /** Where the middle of the ball was last drawn on the screen, how large the ball is there, and how far up its word goes when level. */
+  center = { x: 0, y: 0, r: 0, word: 0 }
   private stage: Stage
   /** How near a ball is ridden. */
   private near: () => number
@@ -361,7 +361,7 @@ export class Opening {
     const k = view?.cam.k ?? all
     const b = view && this.ball(view.t)
     const [px, py] = view && b ? [(b.x - view.cam.x) * k, (b.y - view.cam.y) * k] : [0, 0]
-    this.center = { x: size.w / 2 + px, y: size.h / 2 + py, r: view ? k * BALL : Math.hypot(size.w, size.h) }
+    this.center = { x: size.w / 2 + px, y: size.h / 2 + py, r: view ? k * BALL : Math.hypot(size.w, size.h), word: (wide * k) / blue.w / 2 }
     if (!view || !b || k * BALL > Math.hypot(size.w / 2 + Math.abs(px), size.h / 2 + Math.abs(py)) + 2) {
       // The ball is all there is.
       const spin = view ? ((view.t - this.spot!.at) * V) / BALL : 0

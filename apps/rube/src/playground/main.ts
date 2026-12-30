@@ -1,41 +1,151 @@
 import '../../../../src/ui/styles.css'
 import { webmMime } from '../../../../src/core/capture'
 import { randomSeed } from '../../../../src/core/seed'
+import { createListbox } from '../../../../src/ui/listbox'
 import { registerMode } from '../../../../src/ui/mode-host'
 import { modeFromPath } from '../../../../src/ui/mode-path'
-import { copyButton, el, guardWheel, playButton, section, seedCard, segmented, setOn, speedPicker, type Shell } from '../../../../src/ui/shell'
-import { EXPORT_SCALES, loadView, saveView } from '../../../../src/ui/view'
+import { act, acts, camera, chips, createPlayer, crumb, mark, remark, said, seedRow, setting, speeds } from '../../../../src/ui/player'
+import { ICON, el, type Shell } from '../../../../src/ui/shell'
+import { EXPORT_SCALES, loadView, saveView, timeText } from '../../../../src/ui/view'
 import { catalogOrder, createCatalog, type Entry } from '../catalog'
 import { createStage } from '../engine'
 import { Show } from '../show'
 import { SHELVES, loadShelf, loadShelves, type Shelf } from './staging'
 
 /**
- * The entry: the Playground. Where pieces and worlds wait to be let into
+ * The entry: the Playground, which has two sides, and a way to swap between them at the head of its player (M).
+ *
+ * The **machines** are here. This is where pieces and worlds wait to be let into
  * Machine: new pieces for the four worlds, pieces a craft pass took out and
  * that are kept where they can still be watched, and worlds that are not in
  * the loop yet. It is Machine's own stage and sheet over a different set of
  * worlds, so whatever is approved here looks in Machine exactly as it did
- * here.
- *
- * Three views, and the sheet is the ground floor: the **sheet** of every
+ * here. It has three views, and the sheet is the ground floor: the **sheet** of every
  * staged piece, a band a shelf; a **piece** alone between two portals
  * (`?solo=<piece>&world=<shelf>`); and a shelf run as a **world**, the
  * camera on the ball, a machine built from nothing but what is staged
- * there (`?world=<shelf>`). Escape, the way-back button, the panel's
+ * there (`?world=<shelf>`). Escape, the way-back button, the player's
  * button and the browser's Back all come back down to the sheet.
+ *
+ * The **Multiverse** (`?view=multiverse`, `multiverse.ts`) is the same three views of what Blue Ball Multiverse is
+ * made of: a sheet of its contraptions, a band a world; one of them alone; and a whole world run.
  *
  * Nothing staged is fetched until it is asked for. Each shelf is a chunk of
  * its own: a link to one piece or one world loads that shelf and mounts it,
- * and the rest follow behind it; the sheet waits for them all.
+ * and the rest follow behind it; the sheet waits for them all. And neither side
+ * fetches the other.
  */
 
-/** One visit. The chrome is already up; this fills the stage and the panel, and the return stops it. */
+type Side = 'machines' | 'multiverse'
+/** Whose the address is, if it is the Playground's. */
+const sideOf = (): Side | null =>
+  modeFromPath(location.pathname) !== 'playground' ? null : new URLSearchParams(location.search).get('view') === 'multiverse' ? 'multiverse' : 'machines'
+
+/** What a side is given to stand on: it fills the stage and the player, and returns what stops it. */
+export interface Ground {
+  shell: Shell
+  stage: HTMLElement
+  /** The way over to the other side, for the head of the player. */
+  swap: HTMLElement
+  /** Whether the address is still this side's: a step back may be to the other, or out of the Playground. */
+  mine(): boolean
+  /** A word on the stage while there is nothing else on it. */
+  say(state: 'loading' | 'failed' | null): void
+  /** What its sheet was scrolled to, across a visit to the other side. */
+  kept: { scroll: number }
+}
+
+/** One visit. The chrome is already up; this puts a side on it, and the return stops it. */
 export function start(shell: Shell): () => void {
   const stage = document.getElementById('stage')!
-  const panelRoot = shell.body
+  const kept: Record<Side, { scroll: number }> = { machines: { scroll: 0 }, multiverse: { scroll: 0 } }
+  /** The side that is on, the one on its way, and the address each was left at. */
+  let on: Side | null = null
+  let coming: Side = sideOf() ?? 'machines'
+  const left: Partial<Record<Side, string>> = {}
+  let stop = (): void => {}
   let alive = true
 
+  // While a side's code is on its way, or when it would not come, the stage says so, as Shows' does: the player
+  // starts away, and a blank stage reads as broken. It is tried again by a reload, since the browser keeps
+  // a module that would not fetch as failed for the life of the page. The address is the view.
+  const words = el('span')
+  const reload = el('button', { type: 'button' }, ['Reload'])
+  reload.addEventListener('click', () => location.reload())
+  const note = el('div', { class: 'stage-note', role: 'status' }, [words, reload])
+  note.hidden = true
+  stage.append(note)
+  const say = (state: 'loading' | 'failed' | null): void => {
+    const what = coming === 'machines' ? 'The Playground' : 'The Multiverse'
+    note.hidden = state === null
+    note.classList.toggle('bad', state === 'failed')
+    words.textContent = state === 'failed' ? `${what} would not load.` : `Loading ${what[0].toLowerCase()}${what.slice(1)}…`
+    reload.hidden = state !== 'failed'
+  }
+
+  const swap = chips<Side>('Playground', ['machines', 'multiverse'], (s) => (s === 'machines' ? 'Machines' : 'Multiverse'), (s) => go(s))
+  swap.buttons.forEach((b, i) => (b.title = `${['The machines waiting to join Machine', 'The contraptions of Blue Ball Multiverse'][i]} (M)`))
+
+  /** Over to a side: a step in the history, as a tab is, so Back is the way back; and it is as it was left. */
+  function go(side: Side): void {
+    if (side === coming) return
+    // The address is that of the side on its way, as soon as there is one.
+    if (on === coming) left[on] = location.search
+    history.pushState(null, '', left[side] ?? (side === 'multiverse' ? '?view=multiverse' : location.pathname))
+    void put(side)
+  }
+
+  async function put(side: Side): Promise<void> {
+    coming = side
+    swap.set(side)
+    if (!on) say('loading')
+    try {
+      // What is on stays on while the other side's code comes in.
+      const make = side === 'machines' ? machines : (await import('./multiverse')).multiverse
+      if (!alive || coming !== side) return
+      // Back before the other had come, if it ever did.
+      if (on === side) return say(null)
+      // Swapped by the keyboard, the keyboard is still on the swap, which has been put into the new player by then.
+      const hand = swap.node.contains(document.activeElement)
+      stop()
+      shell.clear()
+      stage.style.removeProperty('--paper')
+      say(null)
+      on = side
+      stop = make({ shell, stage, swap: swap.node, mine: () => sideOf() === side, say, kept: kept[side] })
+      if (hand) swap.buttons.find((b) => b.classList.contains('on'))?.focus()
+    } catch (err) {
+      if (!alive || coming !== side) return
+      console.error(err)
+      say('failed')
+    }
+  }
+
+  // Back over to the other side is this listener's; within the machines it is theirs, and to another mode the host's.
+  const onPop = () => {
+    const side = sideOf()
+    if (alive && side && side !== coming) void put(side)
+  }
+  window.addEventListener('popstate', onPop)
+  const onKey = (e: KeyboardEvent) => {
+    if (!alive || e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return
+    if (e.target instanceof HTMLInputElement) return
+    go(coming === 'machines' ? 'multiverse' : 'machines')
+  }
+  window.addEventListener('keydown', onKey)
+  void put(coming)
+
+  return () => {
+    alive = false
+    window.removeEventListener('popstate', onPop)
+    window.removeEventListener('keydown', onKey)
+    stop()
+  }
+}
+
+/** The side with the machines. */
+function machines({ shell, stage, swap, mine, say, kept }: Ground): () => void {
+  let alive = true
 
 type ViewName = 'sheet' | 'piece' | 'world'
 
@@ -55,8 +165,7 @@ readUrl()
 
 const viewName = (): ViewName => (solo ? 'piece' : world ? 'world' : 'sheet')
 
-/** Where the sheet was scrolled to when it was last left, and the piece it was left for. */
-let sheetScroll = 0
+/** The piece the sheet was last left for. */
 let lastPick: Entry | null = null
 
 /* ------------------------------------------------------------------ shelves */
@@ -144,10 +253,9 @@ function mountNow(): void {
     lastPick = null
     view = createCatalog(stage, seed, { time: now }, (name, from) => pick(name, from), {
       worlds: sheetWorlds(),
-      scroll: sheetScroll,
+      scroll: kept.scroll,
       focus,
       scope: 'THE PLAYGROUND · STAGED, NOT YET IN MACHINE',
-      hints: ['click a piece to watch it alone · scroll for the other shelves · W runs this shelf as a world', 'click a piece to watch it alone'],
     })
     return
   }
@@ -155,23 +263,6 @@ function mountNow(): void {
   const s = createStage(stage, show, { time: now })
   s.setOverview(overview && !solo)
   view = s
-}
-
-// While the first shelf is on its way, or when one would not come, the stage says so, as Shows' does: the panel
-// starts hidden, and a blank stage reads as broken. A failed shelf is tried again by a reload, since the browser keeps
-// a module that would not fetch as failed for the life of the page. The address is the view.
-const noteText = el('span')
-const reloadBtn = el('button', { type: 'button' }, ['Reload'])
-reloadBtn.addEventListener('click', () => location.reload())
-const note = el('div', { class: 'stage-note', role: 'status' }, [noteText, reloadBtn])
-note.hidden = true
-stage.append(note)
-
-function say(state: 'loading' | 'failed' | null): void {
-  note.hidden = state === null
-  note.classList.toggle('bad', state === 'failed')
-  noteText.textContent = state === 'failed' ? 'The Playground would not load.' : 'Loading the Playground…'
-  reloadBtn.hidden = state !== 'failed'
 }
 
 /** Put the right thing on the stage, once the code it needs is in. */
@@ -211,7 +302,7 @@ function mount(): void {
 }
 
 function rebuild(how: Write = 'keep', at = 0): void {
-  if (view?.scroll) sheetScroll = view.scroll()
+  if (view?.scroll) kept.scroll = view.scroll()
   seek(at)
   writeUrl(how)
   mount()
@@ -281,8 +372,8 @@ function setOverview(on: boolean): void {
 }
 
 const onPop = () => {
-  // A tab change is the host's. This listener only walks the sheet, and only while this visit is up.
-  if (!alive || modeFromPath(location.pathname) !== 'playground') return
+  // A tab change is the host's, and the other side is `start`'s. This listener only walks the sheet.
+  if (!alive || !mine()) return
   const left = soloEntry()
   const current = seed
   const from = viewName()
@@ -296,38 +387,40 @@ const onPop = () => {
 }
 window.addEventListener('popstate', onPop)
 
-/* ------------------------------------------------------------------ panel */
+/* ------------------------------------------------------------------ the player */
 
-const seedInput = el('input', { type: 'text', class: 'seed', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Seed', value: seed })
-seedInput.addEventListener('change', () => {
-  const next = seedInput.value.trim()
-  if (next && next !== seed) reroll(next)
-  // An emptied field is not a seed: the show keeps its own, and the field says it again.
-  else if (!next) seedInput.value = seed
+const ui = createPlayer(shell, {
+  key: 'space',
+  clock: 'Position in this map',
+  play: () => setPaused(!paused),
+  seek(share) {
+    if (!show) return
+    const i = show.indexAt(now())
+    setPaused(true)
+    seek(show.begin(i) + share * show.universe(i).journey)
+  },
 })
-const rerollBtn = el('button', { class: 'primary', title: 'A new seed: new variants, new maps (R)' }, ['Reroll', el('kbd', {}, ['R'])])
-rerollBtn.addEventListener('click', () => reroll())
-const copyBtn = copyButton(() => navigator.clipboard.writeText(location.href), 'Copy a link to this view')
-seedCard(panelRoot, seedInput, [rerollBtn, copyBtn])
+ui.over.append(swap)
 
-// Staged — what is on the stage and what is said of it, the shelves, and the steps between pieces.
-const stagedSec = section(panelRoot, 'Staged')
-const stagedTitle = stagedSec.querySelector('.section-title')!
-const readout = el('div', { class: 'readout' })
-// A chip a shelf: run it as a world. The one on the stage is lit.
-const chips = SHELVES.map((s) => {
-  const b = el('button', { type: 'button', title: s.kind === 'world' ? `Run ${s.label}, a world not yet in the loop` : `Run a machine built only from what is waiting to join ${s.label}` }, [s.label])
-  b.addEventListener('click', () => run(s.name))
-  return { s, b }
+// The title is what is on the stage, and the list of what else could be: the sheet, and every shelf run as a world.
+const SHEET = 'sheet'
+const places = createListbox({
+  label: 'On the stage',
+  value: world ?? SHEET,
+  items: [
+    { value: SHEET, label: 'Everything staged' },
+    ...SHELVES.map((s) => ({
+      value: s.name,
+      label: s.label,
+      note: s.kind === 'world' ? 'A world not yet in the loop' : undefined,
+      group: 'Run a shelf as a world',
+    })),
+  ],
+  onChange: (name) => (name === SHEET ? back() : run(name)),
 })
-const shelfRow = el('div', { class: 'field' }, [
-  el('label', {}, [el('span', {}, ['Run a shelf as a world'])]),
-  el('div', { class: 'seg shelves', role: 'group', 'aria-label': 'Shelves' }, chips.map((c) => c.b)),
-])
-const prevPieceBtn = el('button', { title: 'The piece before this one on the sheet ([)' }, ['← piece', el('kbd', {}, ['['])])
-prevPieceBtn.addEventListener('click', () => step(-1))
-const nextPieceBtn = el('button', { title: 'The piece after this one on the sheet (])' }, ['piece →', el('kbd', {}, [']'])])
-nextPieceBtn.addEventListener('click', () => step(1))
+const piece = el('span')
+ui.title.append(places.node, piece)
+
 const prevWorld = () => {
   if (!show) return
   const here = show.at(now())
@@ -335,190 +428,165 @@ const prevWorld = () => {
   seek(show.begin(here.local > 2 ? i : Math.max(0, i - 1)))
 }
 const nextWorldNow = () => show && seek(show.begin(show.indexAt(now()) + 1))
-const prevMapBtn = el('button', { title: 'Back to the top of this map, then to the one before it (⇧N)' }, ['← map'])
-prevMapBtn.addEventListener('click', prevWorld)
-const nextMapBtn = el('button', { title: 'Another map of the same shelf (N)' }, ['map →', el('kbd', {}, ['N'])])
-nextMapBtn.addEventListener('click', nextWorldNow)
-const sheetBtn = el('button')
-sheetBtn.addEventListener('click', back)
-const overviewBtn = el('button', { title: 'Zoom out to the whole map (O)' }, ['Overview', el('kbd', {}, ['O'])])
-overviewBtn.addEventListener('click', () => setOverview(!overview))
-const steps = el('div', { class: 'row' }, [prevPieceBtn, nextPieceBtn])
-const maps = el('div', { class: 'row' }, [prevMapBtn, nextMapBtn])
-const views = el('div', { class: 'row' }, [sheetBtn, overviewBtn])
-stagedSec.append(readout, shelfRow, steps, maps, views)
+// A piece alone steps piece to piece, and a world map to map.
+const go = (dir: 1 | -1) => () => void (viewName() === 'piece' ? step(dir) : dir < 0 ? prevWorld() : nextWorldNow())
+const prevBtn = mark(ICON.previous, 'Back', go(-1))
+const nextBtn = mark(ICON.next, 'Next', go(1))
+ui.steps.append(prevBtn, nextBtn)
 
-// The way back, on the stage itself, as in Machine: the panel starts hidden.
-const crumbBack = el('button', { type: 'button' })
-crumbBack.addEventListener('click', back)
-const crumbHere = el('span', { class: 'crumb-here' })
-const crumbPrev = el('button', { type: 'button', class: 'crumb-step', title: 'The piece before ([)', 'aria-label': 'Previous piece' }, ['‹'])
-crumbPrev.addEventListener('click', () => step(-1))
-const crumbNext = el('button', { type: 'button', class: 'crumb-step', title: 'The piece after (])', 'aria-label': 'Next piece' }, ['›'])
-crumbNext.addEventListener('click', () => step(1))
-const crumb = el('nav', { class: 'crumb', 'aria-label': 'The way back' }, [crumbBack, crumbHere, crumbPrev, crumbNext])
-crumb.addEventListener('click', (e) => {
-  if (e.detail > 0) (e.target as Element).closest('button')?.blur()
-})
-stage.append(crumb)
+const lens = camera(
+  [{ at: true, title: 'Zoom out to the whole map (O)' }, { at: false, title: 'Follow the ball (O)' }],
+  setOverview,
+)
+/** The shelf in hand as a world: the piece's own, or on the sheet the band under the pointer, or the one in view. */
+const runHere = () => run(world ?? view?.world?.() ?? SHELVES[0].name)
+const sheetBtn = mark(ICON.catalog, 'Back to everything staged', back, 'esc')
+sheetBtn.classList.add('on')
+const runBtn = mark(ICON.machine, 'Run this shelf as a world', runHere, 'W')
+ui.left.append(lens.out, lens.in, sheetBtn, runBtn)
+ui.right.append(mark(ICON.reroll, 'A new seed: new variants, new maps', () => reroll(), 'R'))
 
-// Transport — the clock, over the map on the stage.
-const transport = section(panelRoot, 'Transport', 'transport')
-const time = el('span', { class: 'time' }, ['0.0s'])
-transport.querySelector('.section-title')!.append(time)
-const scrub = el('input', { type: 'range', class: 'scrub', min: '0', max: '1000', step: '1', value: '0', 'aria-label': 'Position in this map' })
-scrub.addEventListener('input', () => {
-  if (!show) return
-  const i = show.indexAt(now())
-  const u = show.universe(i)
-  setPaused(true)
-  scrub.style.setProperty('--p', `${Number(scrub.value) / 10}%`)
-  seek(show.begin(i) + (Number(scrub.value) / 1000) * u.journey)
-})
-guardWheel(shell.root, scrub)
-let scrubbing = false
-scrub.addEventListener('pointerdown', () => { scrubbing = true })
-const endScrub = () => { scrubbing = false }
-window.addEventListener('pointerup', endScrub)
-// A touch that turns into a pan of the panel ends in a cancel, not an up: without this the bar stops following the show.
-window.addEventListener('pointercancel', endScrub)
-const { node: play, set: showPaused } = playButton('space')
-play.addEventListener('click', () => setPaused(!paused))
-const speedBox = speedPicker(setSpeed)
-transport.append(scrub, el('div', { class: 'row deck' }, [play, speedBox.node]))
+const seedLine = seedRow(() => seed, reroll, 'Copy a link to this view')
+const speedChips = speeds(setSpeed)
 
-// Export — the same pair as Machine: the frame, and the map from cut to cut.
-const exportSec = section(panelRoot, 'Export')
-const dims = el('span', { class: 'dims' }, ['—'])
-exportSec.querySelector('.section-title')!.append(dims)
+// Saving: the same pair as Machine, the frame, and the map from cut to cut.
+const dims = el('span')
 let exportScale = loadView().exportScale
-const scaleSeg = segmented(EXPORT_SCALES, (v) => `${v}×`, (v) => {
+const scaleChips = chips('Size', EXPORT_SCALES, (v) => `${v}×`, (v) => {
   exportScale = v
   saveView({ ...loadView(), exportScale })
   sync()
 })
 const exportName = (): string => (solo ? `contraptions-playground-${solo}-${seed}` : world ? `contraptions-playground-${world}-${seed}` : `contraptions-playground-${seed}`)
-const saveBtn = el('button', {}, ['Save PNG'])
-saveBtn.addEventListener('click', () => {
+const saveBtn = act('Picture', 'This frame as a PNG', () => {
   if (!view) return
   view.savePng(exportName(), exportScale)
-  saveBtn.classList.add('ok')
-  saveBtn.textContent = 'Saved'
-  window.setTimeout(() => {
-    saveBtn.textContent = 'Save PNG'
-    saveBtn.classList.remove('ok')
-  }, 1200)
+  said(saveBtn, 'Saved')
 })
-const saveLoopBtn = el('button', {}, ['Save loop'])
 const canWebm = webmMime() !== null
-let recording = false
-saveLoopBtn.addEventListener('click', () => {
+/** How much of the map has been recorded, 0 to 1, while it is. */
+let recording: number | null = null
+const saveLoopBtn = act('Loop', '', () => {
   const recorded = view
-  if (recording || !recorded?.saveLoop) return
+  if (recording !== null || !recorded?.saveLoop) return
   void (async () => {
     const wasPaused = paused
     const from = now()
-    recording = true
+    recording = 0
     setPaused(true)
-    saveLoopBtn.textContent = 'Saving 0%'
+    sync()
     try {
       await recorded.saveLoop!(exportName(), (done) => {
-        saveLoopBtn.textContent = `Saving ${Math.round(done * 100)}%`
+        recording = done
+        sync()
       })
-      saveLoopBtn.textContent = 'Save loop'
+      recording = null
+      sync()
+      said(saveLoopBtn, 'Saved')
     } catch (err) {
       console.error(err)
-      saveLoopBtn.textContent = 'Failed'
-      window.setTimeout(() => {
-        if (!recording) saveLoopBtn.textContent = 'Save loop'
-      }, 1600)
+      recording = null
+      sync()
+      said(saveLoopBtn, 'Failed')
     } finally {
-      recording = false
       if (view === recorded) {
         seek(from)
         setPaused(wasPaused)
       }
-      sync()
     }
   })()
 })
-exportSec.append(el('div', { class: 'row export-row' }, [scaleSeg.node, saveBtn, saveLoopBtn]))
+ui.settings.append(
+  seedLine.node,
+  setting('Speed', speedChips.node),
+  setting('Size', scaleChips.node, dims),
+  setting('Save', acts(saveBtn, saveLoopBtn)),
+)
 
+// What is said of a piece, or of a world: whatever only the Playground has to say.
+const about = el('p')
+ui.about.append(about)
+
+// The way back, on the stage itself, as in Machine: the card starts away.
+const wayBack = crumb(stage, back)
+const besides = [
+  mark(ICON.previous, 'The piece before', () => step(-1), '['),
+  mark(ICON.next, 'The piece after', () => step(1), ']'),
+]
+wayBack.node.append(...besides)
+
+/** A piece's name is the code's, so on the stage it is given its capital. */
+const titled = (): string => (solo ? solo[0].toUpperCase() + solo.slice(1) : 'Everything staged')
 
 function sync(): void {
-  if (document.activeElement !== seedInput) seedInput.value = seed
-  showPaused(paused)
-  speedBox.set(speed)
-  setOn(overviewBtn, overview)
+  seedLine.sync()
+  ui.show(paused ? 'play' : 'pause', recording !== null)
+  speedChips.set(speed)
+  lens.set(overview)
   const v = viewName()
-  stagedTitle.textContent = v === 'sheet' ? 'Staged' : v === 'piece' ? 'Piece' : 'World'
   document.title = v === 'sheet' ? 'contraptions · playground' : `${solo ?? shelves.get(world!)?.world.label.toLowerCase() ?? world} · playground`
-  sheetBtn.replaceChildren('← Sheet', el('kbd', {}, ['esc']))
-  sheetBtn.title = 'Back to the sheet of everything staged (esc)'
-  sheetBtn.hidden = v === 'sheet'
-  crumb.hidden = v === 'sheet'
-  crumbBack.replaceChildren('← Sheet', el('kbd', {}, ['esc']))
-  crumbBack.title = 'Back to the sheet (esc)'
-  crumbHere.textContent = solo ?? shelves.get(world ?? '')?.world.label ?? ''
-  crumbPrev.hidden = crumbNext.hidden = v !== 'piece'
-  for (const { s, b } of chips) setOn(b, v === 'world' && world === s.name)
-  steps.hidden = v !== 'piece'
-  maps.hidden = v !== 'world'
-  overviewBtn.hidden = v !== 'world'
-  views.hidden = v === 'sheet'
-  scrub.hidden = v === 'sheet'
-  scaleSeg.set(exportScale)
-  saveBtn.disabled = recording
-  saveLoopBtn.hidden = v === 'sheet'
-  saveLoopBtn.disabled = recording || !canWebm
+  wayBack.say(v === 'sheet' ? null : 'Playground')
+  for (const b of besides) b.hidden = v !== 'piece'
+  places.node.hidden = v === 'piece'
+  piece.hidden = v !== 'piece'
+  piece.textContent = titled()
+  places.set(world ?? SHEET)
+  ui.steps.hidden = ui.scrub.parentElement!.hidden = sheetBtn.hidden = saveLoopBtn.hidden = v === 'sheet'
+  lens.out.hidden = lens.in.hidden = v !== 'world'
+  runBtn.hidden = v === 'world'
+  if (v === 'piece') {
+    remark(prevBtn, ICON.previous, 'The piece before', '[')
+    remark(nextBtn, ICON.next, 'The piece after', ']')
+  } else {
+    remark(prevBtn, ICON.previous, 'Back to the top of this map, then to the one before it', '\u21e7N')
+    remark(nextBtn, ICON.next, 'Another map of the same shelf', 'N')
+  }
+  scaleChips.set(exportScale)
+  saveBtn.disabled = recording !== null
+  if (recording !== null) saveLoopBtn.textContent = `${Math.round(recording * 100)}%`
+  else if (!saveLoopBtn.dataset.word) saveLoopBtn.textContent = 'Loop'
+  saveLoopBtn.disabled = recording !== null || !canWebm
 }
 
-let lastReadout = ''
-let lastTime = ''
+let lastSaid = ''
 let lastPaper = ''
 let lastDims = ''
 let raf = 0
 function tick(): void {
   if (!alive) return
-  const t = now()
   const v = viewName()
-  const here = show && v !== 'sheet' ? show.at(t) : null
+  const here = show && v !== 'sheet' ? show.at(now()) : null
   const u = here?.universe ?? null
-  let text: string
+  let line = ''
+  let more = ''
   if (v === 'sheet') {
     const counts = [...shelves.values()].reduce((sum, s) => sum + Object.keys(s.staged).length, 0)
-    text = allIn ? `${counts} staged on ${shelves.size} shelves\nnone of it is in Machine, or fetched by it` : 'fetching the shelves…'
+    line = allIn ? `${counts} pieces on ${shelves.size} shelves` : 'Loading the shelves…'
   } else if (v === 'piece') {
-    const said = stagedAs(world, solo)
-    text = `${solo} · ${said?.status ?? '…'} · ${(u?.world.label ?? '').toLowerCase()}\n${said?.note ?? ''}`
-  } else {
-    text = u ? `${u.world.label.toLowerCase()} · map ${u.index + 1} · ${here!.placed.piece.name}\n${u.theme.label} · ${u.taste} · ${u.world.note}` : 'fetching the shelf…'
+    const staged = stagedAs(world, solo)
+    line = [u?.world.label, staged?.status].filter(Boolean).join(' · ')
+    more = staged?.note ?? ''
+  } else if (u) {
+    line = `${u.theme.label} · ${u.taste} · ${here!.placed.piece.name}`
+    more = `Map ${u.index + 1} · ${u.world.note}`
   }
-  if (text !== lastReadout) {
-    lastReadout = text
-    const [head, tail] = text.split('\n')
-    readout.replaceChildren(el('b', {}, [head]), ...(tail ? [el('br'), tail] : []))
+  const title = v === 'world' ? u?.world.label ?? '' : titled()
+  if (title + line + more !== lastSaid) {
+    lastSaid = title + line + more
+    ui.say(title, line)
+    about.textContent = more
+    about.hidden = !more
   }
-  // A piece alone goes round in two or three seconds: its length to the tenth, as the time is, or the time runs past it.
-  const clock = u && here ? `${here.local.toFixed(1)} / ${u.journey.toFixed(1)}s` : `${t.toFixed(1)}s`
-  if (clock !== lastTime) {
-    lastTime = clock
-    time.textContent = clock
-  }
+  if (here && u) ui.at(here.local / u.journey, timeText(here.local, u.journey), timeText(u.journey, u.journey))
   if (view) {
-    const [ew, eh] = view.exportSize(exportScale)
-    const size = `${ew} × ${eh}px${u ? ` · ${u.journey.toFixed(1)}s` : ''}`
-    if (size !== lastDims) {
-      lastDims = size
+    const size = view.exportSize(exportScale).join(' × ')
+    if (size + u?.journey !== lastDims) {
+      lastDims = size + u?.journey
       dims.textContent = size
-      saveLoopBtn.title = canWebm ? 'WebM of this map, cut to cut, at the current canvas size. Scale is for PNG only.' : 'WebM export needs a browser that can record the canvas.'
+      saveLoopBtn.title = !canWebm
+        ? 'WebM export needs a browser that can record the canvas.'
+        : u ? `WebM of this map, cut to cut: ${u.journey.toFixed(1)}s at the size it is on the screen` : ''
     }
-  }
-  // Written only when the bar moves a step: a style written every frame is a style recalculated every frame.
-  const step = u && here ? String(Math.round((here.local / u.journey) * 1000)) : null
-  if (step !== null && !scrubbing && scrub.value !== step) {
-    scrub.value = step
-    scrub.style.setProperty('--p', `${Number(step) / 10}%`)
   }
   const paper = u?.theme.bg ?? sheetWorlds()[0]?.themes[0].bg
   if (paper && paper !== lastPaper) {
@@ -539,14 +607,14 @@ const onKey = (e: KeyboardEvent) => {
   const t = e.target
   if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement) return
   if (t instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return
-  // A held toggle is one press: play, Overview, the catalog and the panel do not strobe, and a held W does not start
+  // A held toggle is one press: play, Overview, the sheet and the card do not strobe, and a held W does not start
   // its world over and over. Steps (R, N, the arrows) repeat.
   if (e.repeat && HELD_ONCE.has(e.key.toLowerCase())) {
     if (e.key === ' ') e.preventDefault()
     return
   }
   // N / n are deliberate opposites (previous / next map). Caps Lock must
-  // not silence every other key on the panel.
+  // not silence every other key.
   if (e.key === 'N') {
     if (viewName() === 'world') prevWorld()
     return
@@ -564,8 +632,7 @@ const onKey = (e: KeyboardEvent) => {
       reroll()
       break
     case 'w':
-      // The shelf in hand as a world: the piece's own, or on the sheet the band under the pointer, or the one in view.
-      run(world ?? view?.world?.() ?? SHELVES[0].name)
+      runHere()
       break
     case 'n':
       if (viewName() === 'world') nextWorldNow()
@@ -620,10 +687,11 @@ if (import.meta.env.DEV) {
   return () => {
     alive = false
     cancelAnimationFrame(raf)
+    if (view?.scroll) kept.scroll = view.scroll()
     window.removeEventListener('popstate', onPop)
-    window.removeEventListener('pointerup', endScrub)
-    window.removeEventListener('pointercancel', endScrub)
     window.removeEventListener('keydown', onKey)
+    ui.destroy()
+    wayBack.node.remove()
     view?.destroy()
     if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).rube
   }

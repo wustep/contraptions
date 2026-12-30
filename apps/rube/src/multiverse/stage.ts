@@ -143,6 +143,8 @@ export class Stage {
   private planLeft = 0
   /** Universes there was no time to make on this frame. */
   private short = 0
+  /** Universes in view on the last frame that were not yet painted as they should be: what a picture of it waits for. */
+  rough = 0
   private plates = new Map<string, Plate>()
   /** The plates to be painted again on this frame, and how many of them there is time for. */
   private due = new Set<string>()
@@ -186,6 +188,12 @@ export class Stage {
     for (const w of this.workers) w.terminate()
     this.workers = []
     this.out.clear()
+  }
+
+  /** Let go of all it holds: the workers, and the pictures. */
+  close(): void {
+    this.fire()
+    this.open(this.atlas)
   }
 
   /** A new plane. */
@@ -446,7 +454,7 @@ export class Stage {
     this.going = t !== this.was
     this.was = t
     this.planLeft = clamp(this.gap * 300, 7, 24)
-    this.short = 0
+    this.short = this.rough = 0
     this.on = null
     const { g, canvas } = this
     g.setTransform(1, 0, 0, 1, 0, 0)
@@ -595,6 +603,7 @@ export class Stage {
     if (!ground && sizes) for (const s of sizes.values()) if (!ground || Math.abs(s.scale - k) < Math.abs(ground.scale - k)) ground = s
 
     const u = ground || this.found(i, j) ? this.maybe(i, j) : null
+    if (!u || !ground || ground.scale !== size || this.now - ground.born < 0.4) this.rough++
     const printed = this.print?.i === i && this.print.j === j ? this.print : null
     if (printed) this.posted = this.now
     g.save()
