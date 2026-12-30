@@ -1,6 +1,7 @@
 import p5 from 'p5'
 import { savePng } from '../../../src/core/capture'
 import { clamp } from '../../../src/core/ease'
+import { room } from '../../../src/core/room'
 import type { Theme } from '../../../src/core/themes'
 import { drawWorld, exportScale, exportSize, setupCanvas, type Clock, type Viewport } from './engine'
 import { Show } from './show'
@@ -17,7 +18,8 @@ import { WORLDS, builtWorlds, worldByName, type World } from './worlds'
  * wherever the ball goes, and stood on a shelf with its name under it.
  * The ball is out of sight at both ends of a solo world, so the loop has
  * no seam. When the four bands are taller than the screen the sheet
- * scrolls. Click a piece to watch it alone. Builds — worlds made in the
+ * scrolls, on under the player, and far enough that the last shelf comes
+ * clear of it. Click a piece to watch it alone. Builds — worlds made in the
  * Builder — get a band each after the four, showing the pieces they
  * brought and not the cast they borrow, which is on the sheet already.
  *
@@ -50,8 +52,8 @@ export interface CatalogOptions {
   focus?: Entry | null
   /** The worlds on the sheet, when not all of them: the Builder shows one build alone. */
   worlds?: readonly World[]
-  /** What the foot of the sheet says, longest first; the first that fits is used. The machine's own, when unset. */
-  hints?: readonly string[]
+  /** The sheet ends where the player's card begins, so there is nothing to come clear of but the bar: the Builder's, whose card is tall. */
+  beside?: boolean
   /** What the head of the sheet says it is a sheet of. Counted from the bands, when unset. */
   scope?: string
 }
@@ -103,10 +105,9 @@ interface Band {
 interface Sheet {
   bands: Band[]
   font: number
-  /** The fixed header and footer, in screen coordinates. */
+  /** The fixed header, in screen coordinates. */
   header: number
-  footer: number
-  /** Where the scrolling part of the sheet begins and ends on screen. */
+  /** Where the scrolling part of the sheet begins on screen, and where the player does; it runs on to the edge. */
   top: number
   bottom: number
   /** How tall the scrolling part is, in total. */
@@ -124,8 +125,8 @@ const MIN_CELL = 150
 /** Pixels of the top left corner the way back takes up: across, and down. */
 const CORNER = 150
 const CORNER_H = 60
-/** The stylesheet's breakpoint: at or under this the panel stacks below the stage. */
-const NARROW = 820
+/** The most the player takes off the foot of a sheet that fits the screen: its bar. The card is for scrolling out from under. */
+const BAR = 80
 
 const ORDINAL = ['first', 'second', 'third', 'fourth']
 
@@ -164,16 +165,15 @@ function buildGroups(seed: string, worlds: readonly World[]): Group[] {
   })
 }
 
-function layout(W: number, H: number, groups: Group[]): Sheet {
+function layout(W: number, H: number, foot: number, groups: Group[]): Sheet {
   const short = Math.min(W, H)
   const font = Math.max(10, Math.min(13, short * 0.018))
   const pad = Math.max(12, Math.min(28, short * 0.035))
   const header = pad
-  const footer = H - pad - font
   // The sheet starts below the way back in the corner, however small the screen.
   const top = Math.max(header + font * 2.4, CORNER_H)
-  const bottom = footer - font * 1.6
-  const area = { x: pad, w: W - 2 * pad, h: bottom - top }
+  const bottom = H - foot
+  const area = { x: pad, w: W - 2 * pad, h: H - Math.max(pad, Math.min(foot, BAR)) - top }
   const title = font * 2.6
   const rowsFor = (cols: number) => groups.reduce((sum, g) => sum + Math.ceil(g.cells.length / cols), 0)
   // Cells about five by four, in however many columns keep them biggest
@@ -191,7 +191,7 @@ function layout(W: number, H: number, groups: Group[]): Sheet {
   }
   let cw = area.w / cols
   let ch = (area.h - groups.length * title) / rowsFor(cols)
-  if (cw < MIN_CELL) {
+  if (best * 1.25 < MIN_CELL) {
     cols = Math.max(1, Math.floor(area.w / MIN_CELL))
     cw = area.w / cols
     ch = cw * 0.8
@@ -222,7 +222,7 @@ function layout(W: number, H: number, groups: Group[]): Sheet {
     y = y0 + title + rows * ch
     bands.push({ group, y0, y1: y, title: y0 + title * 0.42, left: area.x + 6, slots })
   }
-  return { bands, font, header, footer, top, bottom, height: y }
+  return { bands, font, header, top, bottom, height: y }
 }
 
 export function createCatalog(
@@ -245,6 +245,8 @@ export function createCatalog(
   let scroll = options.scroll ?? 0
   let instance: p5 | null = null
   let release = () => {}
+  /** A file is the sheet alone, whatever stands over it on the screen. */
+  let filing = false
   // The piece the sheet opens on. Lit by the wall clock, not the show's:
   // the show may well be paused.
   const focus = options.focus ? groups.flatMap((g) => g.cells).find((c) => c.name === options.focus!.name && c.world.name === options.focus!.world) ?? null : null
@@ -253,7 +255,7 @@ export function createCatalog(
 
   const maxScroll = () => (sheet ? Math.max(0, sheet.height - (sheet.bottom - sheet.top)) : 0)
   const hit = (x: number, y: number): Cell | null => {
-    if (!sheet || y < sheet.top || y > sheet.bottom) return null
+    if (!sheet || y < sheet.top) return null
     const sy = y - sheet.top + scroll
     for (const band of sheet.bands) {
       const i = band.slots.findIndex((s) => x >= s.x && x < s.x + s.w && sy >= s.y && sy < s.y + s.h)
@@ -266,7 +268,7 @@ export function createCatalog(
     p.setup = () => {
       const { canvas: c, release: stop } = setupCanvas(p, host)
       release = stop
-      // The canvas takes the clicks, not the window: the panel sits beside it.
+      // The canvas takes the clicks, not the window: the player stands over it.
       c.elt.addEventListener('mousemove', (e: MouseEvent) => {
         hover = hit(e.offsetX, e.offsetY)
         pointerY = e.offsetY
@@ -311,7 +313,7 @@ export function createCatalog(
         p.background(getComputedStyle(host).getPropertyValue('--paper') || '#EBF1F4')
         return
       }
-      sheet = layout(p.width, p.height, groups)
+      sheet = layout(p.width, p.height, filing ? 0 : options.beside ? Math.min(room.foot, BAR) : room.foot, groups)
       // The first frame: if the piece come back from is off screen where the
       // sheet was left, bring its row to the middle.
       if (!landed && focus) {
@@ -324,7 +326,7 @@ export function createCatalog(
       landed = true
       scroll = clamp(scroll, 0, maxScroll())
       const lit = focus ? clamp(1 - (performance.now() - opened) / 1000 / LIT) : 0
-      drawSheet(p, sheet, scroll, t, hover, lit > 0 ? { cell: focus!, lit } : null, `${total} ${total === 1 ? 'PIECE' : 'PIECES'} · ${scope} · ${seed}`, options.hints ?? HINTS)
+      drawSheet(p, sheet, scroll, t, hover, lit > 0 ? { cell: focus!, lit } : null, `${total} ${total === 1 ? 'PIECE' : 'PIECES'} · ${scope} · ${seed}`)
     }
   }
 
@@ -340,7 +342,10 @@ export function createCatalog(
       return band?.group.world.name ?? null
     },
     savePng(filename, scale) {
-      if (instance) savePng(instance, filename, exportScale(instance, scale))
+      if (!instance) return
+      filing = true
+      savePng(instance, filename, exportScale(instance, scale))
+      filing = false
     },
     exportSize: (scale) => (instance ? exportSize(instance, scale) : [0, 0]),
     destroy() {
@@ -350,9 +355,6 @@ export function createCatalog(
     },
   }
 }
-
-/** As much of the hint as the sheet is wide enough for. */
-const HINTS = ['click a piece to watch it alone · scroll for the other worlds · esc for the machine', 'click a piece to watch it alone']
 
 /** The piece the sheet opened on, and how lit it still is, 1 to 0. */
 interface Lit {
@@ -368,36 +370,35 @@ function drawSheet(
   hover: Cell | null,
   lit: Lit | null,
   title: string,
-  hints: readonly string[],
 ): void {
   const ctx = p.drawingContext as CanvasRenderingContext2D
   const W = p.width
   const H = p.height
-  // The fixed header and footer stand on whichever band runs under them, so
-  // they read as the sheet's own margin wherever it is scrolled to, rather
-  // than as a bar of another world's paper laid over this one.
-  const under = (y: number) => (sheet.bands.find((b) => y - sheet.top + scroll < b.y1) ?? sheet.bands[sheet.bands.length - 1]).group.theme
-  const first = under(sheet.top)
-  const last = under(sheet.bottom)
+  // The fixed header stands on whichever band runs under it, so it reads as
+  // the sheet's own margin wherever it is scrolled to, rather than as a bar
+  // of another world's paper laid over this one.
+  const end = sheet.bands[sheet.bands.length - 1]
+  const first = (sheet.bands.find((b) => scroll < b.y1) ?? end).group.theme
   p.background(first.bg)
 
   // The bands, each in its world's paper, with its pieces standing on shelves in its ink.
   p.push()
   ctx.beginPath()
-  ctx.rect(0, sheet.top, W, sheet.bottom - sheet.top)
+  ctx.rect(0, sheet.top, W, H - sheet.top)
   ctx.clip()
   const shift = sheet.top - scroll
   for (const band of sheet.bands) {
     const { theme } = band.group
     const y0 = band.y0 + shift
-    const y1 = band.y1 + shift
-    if (y1 < sheet.top || y0 > sheet.bottom) continue
+    // The last one's paper goes on to the edge.
+    const y1 = Math.max(band.y1 + shift, band === end ? H : 0)
+    if (y1 < sheet.top || y0 > H) continue
     p.noStroke()
     p.fill(theme.bg)
     p.rect(W / 2, (y0 + y1) / 2, W, y1 - y0)
     band.group.cells.forEach((cell, i) => {
       const slot = band.slots[i]
-      if (slot.y + shift > sheet.bottom || slot.y + slot.h + shift < sheet.top) return
+      if (slot.y + shift > H || slot.y + slot.h + shift < sheet.top) return
       drawCell(p, cell, slot, shift, t)
       // A wash of ink over the piece in hand: the one the pointer is on,
       // and for a moment the one the sheet opened on. Over the cell and not
@@ -428,7 +429,7 @@ function drawSheet(
     p.rect(W - 5, at + thumb / 2, 3, thumb, 1.5)
   }
 
-  // The fixed header and footer, on the first and last worlds' paper.
+  // The fixed header, on the first world's paper.
   p.push()
   p.textFont(FONT)
   p.textAlign(p.CENTER, p.TOP)
@@ -442,17 +443,6 @@ function drawSheet(
   // would run under it, and the way back matters more.
   const heading = title.toUpperCase()
   if ((W - p.textWidth(heading)) / 2 > CORNER) p.text(heading, W / 2, sheet.header)
-  p.noStroke()
-  p.fill(last.bg)
-  p.rect(W / 2, (sheet.bottom + H) / 2, W, H - sheet.bottom)
-  const foot = p.color(last.ink)
-  foot.setAlpha(120)
-  p.fill(foot)
-  ctx.letterSpacing = '0.04em'
-  // As much of the hint as the sheet is wide enough for; none on a narrow
-  // screen, where the panel's tab sits at the bottom centre, over it.
-  const hint = W > NARROW ? hints.find((h) => p.textWidth(h) < W - 2 * CORNER) : null
-  if (hint) p.text(hint, W / 2, sheet.footer)
   ctx.letterSpacing = '0px'
   p.pop()
 }

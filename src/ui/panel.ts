@@ -1,3 +1,4 @@
+import { webmMime } from '../core/capture'
 import { FPS, LOOP_EXPORT_MAX_SECONDS } from '../core/constants'
 import { layouts } from '../core/layouts'
 import { themes } from '../core/themes'
@@ -12,8 +13,15 @@ import {
   type Options,
 } from '../core/composition'
 import { createListbox } from './listbox'
-import { copyButton, credit, el, field, guardWheel, playButton, section as sectionIn, seedCard, segmented, setOn, speedPicker, type Shell } from './shell'
-import { EXPORT_SCALES, type ViewState } from './view'
+import { act, acts, chips, createPlayer, guardWheel, mark, said, seedRow, setting, speeds } from './player'
+import { ICON, credit, el, setOn, type Shell } from './shell'
+import { EXPORT_SCALES, timeText, type ViewState } from './view'
+
+/**
+ * Explorations' player. The title is the kind of piece, and the way to another kind; under it the theme it is painted in
+ * and how it is laid out. In the row, the sheet of every machine and the cells' outlines, then another seed, and
+ * another of everything. The dials the piece is composed by are its settings, with the seed, the speed and Save.
+ */
 
 export interface PanelHandlers {
   onChange(patch: Partial<Options>): void
@@ -29,7 +37,6 @@ export interface PanelHandlers {
   onStep(dir: number): void
   /** Jump a beat — an eighth of the loop, snapped to the beat grid. */
   onBeat(dir: number): void
-  onCopy(): void | Promise<void>
   /** Pixel edge of a PNG exported at `scale`, for the export readout. */
   exportSize(scale: number): number
 }
@@ -37,7 +44,6 @@ export interface PanelHandlers {
 export interface Panel {
   sync(comp: Composition, view: ViewState): void
   setProgress(u: number): void
-  toggle(): void
   /** Drop the window listeners. The shell that was handed in stays. */
   destroy(): void
 }
@@ -77,9 +83,30 @@ export function createPanel(
 ): Panel {
   let lastView = initialView
   let lastComp: Composition | null = null
+  const options = (): Options => lastComp?.options ?? initial
 
-  const root = shell.body
-  const section = (title: string, cls = '') => sectionIn(root, title, cls)
+  const ui = createPlayer(shell, {
+    key: 'K',
+    clock: 'Loop position',
+    play: () => handlers.onView({ paused: !lastView.paused }),
+    seek: (u) => handlers.onScrub(u),
+  })
+
+  const modeBox = createListbox({
+    items: MODES.map((m) => ({ value: m.name, label: m.label, note: m.note })),
+    value: initial.mode,
+    label: 'Mode',
+    onChange: (v) => handlers.onChange({ mode: v as Mode, solo: null, tag: null }),
+  })
+  ui.title.append(modeBox.node)
+
+  const catalog = mark(ICON.catalog, 'Every machine', () => handlers.onChange({ catalog: !options().catalog }))
+  const grid = mark(ICON.grid, 'Outline the cells', () => handlers.onView({ grid: !lastView.grid }), 'G')
+  ui.left.append(catalog, grid)
+  ui.right.append(
+    mark(ICON.everything, 'Another of everything: the mode, the theme, the layout and every dial', () => handlers.onRollAll(), '⇧space'),
+    mark(ICON.reroll, 'A new seed, a new piece', () => handlers.onReroll(), 'space'),
+  )
 
   const slider = (
     labelText: string,
@@ -93,7 +120,7 @@ export function createPanel(
     /** When set, `input` waits this many ms (or the `change` event) before applying. */
     debounceMs?: number,
   ) => {
-    const readout = el('b', {}, [fmt(value)])
+    const readout = el('output', {}, [fmt(value)])
     const input = el('input', {
       type: 'range',
       min: String(min),
@@ -102,6 +129,7 @@ export function createPanel(
       value: String(value),
       'aria-label': labelText,
     })
+    const fill = () => input.style.setProperty('--p', `${((Number(input.value) - Number(input.min)) / (Number(input.max) - Number(input.min))) * 100}%`)
     let debounce = 0
     let lastSent = value
     const commit = () => {
@@ -114,6 +142,7 @@ export function createPanel(
     }
     input.addEventListener('input', () => {
       readout.textContent = fmt(Number(input.value))
+      fill()
       if (debounceMs == null) {
         apply(Number(input.value))
         return
@@ -122,67 +151,35 @@ export function createPanel(
       debounce = window.setTimeout(commit, debounceMs)
     })
     if (debounceMs != null) input.addEventListener('change', commit)
-    guardWheel(shell.root, input)
-    const node = field(labelText, input, readout)
+    guardWheel(input)
+    const node = setting(labelText, el('div', { class: 'dial' }, [input, readout]))
     if (hint) node.title = hint
+    fill()
     return {
       node,
       set(v: number) {
         input.value = String(v)
         readout.textContent = fmt(v)
         lastSent = v
+        fill()
       },
       /** Retune the stops. Call `set` after: the input clamps its own value. */
       setRange(lo: number, hi: number) {
         input.min = String(lo)
         input.max = String(hi)
       },
+      /** The dial is named by what it is called on screen, so a voice saying the word it reads reaches it. */
+      rename(name: string, title: string) {
+        node.firstElementChild!.textContent = name
+        input.setAttribute('aria-label', name)
+        node.title = title
+      },
     }
   }
 
-  // Seed — the one control users actually play, so it gets the hero card.
-  const seedInput = el('input', {
-    type: 'text',
-    class: 'seed',
-    spellcheck: 'false',
-    autocomplete: 'off',
-    'aria-label': 'Seed',
-    value: initial.seed,
-  })
-  const commitSeed = () => {
-    const next = seedInput.value.trim()
-    const current = lastComp?.options.seed ?? initial.seed
-    if (next && next !== current) handlers.onChange({ seed: next })
-  }
-  // An emptied field is not a seed: the piece keeps its own, and the field says it again.
-  seedInput.addEventListener('change', () => {
-    commitSeed()
-    if (!seedInput.value.trim()) seedInput.value = lastComp?.options.seed ?? initial.seed
-  })
-  const reroll = el('button', { class: 'primary' }, ['Reroll', el('kbd', {}, ['space'])])
-  reroll.addEventListener('click', () => {
-    commitSeed()
-    handlers.onReroll()
-  })
-  const rollAll = el('button', {
-    title: 'Roll the mode, theme, layout and every dial along with the seed (shift+space)',
-  }, ['Roll all', el('kbd', {}, ['⇧'])])
-  rollAll.addEventListener('click', () => handlers.onRollAll())
-  const copy = copyButton(() => {
-    commitSeed()
-    return handlers.onCopy()
-  }, 'Copy a link to this exact composition')
-  seedCard(root, seedInput, [reroll, rollAll, copy])
+  const seed = seedRow(() => options().seed, (next) => handlers.onChange({ seed: next }), 'Copy a link to this exact composition')
 
-  // Composition
-  const composition = section('Composition')
-  const modeBox = createListbox({
-    items: MODES.map((m) => ({ value: m.name, label: m.label })),
-    value: initial.mode,
-    label: 'Mode',
-    onChange: (v) => handlers.onChange({ mode: v as Mode, solo: null, tag: null }),
-  })
-  const modeField = field('Mode', modeBox.node)
+  // What it is composed by.
   const themeBox = createListbox({
     items: themes.map((t) => ({
       value: t.name,
@@ -208,48 +205,34 @@ export function createPanel(
     (v) => handlers.onChange({ res: v }), 'Cells across the piece', rebuildWait)
   const stroke = slider('Stroke', 0.4, 2.4, 0.05, initial.stroke, (v) => v.toFixed(2), (v) => handlers.onChange({ stroke: v }),
     'Multiplier on the ink weight')
-  const spans = slider('Multi-cell', 0, 3, 0.05, initial.spans, (v) => v.toFixed(2), (v) => handlers.onChange({ spans: v }),
-    'How eagerly machines larger than one cell are placed; past 1 they crowd in', rebuildWait)
-  const chains = slider('Wired chains', 0, 3, 0.05, initial.chains, (v) => v.toFixed(2), (v) => handlers.onChange({ chains: v }),
-    'How much of the grid is wired into runs that fire in sequence; past 1 they take over', rebuildWait)
-  const layoutField = field('Layout', layoutBox.node)
-  composition.append(
-    modeField,
-    field('Theme', themeBox.node),
-    layoutField,
-    res.node, stroke.node, spans.node, chains.node,
-  )
+  const spans = slider('Multi-cell', 0, 3, 0.05, initial.spans, (v) => v.toFixed(2), (v) => handlers.onChange({ spans: v }), '', rebuildWait)
+  const chains = slider('Wired chains', 0, 3, 0.05, initial.chains, (v) => v.toFixed(2), (v) => handlers.onChange({ chains: v }), '', rebuildWait)
+  const layoutRow = setting('Layout', layoutBox.node)
 
-  // Explore
-  const explore = section('Explore')
+  // Which machines it is made from.
   const tagItems = (mode: Mode) => [
-    { value: '', label: 'Every tag' },
+    { value: '', label: 'Any' },
     ...tagsFor(mode).map((t) => ({ value: t, label: t })),
   ]
   const soloItems = (mode: Mode) => [
-    { value: '', label: 'All contraptions' },
+    { value: '', label: 'All of them' },
     ...catalogFor(mode).map((c) => ({ value: c.name, label: c.label ?? c.name })),
   ]
   const tagBox = createListbox({
     items: tagItems(initial.mode),
     value: initial.tag ?? '',
-    label: 'Tag filter',
+    label: 'Kind of machine',
     onChange: (v) => handlers.onChange({ tag: v || null, solo: null }),
   })
   const soloBox = createListbox({
     items: soloItems(initial.mode),
     value: initial.solo ?? '',
-    label: 'Solo contraption',
+    label: 'One machine alone',
     onChange: (v) => handlers.onChange({ solo: v || null }),
   })
-  const catalog = el('button', {}, ['Catalog'])
-  catalog.addEventListener('click', () => handlers.onChange({ catalog: !(lastComp?.options.catalog ?? initial.catalog) }))
-  const gridBtn = el('button', {}, ['Grid'])
-  gridBtn.addEventListener('click', () => handlers.onView({ grid: !lastView.grid }))
-  const poolRow = el('div', { class: 'row' }, [field('Tag', tagBox.node), field('Solo', soloBox.node)])
-  explore.append(poolRow, el('div', { class: 'row' }, [catalog, gridBtn]))
+  const tagRow = setting('Kind', tagBox.node)
+  const soloRow = setting('Machine', soloBox.node)
 
-  const labelOf = (node: HTMLElement) => node.querySelector('label span') as HTMLElement | null
   const SPAN_COPY: Record<Mode, [string, string]> = {
     classic: ['Multi-cell', 'How eagerly machines larger than one cell are placed; past 1 they crowd in'],
     ports: ['Multi-cell', ''],
@@ -288,139 +271,84 @@ export function createPanel(
   const showFor = (mode: Mode, catalogOn = false) => {
     const { dials } = modeInfo(mode)
     const compose = !catalogOn
-    layoutField.hidden = !compose || !dials.layout
+    layoutRow.hidden = !compose || !dials.layout
     spans.node.hidden = !compose || !dials.spans
     chains.node.hidden = !compose || !dials.chains
     res.node.hidden = !compose
-    poolRow.hidden = !compose || !dials.pool
-    const [spanLabel, spanHint] = SPAN_COPY[mode]
-    const spanName = labelOf(spans.node)
-    if (spanName) spanName.textContent = spanLabel
-    // The slider is named by what it is called on screen, so a voice saying the word it reads reaches it.
-    spans.node.querySelector('input')?.setAttribute('aria-label', spanLabel)
-    spans.node.title = spanHint
-    const [chainLabel, chainHint] = CHAIN_COPY[mode]
-    const chainName = labelOf(chains.node)
-    if (chainName) chainName.textContent = chainLabel
-    chains.node.querySelector('input')?.setAttribute('aria-label', chainLabel)
-    chains.node.title = chainHint
+    tagRow.hidden = soloRow.hidden = !compose || !dials.pool
+    spans.rename(...SPAN_COPY[mode])
+    chains.rename(...CHAIN_COPY[mode])
   }
 
-  // Transport
-  const transport = section('Transport', 'transport')
-  const time = el('span', { class: 'time' }, ['0.0 / 4.0s'])
-  transport.querySelector('.section-title')!.append(time)
-  const scrub = el('input', {
-    type: 'range',
-    class: 'scrub',
-    min: '0',
-    max: '1000',
-    step: '1',
-    value: '0',
-    'aria-label': 'Loop position',
-  })
-  scrub.addEventListener('input', () => {
-    scrub.style.setProperty('--p', `${Number(scrub.value) / 10}%`)
-    handlers.onScrub(Number(scrub.value) / 1000)
-  })
-  guardWheel(shell.root, scrub)
-  const { node: play, set: showPaused } = playButton('K')
-  play.addEventListener('click', () => handlers.onView({ paused: !lastView.paused }))
-  const speedBox = speedPicker((v) => handlers.onView({ speed: v }))
-  // Play sits with the speeds: one row for "is it running and how fast".
-  // Stepping a beat stays on shift+← / shift+→.
-  transport.append(
-    scrub,
-    el('div', { class: 'row deck' }, [play, speedBox.node]),
-  )
+  const speedChips = speeds((v) => handlers.onView({ speed: v }))
 
-  // Export
-  const exportSec = section('Export')
-  const dims = el('span', { class: 'dims' }, ['—'])
-  exportSec.querySelector('.section-title')!.append(dims)
-  const scaleSeg = segmented(EXPORT_SCALES, (v) => `${v}×`, (v) => handlers.onView({ exportScale: v }))
-  const save = el('button', {}, ['Save PNG'])
-  save.addEventListener('click', () => {
-    commitSeed()
+  // Saving: the frame, and one loop of it.
+  const dims = el('span')
+  const scaleChips = chips('Size', EXPORT_SCALES, (v) => `${v}×`, (v) => handlers.onView({ exportScale: v }))
+  const save = act('Picture', 'This frame as a PNG', () => {
     handlers.onSave()
-    save.classList.add('ok')
-    save.replaceChildren('Saved')
-    window.setTimeout(() => {
-      save.replaceChildren('Save PNG')
-      save.classList.remove('ok')
-    }, 1200)
+    said(save, 'Saved')
   })
-  const saveLoop = el('button', {
-    title: 'One seamless loop as WebM, at the current canvas size (capped at 12s). Scale is for PNG only.',
-  }, ['Save loop'])
-  const canWebm =
-    typeof MediaRecorder !== 'undefined' &&
-    ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].some((t) => MediaRecorder.isTypeSupported(t))
-  if (!canWebm) {
-    saveLoop.disabled = true
-    saveLoop.title = 'WebM export needs a browser that can record the canvas.'
-  }
-  saveLoop.addEventListener('click', () => {
-    if (saveLoop.disabled) return
-    commitSeed()
+  const canWebm = webmMime() !== null
+  const saveLoop = act('Loop', '', () => {
     void (async () => {
-      saveLoop.disabled = true
-      save.disabled = true
+      saveLoop.disabled = save.disabled = true
       saveLoop.textContent = 'Saving…'
+      let done = 'Saved'
       try {
         await handlers.onSaveLoop()
-        saveLoop.textContent = 'Save loop'
       } catch (err) {
         console.error(err)
-        saveLoop.textContent = 'Failed'
-        window.setTimeout(() => {
-          saveLoop.textContent = 'Save loop'
-        }, 1600)
-      } finally {
-        save.disabled = false
-        if (canWebm) saveLoop.disabled = false
+        done = 'Failed'
       }
+      saveLoop.disabled = save.disabled = false
+      saveLoop.textContent = 'Loop'
+      said(saveLoop, done)
     })()
   })
-  exportSec.append(el('div', { class: 'row export-row' }, [scaleSeg.node, save, saveLoop]))
+  saveLoop.disabled = !canWebm
 
-  credit(root)
-
-  let scrubbing = false
-  scrub.addEventListener('pointerdown', () => { scrubbing = true })
-  const endScrub = () => { scrubbing = false }
-  window.addEventListener('pointerup', endScrub)
-  // A touch that turns into a pan of the panel ends in a cancel, not an up: without this the bar stops following the show.
-  window.addEventListener('pointercancel', endScrub)
-
+  ui.settings.append(
+    seed.node,
+    setting('Theme', themeBox.node),
+    layoutRow, res.node, stroke.node, spans.node, chains.node, tagRow, soloRow,
+    setting('Speed', speedChips.node),
+    setting('Size', scaleChips.node, dims),
+    setting('Save', acts(save, saveLoop)),
+  )
+  ui.foot.prepend(el('p', {}, [credit()]))
 
   return {
     sync(comp, view) {
       lastComp = comp
       lastView = view
-      if (document.activeElement !== seedInput) seedInput.value = comp.options.seed
-      modeBox.set(comp.options.mode)
-      showFor(comp.options.mode, comp.options.catalog)
-      themeBox.set(comp.options.theme)
-      layoutBox.set(comp.options.layout)
-      tagBox.setItems(tagItems(comp.options.mode), comp.options.tag ?? '')
-      soloBox.setItems(soloItems(comp.options.mode), comp.options.solo ?? '')
-      syncRes(comp.options.mode, comp.options.res)
-      stroke.set(comp.options.stroke)
-      spans.set(comp.options.spans)
-      chains.set(comp.options.chains)
-      catalog.textContent = comp.options.catalog ? 'Exit catalog' : 'Catalog'
-      catalog.classList.toggle('on', comp.options.catalog)
-      setOn(gridBtn, view.grid)
-      showPaused(view.paused)
-      speedBox.set(view.speed)
-      scaleSeg.set(view.exportScale)
+      const { options: o } = comp
+      const mode = modeInfo(o.mode)
+      seed.sync()
+      modeBox.set(o.mode)
+      showFor(o.mode, o.catalog)
+      const theme = themes.find((t) => t.name === o.theme)?.label ?? o.theme
+      const alone = o.solo && mode.dials.pool ? catalogFor(o.mode).find((c) => c.name === o.solo) : undefined
+      const layout = mode.dials.layout ? layouts.find((l) => l.name === o.layout)?.label : undefined
+      ui.say(mode.label, [theme, o.catalog ? 'every machine' : alone ? alone.label ?? alone.name : layout].filter(Boolean).join(' · '))
+      themeBox.set(o.theme)
+      layoutBox.set(o.layout)
+      tagBox.setItems(tagItems(o.mode), o.tag ?? '')
+      soloBox.setItems(soloItems(o.mode), o.solo ?? '')
+      syncRes(o.mode, o.res)
+      stroke.set(o.stroke)
+      spans.set(o.spans)
+      chains.set(o.chains)
+      setOn(catalog, o.catalog)
+      setOn(grid, view.grid)
+      ui.show(view.paused ? 'play' : 'pause')
+      speedChips.set(view.speed)
+      scaleChips.set(view.exportScale)
       const edge = handlers.exportSize(view.exportScale)
-      const loopSec = Math.min(comp.loop / FPS, LOOP_EXPORT_MAX_SECONDS)
-      dims.textContent = `${edge} × ${edge}px · ${loopSec.toFixed(1)}s`
-      if (canWebm) {
-        saveLoop.title = `WebM of one ${loopSec.toFixed(1)}s loop at the current canvas size. Scale is for PNG only.`
-      }
+      dims.textContent = `${edge} × ${edge}`
+      saveLoop.title = canWebm
+        ? `WebM of one ${Math.min(comp.loop / FPS, LOOP_EXPORT_MAX_SECONDS).toFixed(1)}s loop, at the size it is on the screen`
+        : 'WebM export needs a browser that can record the canvas.'
       // Last: a res carried in from another mode, or from a link, is pulled
       // into range and written back so the URL agrees with the piece. clampRes
       // is idempotent, so the rebuild this asks for settles on the next sync.
@@ -428,21 +356,10 @@ export function createPanel(
       if (inRange !== comp.options.res) handlers.onChange({ res: inRange })
     },
     setProgress(u) {
-      if (!scrubbing) {
-        scrub.value = String(Math.round(u * 1000))
-        scrub.style.setProperty('--p', `${u * 100}%`)
-      }
-      if (lastComp) {
-        const total = lastComp.loop / FPS
-        time.textContent = `${(u * total).toFixed(1)} / ${total.toFixed(1)}s`
-      }
+      if (!lastComp) return
+      const whole = lastComp.loop / FPS
+      ui.at(u, timeText(u * whole, whole), timeText(whole, whole))
     },
-    toggle() {
-      shell.toggle()
-    },
-    destroy() {
-      window.removeEventListener('pointerup', endScrub)
-      window.removeEventListener('pointercancel', endScrub)
-    },
+    destroy: ui.destroy,
   }
 }

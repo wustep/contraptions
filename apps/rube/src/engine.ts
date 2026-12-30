@@ -2,6 +2,7 @@ import p5 from 'p5'
 import { canvasOf, savePng, saveWebm } from '../../../src/core/capture'
 import { FPS } from '../../../src/core/constants'
 import { clamp, easeInOutSine } from '../../../src/core/ease'
+import { framed, whole } from '../../../src/core/room'
 import { FAST, R, ROLL, TRANSIT, ball, laneAt, type PieceCtx } from './parts'
 import { score } from './pieces/arcade/neon'
 import type { Placed } from './plan'
@@ -142,8 +143,8 @@ export function drawingModes(p: p5): void {
 
 /**
  * The canvas set up the way every drawing here expects it, filling its host
- * edge to edge and following it: the stage is whatever the panel leaves, and
- * hiding the panel changes that without a window resize. `release` stops
+ * edge to edge and following it: on a phone the stage gives up its foot to
+ * the player, which changes it without a window resize. `release` stops
  * following; call it when the sketch is removed.
  */
 export function setupCanvas(p: p5, host: HTMLElement): { canvas: p5.Renderer; release(): void } {
@@ -151,7 +152,7 @@ export function setupCanvas(p: p5, host: HTMLElement): { canvas: p5.Renderer; re
   canvas.parent(host)
   p.pixelDensity(window.devicePixelRatio || 1)
   drawingModes(p)
-  // The panel slides, so the stage can change size on every frame of it. Setting the density clears the canvas and
+  // The player slides, so a phone's stage changes size on every frame of it. Setting the density clears the canvas and
   // does not paint it again, so it is set first and only when it moved (a window dragged to another screen); the
   // resize after it paints the frame at the new size before the browser shows it, and no frame goes blank.
   const follow = new ResizeObserver(() => {
@@ -185,8 +186,8 @@ export function createStage(host: HTMLElement, show: Show, clock: Clock): Stage 
     p.draw = () => {
       const t = held ?? clock.time()
       const here = show.at(t)
-      const W = p.width
-      const H = p.height
+      // The picture sits in what the player leaves of the stage, and runs on under it. A file is the whole of it.
+      const { w: W, h: H, view } = held === null ? framed(p.width, p.height) : whole(p.width, p.height)
 
       let cam = cameraAt(show, t, here)
       let k = (Math.min(W, H) / VISIBLE) * cam.zoom
@@ -199,7 +200,7 @@ export function createStage(host: HTMLElement, show: Show, clock: Clock): Stage 
         k = Math.min(W / (e.x1 - e.x0 + 1), H / (e.y1 - e.y0 + 1), Math.min(W, H) / VISIBLE)
         cam = { x: (e.x0 + e.x1) / 2, y: (e.y0 + e.y1) / 2, zoom: 1 }
       }
-      drawWorld(p, show, t, here, cam, k, { x: 0, y: 0, w: W, h: H }, looped ? 'loop' : true)
+      drawWorld(p, show, t, here, cam, k, view, looped ? 'loop' : true)
     }
   }
 

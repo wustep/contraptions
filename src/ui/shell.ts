@@ -1,47 +1,39 @@
 /**
- * The chrome the modes share. One panel down the right edge, the full
- * height of the window, with the mode switch at its head and a byline at
- * its foot (Explorations keeps the Okazz credit just above it);
- * the stage takes whatever the panel leaves. Machine
- * (the show, in the code), Explorations (the sandbox), Shows (Machine set
- * to music), the Builder and the Playground (where pieces and worlds wait
- * to be let into Machine) fill the middle with their own sections, built
- * from the same helpers, so they read as siblings — one frame, different
- * dials — and moving between them is a switch at the top of the panel. A
- * switch starts the mode afresh: it does not carry a seed across. On those four, a tab click stays in this
- * document: the address changes and the stage is swapped, and the switch
- * and the panel's open or closed state are not built again.
- * The links stay real addresses, so a deep link, a modified click and the
- * back button land where they always did. The Builder is still its own
- * page. Machine, Explorations, Shows and the Playground
- * start with the panel hidden, since there the piece leads; the Builder is
- * worked from its panel and starts with it out. Once the panel has been opened or closed,
- * that choice is kept for the session, so a switch of mode does not slam
- * it.
+ * The chrome the modes share: a bar at the foot of the stage, on its right, and the player that opens from it. It is
+ * Blue Ball Multiverse's (`apps/rube/src/multiverse`): ink and white over whatever is on the stage, no shadows and no
+ * borders but a hairline on a stage as dark as they are, and as little of it as will do.
  *
- * The panel has one handle, on its own edge: a tab that rides with the panel as it slides, and points the way a
- * press will send it. It is the only control for bringing the panel out and putting it away (`P` does the same), so
- * the thing pressed to open is the thing pressed to close, and it is where the eye already is. The panel does not
- * cut in: the stage gives up its room as the panel comes, on one damped curve, so the picture is never yanked.
- * At a desk the closed handle keeps off the piece: it greets a page just opened, tucks into the edge, and comes out
- * when the pointer nears it.
- * The backtick clears the stage of all of it — the panel, its handle,
- * anything else standing on the stage — for the piece alone, and the
- * backtick again puts back exactly what was there. Fullscreen (the button at
- * the head's end, or F) is in every mode, and takes the whole page rather
- * than the stage alone: the panel, its handle and whatever stands on the
- * stage stay where they are, so the panel away or ` leaves the picture on its
- * own. The switch has the head's line to itself, but for Fullscreen: a tab a mode, and after them Blue Ball
- * Multiverse, a page by itself. Beside the stage the tab you are on says its name, and the others are named on hover;
- * on a phone, where nothing hovers, they all say theirs. The site's name is not printed: it is the panel's heading,
- * for a screen reader. The Builder is off the switch for now.
- * Theater (the ticked shows, the favourites to begin with, shuffled, one after another) is not a tab: it is a way
- * of watching Shows, so its door is on the Shows player, and while it is on
- * the Shows tab stays lit.
+ * Closed, the bar is what is on, with its play button. Open, the player stands over it as a card, and the bar is the
+ * mode switch. The two never move: the handle at the bar's end (or P) brings the card out and puts it away, and it is
+ * in the same place either way, in every mode. Left alone with the card away, the bar goes too, and any movement
+ * brings it back; it stays while a mode holds it (Shows, paused).
+ *
+ * The card floats over the stage, so nothing on the page is resized as it comes: the picture moves over to what is
+ * left (`room`), on one damped curve. (Not a show's, which is composed for the whole stage and is played under the
+ * card's corner.) A phone has no picture to spare, and there the stage ends where the card begins.
+ *
+ * Machine (the show, in the code), Explorations (the sandbox), Shows (Machine set to music), the Builder and the
+ * Playground (where pieces and worlds wait to be let into Machine) fill the card, all from the same parts
+ * (`player.ts`), so they read as one player with different things in it: what is on and the way to pick another, the
+ * clock, a row of buttons, and the settings behind the last of them. A switch starts the mode afresh: it does not
+ * carry a seed across. On four of them a tab click stays in this document: the address changes and the stage is
+ * swapped, and the bar and the card's open or closed state are not built again. The links stay real addresses, so a
+ * deep link, a modified click and the back button land where they always did. The Builder is still its own page, and
+ * is off the switch for now.
+ *
+ * Every mode but the Builder opens with the card away, since there the piece leads; the Builder is worked from its
+ * card and starts with it out. Once the card has been opened or closed, that choice is kept for the session.
+ *
+ * The backtick clears the stage of all of it for the piece alone, and the backtick again puts back exactly what was
+ * there. Fullscreen (F, or its button in every player) takes the whole page rather than the stage alone.
+ *
+ * The switch is a tab a mode, each with its name, and after them Blue Ball Multiverse, a page by itself. The site's
+ * name is not printed: it is the chrome's heading, for a screen reader. Theater (the ticked shows, the favourites to
+ * begin with, shuffled, one after another) is not a tab: it is a way of watching Shows, so its door is on the Shows
+ * player, and while it is on the Shows tab stays lit.
  */
 
-import { createListbox } from './listbox'
-import { SPEEDS, speedLabel } from './view'
+import { room } from '../core/room'
 
 export type ShellMode = 'machine' | 'explorations' | 'shows' | 'builder' | 'playground' | 'theater'
 
@@ -76,27 +68,43 @@ export function tabOf(mode: ShellMode): ShellMode {
   return HIDDEN_LINKS.find((m) => m.mode === mode)?.under ?? mode
 }
 
+/**
+ * Where the card lies across the foot of the stage and not at its side: a phone, or a small window held upright. The
+ * stylesheet is told with the class `stacked`, and with `small` for the one below.
+ */
+export const STACKED = '(max-width: 599px), (max-width: 820px) and (orientation: portrait)'
+/** A screen with no picture to spare for the card to float over, where the stage gives it up instead: a phone, either way up. */
+export const SMALL = `${STACKED}, (max-height: 500px)`
+
 export interface Shell {
   /** Light the tab for `mode`. The chrome stays; only the mark moves. */
   setMode(mode: ShellMode): void
-  /** The panel's scrolling column, inside the frame that slides and carries the handle. */
+  /** The card, which a mode fills with its player (`player.ts`). It scrolls inside itself when the window is short. */
   root: HTMLElement
-  /** Where a mode puts its sections. A switch clears this and leaves the head and the byline. */
-  body: HTMLElement
-  /** Hide the panel, or bring it back. */
+  /** The bar while the card is away: what is on, and its play button. */
+  face: HTMLElement
+  /** Empty the card and the bar for the next mode. The switch, the handle and what follows a player stay. */
+  clear(): void
+  /** Put the card away, or bring it back. */
   toggle(): void
   hidden(): boolean
   /**
-   * Put the panel out or away for the mode's own reasons (Shows on a phone: away while a show plays), without
+   * Put the card out or away for the mode's own reasons (Shows on a phone: away while a show plays), without
    * taking the keyboard and without writing it into the session's choice.
    */
   setPanel(open: boolean): void
-  /** Keep the panel's handle standing on the edge rather than tucked in (Shows at a desk, while a show is paused). */
-  holdHandle(on: boolean): void
+  /** Keep the bar on the stage however long it is left alone (Shows, while a show is paused). */
+  hold(on: boolean): void
+  /** Told as the card is put away. */
+  onAway: (() => void) | null
   /** Clear the stage of every piece of chrome, or put it all back as it was. */
   toggleBare(): void
   /** Go to another mode from inside this one (Shows into Theater, and back), as a tab click would. */
   go(mode: ShellMode, href: string): void
+  /** Fullscreen, for the end of a player's row: the same in every mode, so it is the chrome's. */
+  fullscreen: HTMLButtonElement
+  /** Who made it, and the source: the last line of every player's settings. */
+  byline: HTMLElement
 }
 
 /**
@@ -124,16 +132,61 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-export function field(labelText: string, control: HTMLElement, valueNode?: HTMLElement): HTMLElement {
-  const label = el('label', {}, [el('span', {}, [labelText])])
-  if (valueNode) label.append(valueNode)
-  return el('div', { class: 'field' }, [label, control])
+/**
+ * The marks, on a 24 by 24 grid: the Multiverse's hand, a 2px line with round ends. The few that are a shape rather
+ * than a line are filled (`SOLID`).
+ */
+export const ICON = {
+  play: ['M8.5 6.5v11l9-5.5z'],
+  pause: ['M9 6.5v11M15 6.5v11'],
+  stop: ['M7.5 7.5h9v9h-9z'],
+  // Round again, for a piece that loops; and the two ways to step from one to the next, the first of them the way back
+  // to the top of a show.
+  again: ['M5 12a7 7 0 1 0 2.3-5.2M5 5v4h4'],
+  previous: ['M7 6.5v11', 'M18 6.5v11L10 12z'],
+  next: ['M17 6.5v11', 'M6 6.5v11l8-5.5z'],
+  sound: ['M5 10v4h3l4.5 3.5v-11L8 10z', 'M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10'],
+  muted: ['M5 10v4h3l4.5 3.5v-11L8 10z', 'M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10', 'M4 4l16 16'],
+  nearer: ['M6 12h12M12 6v12'],
+  further: ['M6 12h12'],
+  home: ['M4 11.5 12 5l8 6.5M6.5 10v9h11v-9'],
+  // The ball, and the ring there is round the one you are on.
+  ride: ['M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z', 'M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'],
+  // Four corners going out to the edges, and the same four drawn back in.
+  fullscreen: ['M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4'],
+  windowed: ['M9 5v4H5M19 9h-4V5M15 19v-4h4M5 15h4v4'],
+  settings: ['M5 8h6.5M17.5 8H19M5 16h1.5M12.5 16H19', 'M14.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9.5 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],
+  // Theater is the shows shuffled, one after another, and that has a mark everybody knows.
+  theater: ['M4 7h3.2c1.2 0 2.2.6 2.9 1.5l3.8 6.9c.6 1 1.7 1.6 2.9 1.6H20', 'M4 17h3.2c1.2 0 2.2-.6 2.9-1.6l.4-.6M13.4 9.3l.5-.8C14.5 7.6 15.6 7 16.8 7H20', 'M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5'],
+  // The sheet of every piece: the Multiverse's own mark for all its worlds.
+  catalog: ['M5 7h6v4H5zM13 7h6v4h-6zM5 13h6v4H5zM13 13h6v4h-6z'],
+  grid: ['M5 5h14v14H5zM5 12h14M12 5v14'],
+  undo: ['M8.5 6.5 4.5 10.5l4 4', 'M5 10.5h9.5a4.5 4.5 0 0 1 0 9H10'],
+  // A die for another throw of the seed, and a pair for everything at once.
+  reroll: ['M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M9 9h.01M15 9h.01M12 12h.01M9 15h.01M15 15h.01'],
+  everything: ['M12.2 8.5h5.3a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H10a1.5 1.5 0 0 1-1.5-1.5v-5.3', 'M5 6.5A1.5 1.5 0 0 1 6.5 5H11a1.5 1.5 0 0 1 1.5 1.5V11a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 11z', 'M8.75 8.75h.01M12.2 15.5h.01M15.8 12h.01'],
+  back: ['M14 6.5 8.5 12l5.5 5.5'],
+  up: ['M6.5 14.5 12 9l5.5 5.5'],
+  // A favourite.
+  star: ['M12 3.5l2.6 5.5 6 .8-4.4 4.2 1.1 6L12 17.1 6.7 20l1.1-6-4.4-4.2 6-.8z'],
+  // The modes, as their tab icons have them (`public/icons`). A ball in the bend of a rail; four shapes; a ball on a
+  // seesaw; two notes; a hammer; and the blue ball itself.
+  machine: ['M17.5 4.5h-5.8a7.5 7.5 0 0 0 0 15h8.8', 'M15.5 9.3a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6z'],
+  explorations: ['M4.5 4.5h5.5v5.5H4.5z', 'M16.75 4.5a2.75 2.75 0 1 0 0 5.5 2.75 2.75 0 0 0 0-5.5z', 'M7.25 13.7 10.3 19.3H4.2z', 'M16.75 13.5l3.2 3.2-3.2 3.2-3.2-3.2z'],
+  playground: ['M7 3.7a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6z', 'M3.5 11.5l17 4.5', 'M12 13.8 8.5 20h7z'],
+  shows: ['M9.5 17V6.5L19 4.5V15', 'M7 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM16.5 12.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],
+  builder: ['M4 5h9.5l5.5 4-2.5 2.5L13.5 9H4z', 'M7.5 9h3.5v11H7.5z'],
+  multiverse: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', 'M7.8 13.6c2.9 1.2 6.3.2 8.4-2.5'],
 }
+
+/** Drawn filled. */
+const SOLID: ReadonlySet<string[]> = new Set([ICON.play, ICON.stop, ICON.star])
 
 export function icon(paths: string[]): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 24 24')
   svg.setAttribute('aria-hidden', 'true')
+  if (SOLID.has(paths)) svg.classList.add('solid')
   for (const d of paths) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
     path.setAttribute('d', d)
@@ -142,192 +195,28 @@ export function icon(paths: string[]): SVGSVGElement {
   return svg
 }
 
-export const ICON = {
-  play: ['M8 5l11 7-11 7z'],
-  pause: ['M7 5h3.4v14H7z', 'M13.6 5H17v14h-3.4z'],
-  // Filled silhouettes at 14px: a gear, a varied grid, paired notes, a hammer, and a ball on a seesaw.
-  machine: ['M9.5 2h5l.5 3 2 .9 2.6-1.5 2.5 4.3-2.4 1.8v2.3l2.4 1.8-2.5 4.3-2.6-1.5-2 .9-.5 3h-5l-.5-3-2-.9-2.6 1.5-2.5-4.3 2.4-1.8v-2.3L1.9 8.7l2.5-4.3L7 5.9l2-.9z M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'],
-  explorations: ['M3 3h7v7H3z', 'M17.5 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z', 'M6.5 13 11 21H2z', 'M17.5 12.5 22 17l-4.5 4.5L13 17z'],
-  shows: ['M9 4.5 21 2v14.5a3.5 2.8 0 1 1-2.5-2.7V7L11.5 8.5v10a3.5 2.8 0 1 1-2.5-2.7z'],
-  builder: ['M3 3h11l6 5-3 3-4-3H3z', 'M7 10h4v11H7z'],
-  playground: ['M6.5 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7z', 'M1.6 12.4 2.4 10l20 6.6-.8 2.4z', 'M12 15.5 17 22H7z'],
-  // A proscenium: the valance, and a curtain drawn back to either side.
-  theater: ['M2 3h20v3.5H2z', 'M3 7.5h5.5c-.3 5.5-2.2 10.5-5.5 13.5z', 'M21 7.5h-5.5c.3 5.5 2.2 10.5 5.5 13.5z'],
-  // Two worlds side by side, and the ball on its way from one to the other.
-  multiverse: ['M2 3h9v2.7a6.4 6.4 0 0 0 0 12.6V21H2z', 'M22 3h-9v2.7a6.4 6.4 0 0 1 0 12.6V21h9z', 'M12 7.6a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8z'],
-  next: ['M5 5l9 7-9 7z', 'M15.5 5H19v14h-3.5z'],
-  // Back to the top: the bar the show starts at, and the way to it.
-  restart: ['M5 5h3.4v14H5z', 'M19.5 5v14L9.5 12z'],
-  // A speaker with its sound, and the same speaker struck quiet.
-  sound: ['M3 9h4l5.5-4.5v15L7 15H3z', 'M15.3 8.6a5 5 0 0 1 0 6.8l-1.5-1.4a3 3 0 0 0 0-4z', 'M18 5.8a9 9 0 0 1 0 12.4l-1.5-1.4a7 7 0 0 0 0-9.6z'],
-  muted: ['M3 9h4l5.5-4.5v15L7 15H3z', 'M15 9.4l1.4-1.4 2.3 2.3 2.3-2.3 1.4 1.4-2.3 2.3 2.3 2.3-1.4 1.4-2.3-2.3-2.3 2.3-1.4-1.4 2.3-2.3z'],
-  // Four corners going out to the edges, and the same four drawn back in.
-  fullscreen: ['M3 3h7v3H6v4H3z', 'M14 3h7v7h-3V6h-4z', 'M3 14h3v4h4v3H3z', 'M18 14h3v7h-7v-3h4z'],
-  windowed: ['M7 3h3v7H3V7h4z', 'M14 3h3v4h4v3h-7z', 'M3 14h7v7H7v-4H3z', 'M14 14h7v3h-4v4h-3z'],
-  // A favourite: a five-pointed star.
-  star: ['M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z'],
-}
-
-/** A titled section appended to the panel. The title row takes readouts on its right. */
-export function section(root: HTMLElement, title: string, cls = ''): HTMLElement {
-  const head = el('div', { class: 'section-title' }, [title])
-  const node = el('section', { class: `group${cls ? ` ${cls}` : ''}` }, [head])
-  root.append(node)
-  return node
-}
-
 /**
  * A button's on/off, said twice: lit for the eye (`.on`), and pressed for a
  * screen reader, which cannot see the light. For a button whose label stays
- * the same either way; one that changes its words (Pin/Unpin) says it there.
+ * the same either way; one that changes its words says it there.
  */
 export function setOn(b: HTMLElement, on: boolean): void {
   b.classList.toggle('on', on)
   b.setAttribute('aria-pressed', String(on))
 }
 
-/**
- * The transport's play button, the same in every mode. Its icon is what a
- * press will do, and so is its name, so a screen reader hears "Play" on a
- * paused piece and "Pause" on a running one. `key` is the mode's own key for
- * it, in its tooltip. `set` is handed whether the piece is paused.
- */
-export function playButton(key: string): { node: HTMLButtonElement; set(paused: boolean): void } {
-  const playIcon = icon(ICON.play)
-  const pauseIcon = icon(ICON.pause)
-  const node = el('button', { type: 'button', class: 'tbtn play', title: `Play / pause (${key})`, 'aria-label': 'Pause' }, [pauseIcon])
-  return {
-    node,
-    set(paused) {
-      node.replaceChildren(paused ? playIcon : pauseIcon)
-      node.classList.toggle('paused', paused)
-      node.setAttribute('aria-label', paused ? 'Play' : 'Pause')
-    },
-  }
+/** Credit sits at the foot of Explorations' settings, whose grids are the ones it is owed for: present, never competing. */
+export function credit(): HTMLElement {
+  return el('a', {
+    href: 'https://x.com/okazz_/status/2090999902805393607',
+    target: '_blank',
+    rel: 'noreferrer',
+  }, ['Heavily inspired by Okazz'])
 }
 
-/**
- * A one-hot row of buttons. Cheaper to reason about than a select for a dial
- * with three to five known stops, and it reads at a glance.
- */
-export function segmented(
-  values: number[],
-  format: (v: number) => string,
-  onPick: (v: number) => void,
-): { node: HTMLElement; set(current: number): void } {
-  const node = el('div', { class: 'seg', role: 'group' })
-  const buttons = values.map((v) => {
-    const b = el('button', { type: 'button' }, [format(v)])
-    b.addEventListener('click', () => onPick(v))
-    node.append(b)
-    return { v, b }
-  })
-  return {
-    node,
-    set(current) {
-      for (const { v, b } of buttons) setOn(b, v === current)
-    },
-  }
-}
-
-/**
- * The transport's speed, as a dropdown beside Play. Seven stops are too many
- * for a segmented row to read at a glance, and every mode shares them.
- */
-export function speedPicker(onPick: (v: number) => void): {
-  node: HTMLElement
-  set(current: number): void
-  setDisabled(off: boolean): void
-} {
-  const box = createListbox({
-    items: SPEEDS.map((v) => ({ value: String(v), label: speedLabel(v) })),
-    value: '1',
-    label: 'Speed',
-    onChange: (v) => onPick(Number(v)),
-  })
-  box.node.classList.add('speed')
-  const trigger = box.node.querySelector<HTMLElement>('.lb-trigger')!
-  trigger.title = 'Playback speed'
-  return {
-    node: box.node,
-    set: (current) => box.set(String(current)),
-    setDisabled(off) {
-      box.node.classList.toggle('disabled', off)
-      trigger.tabIndex = off ? -1 : 0
-      trigger.setAttribute('aria-disabled', String(off))
-      if (off && document.activeElement === trigger) trigger.blur()
-    },
-  }
-}
-
-/**
- * A wheel over a slider must scroll the panel, never nudge the value —
- * browsers that edit ranges on wheel silently wreck a piece you were only
- * scrolling past. The scroll is forwarded by hand because preventing the
- * default suppresses it along with the edit.
- */
-export function guardWheel(root: HTMLElement, input: HTMLInputElement): void {
-  input.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault()
-      if (root.scrollHeight > root.clientHeight) root.scrollBy({ top: e.deltaY })
-      else window.scrollBy({ top: e.deltaY })
-    },
-    { passive: false },
-  )
-}
-
-/** A Copy button that says so for a moment once the link is on the clipboard. */
-export function copyButton(onCopy: () => void | Promise<void>, title = 'Copy a link to this exact piece'): HTMLButtonElement {
-  const copy = el('button', { type: 'button', title }, ['Copy'])
-  copy.addEventListener('click', () => {
-    void Promise.resolve(onCopy())
-      .then(() => {
-        copy.textContent = 'Copied'
-        copy.classList.add('ok')
-        window.setTimeout(() => {
-          copy.textContent = 'Copy'
-          copy.classList.remove('ok')
-        }, 1200)
-      })
-      .catch(() => {})
-  })
-  return copy
-}
-
-/** The seed card: the one control both modes lead with, so it sits first and raised. */
-export function seedCard(root: HTMLElement, input: HTMLInputElement, actions: HTMLElement[]): void {
-  root.append(
-    el('section', { class: 'seed-card' }, [
-      el('div', { class: 'section-title' }, ['Seed']),
-      input,
-      // One row: the things you do to a seed, in the order you do them.
-      el('div', { class: 'row seed-actions' }, actions),
-    ]),
-  )
-}
-
-/** Credit sits at the foot of Explorations, whose grids are the ones it is owed for: present, never competing. Machine and the Builder do not carry it. It stays above the byline. */
-export function credit(root: HTMLElement): void {
-  root.append(
-    el('a', {
-      class: 'credit',
-      href: 'https://x.com/okazz_/status/2090999902805393607',
-      target: '_blank',
-      rel: 'noreferrer',
-    }, ['Heavily inspired by Okazz']),
-  )
-}
-
-/**
- * A quiet byline at the foot of every panel, with the source beside it. It
- * sits after the slot a mode fills, so it stays last when that slot is
- * cleared and filled again. External, so it leaves the page the way the
- * Okazz credit does.
- */
-function byline(root: HTMLElement): void {
-  root.append(el('footer', { class: 'byline' }, [
+/** A quiet byline, with the source beside it. External, so it leaves the page the way the Okazz credit does. */
+function byline(): HTMLElement {
+  return el('p', {}, [
     'Built by ',
     el('a', {
       href: 'https://wustep.me',
@@ -340,7 +229,7 @@ function byline(root: HTMLElement): void {
       target: '_blank',
       rel: 'noreferrer',
     }, ['GitHub']),
-  ]))
+  ])
 }
 
 /** Safari before 16.4 has element fullscreen only under its own prefix. */
@@ -364,22 +253,11 @@ function toggleFullscreen(): void {
   else page.webkitRequestFullscreen?.()
 }
 
-/**
- * Where the closed panel's handle tucks away: a window wide enough for the
- * panel to sit beside the stage (the stylesheet stacks it at 820px), worked
- * with a pointer that can hover.
- */
-const HANDLE_TUCKS = '(min-width: 821px) and (hover: hover) and (pointer: fine)'
-/** How near the panel's edge the pointer comes, in px, before the handle comes out to meet it. */
-const HANDLE_REACH = 128
-/** How long the handle stands on the edge of a page just opened before it tucks away, in ms. */
-const HANDLE_GREETING_MS = 3200
-
-/** The panel's slide, in ms: the stylesheet's `--glide`, which is the one place it is set. */
-function glideMs(): number {
-  return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--glide')) || 0
-}
-/** Open or closed, kept for the session so a mode switch does not slam the panel. */
+/** How long the bar stands over a picture nobody is touching, in ms: the Multiverse's own. */
+const LEFT = 4500
+/** Between the card and the picture beside it, in px. */
+const GAP = 14
+/** Open or closed, kept for the session so a mode switch does not slam the card. */
 const PANEL_STORE = 'contraptions:panel'
 
 function panelPref(): boolean | null {
@@ -402,67 +280,36 @@ function rememberPanel(open: boolean): void {
 }
 
 export function createShell(root: HTMLElement, mode: ShellMode): Shell {
+  const page = document.body.classList
   // Mouse clicks leave a button focused, and a focused button swallows the
-  // space shortcut. Keyboard activation reports detail 0 and keeps focus.
-  // The click may land on a key cap or an icon inside the button.
+  // space shortcut; the clock, a dial or a tick box, every key there is.
+  // Keyboard activation reports detail 0 and keeps focus.
+  // The click may land on an icon inside the button.
   root.addEventListener('click', (e) => {
-    if (e.detail > 0 && e.target instanceof Element) e.target.closest('button')?.blur()
+    if (e.detail > 0 && e.target instanceof Element) e.target.closest<HTMLElement>('button, input[type="range"], input[type="checkbox"]')?.blur()
   })
-  // A finger focusing a control scrolls the visual viewport to it — on a
-  // phone that pans the whole frame, so the panel appears to jump. Mouse
-  // already blurs on click; keep that path. Keyboard still tabs in. The
-  // handle is inside the frame, so this covers it too.
+  // A finger focusing a control scrolls the visual viewport to it, which on a
+  // phone pans the whole page. Mouse already blurs on click; keep that path.
+  // Keyboard still tabs in.
   root.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return
     if (!(e.target instanceof Element)) return
-    if (e.target.closest('button, a.mode-tab, .lb-trigger')) e.preventDefault()
+    if (!e.target.closest('button, a.mode-tab, .lb-trigger')) return
+    e.preventDefault()
+    // It is done all the same with whatever was being typed in, as a click elsewhere is.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
   })
 
-  // The mode switch: a tab a mode, the one you are on lit. Real links, so
-  // the address is the mode and the back button undoes a switch. On the four
-  // modes a plain click is handled here and the page does not reload; a
-  // modified click still navigates. A mark whose name is not shown is named
-  // on hover. Native title waits a beat and is easy to miss on a 32px icon;
-  // the name is a small label we place ourselves (`mode-tip`).
-  const tip = el('div', { class: 'mode-tip', hidden: '' })
-  document.body.append(tip)
-  let slidAt = 0
-  const hideTip = () => {
-    tip.hidden = true
-    delete tip.dataset.for
-  }
-  // A tab slid under a pointer that did not move has not been pointed at: no name for it while the panel moves.
-  const showTip = (a: HTMLElement, label: string, e?: Event) => {
-    if (e?.type === 'pointerenter' && performance.now() - slidAt < glideMs()) return
-    tip.textContent = label
-    tip.hidden = false
-    const r = a.getBoundingClientRect()
-    tip.style.left = `${r.left + r.width / 2}px`
-    const below = r.bottom + 6
-    if (below + 28 < window.innerHeight) {
-      tip.style.top = `${below}px`
-      tip.style.transform = 'translateX(-50%)'
-    } else {
-      tip.style.top = `${r.top - 6}px`
-      tip.style.transform = 'translate(-50%, -100%)'
-    }
-  }
-  /** A tab: its mark and its name. The stylesheet shows the names there is room for. */
+  const isOpen = () => !page.contains('hide-panel')
+
+  // The mode switch: a tab a mode, each with its name under its mark, the one
+  // you are on lit. Real links, so the address is the mode and the back button
+  // undoes a switch. On the four modes a plain click is handled here and the
+  // page does not reload; a modified click still navigates.
   const makeTab = (label: string, path: string, mark: string[]) => {
-    const name = el('span', {}, [label])
-    const a = el('a', { href: path, class: 'mode-tab', 'aria-label': label }, [icon(mark), name])
-    const tell = (e: Event) => {
-      if (!name.getClientRects().length) showTip(a, label, e)
-    }
-    a.addEventListener('pointerenter', tell)
-    a.addEventListener('pointerleave', hideTip)
-    a.addEventListener('focus', tell)
-    a.addEventListener('blur', hideTip)
-    a.addEventListener('click', () => {
-      hideTip()
-      // Remember before the page changes, so a real navigation, and Back from one, opens as this one stood.
-      rememberPanel(!document.body.classList.contains('hide-panel'))
-    })
+    const a = el('a', { href: path, class: 'mode-tab' }, [icon(mark), el('span', {}, [label])])
+    // Remember before the page changes, so a real navigation, and Back from one, opens as this one stood.
+    a.addEventListener('click', () => rememberPanel(isOpen()))
     return a
   }
   let currentMode = mode
@@ -494,123 +341,146 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
   }
   setMode(mode)
   const multiverse = makeTab(MULTIVERSE_LINK.label, MULTIVERSE_LINK.path, ICON.multiverse)
-  const switcher = el('nav', { class: 'seg mode-switch', 'aria-label': 'Mode' }, [...links.map((l) => l.a), multiverse])
+  multiverse.classList.add('ball')
+  const switcher = el('nav', { class: 'mode-switch', 'aria-label': 'Mode' }, [...links.map((l) => l.a), multiverse])
 
-  // Fullscreen, at the head's end: the same in every mode, so it is the chrome's and not a mode's. Named on hover as
-  // the tabs are. It follows whatever changed it — the button, F, Esc, or the browser's own exit.
-  const fsBtn = el('button', { type: 'button', class: 'head-btn fullscreen', 'aria-pressed': 'false' })
-  const fsLabel = () => (fullscreenOn() ? 'Leave fullscreen (F)' : 'Fullscreen (F)')
+  // Fullscreen: every player ends its row with it. It follows whatever changed it: the button, F, Esc, or the
+  // browser's own exit.
+  const fsBtn = el('button', { type: 'button', class: 'ib' })
   const syncFullscreen = () => {
     const on = fullscreenOn()
-    fsBtn.classList.toggle('on', on)
-    fsBtn.setAttribute('aria-pressed', String(on))
+    setOn(fsBtn, on)
+    fsBtn.title = on ? 'Leave fullscreen (F)' : 'Fullscreen (F)'
     fsBtn.setAttribute('aria-label', on ? 'Leave fullscreen' : 'Fullscreen')
     fsBtn.replaceChildren(icon(on ? ICON.windowed : ICON.fullscreen))
-    if (!tip.hidden && tip.dataset.for === 'fullscreen') tip.textContent = fsLabel()
   }
   fsBtn.addEventListener('click', toggleFullscreen)
-  fsBtn.addEventListener('pointerenter', (e) => {
-    showTip(fsBtn, fsLabel(), e)
-    tip.dataset.for = 'fullscreen'
-  })
-  fsBtn.addEventListener('focus', () => {
-    showTip(fsBtn, fsLabel())
-    tip.dataset.for = 'fullscreen'
-  })
-  fsBtn.addEventListener('pointerleave', hideTip)
-  fsBtn.addEventListener('blur', hideTip)
   document.addEventListener('fullscreenchange', syncFullscreen)
   document.addEventListener('webkitfullscreenchange', syncFullscreen)
   fsBtn.hidden = !canFullscreen()
   syncFullscreen()
 
-  // The handle: the panel's one way in and out, on the panel's own edge so it travels with it. Its chevron points
-  // where a press will send the panel. First in the frame, so Tab goes from it into the panel it opened.
-  const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  chevron.setAttribute('viewBox', '0 0 24 24')
-  chevron.setAttribute('aria-hidden', 'true')
-  const chev = document.createElementNS('http://www.w3.org/2000/svg', 'path')
-  chev.setAttribute('d', 'M14.5 5.5 8 12l6.5 6.5')
-  chevron.append(chev)
-  const handle = el('button', { type: 'button', class: 'panel-handle', 'aria-label': 'Panel' }, [chevron])
-  if (root.id) handle.setAttribute('aria-controls', root.id)
+  // The bar comes first, so Tab goes from the handle into the card it brought out. The site's name is its heading,
+  // and only a screen reader is told it: the pages have no other.
+  const face = el('div', { class: 'face' })
+  const handle = el('button', { type: 'button', class: 'ib panel-handle', 'aria-label': 'Player', 'aria-controls': 'player' }, [icon(ICON.up)])
+  const bar = el('header', { class: 'panel-head' }, [el('h1', {}, ['contraptions']), face, switcher, handle])
+  const card = el('section', { id: 'player', class: 'player', 'aria-label': 'Player' })
+  root.append(bar, card)
 
-  // The frame slides; the column inside it scrolls. The head is one line of chrome: the switch, and Fullscreen at its
-  // end. The site's name is its heading, and only a screen reader is told it: the pages have no other.
-  const scroll = el('div', { class: 'panel-scroll' })
-  const body = el('div', { class: 'panel-body' })
-  scroll.append(el('header', { class: 'panel-head' }, [el('h1', {}, ['contraptions']), switcher, fsBtn]), body)
-  byline(scroll)
-  root.append(handle, scroll)
+  // What the player takes of the stage. On a large window the card floats over it, and what is painted there moves
+  // over (`room`); on a small one the stage ends where the card begins (the stylesheet, by --room-r and --room-b). It
+  // goes to where it should be on one damped curve, from wherever it is.
+  const stacked = window.matchMedia(STACKED)
+  const small = window.matchMedia(SMALL)
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const given = { right: 0, bottom: 0, foot: 0 }
+  const aim = (): typeof given => {
+    if (page.contains('bare')) return { right: 0, bottom: 0, foot: 0 }
+    const { clientWidth: W, clientHeight: H } = document.documentElement
+    if (!isOpen()) return { right: 0, bottom: 0, foot: H - bar.offsetTop + 6 }
+    // The card's own place, which its slide in does not move. Across the foot of a phone the two are one sheet.
+    if (stacked.matches) return { right: 0, bottom: H - card.offsetTop + 4, foot: 0 }
+    return { right: W - card.offsetLeft + GAP, bottom: 0, foot: small.matches ? 0 : H - card.offsetTop + 6 }
+  }
+  let easing = 0
+  let easedAt = 0
+  const give = () => {
+    room.right = small.matches ? 0 : given.right
+    room.foot = given.foot
+    const { style } = document.documentElement
+    style.setProperty('--room-r', `${given.right.toFixed(1)}px`)
+    style.setProperty('--room-b', `${given.bottom.toFixed(1)}px`)
+  }
+  const ease = (now: number) => {
+    const to = aim()
+    const share = still.matches || page.contains('panel-still') ? 1 : 1 - Math.exp(-Math.min(50, now - easedAt) / 80)
+    easedAt = now
+    easing = 0
+    for (const side of ['right', 'bottom', 'foot'] as const) {
+      const left = to[side] - given[side]
+      given[side] = Math.abs(left) < 0.5 ? to[side] : given[side] + left * share
+      if (given[side] !== to[side] && !easing) easing = requestAnimationFrame(ease)
+    }
+    give()
+  }
+  const settle = () => {
+    if (easing) return
+    easedAt = performance.now()
+    easing = requestAnimationFrame(ease)
+  }
+  // The card is as tall as what is in it, and on a phone the picture has the rest.
+  new ResizeObserver(settle).observe(card)
+  window.addEventListener('resize', settle)
+  const shape = () => {
+    page.toggle('stacked', stacked.matches)
+    page.toggle('small', small.matches)
+    settle()
+  }
+  stacked.addEventListener('change', shape)
+  small.addEventListener('change', shape)
+  shape()
 
-  const isOpen = () => !document.body.classList.contains('hide-panel')
+  // Left alone over a picture, the bar goes, and the pointer with it. Not while it is wanted: the card out, a mode
+  // holding it, the pointer resting on it or the keyboard in it.
+  const hovers = window.matchMedia('(hover: hover)')
+  let held = false
+  let leaving = 0
+  const rest = () => {
+    const wanted = isOpen() || held || bar.matches(':focus-within') || (hovers.matches && bar.matches(':hover'))
+    page.toggle('idle', page.contains('bare') || !wanted)
+  }
+  const wake = () => {
+    page.remove('idle')
+    window.clearTimeout(leaving)
+    leaving = window.setTimeout(rest, LEFT)
+  }
+  // A browser reports a pointer that has not moved when what is under it has: only a move is a move.
+  let at = ''
+  window.addEventListener('pointermove', (e) => {
+    const here = `${e.screenX},${e.screenY}`
+    if (here === at) return
+    at = here
+    wake()
+  })
+  for (const kind of ['pointerdown', 'keydown', 'wheel', 'focusin'] as const) window.addEventListener(kind, wake, { passive: true, capture: true })
+  wake()
+
   const syncHandle = () => {
-    slidAt = performance.now()
     const open = isOpen()
     handle.setAttribute('aria-expanded', String(open))
-    handle.title = open ? 'Put the panel away (P)' : 'Bring out the panel (P)'
+    handle.title = open ? 'Put the player away (P)' : 'Bring out the player (P)'
+    settle()
+    wake()
   }
-
-  // At a desk the closed panel's handle keeps off the piece: it comes out when
-  // the pointer nears the edge and tucks back in when the pointer goes. Only
-  // where there is a pointer to near it with — a touch screen, or the stacked
-  // layout, keeps it out. The class says which; the stylesheet does the rest.
-  const desk = window.matchMedia(HANDLE_TUCKS)
-  // Tracked with the panel out as well, measured from wherever the panel's
-  // edge is, so a panel closed from under the pointer leaves its handle there
-  // to be met until the pointer moves off.
-  let near = false
-  const setNear = (on: boolean) => {
-    if (on === near) return
-    near = on
-    document.body.classList.toggle('handle-near', on)
-  }
-  const syncDesk = () => {
-    document.body.classList.toggle('handle-tucks', desk.matches)
-    // Reach is a desk hover; a stacked or coarse pointer must not keep a
-    // leftover near-state, or a tap in the panel can look like a slide.
-    if (!desk.matches) setNear(false)
-  }
-  desk.addEventListener('change', syncDesk)
-  syncDesk()
-  const reach = (e: PointerEvent) => {
-    if (!desk.matches) return
-    const edge = window.innerWidth - (isOpen() && !document.body.classList.contains('bare') ? root.offsetWidth : 0)
-    setNear(e.clientX >= edge - HANDLE_REACH)
-  }
-  window.addEventListener('pointermove', reach)
-  // A finger arrives without having moved — only consulted at a desk.
-  window.addEventListener('pointerdown', reach)
-  // Only a mouse leaves the window: a finger lifting is not the pointer going away.
-  document.documentElement.addEventListener('pointerleave', (e) => {
-    if (e.pointerType === 'mouse') setNear(false)
-  })
-
-  const toggle = () => {
-    // Asking for the panel from a bare stage is asking for the panel.
-    const bare = document.body.classList.contains('bare')
-    document.body.classList.remove('bare', 'handle-greet')
-    const hide = !bare && isOpen()
-    document.body.classList.toggle('hide-panel', hide)
-    rememberPanel(!hide)
-    syncHandle()
-    hideTip()
-    // The keyboard stays where it was. P is a shortcut, not a trip to the
-    // handle: handed to it, the Space that follows would press the handle and
-    // put the panel away, not play the show. A handle reached with Tab keeps
-    // the keyboard, and stands out on the edge while it does. Only what has
-    // just left the screen gives it up.
+  /** What has just left the screen gives up the keyboard. The handle never has, so a handle reached with Tab keeps it. */
+  const letGo = () => {
+    const gone = isOpen() ? [face] : [card, switcher]
     const focused = document.activeElement
-    if (hide && focused instanceof HTMLElement && scroll.contains(focused)) focused.blur()
+    if (focused instanceof HTMLElement && gone.some((n) => n.contains(focused))) focused.blur()
+  }
+
+  const put = (open: boolean) => {
+    page.toggle('hide-panel', !open)
+    syncHandle()
+    letGo()
+    if (!open) shell.onAway?.()
+  }
+  const toggle = () => {
+    // Asking for the card from a bare stage is asking for the card.
+    const open = page.contains('bare') || !isOpen()
+    page.remove('bare')
+    rememberPanel(open)
+    put(open)
   }
   handle.addEventListener('click', toggle)
-  scroll.addEventListener('scroll', hideTip, { passive: true })
-  window.addEventListener('scroll', hideTip, { passive: true })
 
-  // Bare is laid over the panel's own state rather than written into it, so
-  // leaving it lands where it was entered from: panel out, or handle on the edge.
+  // Bare is laid over the card's own state rather than written into it, so
+  // leaving it lands where it was entered from: card out, or bar alone.
   const toggleBare = () => {
-    const bare = document.body.classList.toggle('bare')
+    const bare = page.toggle('bare')
+    settle()
+    wake()
     // Nothing that has just left the screen keeps the keyboard.
     if (bare && document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
@@ -629,57 +499,49 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
     }
   })
 
-  // The piece leads: Machine, Explorations, Shows and the Playground open with the panel away
-  // and the handle on the edge, unless this session already chose. Set here
-  // rather than through toggle so nothing is focused on load. The pages set
-  // the class in their markup too, so the first paint is already panel-less;
-  // this covers any host that did not. The Builder is nothing without its
-  // panel, and opens with it out until the session says otherwise. A page
-  // opens as it stands: the slide is for a change, not for arriving.
-  document.body.classList.add('panel-still')
-  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('panel-still')))
+  // The piece leads: Machine, Explorations, Shows and the Playground open with
+  // the card away, unless this session already chose. Set here rather than
+  // through toggle so nothing is focused on load. The pages set the class in
+  // their markup too, so the first paint is already without it; this covers
+  // any host that did not. The Builder is nothing without its card, and opens
+  // with it out until the session says otherwise. A page opens as it stands:
+  // the slide is for a change, not for arriving.
+  page.add('panel-still')
+  requestAnimationFrame(() => requestAnimationFrame(() => page.remove('panel-still')))
   const pref = panelPref()
-  const hide = pref === null ? mode !== 'builder' : !pref
-  if (hide) {
-    document.body.classList.add('hide-panel')
-    // A handle that tucks has to be seen once to be looked for: it stands on
-    // the edge as the page opens, and going in shows where it lives. The count
-    // starts when the page is looked at, not when a background tab loads it.
-    document.body.classList.add('handle-greet')
-    const tuck = () => window.setTimeout(() => document.body.classList.remove('handle-greet'), HANDLE_GREETING_MS)
-    if (document.visibilityState === 'visible') tuck()
-    else document.addEventListener('visibilitychange', tuck, { once: true })
-  } else {
-    document.body.classList.remove('hide-panel')
-  }
+  page.toggle('hide-panel', pref === null ? mode !== 'builder' : !pref)
   syncHandle()
 
-  return {
-    root: scroll,
-    body,
+  const shell: Shell = {
+    root: card,
+    face,
+    onAway: null,
+    clear() {
+      card.replaceChildren()
+      face.replaceChildren()
+      card.scrollTop = 0
+    },
     setMode,
     toggle,
     hidden: () => !isOpen(),
     setPanel(open) {
-      if (document.body.classList.contains('bare')) return
-      document.body.classList.remove('handle-greet')
-      document.body.classList.toggle('hide-panel', !open)
-      syncHandle()
-      hideTip()
-      // As in toggle: what has just left the screen gives up the keyboard. A phone puts the panel away as a show
-      // starts (`player.ts`); a Play pressed in it kept focus on a hidden button, which the next Space pressed again.
-      const focused = document.activeElement
-      if (!open && focused instanceof HTMLElement && scroll.contains(focused)) focused.blur()
+      // A phone puts the card away as a show starts (`player.ts`); a Play pressed in it kept focus on a hidden button,
+      // which the next Space pressed again (`letGo`).
+      if (!page.contains('bare') && open !== isOpen()) put(open)
     },
-    holdHandle(on) {
-      document.body.classList.toggle('handle-hold', on)
+    hold(on) {
+      if (on === held) return
+      held = on
+      wake()
     },
     toggleBare,
     go(next, href) {
       rememberPanel(isOpen())
-      hideTip()
       if (clientGo) clientGo(next, href)
       else location.assign(href)
     },
+    fullscreen: fsBtn,
+    byline: byline(),
   }
+  return shell
 }

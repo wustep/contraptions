@@ -3,7 +3,9 @@ import '../../../../src/ui/styles.css'
 import { downloadBlob } from '../../../../src/core/capture'
 import { makeRng } from '../../../../src/core/rng'
 import { randomSeed } from '../../../../src/core/seed'
-import { copyButton, createShell, el, field, playButton, section, setOn } from '../../../../src/ui/shell'
+import { createListbox } from '../../../../src/ui/listbox'
+import { act, acts, chips, createPlayer, mark, said, setting } from '../../../../src/ui/player'
+import { ICON, createShell, el, setOn } from '../../../../src/ui/shell'
 import { createCatalog } from '../catalog'
 import { createStage } from '../engine'
 import { Show } from '../show'
@@ -26,8 +28,12 @@ import { BACKDROPS, BUILD_EXTENSION, BUILD_FORMAT, LIMITS, STOCK_WORLDS, emptyBu
  * and played in Machine by pinning the show to it.
  *
  * The stage has three views of the build in hand: a piece alone, the sheet
- * of all its pieces, and its world as the show would run it. The panel is
- * the workbench, and unlike the other two modes it opens with it out.
+ * of all its pieces, and its world as the show would run it. The player is
+ * the workbench, and unlike the other modes this one opens with it out. The
+ * prompt is always on it; under that is whatever the view is of, the piece
+ * or the world, to be worked on. The build is the title. What is set once,
+ * and what is done to a build as a whole, is behind the last button: who
+ * writes it, its name, and its file.
  *
  * Every change to a build can be taken back (Undo, ⌘Z), a delete and a
  * rename included, and a model can be stopped while it writes.
@@ -98,6 +104,10 @@ interface View {
 
 let show: Show | null = null
 let view: View | null = null
+/** The part of the stage beside the player, for the sheet: the bench is too tall for one to be scrolled out from under it. */
+const beside = el('div', { class: 'clear' })
+beside.hidden = true
+stage.append(beside)
 
 /** What is actually on the stage: a piece alone needs a piece, and a sheet needs at least one. */
 const shownMode = (): ViewMode => (build.pieces.length ? (mode === 'piece' && !selected ? 'world' : mode) : 'world')
@@ -111,9 +121,11 @@ function mount(): void {
     return
   }
   const m = shownMode()
+  beside.hidden = m !== 'sheet'
   if (m === 'sheet') {
-    view = createCatalog(stage, seed, { time: now }, (name) => select(name, 'piece'), { worlds: [world], hints: ['click a piece to watch it alone'] })
-    stage.style.setProperty('--paper', world.themes[0].bg)
+    view = createCatalog(beside, seed, { time: now }, (name) => select(name, 'piece'), { worlds: [world], beside: true })
+    // The sheet is on the paper of its first piece, and so is what is under the player.
+    stage.style.setProperty('--paper', new Show(seed, { solo: build.pieces[0].name, world: build.name }).universe(0).theme.bg)
     return
   }
   show = new Show(seed, m === 'piece' ? { solo: selected, world: build.name } : { world: build.name })
@@ -265,33 +277,42 @@ function undo(): void {
   } else {
     const problems = commit()
     if (problems.length) {
-      say(buildStatus, `Could not undo ${step.label}: ${problems[0]}`, 'bad')
+      tell(`Could not undo ${step.label}: ${problems[0]}`, 'bad')
       return sync()
     }
   }
   if (step.drop && step.drop !== build.name) forget(step.drop)
-  say(buildStatus, `Undid ${step.label}.`)
+  tell(`Undid ${step.label}.`)
   sync()
 }
 
-/* ------------------------------------------------------------------ panel */
+/* ------------------------------------------------------------------ the player */
 
 const shell = createShell(panelFrame, 'builder')
-/** The panel's scrolling column: the frame around it slides and carries the handle. */
-const panelRoot = shell.root
+const ui = createPlayer(shell, { key: 'space', play: () => setPaused(!paused), bench: true })
 
-/** Where the outcome of an action is said: under the prompt, the build, and the file controls. One at a time. */
-const outcomes: HTMLElement[] = []
-const say = (node: HTMLElement, text: string, tone: 'plain' | 'ok' | 'bad' = 'plain') => {
+type Tone = 'plain' | 'bad'
+const say = (node: HTMLElement, text: string, tone: Tone = 'plain') => {
   node.textContent = text
   node.dataset.tone = tone
-  if (!text || !outcomes.includes(node)) return
-  // What an action says replaces what the last one said elsewhere; under the prompt, that is the Generator's note again.
-  for (const other of outcomes) {
-    if (other === node || (other === promptStatus && making)) continue
-    other.textContent = other === promptStatus ? idleStatus() : ''
-    other.dataset.tone = 'plain'
-  }
+}
+/**
+ * Where the outcome of an action is said: a make's under the prompt, and any other's in the player's own line. One at
+ * a time: what an action says replaces what the last one said in the other, and under the prompt that is the
+ * Generator's note again.
+ */
+const tell = (text: string, tone: Tone = 'plain') => {
+  window.clearTimeout(telling)
+  ui.tell(text, tone === 'bad')
+  if (!text) return
+  sayIdle()
+  // What went well has been said once it has been read. What did not stays until the next thing is done.
+  if (tone === 'plain') telling = window.setTimeout(() => ui.tell(''), Math.max(5000, text.length * 90))
+}
+let telling = 0
+const sayMade = (text: string, tone: Tone = 'plain') => {
+  say(promptStatus, text, tone)
+  tell('')
 }
 
 /** A list of reasons, as the validator gives them. */
@@ -301,30 +322,30 @@ function problemsList(node: HTMLElement, problems: string[]): void {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** What a piece takes up, and whether it throws the ball or paints it. */
+const dimsOf = (p: PieceSpec) => [p.flight ? 'flight' : '', p.paint ? 'paints' : '', plural(p.cells.length, 'cell')].filter(Boolean).join(' · ')
 
 /** Why a control that changes which build is on the bench is waiting. */
 const WAIT = 'A model is still writing; wait for it, or press Stop.'
 
 // Prompt — the one control the Builder leads with.
 const promptInput = el('textarea', {
-  class: 'prompt',
   rows: '3',
   spellcheck: 'false',
   maxlength: String(LIMITS.text),
   placeholder: 'a gong that rings when the ball brushes it',
   'aria-label': 'Describe a piece, or a place',
 })
-const makePieceBtn = el('button', { class: 'primary', title: 'Make a piece from the prompt (⌘↵)' })
-const makeWorldBtn = el('button', { title: 'Make the place the pieces play in from the prompt: palettes, backdrop, rail and a borrowed cast (⇧⌘↵)' })
+const makePieceBtn = act('Make piece', 'Make a piece from the prompt (⌘↵)', () => (making === 'piece' || making === 'again' ? stopper?.abort() : void makePiece()))
+const makeWorldBtn = act('Make world', 'Make the place the pieces play in from the prompt: palettes, backdrop, rail and a borrowed cast (⇧⌘↵)', () => (making === 'world' ? stopper?.abort() : void makeWorld()))
 const promptStatus = el('div', { class: 'status', role: 'status' })
 // A few prompts to start from, while the prompt is empty: one for each of four of the mechanisms.
-const examples = el('div', { class: 'examples', 'aria-label': 'Prompts to try' })
+const examples = el('div', { class: 'chips', role: 'group', 'aria-label': 'Prompts to try' })
 function dealExamples(): void {
   const picks = makeRng(`examples:${seed}`).shuffle([...ARCHETYPES]).slice(0, 4)
   examples.replaceChildren(
-    el('span', {}, ['try']),
     ...picks.map((a) => {
-      const b = el('button', { type: 'button', class: 'chip', title: `Offline, this makes a piece that will ${a.label} the ball` }, [a.example])
+      const b = el('button', { type: 'button', title: `Offline, this makes a piece that will ${a.label} the ball` }, [a.example])
       b.addEventListener('click', () => {
         promptInput.value = a.example
         promptInput.focus()
@@ -335,9 +356,8 @@ function dealExamples(): void {
   )
 }
 promptInput.addEventListener('input', () => (examples.hidden = !!promptInput.value.trim()))
-panelRoot.append(
-  el('section', { class: 'seed-card' }, [el('div', { class: 'section-title' }, ['Prompt']), promptInput, examples, el('div', { class: 'row seed-actions' }, [makePieceBtn, makeWorldBtn]), promptStatus]),
-)
+// The prompt's own button stops a Make again too: that one, and its Stop, may not be in view.
+const promptSec = el('section', { class: 'prompt', 'aria-label': 'Prompt' }, [promptInput, examples, el('div', { class: 'make' }, [makePieceBtn, makeWorldBtn]), promptStatus])
 
 // Who writes what is made: the scaffolds, Claude, or the AI Gateway (`providers.ts`).
 let settings = loadSettings()
@@ -356,9 +376,9 @@ function generator(): Generator | null {
 const MECHANISMS = ARCHETYPES.map((a) => a.label).join(', ')
 function idleStatus(): string {
   const { provider } = settings
-  if (provider === 'offline') return `Offline: it reads the prompt for one of ${ARCHETYPES.length} mechanisms (${MECHANISMS}) and names the piece for its noun. Choose a model under Generator to have one write it instead.`
-  if (!loadKey(provider)) return `No ${providerLabel(provider)} key yet, so this scaffolds offline. Paste one under Generator.`
-  return `${chosenModel(provider)} writes it; the offline scaffolds stand in if it cannot.`
+  if (provider === 'offline') return 'Made offline, unless the settings name a model.'
+  if (!loadKey(provider)) return `No ${providerLabel(provider)} key yet, so this is made offline. Paste one in the settings.`
+  return `${chosenModel(provider)} writes it, or the offline scaffolds if it cannot.`
 }
 /** Say what the Generator is set to, unless a make is under way and its progress is what is said. */
 const sayIdle = () => {
@@ -370,7 +390,7 @@ const noKeyNote = (): string => (settings.provider !== 'offline' && !loadKey(set
 interface Made<T> {
   value: T
   note: string
-  tone: 'ok' | 'bad'
+  tone: Tone
   /** Whether a model wrote it, or the scaffolds. */
   byModel: boolean
 }
@@ -388,8 +408,8 @@ async function run<T>(what: Making, work: (signal: AbortSignal) => Promise<T>): 
   try {
     return await work(own.signal)
   } catch (err) {
-    if (err instanceof Stopped) say(promptStatus, 'Stopped. Nothing was changed.')
-    else say(promptStatus, `That did not work: ${(err as Error).message}`, 'bad')
+    if (err instanceof Stopped) sayMade('Stopped. Nothing was changed.')
+    else sayMade(`That did not work: ${(err as Error).message}`, 'bad')
     return null
   } finally {
     making = null
@@ -404,15 +424,15 @@ async function pieceFor(prompt: string, taken: ReadonlySet<string>, variant: num
   let failed = ''
   if (gen) {
     try {
-      const value = await generatePiece(prompt, gen, taken, (text) => say(promptStatus, text), signal, instead)
-      return { value, note: `by ${gen.model}`, tone: 'ok', byModel: true }
+      const value = await generatePiece(prompt, gen, taken, (text) => sayMade(text), signal, instead)
+      return { value, note: `by ${gen.model}`, tone: 'plain', byModel: true }
     } catch (err) {
       // Whatever it failed with, a request that was stopped was stopped: nothing stands in for it.
       if (err instanceof Stopped || signal.aborted) throw new Stopped()
       failed = `${(err as Error).message} Scaffolded instead`
     }
   }
-  return { value: scaffoldPiece(prompt, variant, taken), note: failed || noKeyNote(), tone: failed ? 'bad' : 'ok', byModel: false }
+  return { value: scaffoldPiece(prompt, variant, taken), note: failed || noKeyNote(), tone: failed ? 'bad' : 'plain', byModel: false }
 }
 
 async function worldFor(prompt: string, variant: number, signal: AbortSignal): Promise<Made<WorldSpec>> {
@@ -420,19 +440,19 @@ async function worldFor(prompt: string, variant: number, signal: AbortSignal): P
   let failed = ''
   if (gen) {
     try {
-      return { value: await generateWorld(prompt, gen, (text) => say(promptStatus, text), signal), note: `by ${gen.model}`, tone: 'ok', byModel: true }
+      return { value: await generateWorld(prompt, gen, (text) => sayMade(text), signal), note: `by ${gen.model}`, tone: 'plain', byModel: true }
     } catch (err) {
       if (err instanceof Stopped || signal.aborted) throw new Stopped()
       failed = `${(err as Error).message} Scaffolded instead`
     }
   }
-  return { value: scaffoldWorld(prompt, variant), note: failed || noKeyNote(), tone: failed ? 'bad' : 'ok', byModel: false }
+  return { value: scaffoldWorld(prompt, variant), note: failed || noKeyNote(), tone: failed ? 'bad' : 'plain', byModel: false }
 }
 
 async function makePiece(): Promise<void> {
   if (making) return
   const prompt = promptInput.value.trim() || promptInput.placeholder
-  if (build.pieces.length >= LIMITS.pieces) return say(promptStatus, `A build holds ${LIMITS.pieces} pieces; remove one first.`, 'bad')
+  if (build.pieces.length >= LIMITS.pieces) return sayMade(`A build holds ${LIMITS.pieces} pieces; remove one first.`, 'bad')
   const made = await run('piece', (signal) => pieceFor(prompt, takenNames(), nextVariant(prompt), signal))
   if (!made) return
   // The build may have changed while a model wrote it: the name is checked again as it goes in.
@@ -445,8 +465,8 @@ async function makePiece(): Promise<void> {
     selected = spec.name
     mode = 'piece'
   })
-  if (problems.length) say(promptStatus, `That piece would not go in: ${problems[0]}`, 'bad')
-  else say(promptStatus, `${spec.name}: ${made.note}.${stay ? ` It is in the list; ${selected} stays in hand, with your edits.` : ''}`, made.tone)
+  if (problems.length) sayMade(`That piece would not go in: ${problems[0]}`, 'bad')
+  else sayMade(`${spec.name}: ${made.note}.${stay ? ` It is in the list; ${selected} stays in hand, with your edits.` : ''}`, made.tone)
 }
 
 /** Everything about a piece but what it is called and what it says of itself: whether two makes came out the same. */
@@ -474,7 +494,7 @@ async function makeAgain(): Promise<void> {
       promptStatus,
       made.byModel
         ? `${name} came back the same, ${made.note}. Try again, or say more in the prompt.`
-        : `Offline, "${prompt}" always makes this ${name}. Say more in the prompt, or choose a model under Generator.`,
+        : `Offline, "${prompt}" always makes this ${name}. Say more in the prompt, or choose a model in the settings.`,
     )
   }
   const at = build.pieces.findIndex((p) => p.name === name)
@@ -488,14 +508,14 @@ async function makeAgain(): Promise<void> {
     selected = next.name
     mode = 'piece'
   })
-  if (problems.length) say(promptStatus, `That piece would not go in: ${problems[0]}`, 'bad')
-  else say(promptStatus, `${next.name}: made again, ${made.note}.`, made.tone)
+  if (problems.length) sayMade(`That piece would not go in: ${problems[0]}`, 'bad')
+  else sayMade(`${next.name}: made again, ${made.note}.`, made.tone)
 }
 
 async function makeWorld(): Promise<void> {
   if (making) return
   const prompt = promptInput.value.trim()
-  if (!prompt) return say(promptStatus, 'Say what the place is: "a volcano island", "a midnight diner".', 'bad')
+  if (!prompt) return sayMade('Say what the place is: "a volcano island", "a midnight diner".', 'bad')
   const made = await run('world', (signal) => worldFor(prompt, nextVariant(`world:${prompt}`), signal))
   if (!made) return
   const world = made.value
@@ -503,13 +523,10 @@ async function makeWorld(): Promise<void> {
     build.world = world
     mode = 'world'
   })
-  if (problems.length) say(promptStatus, `That world would not go in: ${problems[0]}`, 'bad')
-  else say(promptStatus, `${world.label ?? 'The world'}: ${made.note}.`, made.tone)
+  if (problems.length) sayMade(`That world would not go in: ${problems[0]}`, 'bad')
+  else sayMade(`${world.label ?? 'The world'}: ${made.note}.`, made.tone)
 }
 
-// The prompt's own button stops a Make again too: the Piece section, and its Stop, may not be in view.
-makePieceBtn.addEventListener('click', () => (making === 'piece' || making === 'again' ? stopper?.abort() : void makePiece()))
-makeWorldBtn.addEventListener('click', () => (making === 'world' ? stopper?.abort() : void makeWorld()))
 promptInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
     e.preventDefault()
@@ -518,21 +535,16 @@ promptInput.addEventListener('keydown', (e) => {
 })
 
 // Generator — who writes it. Each provider keeps its own key and its own choice of model.
-const genSec = section(panelRoot, 'Generator')
-const providerSeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Who writes the piece' })
-const providerBtns = PROVIDERS.map((name) => {
-  const title = name === 'offline' ? 'The offline scaffolds: no key, no network' : `${PROVIDER_INFO[name].label}: your own key, sent only to ${PROVIDER_INFO[name].host}`
-  const b = el('button', { type: 'button', title }, [providerLabel(name)])
-  b.addEventListener('click', () => {
-    settings = { ...settings, provider: name }
-    saveSettings(settings)
-    say(keyStatus, '')
-    sayIdle()
-    sync()
-    refreshGateway()
-  })
-  providerSeg.append(b)
-  return { name, b }
+const providers = chips('Who writes the piece', PROVIDERS, providerLabel, (name) => {
+  settings = { ...settings, provider: name }
+  saveSettings(settings)
+  say(keyStatus, '')
+  sayIdle()
+  sync()
+  refreshGateway()
+})
+PROVIDERS.forEach((name, i) => {
+  providers.buttons[i].title = name === 'offline' ? 'The offline scaffolds: no key, no network' : `${PROVIDER_INFO[name].label}: your own key, sent only to ${PROVIDER_INFO[name].host}`
 })
 /** The gateway's own list, asked for once it is the provider: an id it has retired drops out of the picker. */
 function refreshGateway(): void {
@@ -542,27 +554,20 @@ function refreshGateway(): void {
     sync()
   })
 }
-const modelSelect = el('select', { 'aria-label': 'Model' })
-modelSelect.addEventListener('change', () => {
-  if (settings.provider === 'offline') return
-  settings = { ...settings, models: { ...settings.models, [settings.provider]: modelSelect.value } }
-  saveSettings(settings)
-  sayIdle()
-  sync()
+const models = createListbox({
+  label: 'Model',
+  value: '',
+  items: [],
+  onChange(id) {
+    if (settings.provider === 'offline') return
+    settings = { ...settings, models: { ...settings.models, [settings.provider]: id } }
+    saveSettings(settings)
+    sayIdle()
+    sync()
+  },
 })
-const modelField = field('Model', modelSelect)
-const keyInput = el('input', { type: 'password', class: 'text', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'API key' })
-const keyBtn = el('button', {}, ['Save key'])
-const forgetBtn = el('button', {}, ['Forget'])
-const keyStatus = el('div', { class: 'status', role: 'status' })
-/** A word on a key that looks like it belongs to the other provider. It is kept all the same: the provider has the last word. */
-function keyWarning(provider: Keyed, key: string): string {
-  const anthropic = key.startsWith('sk-ant-')
-  if (provider === 'claude' && !anthropic) return 'That does not look like an Anthropic key (they start sk-ant-); saved anyway.'
-  if (provider === 'gateway' && anthropic) return 'That looks like an Anthropic key; the AI Gateway takes a key of its own. Saved anyway.'
-  return ''
-}
-keyBtn.addEventListener('click', () => {
+const keyInput = el('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'API key' })
+const keyBtn = act('Save', 'Keep this key in this browser', () => {
   if (settings.provider === 'offline') return
   const key = keyInput.value.trim()
   saveKey(settings.provider, key)
@@ -571,10 +576,7 @@ keyBtn.addEventListener('click', () => {
   sayIdle()
   sync()
 })
-keyInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') keyBtn.click()
-})
-forgetBtn.addEventListener('click', () => {
+const forgetBtn = act('Forget', 'Take the key out of this browser', () => {
   if (settings.provider === 'offline') return
   saveKey(settings.provider, '')
   keyInput.value = ''
@@ -582,29 +584,40 @@ forgetBtn.addEventListener('click', () => {
   sayIdle()
   sync()
 })
-const keyField = field('Key', keyInput)
-const keyRow = el('div', { class: 'row' }, [keyBtn, forgetBtn])
-const genNote = el('div', { class: 'status' })
-genSec.append(providerSeg, modelField, keyField, keyRow, keyStatus, genNote)
+const keyStatus = el('div', { class: 'status', role: 'status' })
+/** A word on a key that looks like it belongs to the other provider. It is kept all the same: the provider has the last word. */
+function keyWarning(provider: Keyed, key: string): string {
+  const anthropic = key.startsWith('sk-ant-')
+  if (provider === 'claude' && !anthropic) return 'That does not look like an Anthropic key (they start sk-ant-); saved anyway.'
+  if (provider === 'gateway' && anthropic) return 'That looks like an Anthropic key; the AI Gateway takes a key of its own. Saved anyway.'
+  return ''
+}
+keyInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') keyBtn.click()
+})
+const genNote = el('p', { class: 'status' })
+const modelRow = setting('Model', models.node)
+const keyRow = setting('Key', el('div', { class: 'acts' }, [keyInput, keyBtn, forgetBtn]))
 
 // Build — which one is on the bench, what it is called, and what is in it.
-const buildSec = section(panelRoot, 'Build')
-const buildCount = el('span', { class: 'dims' })
-buildSec.querySelector('.section-title')!.append(buildCount)
-const buildSelect = el('select', { 'aria-label': 'The build on the bench' })
-buildSelect.addEventListener('change', () => {
-  const next = installedBuilds().find((i) => i.build.name === buildSelect.value)
-  if (next) open(next.build)
+const builds = createListbox({
+  label: 'The build on the bench',
+  value: build.name,
+  items: [],
+  onChange(name) {
+    const next = installedBuilds().find((i) => i.build.name === name)
+    if (next) open(next.build)
+  },
 })
-const newBtn = el('button', { class: 'chip', title: 'Start an empty build' }, ['New'])
-newBtn.addEventListener('click', () => {
-  if (making) return say(buildStatus, WAIT, 'bad')
+ui.title.append(builds.node)
+const newBtn = act('New', 'Start an empty build', () => {
+  if (making) return tell(WAIT, 'bad')
   const before = snapshot()
   build = emptyBuild(freshBuildName('my-build'))
   selected = null
   commit()
   remember(before, 'new build', build.name)
-  say(buildStatus, `Started ${build.name}.`)
+  tell(`Started ${build.name}.`)
 })
 /** Take a build out of this browser. One that shipped with the site is still there under the browser's copy of it, and comes back. */
 function forget(name: string): void {
@@ -613,9 +626,8 @@ function forget(name: string): void {
   installShipped(named(sampleBuilds()), 'sample')
   installShipped(named(folderBuilds()), 'folder')
 }
-const deleteBtn = el('button', { class: 'chip', title: 'Remove this build from this browser (Undo brings it back)' }, ['Delete'])
-deleteBtn.addEventListener('click', () => {
-  if (making) return say(buildStatus, WAIT, 'bad')
+const deleteBtn = act('Delete', 'Remove this build from this browser (Undo brings it back)', () => {
+  if (making) return tell(WAIT, 'bad')
   const before = snapshot()
   const name = build.name
   forget(name)
@@ -628,21 +640,19 @@ deleteBtn.addEventListener('click', () => {
     commit()
   }
   remember(before, `delete ${name}`)
-  say(buildStatus, `Deleted ${name}.${next?.build.name === name ? ' The copy that shipped with the site is back.' : ''} Undo brings it back.`)
+  tell(`Deleted ${name}.${next?.build.name === name ? ' The copy that shipped with the site is back.' : ''} Undo brings it back.`)
 })
-const undoBtn = el('button', { class: 'chip', title: 'Undo (⌘Z)' }, ['Undo'])
-undoBtn.addEventListener('click', undo)
-const nameInput = el('input', { type: 'text', class: 'text', spellcheck: 'false', autocomplete: 'off', maxlength: String(LIMITS.name), 'aria-label': 'Build name' })
-const buildStatus = el('div', { class: 'status', role: 'status' })
+const undoBtn = mark(ICON.undo, 'Undo', undo, '⌘Z')
+const nameInput = el('input', { type: 'text', spellcheck: 'false', autocomplete: 'off', maxlength: String(LIMITS.name), 'aria-label': 'Build name' })
 nameInput.addEventListener('change', () => {
   const next = slug(nameInput.value, 'my-build')
   if (next === build.name) return sync()
   if (making) {
-    say(buildStatus, WAIT, 'bad')
+    tell(WAIT, 'bad')
     return sync()
   }
   if (buildNames().includes(next) || (STOCK_WORLDS as readonly string[]).includes(next)) {
-    say(buildStatus, `"${next}" is taken.`, 'bad')
+    tell(`"${next}" is taken.`, 'bad')
     return sync()
   }
   const before = snapshot()
@@ -651,19 +661,17 @@ nameInput.addEventListener('change', () => {
   const problems = commit()
   if (problems.length) {
     build = before.build
-    say(buildStatus, problems[0], 'bad')
+    tell(problems[0], 'bad')
     return sync()
   }
   forget(old)
   remember(before, `rename to ${next}`, next)
-  say(buildStatus, '')
+  tell('')
   sync()
 })
 // Builds kept here that this version cannot read: said once, with a way to have them back as files to mend by hand.
 const lostNote = el('div', { class: 'status', 'data-tone': 'bad' })
-const lostBtn = el('button', { class: 'chip', title: 'Save each as it was kept, to fix and import' }, ['Download'])
-const lostForget = el('button', { class: 'chip', title: 'Take them out of this browser; download them first', disabled: '' }, ['Forget'])
-lostBtn.addEventListener('click', () => {
+const lostBtn = act('Download', 'Save each as it was kept, to fix and import', () => {
   // Each to a file of its own, even two of one name, or none.
   const files = new Set<string>()
   for (const l of lost) {
@@ -673,72 +681,46 @@ lostBtn.addEventListener('click', () => {
   }
   lostForget.disabled = false
 })
-lostForget.addEventListener('click', () => {
+const lostForget = act('Forget', 'Take them out of this browser; download them first', () => {
   forgetUnreadable()
   lost.splice(0)
   lostRow.hidden = true
 })
-const lostRow = el('div', { class: 'row lost' }, [lostNote, lostBtn, lostForget])
+lostForget.disabled = true
+const lostRow = el('div', {}, [lostNote, acts(lostBtn, lostForget)])
 lostRow.hidden = !lost.length
 if (lost.length) {
   lostNote.textContent = `${lost.length === 1 ? 'A build' : `${lost.length} builds`} kept here cannot be read by this version: ${lost.map((l) => `${l.name} (${l.errors[0]})`).join('; ')}. ${lost.length === 1 ? 'It is' : 'They are'} kept as ${lost.length === 1 ? 'it was' : 'they were'}.`
 }
 const pieceList = el('div', { class: 'pieces', role: 'listbox', 'aria-label': 'Pieces in this build' })
-buildSec.querySelector('.section-title')!.append(undoBtn)
-buildSec.append(el('div', { class: 'row deck' }, [buildSelect, newBtn, deleteBtn]), lostRow, field('Name', nameInput), buildStatus, pieceList)
 
 // Piece — the one in hand: what it is, and the whole of it as JSON.
-const pieceSec = section(panelRoot, 'Piece')
-const pieceNote = el('div', { class: 'readout' })
-const againBtn = el('button', { title: 'Make this piece again from its prompt, another way' })
-againBtn.addEventListener('click', () => (making === 'again' ? stopper?.abort() : void makeAgain()))
-const removeBtn = el('button', { title: 'Take this piece out of the build (Undo puts it back)' }, ['Remove'])
-removeBtn.addEventListener('click', () => {
+const pieceNote = el('p')
+const againBtn = act('Make again', '', () => (making === 'again' ? stopper?.abort() : void makeAgain()))
+const removeBtn = act('Remove', 'Take this piece out of the build (Undo puts it back)', () => {
   const name = selected
   if (!name) return
   // A piece being made again is not taken away from under its make.
-  if (making === 'again') return say(buildStatus, WAIT, 'bad')
+  if (making === 'again') return tell(WAIT, 'bad')
   change(`remove ${name}`, () => {
     build.pieces = build.pieces.filter((p) => p.name !== name)
     selected = build.pieces[0]?.name ?? null
   })
 })
-const copyPieceBtn = copyButton(() => navigator.clipboard.writeText(prettyJson(selectedSpec() ?? null)), 'Copy this piece as JSON, to paste into another build')
+const copyPieceBtn = act('Copy', 'Copy this piece as JSON, to paste into another build', () => copy(copyPieceBtn, prettyJson(selectedSpec() ?? null)))
+const copy = (b: HTMLButtonElement, text: string) => void navigator.clipboard.writeText(text).then(() => said(b, 'Copied'), () => said(b, 'Not copied'))
 
 /**
  * A pane of JSON with Apply and Revert: what is typed is validated as a file
  * would be before it touches the build. What is typed stays until it is
- * applied or reverted, unless the thing it shows changes under it.
+ * applied or reverted, unless the thing it shows changes under it. It is
+ * away until its button is pressed.
  */
-function jsonPane(label: string, key: () => string, read: () => unknown, write: (value: unknown) => string[]): { node: HTMLElement; refresh(): void; edited(): boolean } {
+function jsonPane(label: string, key: () => string, read: () => unknown, write: (value: unknown) => string[]): { opener: HTMLButtonElement; node: HTMLElement; refresh(): void; edited(): boolean } {
   const area = el('textarea', { class: 'json', rows: '12', spellcheck: 'false', 'aria-label': label })
   const problems = el('ul', { class: 'problems' })
   problems.hidden = true
-  const apply = el('button', { title: 'Check it and put it in the build' }, ['Apply'])
-  const revert = el('button', { title: 'Put back what is in the build' }, ['Revert'])
-  /** The text the pane last showed, of what, and whether it has been typed over since. */
-  let shown = ''
-  let shownKey = ''
-  let edited = false
-  const mark = () => {
-    apply.classList.toggle('primary', edited)
-    revert.disabled = !edited
-  }
-  area.addEventListener('input', () => {
-    edited = area.value !== shown
-    mark()
-  })
-  const refresh = () => {
-    const text = prettyJson(read())
-    // What is typed stays while the pane still shows the same thing, as it was.
-    if (edited && text === shown && key() === shownKey) return
-    shownKey = key()
-    shown = area.value = text
-    edited = false
-    problemsList(problems, [])
-    mark()
-  }
-  apply.addEventListener('click', () => {
+  const apply = act('Apply', 'Check it and put it in the build', () => {
     let value: unknown
     try {
       value = JSON.parse(area.value)
@@ -752,11 +734,39 @@ function jsonPane(label: string, key: () => string, read: () => unknown, write: 
       refresh()
     }
   })
-  revert.addEventListener('click', () => {
+  const revert = act('Revert', 'Put back what is in the build', () => {
     edited = false
     refresh()
   })
-  return { node: el('div', { class: 'group' }, [area, el('div', { class: 'row' }, [apply, revert]), problems]), refresh, edited: () => edited }
+  /** The text the pane last showed, of what, and whether it has been typed over since. */
+  let shown = ''
+  let shownKey = ''
+  let edited = false
+  const ready = () => (apply.disabled = revert.disabled = !edited)
+  area.addEventListener('input', () => {
+    edited = area.value !== shown
+    ready()
+  })
+  const refresh = () => {
+    const text = prettyJson(read())
+    // What is typed stays while the pane still shows the same thing, as it was.
+    if (edited && text === shown && key() === shownKey) return
+    shownKey = key()
+    shown = area.value = text
+    edited = false
+    problemsList(problems, [])
+    ready()
+  }
+  const node = el('div', {}, [area, problems, acts(apply, revert)])
+  node.hidden = true
+  const opener = act('JSON', label, () => {
+    node.hidden = !node.hidden
+    setOn(opener, !node.hidden)
+    opener.setAttribute('aria-expanded', String(!node.hidden))
+    if (!node.hidden) node.scrollIntoView({ block: 'nearest' })
+  })
+  opener.setAttribute('aria-expanded', 'false')
+  return { opener, node, refresh, edited: () => edited }
 }
 
 const piecePane = jsonPane(
@@ -774,56 +784,42 @@ const piecePane = jsonPane(
     })
   },
 )
-pieceSec.append(pieceNote, el('div', { class: 'row' }, [againBtn, removeBtn, copyPieceBtn]), piecePane.node)
+const pieceSec = el('section', { 'aria-label': 'The piece in hand' }, [pieceNote, acts(againBtn, removeBtn, copyPieceBtn, piecePane.opener), piecePane.node])
 
 // World — the place: its palettes, its paper, its rail and its cast.
-const worldSec = section(panelRoot, 'World')
-const worldNote = el('div', { class: 'readout' })
+const worldNote = el('p')
 const swatches = el('div', { class: 'swatches' })
-const railSeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Rail' })
-const railBtns = STOCK_WORLDS.map((name) => {
-  const label = worldByName(name)?.label ?? name
-  const b = el('button', { type: 'button', title: `Run the ${label} rail between the beats` }, [label])
-  b.addEventListener('click', () => {
-    change(`the ${name} rail`, () => {
-      build.world = { ...(build.world ?? defaultWorldSpec()), rail: name }
-    })
+const rails = chips('Rail', STOCK_WORLDS, (name) => worldByName(name)?.label ?? name, (name) => {
+  change(`the ${name} rail`, () => {
+    build.world = { ...(build.world ?? defaultWorldSpec()), rail: name }
   })
-  railSeg.append(b)
-  return { name, b }
 })
-const backdropSeg = el('div', { class: 'seg wrap', role: 'group', 'aria-label': 'Backdrops' })
-const backdropBtns = BACKDROPS.map((name) => {
-  const b = el('button', { type: 'button', title: `A visit may be on ${name} paper` }, [name])
-  b.addEventListener('click', () => {
-    const world = build.world ?? defaultWorldSpec()
-    const has = world.backdrops.includes(name)
-    const next = has ? world.backdrops.filter((x) => x !== name) : [...world.backdrops, name]
-    if (!next.length) return
-    change(`${has ? 'drop' : 'add'} the ${name} backdrop`, () => {
-      build.world = { ...world, backdrops: next }
-    })
+rails.buttons.forEach((b) => (b.title = `Run the ${b.textContent} rail between the beats`))
+// Any number of these, and one at the least.
+const backdrops = chips('Backdrops', BACKDROPS, (name) => name, (name) => {
+  const world = build.world ?? defaultWorldSpec()
+  const has = world.backdrops.includes(name)
+  const next = has ? world.backdrops.filter((x) => x !== name) : [...world.backdrops, name]
+  if (!next.length) return
+  change(`${has ? 'drop' : 'add'} the ${name} backdrop`, () => {
+    build.world = { ...world, backdrops: next }
   })
-  backdropSeg.append(b)
-  return { name, b }
 })
-const castNote = el('div', { class: 'readout' })
-const recastBtn = el('button', { title: 'Borrow another six pieces from the stock world whose rail this is' }, ['Recast'])
+backdrops.buttons.forEach((b, i) => (b.title = `A visit may be on ${BACKDROPS[i]} paper`))
+const castNote = el('p')
 let recasts = 0
-recastBtn.addEventListener('click', () => {
+const recastBtn = act('Recast', 'Borrow another six pieces from the stock world whose rail this is', () => {
   const world = build.world ?? defaultWorldSpec()
   change('recast', () => {
     build.world = { ...world, borrow: castFrom(world.rail, `${seed}:${++recasts}`) }
   })
 })
-const noCastBtn = el('button', { title: 'Play the build’s own pieces alone' }, ['No cast'])
-noCastBtn.addEventListener('click', () => {
+const noCastBtn = act('No cast', 'Play the build’s own pieces alone', () => {
   change('no cast', () => {
     build.world = { ...(build.world ?? defaultWorldSpec()), borrow: [] }
   })
 })
-const plainBtn = el('button', { title: 'Drop the world: the pieces play on Regular’s paper' }, ['Reset'])
-plainBtn.addEventListener('click', () => {
+const plainBtn = act('Reset', 'Drop the world: the pieces play on Regular’s paper', () => {
   change('reset the world', () => {
     delete build.world
   })
@@ -837,44 +833,36 @@ const worldPane = jsonPane(
       build.world = value as WorldSpec
     }),
 )
-const worldFold = el('details', { class: 'fold' }, [el('summary', {}, ['World as JSON']), worldPane.node])
-worldSec.append(worldNote, swatches, field('Rail', railSeg), field('Backdrops', backdropSeg), field('Cast', castNote), el('div', { class: 'row' }, [recastBtn, noCastBtn, plainBtn]), worldFold)
+const machineLink = el('a', { class: 'act', href: '/machine/', title: 'Play this world in the loop, with the others' }, ['Play in Machine'])
+// Machine knows the builds folder and this browser's builds. A sample not yet touched is in neither, so it is kept on the way out.
+machineLink.addEventListener('click', () => void saveBuild(structuredClone(build)))
+const worldSec = el('section', { 'aria-label': 'The world' }, [worldNote, setting('Palettes', swatches), setting('Rail', rails.node), setting('Backdrops', backdrops.node), setting('Cast', acts(recastBtn, noCastBtn)), castNote, acts(machineLink, plainBtn, worldPane.opener), worldPane.node])
 
-// Preview — three views of the build, and the clock.
-const previewSec = section(panelRoot, 'Preview', 'transport')
-const seedNote = el('span', { class: 'time' })
-previewSec.querySelector('.section-title')!.append(seedNote)
-const modeSeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'View' })
-const modeBtns = VIEW_MODES.map((m) => {
-  const label = m === 'piece' ? 'Piece' : m === 'sheet' ? 'Sheet' : 'World'
-  const b = el('button', { type: 'button', title: m === 'piece' ? 'The piece in hand, alone between two portals' : m === 'sheet' ? 'Every piece in the build, as the catalog shows them' : 'The build’s world as the show runs it' }, [label])
-  b.addEventListener('click', () => setMode(m))
-  modeSeg.append(b)
-  return { m, b }
-})
-const { node: play, set: showPaused } = playButton('space')
-play.addEventListener('click', () => setPaused(!paused))
-const rerollBtn = el('button', { title: 'Another seed: another palette, another map (R)' }, ['Reroll', el('kbd', {}, ['R'])])
-rerollBtn.addEventListener('click', reroll)
-previewSec.append(modeSeg, el('div', { class: 'row deck' }, [play, rerollBtn]))
+// Preview — three views of the build, over what is on the bench for each; and the clock.
+const views = chips('View', VIEW_MODES, (m) => m[0].toUpperCase() + m.slice(1), setMode)
+views.buttons.forEach((b, i) => (b.title = ['The piece in hand, alone between two portals', 'Every piece in the build, as the catalog shows them', 'The build’s world as the show runs it'][i]))
+ui.over.append(views.node)
+const prevBtn = mark(ICON.previous, 'The piece before', () => stepPiece(-1), '[')
+const nextBtn = mark(ICON.next, 'The piece after', () => stepPiece(1), ']')
+ui.steps.append(prevBtn, nextBtn)
+function stepPiece(dir: 1 | -1): void {
+  if (!build.pieces.length) return
+  const at = build.pieces.findIndex((p) => p.name === selected)
+  select(build.pieces[(Math.max(0, at) + dir + build.pieces.length) % build.pieces.length].name, 'piece')
+}
 
 // File — out to one file, and back in from one.
-const fileSec = section(panelRoot, 'File')
-const fileStatus = el('div', { class: 'status', role: 'status' })
-outcomes.push(promptStatus, buildStatus, fileStatus)
-const storeWarn = el('div', { class: 'status', role: 'alert', 'data-tone': 'bad' }, [
+const storeWarn = el('p', { class: 'bad', role: 'alert' }, [
   'This browser is not keeping builds: its storage is full or turned off. Export this one to keep it; Machine will not find it until it is kept.',
 ])
-const exportBtn = el('button', { class: 'primary', title: 'Save the build as one JSON file' }, ['Export'])
-exportBtn.addEventListener('click', () => {
+const exportBtn = act('Export', 'Save the build as one JSON file', () => {
   const name = `${build.name}${BUILD_EXTENSION}`
   downloadBlob(new Blob([serializeBuild(build)], { type: 'application/json' }), name)
-  say(fileStatus, `Saved ${name}: ${plural(build.pieces.length, 'piece')}${build.world ? ' and a world' : ''}.`, 'ok')
+  tell(`Saved ${name}: ${plural(build.pieces.length, 'piece')}${build.world ? ' and a world' : ''}.`)
 })
 const filePick = el('input', { type: 'file', accept: '.json,application/json', hidden: '' })
-const importBtn = el('button', { title: `Open a ${BUILD_EXTENSION} file, drop one on the stage, or paste one (⌘V)` }, ['Import'])
-importBtn.addEventListener('click', () => filePick.click())
-const copyBtn = copyButton(() => navigator.clipboard.writeText(serializeBuild(build)), 'Copy the build as JSON, to paste into another Builder')
+const importBtn = act('Import', `Open a ${BUILD_EXTENSION} file, drop one on the stage, or paste one (⌘V)`, () => filePick.click())
+const copyBtn = act('Copy', 'Copy the build as JSON, to paste into another Builder', () => copy(copyBtn, serializeBuild(build)))
 
 /**
  * A build brought in from outside: mended to fit today's stock pieces,
@@ -883,34 +871,34 @@ const copyBtn = copyButton(() => navigator.clipboard.writeText(serializeBuild(bu
  * of its own, and both are kept.
  */
 function importBuild(read: Build, from: string): void {
-  if (making) return say(fileStatus, WAIT, 'bad')
+  if (making) return tell(WAIT, 'bad')
   const { build: mended, notes } = mendBuild(read)
   const here = installedBuilds().find((i) => i.build.name === mended.name)
   const mine = here?.source === 'browser'
   if (mine && serializeBuild(here.build) === serializeBuild(mended)) {
     open(here.build)
-    return say(fileStatus, `${mended.name} is already here, as it is in ${from}.`, 'ok')
+    return tell(`${mended.name} is already here, as it is in ${from}.`)
   }
   // A different build of this name kept here, readable or not, is never saved over.
   const incoming = mine || lost.some((l) => l.name === mended.name) ? { ...mended, name: freshBuildName(mended.name) } : mended
   const before = snapshot()
   const problems = saveBuild(incoming)
-  if (problems.length) return say(fileStatus, `${from} would not go in: ${problems[0]}`, 'bad')
+  if (problems.length) return tell(`${from} would not go in: ${problems[0]}`, 'bad')
   open(incoming)
   remember(before, `import ${incoming.name}`, incoming.name)
   const what = `${plural(incoming.pieces.length, 'piece')}${incoming.world ? ' and a world' : ''}`
   const how = incoming.name === mended.name ? `Imported ${incoming.name}: ${what}.` : `Imported as ${incoming.name} (${what}): this browser already has a different ${mended.name}, and keeps it.`
-  say(fileStatus, notes.length ? `${how} Mended: ${notes.join('; ')}.` : how, notes.length ? 'plain' : 'ok')
+  tell(notes.length ? `${how} Mended: ${notes.join('; ')}.` : how)
 }
 
 /** A build from a file's text: validated, then brought in. */
 function importText(text: string, from: string): void {
   const { build: read, errors } = parseBuild(text)
-  if (!read) return say(fileStatus, `${from} is not a build: ${errors[0]}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}`, 'bad')
+  if (!read) return tell(`${from} is not a build: ${errors[0]}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ''}`, 'bad')
   importBuild(read, from)
 }
 async function importFile(file: File): Promise<void> {
-  if (file.size > LIMITS.bytes) return say(fileStatus, `${file.name} is larger than ${LIMITS.bytes / 1024} KB.`, 'bad')
+  if (file.size > LIMITS.bytes) return tell(`${file.name} is larger than ${LIMITS.bytes / 1024} KB.`, 'bad')
   importText(await file.text(), file.name)
 }
 filePick.addEventListener('change', () => {
@@ -935,12 +923,12 @@ function pasteText(text: string): void {
   try {
     raw = JSON.parse(text)
   } catch {
-    return say(fileStatus, 'What was pasted is not JSON.', 'bad')
+    return tell('What was pasted is not JSON.', 'bad')
   }
   const obj = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   if (obj.format === BUILD_FORMAT) return importText(text, 'What was pasted')
   if (Array.isArray(obj.lane) && Array.isArray(obj.shapes)) {
-    if (build.pieces.length >= LIMITS.pieces) return say(fileStatus, `A build holds ${LIMITS.pieces} pieces; remove one first.`, 'bad')
+    if (build.pieces.length >= LIMITS.pieces) return tell(`A build holds ${LIMITS.pieces} pieces; remove one first.`, 'bad')
     const spec = { weight: 1, ...obj } as PieceSpec
     spec.name = uniqueName(slug(typeof obj.name === 'string' ? obj.name : '', 'piece'), takenNames())
     const problems = change(`paste ${spec.name}`, () => {
@@ -948,75 +936,96 @@ function pasteText(text: string): void {
       selected = spec.name
       mode = 'piece'
     })
-    return say(fileStatus, problems.length ? `That piece would not go in: ${problems[0]}` : `Pasted ${spec.name} into ${build.name}.`, problems.length ? 'bad' : 'ok')
+    return tell(problems.length ? `That piece would not go in: ${problems[0]}` : `Pasted ${spec.name} into ${build.name}.`, problems.length ? 'bad' : 'plain')
   }
   if (Array.isArray(obj.themes) && Array.isArray(obj.backdrops)) {
     const problems = change('paste a world', () => {
       build.world = obj as unknown as WorldSpec
       mode = 'world'
     })
-    return say(fileStatus, problems.length ? `That world would not go in: ${problems[0]}` : `Pasted a world into ${build.name}.`, problems.length ? 'bad' : 'ok')
+    return tell(problems.length ? `That world would not go in: ${problems[0]}` : `Pasted a world into ${build.name}.`, problems.length ? 'bad' : 'plain')
   }
-  say(fileStatus, 'What was pasted is not a build, a piece or a world.', 'bad')
+  tell('What was pasted is not a build, a piece or a world.', 'bad')
 }
 window.addEventListener('paste', (e) => {
   const t = e.target
-  if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement) return
+  if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) return
   const text = e.clipboardData?.getData('text') ?? ''
   if (!text.trim().startsWith('{')) return
   e.preventDefault()
-  if (making) return say(fileStatus, WAIT, 'bad')
+  if (making) return tell(WAIT, 'bad')
   pasteText(text)
 })
 
-const machineLink = el('a', { class: 'more', href: '/machine/' }, ['Play it in Machine →'])
-// Machine knows the builds folder and this browser's builds. A sample not yet touched is in neither, so it is kept on the way out.
-machineLink.addEventListener('click', () => void saveBuild(structuredClone(build)))
-fileSec.append(storeWarn, el('div', { class: 'row' }, [exportBtn, importBtn, copyBtn]), filePick, fileStatus, machineLink)
+const seedNote = el('span', { class: 'value' })
+ui.about.append(storeWarn, lostRow, promptSec, pieceList, pieceSec, worldSec)
+ui.left.append(undoBtn)
+ui.right.append(mark(ICON.reroll, 'Another seed: another palette, another map', () => {
+  reroll()
+  dealExamples()
+}, 'R'))
+ui.settings.append(
+  setting('Written by', providers.node),
+  modelRow,
+  keyRow,
+  keyStatus,
+  genNote,
+  setting('Name', nameInput),
+  setting('Build', acts(newBtn, deleteBtn)),
+  setting('File', acts(exportBtn, importBtn, copyBtn)),
+  filePick,
+  setting('Seed', seedNote),
+)
 
 /* ------------------------------------------------------------------ sync */
 
-
 /** A make button: its label, or Stop while it is one making. */
-function labelButton(b: HTMLButtonElement, what: Making | Making[], label: string, key?: string): void {
+function labelButton(b: HTMLButtonElement, what: Making | Making[], label: string): void {
   const stopping = !!making && ([] as Making[]).concat(what).includes(making)
-  b.replaceChildren(stopping ? 'Stop' : label, ...(key && !stopping ? [el('kbd', {}, [key])] : []))
-  b.classList.toggle('stop', stopping)
+  b.textContent = stopping ? 'Stop' : label
   b.disabled = !!making && !stopping
 }
 
 function sync(): void {
   const all = installedBuilds()
   // By name, which is what the Name field edits and what no two builds share.
-  buildSelect.replaceChildren(...all.map((i) => el('option', { value: i.build.name, title: i.build.world?.label ?? i.build.label ?? '' }, [`${i.build.name}${i.source === 'browser' ? '' : ` · ${i.source}`}`])))
-  buildSelect.value = build.name
+  builds.setItems(all.map((i) => ({ value: i.build.name, label: i.build.name, note: [i.build.world?.label ?? i.build.label, i.source === 'browser' ? '' : i.source].filter(Boolean).join(' · ') || undefined })), build.name)
   const here = all.find((i) => i.build.name === build.name)
   deleteBtn.disabled = here?.source !== 'browser'
   // What would put another build on the bench waits for a model that is writing into this one.
-  buildSelect.disabled = newBtn.disabled = nameInput.disabled = importBtn.disabled = !!making
+  newBtn.disabled = nameInput.disabled = importBtn.disabled = builds.node.inert = !!making
+  builds.node.classList.toggle('disabled', !!making)
   if (making) deleteBtn.disabled = true
   const last = undoSteps[undoSteps.length - 1]
   undoBtn.disabled = !last || !!making
   undoBtn.title = last ? `Undo ${last.label} (⌘Z)` : 'Nothing to undo'
   if (document.activeElement !== nameInput) nameInput.value = build.name
-  buildCount.textContent = plural(build.pieces.length, 'piece')
 
+  const shown = shownMode()
+  views.set(shown)
+  views.buttons.forEach((b, i) => (b.disabled = VIEW_MODES[i] !== 'world' && !build.pieces.length))
+  prevBtn.disabled = nextBtn.disabled = build.pieces.length < 2
+  // A row reached by the keyboard is still where the keyboard is once the rows are drawn again.
+  const steering = !!pieceList.querySelector(':focus-visible')
   pieceList.replaceChildren(
     ...build.pieces.map((p) => {
       const row = el('button', { type: 'button', class: `piece${p.name === selected ? ' on' : ''}`, role: 'option', 'aria-selected': String(p.name === selected) }, [
         el('b', {}, [p.name]),
-        el('span', {}, [[p.flight ? 'flight' : '', p.paint ? 'paints' : '', plural(p.cells.length, 'cell')].filter(Boolean).join(' · ')]),
+        el('span', {}, [dimsOf(p)]),
       ])
       row.addEventListener('click', () => select(p.name, 'piece'))
       return row
     }),
   )
-  if (!build.pieces.length) pieceList.replaceChildren(el('div', { class: 'status' }, ['Nothing here yet. Describe a piece above and press Make piece, or paste one.']))
+  if (steering) pieceList.querySelector<HTMLElement>('.on')?.focus()
+  if (!build.pieces.length) pieceList.replaceChildren(el('p', {}, ['Nothing here yet. Describe a piece and press Make piece, or paste one.']))
+  // The world's bench is the world's: its pieces are the other two views'.
+  pieceList.hidden = shown === 'world' && !!build.pieces.length
 
   const spec = selectedSpec()
-  pieceSec.hidden = !spec
+  pieceSec.hidden = shown !== 'piece'
   if (spec) {
-    pieceNote.replaceChildren(el('b', {}, [spec.name]), el('br'), spec.note ?? '')
+    pieceNote.textContent = spec.note ?? ''
     labelButton(againBtn, 'again', 'Make again')
     if (!making) againBtn.disabled = !spec.prompt
     removeBtn.disabled = making === 'again'
@@ -1025,47 +1034,42 @@ function sync(): void {
   }
 
   const world = build.world ?? defaultWorldSpec()
-  worldNote.replaceChildren(el('b', {}, [world.label ?? build.label ?? build.name]), el('br'), build.world ? (world.note ?? '') : 'no world of its own yet: Regular’s paper and rail')
+  worldSec.hidden = shown !== 'world'
+  worldNote.textContent = build.world ? (world.note ?? '') : 'No world of its own yet: it plays on Regular’s paper and rail.'
   swatches.replaceChildren(
     ...world.themes.map((t) => {
-      const chip = el('div', { class: 'swatch', title: `${t.label}${t.note ? `: ${t.note}` : ''}` }, t.colors.map((c) => el('i', { style: `background:${c}` })))
+      const chip = el('span', { class: 'lb-swatch', title: `${t.label}${t.note ? `: ${t.note}` : ''}` }, t.colors.map((c) => el('i', { style: `background:${c}` })))
       chip.style.background = t.bg
-      chip.style.borderColor = t.ink
       return chip
     }),
   )
-  for (const { name, b } of railBtns) setOn(b, world.rail === name)
-  for (const { name, b } of backdropBtns) setOn(b, world.backdrops.includes(name))
-  castNote.textContent = world.borrow.length ? world.borrow.join(' · ') : 'none: the build’s own pieces alone'
+  rails.set(world.rail)
+  BACKDROPS.forEach((name, i) => setOn(backdrops.buttons[i], world.backdrops.includes(name)))
+  castNote.textContent = world.borrow.length ? world.borrow.join(' · ') : 'None: the build’s own pieces alone.'
   plainBtn.disabled = !build.world
   worldPane.refresh()
 
   const { provider } = settings
-  for (const { name, b } of providerBtns) setOn(b, name === provider)
-  modelField.hidden = keyField.hidden = keyRow.hidden = provider === 'offline'
-  if (provider === 'offline') say(genNote, `No key, no network. The prompt picks one of ${ARCHETYPES.length} mechanisms.`)
+  providers.set(provider)
+  modelRow.hidden = keyRow.hidden = provider === 'offline'
+  if (provider === 'offline') say(genNote, `No key, no network. The prompt picks one of ${ARCHETYPES.length} mechanisms (${MECHANISMS}) and names the piece for its noun.`)
   else {
     const info = PROVIDER_INFO[provider]
     // The list is the provider's own, and the choice is the one last made for it, or its default.
-    modelSelect.replaceChildren(...offered(provider).map((m) => el('option', { value: m.id, title: m.note }, [`${m.label} · ${m.id}`])))
-    modelSelect.value = chosenModel(provider)
+    models.setItems(offered(provider).map((m) => ({ value: m.id, label: m.label, note: `${m.id}: ${m.note}` })), chosenModel(provider))
     const saved = loadKey(provider)
     keyInput.placeholder = info.keyHint
     if (document.activeElement !== keyInput) keyInput.value = saved
     forgetBtn.disabled = !saved
-    say(genNote, `${saved ? 'Key saved in this browser.' : `Paste a key from ${info.keysAt}.`} It is sent only to ${info.host}. The site has no server and no key of its own.`, saved ? 'ok' : 'plain')
+    say(genNote, `${saved ? 'The key is' : `Paste a key from ${info.keysAt}. It is`} kept in this browser and sent only to ${info.host}.`)
   }
 
-  labelButton(makePieceBtn, ['piece', 'again'], 'Make piece', '⌘↵')
+  labelButton(makePieceBtn, ['piece', 'again'], 'Make piece')
   labelButton(makeWorldBtn, 'world', 'Make world')
   examples.hidden = !!promptInput.value.trim()
 
-  const shown = shownMode()
-  for (const { m, b } of modeBtns) {
-    setOn(b, m === shown)
-    b.disabled = m !== 'world' && !build.pieces.length
-  }
-  showPaused(paused)
+  ui.show(paused ? 'play' : 'pause')
+  ui.say(build.name, shown === 'piece' && spec ? `${spec.name} · ${dimsOf(spec)}` : shown === 'sheet' ? plural(build.pieces.length, 'piece') : !build.pieces.length ? 'Nothing in it yet' : `${plural(build.pieces.length, 'piece')}, ${world.borrow.length || 'none'} borrowed`)
   seedNote.textContent = seed
   storeWarn.hidden = storeKept()
   machineLink.href = `/machine/?seed=${encodeURIComponent(seed)}&world=${encodeURIComponent(build.name)}`
@@ -1087,7 +1091,7 @@ function tick(): void {
 
 /* ------------------------------------------------------------------ keys */
 
-const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement
+const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement
 
 window.addEventListener('keydown', (e) => {
   // ⌘Z takes back the last change to the build; in a text field it is the field's own.
@@ -1101,7 +1105,6 @@ window.addEventListener('keydown', (e) => {
   const t = e.target
   if (typing(t)) return
   if (t instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter')) return
-  const at = build.pieces.findIndex((p) => p.name === selected)
   switch (e.key) {
     case ' ':
       e.preventDefault()
@@ -1116,11 +1119,10 @@ window.addEventListener('keydown', (e) => {
       break
     case '[':
     case ']':
-      if (build.pieces.length) select(build.pieces[(Math.max(0, at) + (e.key === ']' ? 1 : -1) + build.pieces.length) % build.pieces.length].name, 'piece')
+      stepPiece(e.key === ']' ? 1 : -1)
       break
   }
 })
-rerollBtn.addEventListener('click', dealExamples)
 
 // The bench starts with its build in the show: the sample is already there, a new one is not.
 if (!installedBuilds().some((i) => i.build.name === build.name)) commit()
@@ -1129,7 +1131,7 @@ else {
   writeUrl()
 }
 dealExamples()
-say(promptStatus, idleStatus())
+sayIdle()
 sync()
 refreshGateway()
 requestAnimationFrame(tick)
@@ -1147,6 +1149,7 @@ if (import.meta.env.DEV) {
     undo,
     build: () => build,
     exportText: () => serializeBuild(build),
+    togglePanel: () => shell.toggle(),
     canvas: () => stage.querySelector('canvas') as HTMLCanvasElement,
   }
 }

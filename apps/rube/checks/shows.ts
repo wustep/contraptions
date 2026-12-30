@@ -349,6 +349,9 @@ async function main(): Promise<void> {
   // The end credits' small lines keep 9px on a phone's short frame (sized in --u alone they fell to about 4px).
   check('the end credits\' small lines keep at least 9px',
     ['.stage-words .role {\n  font-size: max(9px,', '.stage-words .cast .as { text-align: left; font-style: italic; font-size: max(9px,', '.stage-words .note { font-size: max(9px,', '.stage-words .note.fine { font-size: max(9px,', 'letter-spacing: 0.12em; font-size: max(9px,'].every((rule) => css.includes(rule)))
+  // A show's titles and captions are `.card`s on the stage, under the same stylesheet as the player.
+  const loose = css.replace(/\/\*[\s\S]*?\*\//g, '').split(/[{},;]/).map((s) => s.trim()).filter((s) => /\.card(?![\w-])/.test(s) && !s.startsWith('.stage-words'))
+  check('nothing but the stage\'s words styles a show\'s cards', loose.length === 0, loose.join(' · '))
   const words = readFileSync(join(process.cwd(), 'apps/rube/src/shows/words.ts'), 'utf8')
   const stageSrc = readFileSync(join(process.cwd(), 'apps/rube/src/shows/stage.ts'), 'utf8')
   const cardFace = /\.stage-words \.card \{[^}]*font-family: ([^;]+);/.exec(css)?.[1]

@@ -1,14 +1,14 @@
-/* YouTube's player for a show's music (`youtube.ts`), in the Show card. Its terms want it seen and at least
-   200 px each way, so it is never smaller. The players of a soundtrack of several cues are stacked, and the
-   one being heard is on top. */
+/* YouTube's player for a show's music (`youtube.ts`), in the player's card. Its terms want it seen and at least
+   200 px each way, so it is never smaller; nor, in a wide and short window, so tall that the card would have to
+   scroll. The players of a soundtrack of several cues are stacked, and the one being heard is on top. */
 .yt-host {
   position: relative;
   width: 100%;
   min-width: 200px;
   aspect-ratio: 16 / 9;
   min-height: 200px;
-  margin-top: 10px;
-  border-radius: 8px;
+  max-height: 30svh;
+  border-radius: 10px;
   overflow: hidden;
   background: #000;
 }
@@ -20,9 +20,8 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.055) 50%, transparent 70%) var(--sunken, #121318);
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.055) 50%, transparent 70%) var(--lift);
   background-size: 250% 100%;
-  border: 1px solid var(--line, #2c2e37);
   border-radius: inherit;
   opacity: 0;
   transition: opacity 0.4s ease;

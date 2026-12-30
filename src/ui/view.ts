@@ -21,6 +21,15 @@ export const SPEEDS = [0.25, 0.5, 1, 1.25, 1.5, 2, 4]
 export const speedLabel = (v: number): string => (v === 0.25 ? '¼' : v === 0.5 ? '½' : `${v}×`)
 export const EXPORT_SCALES = [1, 2, 4]
 
+/** A time as every player prints it: 1:04. */
+export function clockText(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** The same for a time in something `whole` seconds long: in tenths, where that is over in a few seconds. */
+export const timeText = (seconds: number, whole: number): string => (whole < 10 ? seconds.toFixed(1) : clockText(seconds))
+
 export const defaultView: ViewState = { paused: false, speed: 1, exportScale: 2, grid: false }
 
 const STORE = 'contraptions:view'

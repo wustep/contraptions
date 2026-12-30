@@ -46,6 +46,8 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 ## How it holds together
 
+**One plane, two places.** The camera, the hands and keys on it, riding and the seed are `plane.ts`, and the worlds in miniature are `portraits.ts`. The page (`main.ts`) puts a bar, a panel, an opening and the music round them. The Playground's Multiverse side (`../playground/multiverse.ts`) puts its own player round the same two, and has no opening and no music.
+
 **The seam is the contract.** Each border has one door. Where it is, which way the balls go through, and on which part of the beat come from hashes of the place and nothing else (`atlas.ts`). A universe is made from its own four doors, so it can be made at any time, in any order, on any thread, and it will meet its neighbours. Nothing is stored and there is no edge.
 
 **No ball is lost, by construction.** Each corner of the lattice has a height, and the balls crossing a border are the difference between its two ends. That always comes to two in and two out. A ball's whole way can be worked out from the atlas without building anything (`Atlas.circuit`).
