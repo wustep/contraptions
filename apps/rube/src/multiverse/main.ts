@@ -6,6 +6,7 @@ import { ctxOf } from './kit'
 import { HOLE, boarded, ballsOn, next, trackAt, type Rider } from './plan'
 import { CALLED, REALMS } from './realms'
 import { Opening, type Left } from './opening'
+import { RINGS } from './ring'
 import { Sound } from './sound'
 import { Stage, type Camera, type Dive } from './stage'
 
@@ -19,6 +20,7 @@ import { Stage, type Camera, type Dive } from './stage'
  *
  *   ?seed=<seed>  the plane      ?at=<x>,<y>,<k>  where the camera is, in cells, and how near
  *   ?realm=<id>   every universe of one realm, to look at its set   ?bare=1  no chrome
+ *   ?ring=<n>     another ring round the ball being ridden, from 0 to 5 (`ring.ts`)
  */
 
 const HOME = { x: (PW / 2) * W, y: (PH / 2) * H }
@@ -30,6 +32,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const canvas = document.querySelector<HTMLCanvasElement>('#plane')!
 let atlas = new Atlas(params.get('seed') || 'multiverse', pinned)
 const stage = new Stage(canvas, atlas)
+const ring = params.get('ring')
+if (ring && RINGS[+ring]) stage.ring = +ring
 
 /* ------------------------------------------------------------------ the clock */
 
