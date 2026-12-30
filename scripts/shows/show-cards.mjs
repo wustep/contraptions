@@ -3,6 +3,7 @@
 //   npx vite --port 8850 --strictPort            (in another terminal)
 //   node scripts/shows/show-cards.mjs --port 8850      every take at its `still`, to public/shows/<work>/<take>.png,
 //                                                and the Shows page's own card, public/shows/card.png
+//   node scripts/shows/show-cards.mjs --port 8850 --only bolero/opus55,shows      only those (`shows` is the page's own)
 //   node scripts/shows/show-cards.mjs --port 8850 --sheet interstellar/opus55 [--from 0 --to 291 --n 24] --out sheet.png
 //                                                a contact sheet of one take, to choose its still
 //
@@ -10,54 +11,16 @@
 // round its 16:9), with nothing written on it: the link's title and line are the page's (`vite.config.ts`).
 // The Shows page's card is four shows' stills, two by two.
 //
-// Needs Playwright. It is not a dependency of the site: point PLAYWRIGHT at a copy (a module path), or let the
-// script find the one `npx playwright` keeps. PW_CHROME names a browser to run it with.
-import { createRequire } from 'node:module'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { dirname } from 'node:path'
+// Needs Playwright (`cards.mjs`).
+import { args, launch, saveCard } from '../cards.mjs'
 
-const require = createRequire(import.meta.url)
-function playwright() {
-  if (process.env.PLAYWRIGHT) return require(process.env.PLAYWRIGHT)
-  try {
-    return require('playwright')
-  } catch {}
-  const cache = `${homedir()}/.npm/_npx`
-  for (const d of existsSync(cache) ? readdirSync(cache) : []) {
-    const at = `${cache}/${d}/node_modules/playwright`
-    if (existsSync(`${at}/package.json`)) return require(at)
-  }
-  throw new Error('Playwright not found: set PLAYWRIGHT to its module path, or run `npx playwright install chromium` once.')
-}
-
-const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
-  if (a.startsWith('--')) acc.push([a.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : 'true'])
-  return acc
-}, []))
 const base = `http://localhost:${args.port ?? '8850'}`
-/** The four shows on the Shows page's own card, in reading order. */
-const FOUR = ['interstellar/opus55', 'come-recover/opus55-all-at-once', 'la-la-land/opus5-5', 'gymnopedie/opus55']
+/** The four shows on the Shows page's own card, in reading order: by day and by night, turn about. */
+const FOUR = ['merry-go-round/opus55', 'gymnopedie/opus55', 'mountain-king/opus55-spark', 'married-life/opus55']
+/** Takes with small pieces in a wide frame: their cards are taken through the page's own Zoom, or they are hairlines in a feed. */
+const CLOSE = ['clair-de-lune/take-b', 'premiere-arabesque/take-b', 'orchestrion/opus55']
 
-/** The browser Playwright keeps, or, when this copy of it wants one not downloaded, any headless Chromium it has. */
-async function launch(pw) {
-  if (process.env.PW_CHROME) return pw.chromium.launch({ executablePath: process.env.PW_CHROME })
-  try {
-    return await pw.chromium.launch()
-  } catch (err) {
-    const cache = `${homedir()}/Library/Caches/ms-playwright`
-    const shells = existsSync(cache) ? readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')).sort().reverse() : []
-    for (const d of shells) {
-      for (const sub of readdirSync(`${cache}/${d}`)) {
-        const exe = `${cache}/${d}/${sub}/chrome-headless-shell`
-        if (existsSync(exe)) return pw.chromium.launch({ executablePath: exe })
-      }
-    }
-    throw err
-  }
-}
-
-const browser = await launch(playwright())
+const browser = await launch()
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
 page.on('console', (m) => { if (m.type() === 'error') console.log('[page]', m.text()) })
 await page.goto(`${base}/shows/?music=file`)
@@ -76,11 +39,20 @@ async function open(id) {
   return state
 }
 const still = (t, w, h) => page.evaluate(([t, w, h]) => window.shows.still(t, w, h), [t, w, h])
-const save = (file, dataUrl) => {
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, Buffer.from(dataUrl.split(',')[1], 'base64'))
-  console.log(`  ${file}`)
+/** A take's card. A show may still be painting parts of itself (Rally's rooms), so it is taken when two in a row agree. */
+async function card(id, t) {
+  await open(id)
+  await page.evaluate((on) => window.shows.setZoom(on), CLOSE.includes(id))
+  let now = await still(t, 1200, 630)
+  for (let n = 0; n < 10; n++) {
+    await page.waitForTimeout(600)
+    const next = await still(t, 1200, 630)
+    if (next === now) break
+    now = next
+  }
+  return now
 }
+const save = (file, dataUrl) => saveCard(page, file, Buffer.from(dataUrl.split(',')[1], 'base64'))
 /** Cells drawn two-dimensionally into one PNG, in the page. */
 const grid = (cells, cols, w, h, labels) => page.evaluate(async ([cells, cols, w, h, labels]) => {
   const rows = Math.ceil(cells.length / cols)
@@ -88,6 +60,7 @@ const grid = (cells, cols, w, h, labels) => page.evaluate(async ([cells, cols, w
   c.width = cols * w
   c.height = rows * h
   const g = c.getContext('2d')
+  g.imageSmoothingQuality = 'high'
   for (const [i, url] of cells.entries()) {
     const img = new Image()
     img.src = url
@@ -114,19 +87,22 @@ if (args.sheet) {
   const times = Array.from({ length: n }, (_, i) => from + ((to - from) * i) / Math.max(1, n - 1))
   const cells = []
   for (const t of times) cells.push(await still(t, 400, 210))
-  save(args.out ?? 'sheet.png', await grid(cells, Number(args.cols ?? 4), 400, 210, times.map((t) => t.toFixed(1))))
+  await save(args.out ?? 'sheet.png', await grid(cells, Number(args.cols ?? 4), 400, 210, times.map((t) => t.toFixed(1))))
 } else {
   const works = await page.evaluate(() => window.shows.works.map((w) => ({ work: w.work, versions: w.versions.map((v) => ({ take: v.take, still: v.still })) })))
-  const four = {}
-  for (const w of works) {
-    for (const v of w.versions) {
-      const id = `${w.work}/${v.take}`
-      if (typeof v.still !== 'number') throw new Error(`${id} has no still: add \`still\` to its .show.ts`)
-      await open(id)
-      save(`public/shows/${id}.png`, await still(v.still, 1200, 630))
-      if (FOUR.includes(id)) four[id] = await still(v.still, 600, 315)
-    }
+  const takes = works.flatMap((w) => w.versions.map((v) => ({ id: `${w.work}/${v.take}`, still: v.still })))
+  const every = [...takes.map((v) => v.id), 'shows']
+  const only = args.only?.split(',') ?? every
+  const unknown = only.filter((id) => !every.includes(id))
+  if (unknown.length) throw new Error(`No such take: ${unknown.join(', ')}`)
+  const cards = {}
+  for (const { id, still: t } of takes) {
+    const wanted = only.includes(id)
+    if (!wanted && !(only.includes('shows') && FOUR.includes(id))) continue
+    if (typeof t !== 'number') throw new Error(`${id} has no still: add \`still\` to its .show.ts`)
+    cards[id] = await card(id, t)
+    if (wanted) await save(`public/shows/${id}.png`, cards[id])
   }
-  save('public/shows/card.png', await grid(FOUR.map((id) => four[id]), 2, 600, 315))
+  if (only.includes('shows')) await save('public/shows/card.png', await grid(FOUR.map((id) => cards[id]), 2, 600, 315))
 }
 await browser.close()

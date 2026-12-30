@@ -101,7 +101,8 @@ share card: its title, `about`, and a still at `still`
 (`../share.ts`, `vite.config.ts`). The pictures are
 `public/shows/<work>/<take>.png`, made by `npm run cards` against a running
 dev server (`scripts/shows/show-cards.mjs`, which can also draw a contact sheet
-to choose `still` from). The build fails on a take with no picture.
+to choose `still` from, and only some of them: `--only <work>/<take>`). The
+build fails on a take with no picture.
 
 The page reads every version file before it shows a picker, so the file
 itself imports only `defineShow`, types, and the recording's URL. The score,

@@ -2,8 +2,7 @@
 // The picker, Theater and the build list every `versions/<work>/<take>.show.ts`, so this file was renamed from
 // `fable5-1.show.ts` to take it off the list; its code (`epilogue/`) and card are untouched. To bring it back, rename
 // it to `fable5-1.show.ts`, restore its checks in `checks/shows.ts` (commented out beside the Opus-only ones, with the
-// imports they use), its old name in `RENAMED_TAKES` (`registry.ts`) and its place on the Shows page's card
-// (`FOUR` in `scripts/shows/show-cards.mjs`).
+// imports they use) and its old name in `RENAMED_TAKES` (`registry.ts`).
 import { defineShow } from '../../registry'
 
 export default defineShow({
