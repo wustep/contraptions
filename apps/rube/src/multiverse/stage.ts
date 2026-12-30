@@ -1,4 +1,4 @@
-import { clamp } from '../../../../src/core/ease'
+import { clamp, lerp } from '../../../../src/core/ease'
 import { makeRng, type Rng } from '../../../../src/core/rng'
 import { BEAT, DX, DY, H, W, type Atlas, type Dir } from './atlas'
 import { SIZES, bake, hung, lay, type Print } from './bake'
@@ -6,7 +6,6 @@ import type { Done } from './bake.worker'
 import BakeWorker from './bake.worker?worker&inline'
 import { BALL, TAU, V, ctxOf, disc, live, makeCanvas, oval, paint, ramp01, smooth, type BallLook, type G, type Live, type Pal, type Realm } from './kit'
 import { HOLE, ballsOn, beatOf, castOf, makeUniverse, palOf, rollAt, rollPast, trackAt, type Placed, type Rider, type Universe } from './plan'
-import { RINGS } from './ring'
 
 /**
  * The stage: whatever part of the plane the camera is over, drawn from the clock.
@@ -119,8 +118,6 @@ export class Stage {
   private labour = 0
   /** Set by whoever is taking stills: everything is painted on every frame, however long it takes. */
   exact = false
-  /** Which ring goes round the ball you are on (`ring.ts`). */
-  ring = 1
   /** The opening, while it is on: the camera is then never still, so nothing is put on a whole pixel. */
   act: Act | null = null
   /** Universes that are something else for now, by place, each drawn in cells. */
@@ -800,11 +797,20 @@ export class Stage {
     const { g, canvas } = this
     const out = this.act ? this.act.ring : 1
     if (out <= 0) return
+    // The nearer the camera, the fainter: on a ride the ball is in the middle of the screen anyway.
+    const px = this.dpr
     const far = smooth(ramp01(Math.min(canvas.width, canvas.height) / k, RIDE, WALL))
+    const lw = Math.max(px * lerp(1.1, 1.3, far), r * 0.034)
+    const gap = r * lerp(0.28, 0.44, far) + px * 0.7
+    const at = r + (gap + lw / 2) * out
     g.save()
-    // It comes out from behind the ball, and down a wormhole it goes when the ball does. The old one stayed.
-    g.globalAlpha = Math.min(1, out * 3) * (this.ring ? alpha : 1)
-    RINGS[this.ring](g, { x, y, r, px: this.dpr, far, out })
+    // It comes out from behind the ball, and down a wormhole it goes when the ball does.
+    g.globalAlpha = Math.min(1, out * 3) * alpha
+    // The dark line is outside the light one only: the light one is seen on dark worlds, and the dark one on light worlds.
+    disc(g, x, y, at + lw)
+    paint(g, null, `rgba(14,18,40,${lerp(0.3, 0.44, far)})`, lw)
+    disc(g, x, y, at)
+    paint(g, null, `rgba(255,255,255,${lerp(0.5, 0.82, far)})`, lw)
     g.restore()
   }
 
