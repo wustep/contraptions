@@ -28,7 +28,7 @@ const bare = params.get('bare') === '1'
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const canvas = document.querySelector<HTMLCanvasElement>('#plane')!
-let atlas = new Atlas(params.get('seed') || 'multiverse', pinned)
+let atlas = new Atlas(params.get('seed') || (params.has('at') ? 'multiverse' : randomSeed()), pinned)
 const stage = new Stage(canvas, atlas)
 
 /* ------------------------------------------------------------------ the clock */
