@@ -1,6 +1,6 @@
 import { makeRng, type Rng } from '../../../../src/core/rng'
 import { laneAt, type LanePoint, type Pt, type Seg } from '../parts'
-import { BEAT, DX, DY, H, PH, PW, W, back, dealOf, hash, turnOf, type Atlas, type Dir, type Door, type RealmId } from './atlas'
+import { BEAT, DX, DY, H, PH, PW, SHORT, W, back, dealOf, hash, turnOf, type Atlas, type Dir, type Door, type RealmId } from './atlas'
 import { BALL, TAU, V, bend, cellsOf, timeOf, type Contraption, type Pal, type Realm, type Run } from './kit'
 import { over } from './fringe'
 import { REALMS } from './realms'
@@ -806,7 +806,7 @@ function dealt(id: RealmId, without: number): Small[] {
 export const palOf = (atlas: Atlas, i: number, j: number): Pal => castOf(atlas, i, j).pal
 
 /** The universe at a place. `lay` is which of the ways it could be laid out is the one, if that is known: to find out is most of the work. */
-export function makeUniverse(atlas: Atlas, i: number, j: number, lay?: number): Universe {
+function layUniverse(atlas: Atlas, i: number, j: number, lay?: number, repaired?: Draft): Universe {
   const realm = REALMS[atlas.realm(i, j)]
   const seed = `${atlas.seed}#${i},${j}`
   const rng = makeRng(seed)
@@ -816,11 +816,11 @@ export function makeUniverse(atlas: Atlas, i: number, j: number, lay?: number): 
 
   // The small things, less what the last universe of the kind was full of and what this one and its neighbours are known by.
   const kit = dealt(realm.id, cast.without).map((s): Small => (cast.shy.has(kindOf(s.c)) ? { ...s, w: s.w * 0.1 } : s))
-  let best: Draft | null = null
-  let which = lay ?? 0
+  let best: Draft | null = repaired ?? null
+  let which = repaired ? -1 : lay ?? 0
   // A good many with its great work in them; and if there is no room for that anywhere, then whatever will do.
   let good = 0
-  for (let n = which; n < TRIES * 40; n++) {
+  for (let n = which; !repaired && n < TRIES * 40; n++) {
     const must = n < TRIES * 8
     if (good >= TRIES || (good && !must && n > TRIES * 9)) break
     const d = draft(rng.fork(`lay:${n}`), atlas, i, j, cast, kit, must)
@@ -1019,3 +1019,218 @@ export function next(make: (i: number, j: number) => Universe, r: Rider): Rider 
   return { i, j, track: make(i, j).tracks.findIndex((t) => t.from?.side === back(side)), n }
 }
 
+
+const openingPlans = new WeakMap<Atlas, { i: number; j: number }>()
+
+/** Whether this universe has a ball that the opening can follow. The same lengths and limits as the opening uses. */
+function hasOpening(atlas: Atlas, u: Universe, make: (i: number, j: number) => Universe): boolean {
+  for (let k = 0; k < u.tracks.length; k++) {
+    const track = u.tracks[k]
+    let from = 0
+    for (let m = 0; m < track.items.length; m++) {
+      const item = track.items[m]
+      const c = item.cell
+      if (!c || c.in || c.out) continue
+      const before = track.items[m - 1]?.cell
+      const on = track.items[m + 1]?.cell
+      if (!before || before.in || before.out) from = c.x - (c.half === 'out' ? 0 : 0.5)
+      if (on && !on.in && !on.out) continue
+      const to = c.x + (c.half === 'in' ? 0 : 0.5)
+      const up = TAU * BALL * track.rate + 0.1
+      if (to - from < up + 0.5 || c.y === H - 1) continue
+      const x = Math.max(from + up, to - 1.2)
+      let age = item.start + item.dur
+      while (trackAt(track, age).x > x) age -= 1 / 960
+      let rider: Rider = { i: u.i, j: u.j, track: k, n: 20 }
+      const until = boarded(u, rider) + age + 9
+      let stays = true
+      for (;;) {
+        const here = make(rider.i, rider.j)
+        const t = here.tracks[rider.track]
+        if (boarded(here, rider) + t.dur > until) break
+        if (!t.to) { stays = false; break }
+        rider = next(make, rider)
+      }
+      if (stays && !atlas.circuit(u.i, u.j, track.from?.side ?? null, SHORT - 1)) return true
+    }
+  }
+  return false
+}
+
+/** A Bauhaus world near home with a way through it that does not come round soon, preferably without a wormhole. */
+function openingPlace(atlas: Atlas): { i: number; j: number } {
+  const known = openingPlans.get(atlas)
+  if (known) return known
+  let other: { i: number; j: number } | null = null
+  for (let r = 0; r < 4; r++) for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) {
+    if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue
+    for (let n = 0; n < PW * PH; n++) {
+      const i = a * PW + n % PW, j = b * PH + Math.floor(n / PW)
+      if (atlas.realm(i, j) !== 'bauhaus') continue
+      const hole = atlas.wormhole(i, j)
+      if (atlas.routes(i, j).some((route, k) => (!hole || k === 1) && !atlas.circuit(i, j, route.from, SHORT - 1))) {
+        const place = { i, j }
+        if (!hole) {
+          openingPlans.set(atlas, place)
+          return place
+        }
+        other ??= place
+      }
+    }
+  }
+  const place = other ?? { i: 4, j: 1 }
+  openingPlans.set(atlas, place)
+  return place
+}
+
+const openingRepairs = new WeakMap<Atlas, number | null>()
+
+/** The universe at a place, with one room for the opening if the plane as first made has none. */
+export function makeUniverse(atlas: Atlas, i: number, j: number, lay?: number): Universe {
+  if (atlas.pin || atlas.realm(i, j) !== 'bauhaus') return layUniverse(atlas, i, j, lay)
+  const place = openingPlace(atlas)
+  if (i !== place.i || j !== place.j) return layUniverse(atlas, i, j, lay)
+  if (!openingRepairs.has(atlas)) {
+    const made = new Map<string, Universe>()
+    const make = (x: number, y: number): Universe => {
+      const k = x + ',' + y
+      let u = made.get(k)
+      if (!u) made.set(k, (u = layUniverse(atlas, x, y)))
+      return u
+    }
+    let found = hasOpening(atlas, make(i, j), make)
+    for (let r = 0; r < 4 && !found; r++) for (let b = -r; b <= r && !found; b++) for (let a = -r; a <= r && !found; a++) {
+      if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue
+      for (let n = 0; n < PW * PH && !found; n++) {
+        const x = a * PW + n % PW, y = b * PH + Math.floor(n / PW)
+        if ((x === i && y === j) || atlas.realm(x, y) !== 'bauhaus') continue
+        if (hasOpening(atlas, make(x, y), make)) found = true
+      }
+    }
+    let repair: number | null = null
+    if (!found) {
+      let index = 0
+      for (const d of openingDrafts(atlas, i, j)) {
+        const u = layUniverse(atlas, i, j, undefined, d)
+        made.set(i + ',' + j, u)
+        if (hasOpening(atlas, u, (x, y) => x === i && y === j ? u : make(x, y))) {
+          repair = index
+          break
+        }
+        index++
+      }
+    }
+    openingRepairs.set(atlas, repair)
+    if (repair === null) {
+      const original = make(i, j)
+      if (lay === undefined || lay === original.lay) return original
+    }
+  }
+  const repair = openingRepairs.get(atlas)
+  if (repair === null || repair === undefined) return layUniverse(atlas, i, j, lay)
+  let index = 0
+  for (const d of openingDrafts(atlas, i, j)) {
+    if (index++ === repair) return layUniverse(atlas, i, j, lay, d)
+  }
+  throw new Error('multiverse: nowhere for the name')
+}
+
+/** Plain ways across one Bauhaus world, one of them with a level stretch for the opening. */
+function* openingDrafts(atlas: Atlas, i: number, j: number): Generator<Draft> {
+  const doors = atlas.doors(i, j)
+  const routes = atlas.routes(i, j)
+  const to = atlas.wormhole(i, j)
+  const door = (side: Dir): Mouth => ({ cell: doorCell(side, doors[side]), dir: doors[side].dir })
+  type Way = { from: Mouth; to: Mouth; head?: TrackCell; tail?: TrackCell }
+  for (let attempt = 0; attempt < (to ? 4 : 1); attempt++) {
+    const base = new Uint8Array(W * H)
+    let ways: Way[]
+    let hole: Universe['hole'] = null
+    if (to) {
+      const [hx, hy] = [[4, 3], [2, 3], [6, 3], [4, 1]][attempt]
+      const initial = routes.flatMap((r) => [door(r.from).cell, door(r.to).cell])
+      const zone: Pt[] = [[hx, hy], [hx + 1, hy], [hx, hy + 1], [hx - 1, hy], [hx, hy - 1]]
+      if (zone.some((z) => initial.some((m) => m[0] === z[0] && m[1] === z[1]))) continue
+      for (const z of zone) base[at(...z)] = 2
+      base[at(hx - 1, hy)] = 0
+      base[at(hx + 1, hy)] = 0
+      hole = { x: hx, y: hy, to }
+      ways = [
+        { from: door(routes[0].from), to: { cell: [hx - 1, hy], dir: 0 }, tail: { x: hx, y: hy, in: 0, out: 0, half: 'in' } },
+        { from: { cell: [hx + 1, hy], dir: 0 }, to: door(routes[0].to), head: { x: hx, y: hy, in: 0, out: 0, half: 'out' } },
+        { from: door(routes[1].from), to: door(routes[1].to) },
+      ]
+    } else ways = routes.map((r) => ({ from: door(r.from), to: door(r.to) }))
+    const mouths = ways.flatMap((w) => [w.from.cell, w.to.cell])
+    for (let which = ways.length - 1; which >= 0; which--) {
+      if (to && which !== 2) continue
+      const chosen = ways[which]
+      const side = ([0, 1, 2, 3] as Dir[]).find((d) => doors[d].dir === back(d) && doorCell(d, doors[d])[0] === chosen.from.cell[0] && doorCell(d, doors[d])[1] === chosen.from.cell[1])
+      if (side === undefined || atlas.circuit(i, j, side, SHORT - 1)) continue
+      for (const len of [4, 3]) for (const y of [2, 1, 3, 4, 5, 0]) for (const x of [2, 1, 3, 4, 0, 5]) {
+        if (x + len > W) continue
+        const taken = Uint8Array.from(base)
+        const segment: TrackCell[] = Array.from({ length: len }, (_, n) => ({ x: x + n, y, in: 0, out: 0 }))
+        if (segment.some((c) => taken[at(c.x, c.y)])) continue
+        if (segment.some((c,n) => ways.some((way,k) => way.from.cell[0] === c.x && way.from.cell[1] === c.y && (k !== which || n !== 0 || way.from.dir !== 0) || way.to.cell[0] === c.x && way.to.cell[1] === c.y && (k !== which || n !== len - 1 || way.to.dir !== 0)))) continue
+        for (const c of segment) taken[at(c.x, c.y)] = 1
+        const same = (p: Pt, q: Pt) => p[0] === q[0] && p[1] === q[1]
+        const go = (a: Mouth, b: Mouth): TrackCell[] | null => {
+          const t = Uint8Array.from(taken)
+          for (const m of mouths) if (!same(m, a.cell) && !same(m, b.cell)) t[at(...m)] = 1
+          cost.fill(1)
+          const cs = route(t, a.cell, a.dir, b.cell, b.dir)
+          if (cs) for (const c of cs) taken[at(c.x, c.y)] = 1
+          return cs
+        }
+        const w = ways[which]
+        const first = segment[0], last = segment[len - 1]
+        taken[at(first.x, first.y)] = 0
+        const before = go(w.from, { cell: [first.x, first.y], dir: 0 })
+        if (!before) continue
+        // The way into the straight may turn at its first cell; the cells after that are still level.
+        segment[0].in = before[before.length - 1].in
+        let after: TrackCell[]
+        if (same([last.x, last.y], w.to.cell)) {
+          if (w.to.dir === 2) continue
+          after = []
+        } else {
+          const nx: Pt = [last.x + 1, last.y]
+          if (!within(...nx) || taken[at(...nx)]) continue
+          const rest = go({ cell: nx, dir: 0 }, w.to)
+          if (!rest) continue
+          after = rest
+        }
+        const result: { items: (Stand | TrackCell)[] }[] = []
+        let ok = true
+        for (let k = 0; k < ways.length; k++) {
+          const way = ways[k]
+          const cells = k === which ? [...before.slice(0, -1), ...segment, ...after] : go(way.from, way.to)
+          if (!cells) { ok = false; break }
+          result.push({ items: [...(way.head ? [way.head] : []), ...cells, ...(way.tail ? [way.tail] : [])] })
+        }
+        if (ok) {
+          const rng = makeRng(atlas.seed + '#' + i + ',' + j + '#opening')
+          const cast = castOf(atlas, i, j)
+          const kit = dealt('bauhaus', cast.without)
+          const about = new Uint8Array(W * H)
+          const used: Used = new Map()
+          const reserved = { first: before.length - 1, last: before.length - 1 + len }
+          const decorated = result.map((way, k) => {
+            const cells = way.items as TrackCell[]
+            const rngHere = rng.fork(String(k))
+            if (k !== which) return { items: dress(rngHere, cells, null, kit, taken, about, used).items }
+            return { items: [
+              ...dress(rngHere, cells.slice(0, reserved.first), null, kit, taken, about, used).items,
+              ...cells.slice(reserved.first, reserved.last),
+              ...dress(rngHere, cells.slice(reserved.last), null, kit, taken, about, used).items,
+            ] }
+          })
+          // Keep the plain version available if dressing changes the timing too much.
+          yield { ways: decorated, taken: Uint8Array.from(taken), score: 0, sound: true, hole }
+          yield { ways: result, taken, score: 0, sound: true, hole }
+        }
+      }
+    }
+  }
+}
