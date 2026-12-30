@@ -3,14 +3,17 @@
  * universes at once, so what has to be true is that any two made apart agree about the border between them, and that a
  * ball followed from one to the next is one ball the whole way.
  *
+ * And that every contraption can be taken off it and looked at alone, as the Playground does.
+ *
  *   npm run check:multiverse
  */
 import { Atlas, BEAT, DX, DY, EVERY, H, PH, PICTURE, PW, SHORT, W, back, type Dir } from '../src/multiverse/atlas'
-import { exitOf } from '../src/multiverse/kit'
+import { exitOf, type G } from '../src/multiverse/kit'
 import { Opening } from '../src/multiverse/opening'
 import { boarded, castOf, makeUniverse, next, trackAt, type Rider, type Universe } from '../src/multiverse/plan'
 import { makeRng } from '../../../src/core/rng'
 import { REALMS } from '../src/multiverse/realms'
+import { EACH, boxOf, drawSolo, groundOf, slugOf, solo } from '../src/multiverse/solo'
 import type { Camera, Stage } from '../src/multiverse/stage'
 
 let failures = 0
@@ -400,6 +403,141 @@ console.log('\nthe opening')
   all('and it is not soon back where it was, for it is ridden from then on', soon, PLANES)
   all('and it is never out of the picture', adrift, PLANES)
   all('and the camera goes from one end to the other without a jerk', jerks, PLANES)
+}
+
+/* ------------------------------------------------------------------ one at a time */
+
+/**
+ * A canvas with nothing to see on it, that minds what it is told more than a real one: that throws where a browser would,
+ * and where a browser would say nothing and draw nothing, for a number that is not one.
+ */
+let strokes = 0
+let depth = 0
+const fine = (what: string, ...of: number[]) => {
+  if (!of.every(Number.isFinite)) throw new Error(`${what}(${of.join(', ')})`)
+}
+const round = (what: string, ...of: number[]) => {
+  if (of.some((r) => r < 0)) throw new Error(`${what} of ${of.join(', ')} round`)
+}
+const gradient = () => ({
+  addColorStop(at: number, colour: string) {
+    if (!(at >= 0 && at <= 1) || !colour || /NaN|undefined/.test(colour)) throw new Error(`a stop at ${at} of ${colour}`)
+  },
+})
+class Blank {
+  canvas: { width: number; height: number }
+  constructor(canvas: { width: number; height: number }) {
+    this.canvas = canvas
+  }
+  save() { depth++ }
+  restore() { depth-- }
+  beginPath() {}
+  closePath() {}
+  clip() {}
+  fill() { strokes++ }
+  stroke() { strokes++ }
+  setLineDash(of: number[]) { fine('setLineDash', ...of) }
+  arc(x: number, y: number, r: number, a: number, b: number) { fine('arc', x, y, r, a, b); round('an arc', r) }
+  arcTo(a: number, b: number, c: number, d: number, r: number) { fine('arcTo', a, b, c, d, r); round('a corner', r) }
+  ellipse(x: number, y: number, a: number, b: number, turn: number, from: number, to: number) { fine('ellipse', x, y, a, b, turn, from, to); round('an ellipse', a, b) }
+  roundRect(x: number, y: number, w: number, h: number, r: number | number[] = 0) { fine('roundRect', x, y, w, h, ...[r].flat()); round('a rectangle', ...[r].flat()) }
+  fillText(text: string, x: number, y: number) { fine(`fillText ${text}`, x, y); strokes++ }
+  strokeText(text: string, x: number, y: number) { fine(`strokeText ${text}`, x, y); strokes++ }
+  measureText(text: string) { return { width: text.length * 0.5, actualBoundingBoxAscent: 0.7, actualBoundingBoxDescent: 0.2, actualBoundingBoxLeft: 0, actualBoundingBoxRight: text.length * 0.5 } }
+  createLinearGradient(...of: number[]) { fine('createLinearGradient', ...of); return gradient() }
+  createRadialGradient(x: number, y: number, r: number, a: number, b: number, q: number) { fine('createRadialGradient', x, y, r, a, b, q); round('a gradient', r, q); return gradient() }
+  createPattern() { return { setTransform() {} } }
+  drawImage(of: { width: number; height: number }, ...at: number[]) {
+    fine('drawImage', ...at)
+    if (!of.width || !of.height) throw new Error('drawImage of nothing')
+    strokes++
+  }
+  getTransform() { return { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 } }
+  isPointInPath() { return false }
+  createImageData(w: number, h: number) { return { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } }
+  getImageData(_x: number, _y: number, w: number, h: number) { return this.createImageData(w, h) }
+  putImageData() {}
+}
+for (const name of ['moveTo', 'lineTo', 'quadraticCurveTo', 'bezierCurveTo', 'rect', 'fillRect', 'clearRect', 'strokeRect', 'translate', 'rotate', 'scale', 'transform', 'setTransform']) {
+  ;(Blank.prototype as unknown as Record<string, unknown>)[name] = (...of: number[]) => fine(name, ...of)
+}
+Object.assign(globalThis, {
+  OffscreenCanvas: class {
+    width: number
+    height: number
+    constructor(w: number, h: number) {
+      this.width = w
+      this.height = h
+    }
+    getContext() { return new Blank(this) }
+  },
+})
+
+console.log('\none at a time')
+{
+  const kits = EVERY.reduce((sum, realm) => sum + REALMS[realm].kit.length, 0)
+  check(`every contraption of every world is to be had, once (${kits} of ${EVERY.length})`, EACH.length === kits && new Set(EACH.map((e) => REALMS[e.realm].kit.find((c) => c.name === e.name))).size === kits)
+  const slugs = EACH.map((e) => `${e.realm}/${slugOf(e.name)}`)
+  all('each at an address of its own, that is only letters, numbers and dashes', slugs.filter((s, i) => slugs.indexOf(s) !== i || !/^[a-z]+\/[a-z0-9]+(-[a-z0-9]+)*$/.test(s)), slugs.length)
+
+  const broken: string[] = []
+  const gaps: string[] = []
+  const late: string[] = []
+  const blank: string[] = []
+  const out: string[] = []
+  // A tile, a desktop with the player out over it, and a phone.
+  const PICTURES = [[176, 137, 176, 3], [1440, 900, 1062, 3.8], [390, 664, 390, 3.8]]
+  let ways = 0
+  for (const which of EACH) {
+    const { on } = REALMS[which.realm].kit.find((c) => c.name === which.name)!
+    for (const way of on) {
+      ways++
+      const at = `${which.realm}, ${which.name} (${way})`
+      try {
+        const s = solo(which, 'alone', way)
+        const { tracks: [track], stands: [{ placed }] } = s.u
+        // In from the left, and out by the side it is going to, with no cell missed on the way.
+        const { cells } = track
+        const step = cells.findIndex((c, i) => i > 0 && (c.x - cells[i - 1].x !== DX[cells[i - 1].out] || c.y - cells[i - 1].y !== DY[cells[i - 1].out] || c.in !== cells[i - 1].out))
+        const end = cells[cells.length - 1]
+        if (step >= 0 || cells[0].x >= 0 || cells[0].in !== 0 || (end.x >= 0 && end.x < W)) gaps.push(at)
+        // Nothing that is in the picture as the loop comes round is in the middle of anything.
+        const inside = placed.dur / placed.rate
+        if (s.from > placed.start || s.from + s.loop < placed.start + inside || s.from < 0) late.push(at)
+        let was: { x: number; y: number } | null = null
+        const boxes = PICTURES.map(([w, h, clear, least]) => ({ ...boxOf(s, w, h, least, clear), clear }))
+        for (const b of boxes) {
+          // It is all in what is clear of the player, and in the middle of that.
+          const right = b.x0 + b.clear / b.k
+          if (s.x0 < b.x0 || s.y0 < b.y0 || s.x1 > right || s.y1 > b.y1 || !near((b.x0 + right) / 2, (s.x0 + s.x1) / 2) || !near((b.y0 + b.y1) / 2, (s.y0 + s.y1) / 2)) out.push(at)
+        }
+        for (let age = placed.start; age <= placed.start + inside; age += 1 / 60) {
+          const p = trackAt(track, age)
+          const [x, y] = [p.x + 0.5, p.y + 0.5]
+          fine('a ball', x, y, p.scale)
+          if (was && !p.hidden && Math.hypot(x - was.x, y - was.y) > 0.8) gaps.push(`${at} at ${(age - placed.start).toFixed(2)}`)
+          was = p.hidden ? null : { x, y }
+          if (!p.hidden && boxes.some((b) => x < b.x0 || x > b.x0 + b.clear / b.k || y < b.y0 || y > b.y1)) out.push(`${at}: its ball at ${(age - placed.start).toFixed(2)}`)
+        }
+        // On its ground, and all the way round.
+        const [box] = boxes
+        strokes = depth = 0
+        if (way === on[0]) groundOf(s, box)
+        for (let i = 0; i < 16; i++) {
+          strokes = 0
+          drawSolo(new Blank({ width: PICTURES[0][0], height: PICTURES[0][1] }) as unknown as G, s, box, (i / 16) * s.loop)
+          if (!strokes || depth) blank.push(`${at} at ${i}/16: ${strokes} drawn, ${depth} left open`)
+        }
+      } catch (e) {
+        broken.push(`${at}: ${(e as Error).message}`)
+      }
+    }
+  }
+  all('it can be made and drawn with nothing else there, every way that it goes', broken, ways)
+  all('its ball comes in from the left, goes through, and goes out at the side', gaps, ways)
+  all('with time to come and to go before it all comes round again', late, ways)
+  all('there is something of it to see all the way round', blank, ways)
+  all('and it is whole and in the middle, ball and all, on a tile, a desktop and a phone', out, ways)
 }
 
 console.log(failures ? `\n${failures} failed` : '\nall well')

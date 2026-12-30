@@ -149,9 +149,6 @@ export const ICON = {
   muted: ['M5 10v4h3l4.5 3.5v-11L8 10z', 'M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10', 'M4 4l16 16'],
   nearer: ['M6 12h12M12 6v12'],
   further: ['M6 12h12'],
-  home: ['M4 11.5 12 5l8 6.5M6.5 10v9h11v-9'],
-  // The ball, and the ring there is round the one you are on.
-  ride: ['M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15z', 'M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z'],
   // Four corners going out to the edges, and the same four drawn back in.
   fullscreen: ['M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4'],
   windowed: ['M9 5v4H5M19 9h-4V5M15 19v-4h4M5 15h4v4'],
@@ -253,8 +250,11 @@ function toggleFullscreen(): void {
   else page.webkitRequestFullscreen?.()
 }
 
-/** How long the bar stands over a picture nobody is touching, in ms: the Multiverse's own. */
-const LEFT = 4500
+/**
+ * How long the bar stands over a picture nobody is touching, in ms: on a page just opened; after a mouse, which has only to
+ * move again to have it back; after a finger, which has to know to; and once the mouse has gone out of the window.
+ */
+const STANDS = { opened: 3200, mouse: 2000, finger: 4500, gone: 400 }
 /** Between the card and the picture beside it, in px. */
 const GAP = 14
 /** Open or closed, kept for the session so a mode switch does not slam the card. */
@@ -284,9 +284,10 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
   // Mouse clicks leave a button focused, and a focused button swallows the
   // space shortcut; the clock, a dial or a tick box, every key there is.
   // Keyboard activation reports detail 0 and keeps focus.
-  // The click may land on an icon inside the button.
+  // The click may land on an icon inside the button, and play's is gone from it by now: the path still has them both.
+  const clicked = (n: EventTarget): n is HTMLElement => n instanceof HTMLElement && n.matches('button, input[type="range"], input[type="checkbox"]')
   root.addEventListener('click', (e) => {
-    if (e.detail > 0 && e.target instanceof Element) e.target.closest<HTMLElement>('button, input[type="range"], input[type="checkbox"]')?.blur()
+    if (e.detail > 0) e.composedPath().find(clicked)?.blur()
   })
   // A finger focusing a control scrolls the visual viewport to it, which on a
   // phone pans the whole page. Mouse already blurs on click; keep that path.
@@ -422,29 +423,40 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
   shape()
 
   // Left alone over a picture, the bar goes, and the pointer with it. Not while it is wanted: the card out, a mode
-  // holding it, the pointer resting on it or the keyboard in it.
+  // holding it, the mouse resting on it or the keyboard in it.
   const hovers = window.matchMedia('(hover: hover)')
   let held = false
   let leaving = 0
-  const rest = () => {
-    const wanted = isOpen() || held || bar.matches(':focus-within') || (hovers.matches && bar.matches(':hover'))
-    page.toggle('idle', page.contains('bare') || !wanted)
-  }
-  const wake = () => {
-    page.remove('idle')
+  /** Whether the mouse has gone out of the window, which the last thing it was on may not know. */
+  let gone = false
+  const leave = (after: number) => {
     window.clearTimeout(leaving)
-    leaving = window.setTimeout(rest, LEFT)
+    leaving = window.setTimeout(() => {
+      const wanted = isOpen() || held || bar.querySelector(':focus-visible') || (hovers.matches && !gone && bar.matches(':hover'))
+      page.toggle('idle', page.contains('bare') || !wanted)
+    }, after)
   }
+  const stand = (mouse: number) => {
+    page.remove('idle')
+    leave(hovers.matches ? mouse : STANDS.finger)
+  }
+  const wake = () => stand(STANDS.mouse)
   // A browser reports a pointer that has not moved when what is under it has: only a move is a move.
   let at = ''
   window.addEventListener('pointermove', (e) => {
     const here = `${e.screenX},${e.screenY}`
     if (here === at) return
     at = here
+    gone = false
     wake()
   })
-  for (const kind of ['pointerdown', 'keydown', 'wheel', 'focusin'] as const) window.addEventListener(kind, wake, { passive: true, capture: true })
-  wake()
+  // The bar is in a corner, so the way off it is as often as not out of the window: and that is no move.
+  document.documentElement.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return
+    gone = true
+    leave(STANDS.gone)
+  })
+  for (const kind of ['pointerdown', 'keydown', 'focusin'] as const) window.addEventListener(kind, wake, { passive: true, capture: true })
 
   const syncHandle = () => {
     const open = isOpen()
@@ -511,6 +523,10 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
   const pref = panelPref()
   page.toggle('hide-panel', pref === null ? mode !== 'builder' : !pref)
   syncHandle()
+  // A bar that goes has to be seen once to be looked for, and it is not seen in a tab that nobody has turned to yet.
+  const greet = () => stand(STANDS.opened)
+  greet()
+  if (document.visibilityState !== 'visible') document.addEventListener('visibilitychange', greet, { once: true })
 
   const shell: Shell = {
     root: card,

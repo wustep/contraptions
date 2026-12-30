@@ -66,10 +66,43 @@ svg.solid { fill: currentColor; }
 body.small #stage { right: var(--room-r); bottom: var(--room-b); }
 /* The canvas is built at its display size, so it is not to be scaled here. */
 #stage canvas { display: block; }
-/* But for one that has no size of its own: a plane with no edge, to be taken hold of (`multiverse/plane.ts`). */
-#stage .plane { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-#stage .plane.over { cursor: pointer; }
-#stage .plane.held { cursor: grabbing; }
+/* But for one that is the size of the stage, whatever that is. */
+#stage .whole { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Where a file larger than the stage is painted, out of sight. */
+.wings { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+/* The Multiverse's contraptions (`playground/sheet.ts`): a page of them, a band a world, in that world's own colours. */
+.sheet { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; outline: none; cursor: default; scrollbar-width: thin; scrollbar-color: rgb(128 128 140 / 0.55) transparent; }
+.sheet.away { visibility: hidden; }
+.sheet > p, .band { padding: 0 var(--pad); background: var(--ground); color: var(--on); }
+.sheet > p, .band h2 { margin: 0; font-size: 12px; font-weight: 400; letter-spacing: 0.14em; line-height: 40px; text-transform: uppercase; white-space: nowrap; }
+/* As many of its parts as there is room for on the line: the rest go to one that is not seen. */
+.sheet > p, .band h2 button { display: flex; flex-wrap: wrap; height: 40px; overflow: hidden; }
+.sheet > p { justify-content: center; height: 54px; padding-top: 14px; }
+.sheet > p span { opacity: 0.7; }
+.band { padding-bottom: 18px; }
+.band:last-child { min-height: 100%; }
+/* The name of the world stays at the top for as long as there is any of it, and is the way to run it. */
+.band h2 { position: sticky; top: 0; z-index: 1; margin: 0 calc(-1 * var(--pad)); padding: 0 calc(var(--pad) + 6px); background: var(--ground); }
+.band h2 button { letter-spacing: inherit; text-transform: inherit; }
+.band h2 span { opacity: 0.8; }
+.band h2 button:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.tiles { position: relative; display: grid; grid-template-columns: repeat(var(--halves), var(--half)); justify-content: center; }
+.tile { grid-column-end: span 2; min-width: 0; padding: 6px 6px 8px; border-radius: 14px; }
+#stage .tile canvas { width: 100%; aspect-ratio: 9 / 7; border-radius: 8px; opacity: 0; }
+#stage .tile.up canvas { opacity: 1; transition: opacity 200ms; }
+.tile span { display: block; margin-top: 6px; overflow: hidden; opacity: 0.8; font-size: 12px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.tile:focus-visible span { opacity: 1; }
+.tile canvas { outline: 2px solid transparent; outline-offset: 2px; }
+.tile:focus-visible canvas { outline-color: var(--on); }
+/* Only under a mouse: a finger that has been and gone would leave it there. */
+@media (hover: hover) {
+  .tile:hover span { opacity: 1; }
+  .tile:hover canvas { outline-color: var(--on); }
+}
+.tile:focus-visible, .band h2 button:focus-visible { outline-color: var(--on); outline-offset: -2px; }
+/* The one come back from. */
+.tile.lit canvas { animation: lit 1.8s ease-in; }
+@keyframes lit { from { outline-color: var(--on); } }
 /* The part of the stage beside the card, for a piece that is sized to its box. */
 .clear { position: absolute; inset: 0 var(--room-r) 0 0; display: grid; grid-template: 100% / 100%; place-items: center; }
 body.small .clear { right: 0; }
@@ -195,8 +228,7 @@ body.small .clock { margin-top: 2px; }
 
 /* Left alone over a picture, the bar goes, and the pointer with it. */
 body.idle .panel-head { opacity: 0; pointer-events: none; }
-body.idle .panel-head:focus-within { opacity: 1; }
-body.idle #stage, body.idle #stage .plane { cursor: none; }
+body.idle #stage { cursor: none; }
 /* Bare: the piece and nothing else, until the backtick again. */
 body.bare .panel-head { opacity: 0; visibility: hidden; transition: none; }
 /* A page opens as it stands: what moves is a change, not arriving. */
@@ -389,12 +421,16 @@ input:focus, textarea:focus { outline: 2.5px solid var(--ring); outline-offset: 
 .lb-group-head { padding: 10px 12px 4px; font-size: 12px; }
 .lb-mark { display: inline-block; width: 11px; height: 11px; margin-left: 5px; stroke-width: 1; vertical-align: -1px; }
 .lb-trigger svg:not(.lb-chevron), .lb-opt > svg { flex: none; width: 18px; height: 18px; }
-/* A list of pictures: the Multiverse's own shelf, with the name of the one in hand under it. */
+/* A list of pictures: the Multiverse's own shelf, with the name of the one in hand under it. What has no picture is a
+   line over them. */
 .lb-pop.pictures { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; width: 364px; padding: 8px; }
-.pictures .lb-opt { min-height: 0; padding: 0; border-radius: 7px; background: var(--ink); overflow: hidden; }
+.pictures .lb-group { display: contents; }
+.pictures > .lb-opt, .pictures .lb-group-head { grid-column: 1 / -1; }
+.pictures .lb-group-head { padding: 4px 4px 0; }
+.pictures .lb-group .lb-opt { min-height: 0; padding: 0; border-radius: 7px; background: var(--ink); overflow: hidden; }
 .pictures .lb-opt canvas { display: block; width: 100%; aspect-ratio: 9 / 7; }
-.pictures .lb-opt.at { outline: 2.5px solid var(--ring); outline-offset: -1px; }
-.pictures .lb-opt.sel { outline: 2.5px solid var(--text); outline-offset: -1px; }
+.pictures .lb-group .lb-opt.at { outline: 2.5px solid var(--ring); outline-offset: -1px; }
+.pictures .lb-group .lb-opt.sel { outline: 2.5px solid var(--text); outline-offset: -1px; }
 .lb-says { grid-column: 1 / -1; margin: 2px 4px 0; }
 .lb-says .lb-label { margin-right: 8px; font-weight: 650; }
 .lb-says .lb-note { display: inline; }

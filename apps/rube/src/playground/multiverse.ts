@@ -1,299 +1,465 @@
-import { downloadBlob } from '../../../../src/core/capture'
-import { framed, whole } from '../../../../src/core/room'
+import { downloadBlob, webmMime } from '../../../../src/core/capture'
 import { randomSeed } from '../../../../src/core/seed'
 import { createListbox } from '../../../../src/ui/listbox'
-import { act, acts, createPlayer, crumb, mark, remark, said, seedRow, setting, speeds, toggle } from '../../../../src/ui/player'
-import { ICON, el, setOn } from '../../../../src/ui/shell'
-import { Atlas, EVERY, H, W, type RealmId } from '../multiverse/atlas'
-import { HOME, createPlane } from '../multiverse/plane'
-import { createPortraits } from '../multiverse/portraits'
+import { act, acts, camera, chips, createPlayer, crumb, mark, remark, said, seedRow, setting, speeds } from '../../../../src/ui/player'
+import { ICON, el } from '../../../../src/ui/shell'
+import { EXPORT_SCALES, loadView, saveView, timeText } from '../../../../src/ui/view'
+import { EVERY, H, W, type RealmId } from '../multiverse/atlas'
 import { CALLED, REALMS } from '../multiverse/realms'
-import { Stage } from '../multiverse/stage'
+import { EACH, coloursOf, slugOf, solo, type Solo, type Which } from '../multiverse/solo'
+import { createAlone } from './alone'
 import type { Ground } from './main'
+import { createPainters } from './painters'
+import { createSheet, type Sheet } from './sheet'
+import { Tile, density } from './tile'
+import { createWorld } from './world'
 
 /**
- * The Playground's other side: the plane of Blue Ball Multiverse (`../multiverse/plane.ts`), whole and with its own
- * hands and keys, in the Playground's player. What is its page's own stays there: the opening, the music, and the worlds
- * it counts you as having seen.
+ * The Playground's other side: the contraptions of Blue Ball Multiverse, to be looked at as the machines are on this
+ * one. It has the same three views and the same ways between them.
  *
- * The title is the world in the middle of the view, or the one the ball is in, and the way to another: they are picked
- * by their pictures, and flown to. What is here and not on the page is what a playground is for. One world can be had
- * alone, every universe of the plane being one of its own, to see all that it has; it can be slowed down; a seed can be
- * typed; and the view can be saved.
+ *   ?view=multiverse                                    the **sheet** of them all, a band a world (`sheet.ts`)
+ *   ?view=multiverse&world=<world>&solo=<contraption>   **one** by itself, with the ball going through it (`alone.ts`)
+ *   ?view=multiverse&world=<world>                      a whole **world** run, the camera on a ball (`world.ts`)
  *
- *   ?view=multiverse&seed=<seed>&at=<x>,<y>,<k>&realm=<id>      as the page has them
+ * The contraptions, the worlds and the stage are the Multiverse's (`../multiverse`), which knows nothing of this. The seed
+ * is what it is there: it says which of its palettes a world is in, and which way and how each contraption is made.
  */
 
+type ViewName = 'sheet' | 'piece' | 'world'
+/** What a history entry remembers: whether it was opened from the sheet, so that Back is the way back. */
+interface Step {
+  opened: boolean
+}
+type Write = 'push' | 'replace' | 'keep'
+
+/** What the list to pick from calls the sheet, which is not a world. */
+const SHEET = 'sheet'
 const isRealm = (id: string | null): id is RealmId => EVERY.some((e) => e === id)
-/** Seconds for which the player says what can be done here, before it says where you are. */
-const GREETING = 6.5
-/** And milliseconds that a picture waits, at the most, for the last of what is in it to be painted. */
-const PATIENCE = 3000
+const capital = (name: string): string => name[0].toUpperCase() + name.slice(1)
 
-export function multiverse({ shell, stage: root, swap }: Ground): () => void {
+export function multiverse({ shell, stage: root, swap, mine, kept }: Ground): () => void {
   let alive = true
-  const params = new URLSearchParams(location.search)
-  const realm = params.get('realm')
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const touch = matchMedia('(pointer: coarse)').matches
+  let seed = ''
+  /** The world in hand, if there is one; and the contraption of it that is alone. */
+  let world: RealmId | null = null
+  let piece: Which | null = null
 
-  const canvas = el('canvas', { class: 'plane', role: 'img', 'aria-label': 'An endless wall of small painted universes, with blue balls travelling through them' })
-  root.append(canvas)
-  /** Whether a list was open as a press began: then putting it away is all that the press does. */
-  let listed = false
-  const onPress = () => (listed = !!document.querySelector('.lb-trigger[aria-expanded="true"]'))
-  window.addEventListener('pointerdown', onPress, true)
-  /** While a picture is being taken of the plane, which is of all of it. */
-  let saving = false
-  const plane = createPlane(new Stage(canvas, new Atlas(params.get('seed') || randomSeed(), isRealm(realm) ? realm : null)), calm, {
-    // The card stands over the right of the canvas, and what is looked at is in the middle of the rest.
-    seen: () => (saving ? whole : framed)(canvas.clientWidth, canvas.clientHeight),
-    tapped: () => listed,
-    changed: sync,
-  })
-  /** The world being flown to: the player says it at once, and not every one passed over on the way. */
-  let bound: RealmId | null = null
-  const under = (): RealmId => bound ?? plane.atlas.realm(...plane.here())
+  function readUrl(): void {
+    const params = new URLSearchParams(location.search)
+    seed = params.get('seed') || randomSeed()
+    const pin = params.get('world')
+    world = isRealm(pin) ? pin : null
+    // One named without its world, or in the wrong one, is looked for in them all.
+    const name = params.get('solo')
+    const known = name ? EACH.filter((e) => slugOf(e.name) === slugOf(name)) : []
+    piece = known.find((e) => e.realm === world) ?? known[0] ?? null
+    if (piece) world = piece.realm
+  }
+  readUrl()
+  const viewName = (): ViewName => (piece ? 'piece' : world ? 'world' : 'sheet')
 
-  /** Far enough off to see one world's universes side by side: three of them across, or as on a phone at home, two. */
-  const beside = () => Math.max(plane.fitOf(3), plane.fitHome())
+  /* ------------------------------------------------------------------ clock */
 
-  /** Another plane. */
-  function another(seed = randomSeed()): void {
-    plane.another(seed)
-    if (plane.atlas.pin) plane.look({ x: W * 1.5, y: H * 1.5, k: beside() })
-    bound = null
+  let speed = 1
+  let paused = false
+  let base = 0
+  let origin = performance.now()
+  const now = () => (paused ? base : base + ((performance.now() - origin) / 1000) * speed)
+  const seek = (t: number) => {
+    base = Math.max(0, t)
+    origin = performance.now()
+  }
+  const setPaused = (next: boolean) => {
+    if (next === paused) return
+    seek(now())
+    paused = next
     sync()
   }
-  /** Every universe of one world; or (null) that world among all the others again. */
-  function only(id: RealmId | null): void {
-    const was = under()
-    let [i, j] = plane.here()
-    plane.open(plane.atlas.seed, id)
-    if (!id) [i, j] = plane.nearest(was) ?? [i, j]
-    plane.look({ x: (i + 0.5) * W, y: (j + 0.5) * H, k: beside() })
-    bound = null
+  const setSpeed = (next: number) => {
+    seek(now())
+    speed = next
     sync()
   }
-  function pick(id: RealmId): void {
-    if (plane.atlas.pin) return only(id)
-    plane.visit(id)
-    bound = id
+
+  /* ------------------------------------------------------------------ the views */
+
+  const painters = createPainters()
+  const alone = createAlone(root, shell.root, painters)
+  const plane = createWorld(root)
+  /** It is made the first time it is wanted: a link to one contraption does without. */
+  let sheet: Sheet | null = null
+  /** The contraption alone, made. */
+  let made: Solo | null = null
+  /** What is come back from, to the sheet. */
+  let left: Which | RealmId | null = null
+  /** How many views there have been, so that what is begun in one is not ended in another. */
+  let views = 0
+
+  function mount(): void {
+    const v = viewName()
+    views++
+    made = piece && solo(piece, seed)
+    alone.open(made, seed)
+    plane.open(v === 'world' ? world : null, seed)
+    if (v === 'sheet') {
+      sheet ??= createSheet({ host: root, painters, seed, scroll: kept.scroll, pick, run })
+      sheet.plant(seed)
+      sheet.show(true, left)
+      left = null
+    } else {
+      sheet?.show(false)
+      root.style.setProperty('--paper', coloursOf(world!, seed).ground)
+    }
+    sync()
   }
-  const step = (d: 1 | -1) => pick(EVERY[(EVERY.indexOf(under()) + d + EVERY.length) % EVERY.length])
-  function home(): void {
-    if (plane.atlas.pin) plane.fly(W * 1.5, H * 1.5, beside())
-    else plane.home()
-    bound = null
+
+  function writeUrl(how: Write): void {
+    const q = new URLSearchParams({ view: 'multiverse', seed })
+    if (world) q.set('world', world)
+    if (piece) q.set('solo', slugOf(piece.name))
+    const url = `?${q}`
+    if (how === 'push') history.pushState({ opened: true } satisfies Step, '', url)
+    else history.replaceState(how === 'keep' ? history.state : ({ opened: false } satisfies Step), '', url)
+  }
+
+  function rebuild(how: Write = 'keep'): void {
+    // The sheet is as it was left, and so is the time on it: nothing on it jumps.
+    if (viewName() !== 'sheet') seek(0)
+    writeUrl(how)
+    mount()
+  }
+  function reroll(next = randomSeed()): void {
+    seed = next
+    rebuild()
+  }
+  /** From the sheet to one of its contraptions, or to a whole world; or from any view to another. */
+  function pick(which: Which): void {
+    const up = viewName() === 'sheet'
+    piece = which
+    world = which.realm
+    rebuild(up ? 'push' : 'keep')
+  }
+  function run(realm: RealmId): void {
+    const up = viewName() === 'sheet'
+    piece = null
+    world = realm
+    rebuild(up ? 'push' : 'keep')
+  }
+  /** From one alone to the one before or after it on the sheet; and on the sheet, from world to world. */
+  function step(dir: 1 | -1): void {
+    if (viewName() === 'sheet') return sheet!.step(dir)
+    if (!piece) return
+    piece = EACH[(EACH.indexOf(piece) + dir + EACH.length) % EACH.length]
+    world = piece.realm
+    rebuild()
+  }
+  /** The way back, to the sheet: the browser's Back when this view was opened from it, its place taken when not. */
+  function back(): void {
+    if (viewName() === 'sheet') return
+    if ((history.state as Step | null)?.opened) return history.back()
+    left = piece ?? world
+    piece = world = null
+    rebuild('replace')
+  }
+  const onPop = () => {
+    if (!alive || !mine()) return
+    const from = piece ?? world
+    const current = seed
+    readUrl()
+    // Coming back down to the sheet keeps the seed in hand, as on the other side.
+    if (from && viewName() === 'sheet') {
+      seed = current
+      left = from
+    }
+    rebuild()
+  }
+  window.addEventListener('popstate', onPop)
+
+  let overview = false
+  function setOverview(on: boolean): void {
+    overview = on
+    plane.setOverview(on)
+    sync()
   }
 
   /* ------------------------------------------------------------------ the player */
 
-  const ui = createPlayer(shell, { key: 'space', play: plane.pause })
+  /** Where the clock is: once round a contraption, or from one end of a map to the other. */
+  function lap(t = now()): { from: number; whole: number } | null {
+    if (made) return { from: Math.floor(t / made.loop) * made.loop, whole: made.loop }
+    if (viewName() !== 'world') return null
+    const i = plane.indexAt(t)
+    return { from: plane.begin(i), whole: plane.journey(i) }
+  }
+  const ui = createPlayer(shell, {
+    key: 'space',
+    clock: 'Position in this loop',
+    play: () => setPaused(!paused),
+    seek(share) {
+      const round = lap()
+      if (!round) return
+      setPaused(true)
+      // The end of it is the end of it, and not the beginning of the next.
+      seek(round.from + Math.min(share * round.whole, round.whole - 1e-3))
+    },
+  })
   ui.over.append(swap)
 
-  const portraits = createPortraits(plane)
-  const worlds = createListbox({
-    label: 'World',
-    value: under(),
-    cols: 6,
-    items: portraits.each.map(({ id, picture }) => ({ value: id, label: CALLED[id], note: REALMS[id].school, picture })),
-    onChange: (id) => isRealm(id) && pick(id),
+  // The title is what is on the stage, and the list of what else could be: the sheet, and every world, by a picture of
+  // the first of its great works.
+  const faces = EVERY.map((realm) => {
+    const canvas = el('canvas')
+    const { name } = REALMS[realm].kit.find((c) => c.big) ?? REALMS[realm].kit[0]
+    return { realm, canvas, tile: new Tile({ realm, name }, canvas, painters) }
   })
-  ui.title.append(worlds.node)
-  ui.steps.append(mark(ICON.previous, 'The world before', () => step(-1), '['), mark(ICON.next, 'The world after', () => step(1), ']'))
+  const places = createListbox({
+    label: 'On the stage',
+    value: world ?? SHEET,
+    cols: 6,
+    items: [
+      { value: SHEET, label: 'Every contraption' },
+      ...faces.map(({ realm, canvas }) => ({ value: realm, label: CALLED[realm], note: REALMS[realm].school, picture: canvas, group: 'Run a world' })),
+    ],
+    onChange: (id) => (isRealm(id) ? run(id) : back()),
+  })
+  const name = el('span')
+  ui.title.append(places.node, name)
+  /** The pictures in the list, while it is open. */
+  function hang(t: number): void {
+    const [{ canvas }] = faces
+    const wide = canvas.clientWidth
+    if (!wide) return
+    const w = Math.round(wide * density())
+    faces.forEach(({ tile }, i) => {
+      tile.ready(seed, w, Math.round((w * H) / W), () => (canvas.clientWidth ? i : null))
+      tile.paint(t)
+    })
+  }
 
-  const rideBtn = mark(ICON.ride, 'Ride a ball', plane.rideNearest, 'R')
-  ui.left.append(
-    rideBtn,
-    mark(ICON.home, 'Home', home, 'H'),
-    mark(ICON.further, 'Further off', () => plane.nearer(1 / 1.4), '−'),
-    mark(ICON.nearer, 'Nearer', () => plane.nearer(1.4), '+'),
+  const map = (dir: 1 | -1) => {
+    const t = now()
+    const i = plane.indexAt(t)
+    seek(plane.begin(dir > 0 ? i + 1 : t - plane.begin(i) > 2 ? i : Math.max(0, i - 1)))
+  }
+  // One alone steps to the next, a world map to map, and the sheet world to world.
+  const go = (dir: 1 | -1) => () => (viewName() === 'world' ? map(dir) : step(dir))
+  const prevBtn = mark(ICON.previous, 'Back', go(-1))
+  const nextBtn = mark(ICON.next, 'Next', go(1))
+  ui.steps.append(prevBtn, nextBtn)
+
+  const lens = camera(
+    [{ at: true, title: 'Zoom out to the whole map (O)' }, { at: false, title: 'Follow the ball (O)' }],
+    setOverview,
   )
-  ui.right.append(mark(ICON.reroll, 'Another multiverse', () => another(), 'N'))
+  /** The world in hand run: that of the contraption alone, or on the sheet the band under the pointer, or the one in view. */
+  const runHere = () => run(world ?? sheet!.world())
+  const sheetBtn = mark(ICON.catalog, 'Back to every contraption', back, 'esc')
+  sheetBtn.classList.add('on')
+  const runBtn = mark(ICON.machine, 'Run this world', runHere, 'W')
+  ui.left.append(lens.out, lens.in, sheetBtn, runBtn)
+  ui.right.append(mark(ICON.reroll, 'A new seed: new colours, new variants, new maps', () => reroll(), 'R'))
 
-  const seedLine = seedRow(() => plane.atlas.seed, another, 'Copy a link to this view')
-  const alone = toggle('Only this world', (on) => only(on ? under() : null))
-  const speedChips = speeds((v) => {
-    plane.speed = v
+  const seedLine = seedRow(() => seed, reroll, 'Copy a link to this view')
+  const speedChips = speeds(setSpeed)
+  const dims = el('span')
+  let exportScale = loadView().exportScale
+  const scaleChips = chips('Size', EXPORT_SCALES, (v) => `${v}×`, (v) => {
+    exportScale = v
+    saveView({ ...loadView(), exportScale })
     sync()
   })
-  const dims = el('span')
-  /** When a picture was asked for, if it has not been taken; and whether one is being made into a file. */
-  let asked: number | null = null
+  const exportName = (): string => ['contraptions-multiverse', world, piece && slugOf(piece.name), seed].filter(Boolean).join('-')
+  /** What a picture is taken of. */
+  const inView = () => (viewName() === 'sheet' ? sheet! : viewName() === 'piece' ? alone : plane)
+
   let filing = false
   const saveBtn = act('Picture', 'This view as a PNG', () => {
-    asked = performance.now()
-    saveBtn.disabled = true
+    const [file, t] = [exportName(), now()]
+    filing = true
+    sync()
+    void (async () => {
+      const canvas = await inView().still(exportScale, t)
+      const blob = canvas && await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
+      if (blob) downloadBlob(blob, `${file}.png`)
+      return !!blob
+    })().catch((err) => {
+      console.error(err)
+      return false
+    }).then((done) => {
+      filing = false
+      if (!alive) return
+      sync()
+      said(saveBtn, done ? 'Saved' : 'Not saved')
+    })
   })
-  /** The whole canvas, centred, once everything on it is painted, or as it is if that is too long coming. The view is put back by the same frame. */
-  function take(from: number): void {
-    const { stage } = plane
-    const { exact } = stage
-    saving = true
-    plane.draw()
-    if (!stage.rough || performance.now() - from > PATIENCE) {
-      // Every machine where it is at this instant, and not where it was when its plate was last painted.
-      stage.exact = true
-      plane.draw()
-      asked = null
-      filing = true
-      canvas.toBlob((blob) => {
-        filing = saveBtn.disabled = false
-        if (!blob) return
-        downloadBlob(blob, `contraptions-multiverse-${stage.atlas.seed}.png`)
-        said(saveBtn, 'Saved')
-      }, 'image/png')
+  const canWebm = webmMime() !== null
+  /** How much of the loop has been recorded, 0 to 1, while it is. */
+  let recording: number | null = null
+  const saveLoopBtn = act('Loop', '', () => {
+    const round = lap()
+    if (recording !== null || !round) return
+    const [wasPaused, t, view] = [paused, now(), views]
+    const progress = (done: number) => {
+      // To go on to something else is to have done with it.
+      if (view !== views) throw new Error('left')
+      recording = done
+      sync()
     }
-    stage.exact = exact
-    saving = false
-  }
+    setPaused(true)
+    progress(0)
+    void (made ? alone.record(exportName(), round.from, progress) : plane.record(exportName(), plane.indexAt(t), progress))
+      .then(() => 'Saved', (err) => {
+        if (view === views) console.error(err)
+        return 'Failed'
+      })
+      .then((word) => {
+        recording = null
+        if (!alive) return
+        if (view === views) seek(t)
+        setPaused(wasPaused)
+        sync()
+        if (view === views) said(saveLoopBtn, word)
+      })
+  })
   ui.settings.append(
     seedLine.node,
-    setting('Only this world', alone.node),
     setting('Speed', speedChips.node),
-    setting('Save', acts(saveBtn), dims),
+    setting('Size', scaleChips.node, dims),
+    setting('Save', acts(saveBtn, saveLoopBtn)),
   )
 
-  // The way back from one world alone, on the stage itself: a link may open there, with the card away.
-  const wayBack = crumb(root, () => only(null))
+  const wayBack = crumb(root, back)
+  const besides = [mark(ICON.previous, 'The contraption before', () => step(-1), '['), mark(ICON.next, 'The contraption after', () => step(1), ']')]
+  wayBack.node.append(...besides)
 
   function sync(): void {
-    wayBack.say(plane.atlas.pin ? 'Multiverse' : null)
+    const v = viewName()
     seedLine.sync()
-    ui.show(plane.paused ? 'play' : 'pause')
-    remark(rideBtn, ICON.ride, plane.rider ? 'Let go' : 'Ride a ball', 'R')
-    setOn(rideBtn, !!plane.rider)
-    alone.set(!!plane.atlas.pin)
-    speedChips.set(plane.speed)
-  }
-
-  const greeting = plane.clock + GREETING
-  let told = ''
-  /** Where you are: the world, and which of its universes, or the machine the ball is in while it is in one. */
-  function tell(): void {
-    if (!plane.going) bound = null
-    const id = under()
-    const line = plane.clock < greeting && !plane.rider && !bound
-      ? `${touch ? 'Tap' : 'Click'} a ball to ride it`
-      : bound ? REALMS[bound].school : plane.machine() ?? plane.stage.make(...plane.here()).name
-    if (told !== (told = `${id}|${line}`)) {
-      worlds.set(id)
-      ui.say(CALLED[id], line)
-    }
-    const size = `${canvas.width} × ${canvas.height}`
-    if (dims.textContent !== size) dims.textContent = size
-  }
-
-  let written = 0
-  function address(now: number): void {
-    if (now - written < 700 || plane.dive) return
-    written = now
-    const { cam, atlas } = plane
-    const q = new URLSearchParams({ view: 'multiverse', seed: atlas.seed, at: `${cam.x.toFixed(1)},${cam.y.toFixed(1)},${Math.round(cam.k)}` })
-    if (atlas.pin) q.set('realm', atlas.pin)
-    const next = `?${q.toString().replaceAll('%2C', ',')}`
-    if (location.search !== next) history.replaceState(history.state, '', next)
+    ui.show(paused ? 'play' : 'pause', recording !== null)
+    speedChips.set(speed)
+    lens.set(overview)
+    document.title = `${piece?.name ?? (world ? CALLED[world].toLowerCase() : 'multiverse')} · playground`
+    wayBack.say(v === 'sheet' ? null : 'Playground')
+    for (const b of besides) b.hidden = v !== 'piece'
+    places.node.hidden = v === 'piece'
+    name.hidden = v !== 'piece'
+    if (piece) name.textContent = capital(piece.name)
+    places.set(world ?? SHEET)
+    ui.scrub.parentElement!.hidden = sheetBtn.hidden = saveLoopBtn.hidden = v === 'sheet'
+    lens.out.hidden = lens.in.hidden = v !== 'world'
+    runBtn.hidden = v === 'world'
+    const [before, after, keys] = {
+      sheet: ['The world before', 'The world after', ['[', ']']],
+      piece: ['The contraption before', 'The contraption after', ['[', ']']],
+      world: ['Back to the top of this map, then to the one before it', 'Another map of the same world', ['\u21e7N', 'N']],
+    }[v] as [string, string, [string, string]]
+    remark(prevBtn, ICON.previous, before, keys[0])
+    remark(nextBtn, ICON.next, after, keys[1])
+    scaleChips.set(exportScale)
+    const busy = filing || recording !== null
+    saveBtn.disabled = busy
+    if (recording !== null) saveLoopBtn.textContent = `${Math.round(recording * 100)}%`
+    else if (!saveLoopBtn.dataset.word) saveLoopBtn.textContent = 'Loop'
+    saveLoopBtn.disabled = busy || !canWebm
   }
 
   /* ------------------------------------------------------------------ keys */
 
-  const KEYS: Record<string, () => void> = {
-    ...plane.commands,
-    n: () => another(),
-    h: home,
-    // As the whole map is on the other side.
-    o: plane.commands.z,
-    '[': () => step(-1),
-    ']': () => step(1),
-    p: () => shell.toggle(),
-    // The way back: off the ball, and then out of the one world.
-    escape: () => (plane.rider ? plane.ride(null) : plane.atlas.pin ? only(null) : undefined),
+  /** Keys that turn something on or off, or go somewhere, which a held key must not keep doing. */
+  const HELD_ONCE = new Set([' ', 'o', 'c', 'p', 'w'])
+  const nudge = (by: number) => {
+    setPaused(true)
+    seek(now() + by)
   }
-  /** What a held key goes on doing: the rest are one press. */
-  const HELD = new Set(['=', '+', '-', '[', ']'])
   const onKey = (e: KeyboardEvent) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (!alive || e.metaKey || e.ctrlKey || e.altKey) return
     const t = e.target
     if (t instanceof HTMLInputElement || (t instanceof HTMLButtonElement && (e.key === ' ' || e.key === 'Enter'))) return
-    if (plane.steer(e)) return
-    const does = KEYS[e.key.toLowerCase()]
-    if (!does) return
-    e.preventDefault()
-    if (!e.repeat || HELD.has(e.key)) does()
+    const key = e.key.toLowerCase()
+    if (key === ' ') e.preventDefault()
+    // While a loop is being recorded the clock is the recorder's.
+    if ((e.repeat && HELD_ONCE.has(key)) || (recording !== null && key !== 'p')) return
+    const mapped = viewName() === 'world'
+    switch (key) {
+      case ' ': return setPaused(!paused)
+      case 'escape':
+      case 'c': return back()
+      case 'r': return reroll()
+      case 'w': return mapped ? undefined : runHere()
+      // N and ⇧N are the next map and the one before.
+      case 'n': return mapped ? map(e.shiftKey ? -1 : 1) : undefined
+      case 'o': return mapped ? setOverview(!overview) : undefined
+      case '[': return step(-1)
+      case ']': return step(1)
+      case 'p': return shell.toggle()
+      case 'arrowright': return nudge(e.shiftKey ? 1 : 1 / 60)
+      case 'arrowleft': return nudge(e.shiftKey ? -1 : -1 / 60)
+    }
   }
   window.addEventListener('keydown', onKey)
 
   /* ------------------------------------------------------------------ go */
 
-  const at = params.get('at')?.split(',').map(Number)
-  if (at?.length === 3 && at.every(Number.isFinite)) plane.look({ x: at[0], y: at[1], k: plane.within(at[2]) })
-  else if (plane.atlas.pin) plane.look({ x: W * 1.5, y: H * 1.5, k: beside() })
-  else plane.look({ ...HOME, k: plane.fitHome() })
-
-  document.title = 'multiverse · playground'
-  sync()
-  let last = performance.now()
-  /** Set by whoever is taking stills: the clock is theirs. */
-  let held = false
-  /** A plane like this one but with all the worlds, and that nobody sees: where the pictures come from while there is one alone. */
-  let spare: Stage | null = null
-  function shelve(): void {
-    const { pin, seed } = plane.atlas
-    if (spare && (!pin || spare.atlas.seed !== seed)) {
-      spare.close()
-      spare = null
+  let told = ''
+  let raf = 0
+  function frame(): void {
+    const t = now()
+    const v = viewName()
+    if (recording === null) {
+      if (v === 'sheet') sheet!.frame(t)
+      else if (v === 'piece') alone.frame(t)
+      else plane.frame(t)
     }
-    if (!pin) return portraits.paint()
-    if (!portraits.each[0].picture.clientWidth) return
-    spare ??= new Stage(el('canvas'), new Atlas(seed))
-    spare.draw({ ...HOME, k: 10 }, plane.t, plane.clock, null, null)
-    portraits.paint(spare)
+    hang(t)
+    const round = lap(t)
+    if (round) ui.at((t - round.from) / round.whole, timeText(t - round.from, round.whole), timeText(round.whole, round.whole))
+    const [title, line] = v === 'sheet'
+      ? ['Every contraption', `${EACH.length} in ${EVERY.length} worlds`]
+      : piece ? [capital(piece.name), `${CALLED[piece.realm]} · ${REALMS[piece.realm].school}`]
+      : [CALLED[world!], `Map ${plane.indexAt(t) + 1} · ${plane.called(t)}`]
+    const size = inView().size(exportScale).join(' × ')
+    if (told === (told = [title, line, size, round?.whole].join('|'))) return
+    ui.say(title, line)
+    dims.textContent = size
+    saveLoopBtn.title = !canWebm
+      ? 'WebM export needs a browser that can record the canvas.'
+      : round ? `WebM of ${v === 'piece' ? 'it once round' : 'this map from end to end'}: ${round.whole.toFixed(1)}s at the size it is on the screen` : ''
   }
-  function frame(dt: number): void {
-    plane.step(dt)
-    if (asked !== null) take(asked)
-    plane.draw()
-    shelve()
-    tell()
-  }
-  function tick(now: number): void {
+  writeUrl('keep')
+  mount()
+  frame()
+  raf = requestAnimationFrame(function tick() {
     if (!alive) return
-    const dt = Math.min(0.05, (now - last) / 1000)
-    last = now
-    // A picture is only made into a file while the browser has nothing else to do, so the plane holds still for it.
-    if (!held && !filing) {
-      frame(dt)
-      address(now)
-    }
-    requestAnimationFrame(tick)
-  }
-  // The first of it now, and not on the next frame: until then the canvas is black.
-  frame(0)
-  requestAnimationFrame(tick)
+    frame()
+    raf = requestAnimationFrame(tick)
+  })
 
-  // Dev handle for scripted capture, as the page's.
+  // Dev handle for scripted capture, as the other side's.
   if (import.meta.env.DEV) {
     ;(window as unknown as Record<string, unknown>).rube = {
-      plane,
-      only,
-      pick,
-      another,
+      seek, now, setPaused, reroll, pick, run, step, back, setOverview, lap,
       togglePanel: () => shell.toggle(),
-      hold: (on: boolean) => (plane.stage.exact = held = on),
-      step: frame,
+      sheet: () => sheet,
+      solo: () => made,
+      each: EACH,
     }
   }
 
   return () => {
     alive = false
-    window.removeEventListener('pointerdown', onPress, true)
+    views++
+    cancelAnimationFrame(raf)
+    if (sheet) kept.scroll = sheet.scroll()
+    window.removeEventListener('popstate', onPop)
     window.removeEventListener('keydown', onKey)
     ui.destroy()
     wayBack.node.remove()
-    spare?.close()
-    plane.close()
-    canvas.remove()
+    for (const { tile } of faces) tile.rest(true)
+    sheet?.destroy()
+    alone.destroy()
+    plane.destroy()
+    painters.close()
     if (import.meta.env.DEV) delete (window as unknown as Record<string, unknown>).rube
   }
 }

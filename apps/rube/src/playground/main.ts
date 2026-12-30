@@ -27,8 +27,8 @@ import { SHELVES, loadShelf, loadShelves, type Shelf } from './staging'
  * there (`?world=<shelf>`). Escape, the way-back button, the player's
  * button and the browser's Back all come back down to the sheet.
  *
- * The **Multiverse** (`?view=multiverse`, `multiverse.ts`) is the plane of Blue Ball Multiverse in this player: a
- * world picked from its title, one world alone if you like, at any speed, from any seed.
+ * The **Multiverse** (`?view=multiverse`, `multiverse.ts`) is the same three views of what Blue Ball Multiverse is
+ * made of: a sheet of its contraptions, a band a world; one of them alone; and a whole world run.
  *
  * Nothing staged is fetched until it is asked for. Each shelf is a chunk of
  * its own: a link to one piece or one world loads that shelf and mounts it,
@@ -47,16 +47,18 @@ export interface Ground {
   stage: HTMLElement
   /** The way over to the other side, for the head of the player. */
   swap: HTMLElement
+  /** Whether the address is still this side's: a step back may be to the other, or out of the Playground. */
+  mine(): boolean
   /** A word on the stage while there is nothing else on it. */
   say(state: 'loading' | 'failed' | null): void
-  /** What the sheet of machines was scrolled to, across a visit to the other side. */
+  /** What its sheet was scrolled to, across a visit to the other side. */
   kept: { scroll: number }
 }
 
 /** One visit. The chrome is already up; this puts a side on it, and the return stops it. */
 export function start(shell: Shell): () => void {
   const stage = document.getElementById('stage')!
-  const kept = { scroll: 0 }
+  const kept: Record<Side, { scroll: number }> = { machines: { scroll: 0 }, multiverse: { scroll: 0 } }
   /** The side that is on, the one on its way, and the address each was left at. */
   let on: Side | null = null
   let coming: Side = sideOf() ?? 'machines'
@@ -82,7 +84,7 @@ export function start(shell: Shell): () => void {
   }
 
   const swap = chips<Side>('Playground', ['machines', 'multiverse'], (s) => (s === 'machines' ? 'Machines' : 'Multiverse'), (s) => go(s))
-  swap.buttons.forEach((b, i) => (b.title = `${['The machines waiting to join Machine', 'Blue Ball Multiverse, to play with'][i]} (M)`))
+  swap.buttons.forEach((b, i) => (b.title = `${['The machines waiting to join Machine', 'The contraptions of Blue Ball Multiverse'][i]} (M)`))
 
   /** Over to a side: a step in the history, as a tab is, so Back is the way back; and it is as it was left. */
   function go(side: Side): void {
@@ -110,7 +112,7 @@ export function start(shell: Shell): () => void {
       stage.style.removeProperty('--paper')
       say(null)
       on = side
-      stop = make({ shell, stage, swap: swap.node, say, kept })
+      stop = make({ shell, stage, swap: swap.node, mine: () => sideOf() === side, say, kept: kept[side] })
       if (hand) swap.buttons.find((b) => b.classList.contains('on'))?.focus()
     } catch (err) {
       if (!alive || coming !== side) return
@@ -142,7 +144,7 @@ export function start(shell: Shell): () => void {
 }
 
 /** The side with the machines. */
-function machines({ shell, stage, swap, say, kept }: Ground): () => void {
+function machines({ shell, stage, swap, mine, say, kept }: Ground): () => void {
   let alive = true
 
 type ViewName = 'sheet' | 'piece' | 'world'
@@ -371,7 +373,7 @@ function setOverview(on: boolean): void {
 
 const onPop = () => {
   // A tab change is the host's, and the other side is `start`'s. This listener only walks the sheet.
-  if (!alive || sideOf() !== 'machines') return
+  if (!alive || !mine()) return
   const left = soloEntry()
   const current = seed
   const from = viewName()

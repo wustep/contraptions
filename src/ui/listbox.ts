@@ -122,7 +122,7 @@ export function createListbox(config: {
   value: string
   /** Accessible name for the control. */
   label: string
-  /** For a list of pictures, how many across. The words are said under them, for the one in hand. */
+  /** For a list of pictures, how many across. The words are said under them, for the one in hand. An item with no picture is a line to itself, and comes before them. */
   cols?: number
   onChange(value: string): void
 }): Listbox {
@@ -401,7 +401,9 @@ export function createListbox(config: {
       case 'ArrowDown':
       case 'ArrowUp': {
         handled()
-        const to = active + (cols || 1) * (e.key === 'ArrowDown' ? 1 : -1)
+        const [by, lines] = [e.key === 'ArrowDown' ? 1 : -1, items.filter((i) => !i.picture).length]
+        // From the lines over the pictures to the first of those, and back up to the lines from the top row of them.
+        const to = !cols || active < lines ? active + by : by < 0 && active - cols < lines ? lines - 1 : active + cols * by
         if (!open) show()
         // Off the last row of pictures there is nowhere to go; off the end of a list is its end.
         else if (!cols || items[to]) setActive(to)
