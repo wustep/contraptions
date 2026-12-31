@@ -6,8 +6,8 @@
  *
  *   npm run check:playground
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { MODE_LINKS } from '../../../src/ui/shell'
 import { R, ballAt, type Pt } from '../src/parts'
 import { beatCount, isDynamic, isFlight } from '../src/plan'
@@ -37,10 +37,24 @@ async function main(): Promise<void> {
   check('the Playground is a mode, at /playground/', tab?.path === '/playground/' && tab.label === 'Playground')
   check('it is the third tab on the switch, before Shows', MODE_LINKS[2] === tab)
   check('the switch is four modes, always', MODE_LINKS.map((m) => m.mode).join() === 'explorations,machine,playground,shows')
-  // Its two sides, each behind its own address; whoever came for the machines does not fetch the Multiverse.
+  // Its two sides, each behind its own address; whoever came for one of them does not fetch the other.
   const door = readFileSync(join(process.cwd(), 'apps/rube/src/playground/main.ts'), 'utf8')
   check('it has two sides, the machines and the Multiverse, and a way to swap', /\bswap = chips<Side>\('Playground', \['machines', 'multiverse'\]/.test(door) && door.includes("'?view=multiverse'"))
   check('the Multiverse is fetched only when it is asked for', door.includes("await import('./multiverse')") && !/^import [^'"]*['"][^'"]*multiverse/m.test(door))
+  check('and so are the machines, and what they are drawn with', door.includes("await import('./machines')") && !/^import [^'"]*['"][^'"]*(machines|staging|catalog|engine|show)/m.test(door))
+  // Followed from import to import: the machines draw what is staged, and the pieces that are in Machine, over a hundred of them, would be fetched for nothing.
+  const fetched = new Set<string>()
+  const follow = (file: string): void => {
+    if (fetched.has(file)) return
+    fetched.add(file)
+    for (const [, from] of readFileSync(file, 'utf8').matchAll(/^(?:import|export) (?!type )[^'"]*['"](\.[^'"]+)['"]/gm)) {
+      const next = [`${join(dirname(file), from)}.ts`, join(dirname(file), from, 'index.ts')].find((f) => existsSync(f))
+      if (next) follow(next)
+    }
+  }
+  const src = join(process.cwd(), 'apps/rube/src')
+  for (const f of ['machines.ts', ...['workshop', 'garden', 'harbor', 'arcade', 'alpine', 'orchestra'].map((w) => `pieces/${w}/index.ts`)]) follow(join(src, 'playground', f))
+  check('the machines fetch none of the pieces that are already in Machine', fetched.size > 100 && !['worlds.ts', ...WORLDS.map((w) => `pieces/${w.name}/index.ts`)].some((f) => fetched.has(join(src, f))), `${fetched.size} files`)
 
   /* ---------------------------------------------------------------- before anything is fetched */
 

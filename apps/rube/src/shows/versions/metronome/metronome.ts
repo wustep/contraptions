@@ -1,6 +1,8 @@
 import { Show } from '../../../show'
 import type { Note } from '../../ticks'
 import { RetimedShow, musicTimeOf, timeMap, type Knot } from '../../timemap'
+// It goes round the loop.
+import '../../../worlds'
 
 /**
  * The placeholder: a show with no recording. A procedural machine through

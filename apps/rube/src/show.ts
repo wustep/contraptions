@@ -1,5 +1,5 @@
 import { buildUniverse, hasDynamics, universeAt, type Universe, type UniversePoint } from './universe'
-import { worldAt, worldByName, worldOf, type World } from './worlds'
+import { worldAt, worldByName, worldOf, type World } from './world'
 
 /**
  * The show: an endless sequence of universes from one seed. Universe `i` is

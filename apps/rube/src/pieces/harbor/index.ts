@@ -1,4 +1,3 @@
-import type { Theme } from '../../../../../src/core/themes'
 import type { World } from '../../worlds'
 import { portal } from '../portal'
 import { anchor } from './anchor'
@@ -24,6 +23,7 @@ import { octopus } from './octopus'
 import { oyster } from './oyster'
 import { paddlewheel } from './paddlewheel'
 import { pelican } from './pelican'
+import { place } from './place'
 import { puffer } from './puffer'
 import { pierRail } from './rail'
 import { rod } from './rod'
@@ -85,36 +85,8 @@ import { whirlpool } from './whirlpool'
  *   portal      the door at either end of a map; the far side is always a new map
  */
 
-/**
- * Sea and sky: the palettes the harbor is painted in. The pier by day and
- * the pier at the end of it, and no third: the harbor is a place above the
- * water in daylight, and night is the arcade's.
- */
-const THEMES: Theme[] = [
-  {
-    name: 'harbor',
-    label: 'Harbor',
-    bg: '#E6F0F5',
-    ink: '#14324A',
-    colors: ['#1B6CA8', '#E8553F', '#F2C14E', '#2FA38A', '#F7F7F2'],
-    note: 'navy, coral and sand on a sea-sky paper',
-  },
-  {
-    name: 'sundown',
-    label: 'Sundown',
-    bg: '#F6E3D3',
-    ink: '#3B2A3A',
-    colors: ['#E0705A', '#F2B34C', '#3D6B8C', '#8C5B8A', '#FFF3E8'],
-    note: 'the pier at the end of the day',
-  },
-]
-
 export const harbor: World = {
-  name: 'harbor',
-  label: 'Aqua',
-  note: 'the pier: water, tide and salt',
-  themes: THEMES,
-  backdrops: ['waves', 'plain', 'waves'],
+  ...place,
   tastes: {
     tidal: {
       lighthouse: 1.6, kelp: 1.6, anchor: 1.6, whirlpool: 1.5, slipway: 1.4, jellyfish: 1.4, blowhole: 1.3, hawser: 1.2, seal: 1.2, 'lift-tall': 2, 'drop-deep': 2,

@@ -128,8 +128,16 @@ function onFrond(sh: Shape, u: number): Pt {
 }
 /** How far into its droop the frond has let the ball down level with the shelf, and when: there the ball rolls off onto it. */
 const LET_GO = (() => {
-  for (let f = 0; f < 1; f += 1 / 4000) if (onFrond(drooped(f), U_HOLD)[1] >= -1) return f
-  return 1
+  // It only ever goes down, so the place is found by halving, and then the first of 4000 steps past it.
+  let [above, level] = [0, 1]
+  for (let i = 0; i < 40; i++) {
+    const f = (above + level) / 2
+    if (onFrond(drooped(f), U_HOLD)[1] >= -1) level = f
+    else above = f
+  }
+  let f = 0
+  while (f < level) f += 1 / 4000
+  return f
 })()
 const T_OFF = T_TALL + DROOP * Math.sqrt(LET_GO)
 

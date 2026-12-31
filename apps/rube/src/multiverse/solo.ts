@@ -136,6 +136,21 @@ function behind({ x0, y0, x1, y1 }: Box): { x: number; y: number; s: number } {
   return { x: at(x0, x1, W), y: at(y0, y1, H), s }
 }
 
+/**
+ * One way over a box, `from` to `to`, of a panel `long` that starts at `at` and is `all` pixels: which times it is laid,
+ * the pixels of it that are seen in any of them, and where those go, about the middle of it. `over` is what it is drawn
+ * larger by. All of it is in cells but the pixels.
+ */
+function laid(at: number, long: number, over: number, from: number, to: number, all: number) {
+  const times: number[] = []
+  for (let i = Math.floor((from - at) / long + 1e-6); at + i * long < to - 1e-6; i++) times.push(i)
+  const a = long + over
+  const seen = times.flatMap((i) => [from, to].map((v) => ((v - at - (i + 0.5) * long) * (i & 1 ? -1 : 1)) / a + 0.5))
+  // A few more, for what the smoothing takes in from beside them.
+  const [first, last] = [Math.max(0, Math.floor(Math.min(...seen) * all) - 4), Math.min(all, Math.ceil(Math.max(...seen) * all) + 4)]
+  return { times, all, from: first, to: last, at: (first / all - 0.5) * a, long: ((last - first) / all) * a }
+}
+
 /** Its ground, with the plain track on it: painted once, and best not on the main thread (`bake.worker.ts`). */
 export function groundOf({ realm: id, u }: Solo, box: Box): OffscreenCanvas | HTMLCanvasElement {
   const { x0, y0, x1, y1, k } = box
@@ -143,10 +158,6 @@ export function groundOf({ realm: id, u }: Solo, box: Box): OffscreenCanvas | HT
   const rng = makeRng(`${u.seed}#ground`)
   const view = PATTERNS.has(id) ? { x: 0, y: 0, s: 1 } : behind(box)
   const per = Math.min(k * view.s, FINEST)
-  const panel = makeCanvas(W * per, H * per)
-  const f = ctxOf(panel)
-  f.scale(panel.width / W, panel.height / H)
-  f.lineCap = f.lineJoin = 'round'
   // The places on it that have something in front of them, however large it is.
   const taken = new Set<number>()
   const under = (v: number, from: number) => (v - from) / view.s
@@ -154,7 +165,18 @@ export function groundOf({ realm: id, u }: Solo, box: Box): OffscreenCanvas | HT
   for (const [x, y] of busy) {
     for (let j = Math.floor(under(y, view.y)); j < under(y + 1, view.y); j++) for (let i = Math.floor(under(x, view.x)); i < under(x + 1, view.x); i++) taken.add(j * 100 + i)
   }
-  realm.ground(f, pal, rng.fork('ground'), { free: (x, y) => !taken.has(y * 100 + x), runs, scale: per })
+
+  // The panel goes over the box as many times as it takes, turned over at each edge of it, and a hair over its edges, or
+  // they would show. No more of it is painted than is in the box one way or another, which is often a small part.
+  const across = laid(view.x, W * view.s, 1 / k, x0, x1, Math.ceil(W * per))
+  const down = laid(view.y, H * view.s, 1 / k, y0, y1, Math.ceil(H * per))
+  const panel = makeCanvas(across.to - across.from, down.to - down.from)
+  const f = ctxOf(panel)
+  f.setTransform(across.all / W, 0, 0, down.all / H, -across.from, -down.from)
+  f.lineCap = f.lineJoin = 'round'
+  const [cx, cy] = [W / across.all, H / down.all]
+  const sight = { x0: across.from * cx, y0: down.from * cy, x1: across.to * cx, y1: down.to * cy }
+  realm.ground(f, pal, rng.fork('ground'), { free: (x, y) => !taken.has(y * 100 + x), runs, scale: per, sight })
 
   const canvas = makeCanvas(Math.round((x1 - x0) * k), Math.round((y1 - y0) * k))
   const g = ctxOf(canvas)
@@ -162,14 +184,12 @@ export function groundOf({ realm: id, u }: Solo, box: Box): OffscreenCanvas | HT
   g.translate(-x0, -y0)
   g.lineCap = g.lineJoin = 'round'
   g.imageSmoothingQuality = 'high'
-  const [w, h] = [W * view.s, H * view.s]
-  for (let j = Math.floor((y0 - view.y) / h + 1e-6); view.y + j * h < y1 - 1e-6; j++) {
-    for (let i = Math.floor((x0 - view.x) / w + 1e-6); view.x + i * w < x1 - 1e-6; i++) {
+  for (const j of down.times) {
+    for (const i of across.times) {
       g.save()
-      g.translate(view.x + (i + 0.5) * w, view.y + (j + 0.5) * h)
+      g.translate(view.x + (i + 0.5) * W * view.s, view.y + (j + 0.5) * H * view.s)
       g.scale(i & 1 ? -1 : 1, j & 1 ? -1 : 1)
-      // A hair over its edges, or they would show.
-      g.drawImage(panel as CanvasImageSource, -w / 2 - 0.5 / k, -h / 2 - 0.5 / k, w + 1 / k, h + 1 / k)
+      g.drawImage(panel as CanvasImageSource, across.at, down.at, across.long, down.long)
       g.restore()
     }
   }

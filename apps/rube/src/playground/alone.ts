@@ -42,6 +42,8 @@ export function createAlone(host: HTMLElement, card: HTMLElement, painters: Pain
   /** The size the stage was on the last frame, and when it last changed. */
   let was = ''
   let since = 0
+  /** All that the picture on it was made from: one that stands still, paused, is painted once. */
+  let drawn = ''
   /** A file is of all of the stage, whatever stands over it. */
   let filing = false
 
@@ -106,7 +108,10 @@ export function createAlone(host: HTMLElement, card: HTMLElement, painters: Pain
       was = size
       since = now
     }
-    paint(g, at, px, t, ground, ground ? clamp((now - ground.born) / 1000 / RISE) : 0)
+    const rise = ground ? clamp((now - ground.born) / 1000 / RISE) : 0
+    const drawing = [t, across, down, at.k, at.x0, at.y0, ground?.picture.width, rise].join()
+    if (drawing !== drawn) paint(g, at, px, t, ground, rise)
+    drawn = drawing
     // The first is painted at once, and another when what is wanted of it has changed and stayed so.
     if (asked || (ground && (now - since < SETTLED || (inside(at, ground.box) && at.k * px <= ground.box.k * 1.02)))) return
     const [mine, want] = [solo, reach(px)]
@@ -134,6 +139,7 @@ export function createAlone(host: HTMLElement, card: HTMLElement, painters: Pain
       solo = next
       seed = from
       was = ''
+      drawn = ''
       canvas.hidden = !next
       if (next) canvas.setAttribute('aria-label', `${next.c.name}, with a ball going through it`)
       else canvas.width = canvas.height = 0

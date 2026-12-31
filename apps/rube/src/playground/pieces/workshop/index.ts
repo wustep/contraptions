@@ -1,4 +1,4 @@
-import { workshop } from '../../../pieces/workshop'
+import { place } from '../../../pieces/workshop/place'
 import { additions, type Shelf } from '../../staging'
 import { bellows } from './bellows'
 import { fuse } from './fuse'
@@ -15,7 +15,7 @@ import { wringer } from './wringer'
  * then the ones a craft pass took out of the workshop, newest cut first,
  * each as it stood on the day it went.
  */
-export const shelf: Shelf = additions(workshop, [
+export const shelf: Shelf = additions(place, [
   [slinky, 'new', 'into the top coil of a slinky stood at the head of two wide stairs, a snug fit, like an egg into a cup; the stack sinks, comes back and tips, and the coils pour over in an arch onto the stair below with the ball in their end, then over again to the next, where the stack nods till its rim meets the rail and the ball rolls out; let go of the weight, it springs back, sways and stands'],
   [steplift, 'new', 'onto the first step of a step lift, against the next step\u2019s flank; a wheel turns, a rod raises and lowers a comb of three steps between two fixed ones, and the ball is handed up a stair at a time, tick, tick, tick, onto the rail a floor above; three turns, and the comb stops down'],
   [mousetrap, 'new', 'into the bowl of a spoon lashed to the hammer of a mousetrap the size of a bench; its weight rocks the bait plate, the hold-down bar slips its catch and flies up, and the hammer snaps over and throws the ball from the spoon in a high arc, over a gap or up a floor; the hammer slaps the board and the whole trap jumps'],

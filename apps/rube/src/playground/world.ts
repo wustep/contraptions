@@ -42,6 +42,8 @@ const PAN = 1.1
 const EARLY = 0.35
 /** Milliseconds a file waits, at the most, for the last of what is in it to be painted. */
 const PATIENCE = 4000
+/** Milliseconds a view of it that stands still is painted for, from when the last of it has come: every plate has by then been painted as it is now. */
+const DONE = 1500
 
 /** The ball in one map: which it is, and when, by the clock, it comes in. */
 interface Leg {
@@ -67,6 +69,9 @@ export function createWorld(host: HTMLElement): World {
   let far = 0
   let last = 0
   let filing = false
+  /** What was last asked for, and when that last changed or something more of it came. */
+  let asked = ''
+  let since = 0
 
   /* ------------------------------------------------------------------ the way it goes */
 
@@ -208,6 +213,7 @@ export function createWorld(host: HTMLElement): World {
       const track = Math.max(0, u.tracks.findIndex((t) => u.stands.some((s) => s.placed.c.big && s.track === t)))
       const rider: Rider = { i: 0, j: 0, track, n: 20 }
       zero = boarded(u, rider)
+      asked = ''
       legs = [{ rider, begin: 0, track: u.tracks[track] }]
       far = out
       canvas.setAttribute('aria-label', 'One world of the Multiverse, and a ball on its way through it')
@@ -218,7 +224,11 @@ export function createWorld(host: HTMLElement): World {
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       far = calm.matches || Math.abs(out - far) < 0.002 ? out : far + (out - far) * (1 - Math.exp(-dt * 6))
-      draw(stage, t)
+      // Paused, there is a time when all of it is there and nothing moves.
+      const { w, h, clear } = seen()
+      const ask = [t, far, w, h, clear, window.devicePixelRatio].join()
+      if (ask !== asked || stage.rough || stage.waiting) [asked, since] = [ask, now]
+      if (now - since < DONE) draw(stage, t)
     },
     indexAt,
     begin,
@@ -272,6 +282,7 @@ export function createWorld(host: HTMLElement): World {
         await saveWebm(canvas, filename, Math.round(leg(i).track.dur * FPS), (n) => draw(on, begin(i) + n / FPS), progress)
       } finally {
         filing = on.exact = false
+        asked = ''
       }
     },
     destroy() {
