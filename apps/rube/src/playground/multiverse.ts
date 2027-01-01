@@ -7,11 +7,12 @@ import { EXPORT_SCALES, loadView, saveView, timeText } from '../../../../src/ui/
 import { EVERY, H, W, type RealmId } from '../multiverse/atlas'
 import { CALLED, REALMS } from '../multiverse/realms'
 import { EACH, coloursOf, slugOf, solo, type Solo, type Which } from '../multiverse/solo'
+import { density } from '../multiverse/still'
 import { createAlone } from './alone'
 import type { Ground } from './main'
 import { createPainters } from './painters'
 import { createSheet, type Sheet } from './sheet'
-import { Tile, density, inTurn } from './tile'
+import { Tile, inTurn } from './tile'
 import { createWorld } from './world'
 
 /**

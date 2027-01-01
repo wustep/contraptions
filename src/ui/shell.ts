@@ -1,7 +1,7 @@
 /**
- * The chrome the modes share: a bar at the foot of the stage, on its right, and the player that opens from it. It is
- * Blue Ball Multiverse's (`apps/rube/src/multiverse`): ink and white over whatever is on the stage, no shadows and no
- * borders but a hairline on a stage as dark as they are, and as little of it as will do.
+ * The chrome the modes share: a bar at the foot of the stage, on its right, and the player that opens from it. Ink and
+ * white over whatever is on the stage, no shadows and no borders but a hairline on a stage as dark as they are, and as
+ * little of it as will do.
  *
  * Closed, the bar is what is on, with its play button. Open, the player stands over it as a card, and the bar is the
  * mode switch. The two never move: the handle at the bar's end (or P) brings the card out and puts it away, and it is
@@ -12,14 +12,14 @@
  * left (`room`), on one damped curve. (Not a show's, which is composed for the whole stage and is played under the
  * card's corner.) A phone has no picture to spare, and there the stage ends where the card begins.
  *
- * Machine (the show, in the code), Explorations (the sandbox), Shows (Machine set to music), the Builder and the
- * Playground (where pieces and worlds wait to be let into Machine) fill the card, all from the same parts
- * (`player.ts`), so they read as one player with different things in it: what is on and the way to pick another, the
- * clock, a row of buttons, and the settings behind the last of them. A switch starts the mode afresh: it does not
- * carry a seed across. On four of them a tab click stays in this document: the address changes and the stage is
- * swapped, and the bar and the card's open or closed state are not built again. The links stay real addresses, so a
- * deep link, a modified click and the back button land where they always did. The Builder is still its own page, and
- * is off the switch for now.
+ * Machine (the show, in the code), Explorations (the sandbox), Shows (Machine set to music), the Playground (where
+ * pieces and worlds wait to be let into Machine), Blue Ball Multiverse and the Builder fill the card, all from the same
+ * parts (`player.ts`), so they read as one player with different things in it: what is on and the way to pick another,
+ * the clock, a row of buttons, and the settings behind the last of them. A switch starts the mode afresh: it does not
+ * carry a seed across. On all of them but the Builder a tab click stays in this document: the address changes and the
+ * stage is swapped, and the bar and the card's open or closed state are not built again. The links stay real addresses,
+ * so a deep link, a modified click and the back button land where they always did. The Builder is still its own page,
+ * and is off the switch for now.
  *
  * Every mode but the Builder opens with the card away, since there the piece leads; the Builder is worked from its
  * card and starts with it out. Once the card has been opened or closed, that choice is kept for the session.
@@ -27,15 +27,14 @@
  * The backtick clears the stage of all of it for the piece alone, and the backtick again puts back exactly what was
  * there. Fullscreen (F, or its button in every player) takes the whole page rather than the stage alone.
  *
- * The switch is a tab a mode, each with its name, and after them Blue Ball Multiverse, a page by itself. The site's
- * name is not printed: it is the chrome's heading, for a screen reader. Theater (the ticked shows, the favourites to
- * begin with, shuffled, one after another) is not a tab: it is a way of watching Shows, so its door is on the Shows
- * player, and while it is on the Shows tab stays lit.
+ * The switch is a tab a mode, each with its name. The site's name is not printed: it is the chrome's heading, for a
+ * screen reader. Theater (the ticked shows, the favourites to begin with, shuffled, one after another) is not a tab: it
+ * is a way of watching Shows, so its door is on the Shows player, and while it is on the Shows tab stays lit.
  */
 
 import { room } from '../core/room'
 
-export type ShellMode = 'machine' | 'explorations' | 'shows' | 'builder' | 'playground' | 'theater'
+export type ShellMode = 'machine' | 'explorations' | 'shows' | 'builder' | 'playground' | 'multiverse' | 'theater'
 
 interface ModeLink {
   mode: ShellMode
@@ -50,18 +49,13 @@ export const MODE_LINKS: readonly ModeLink[] = [
   // { mode: 'builder', label: 'Builder', path: '/builder/' },
   { mode: 'playground', label: 'Playground', path: '/playground/' },
   { mode: 'shows', label: 'Shows', path: '/shows/' },
+  { mode: 'multiverse', label: 'Multiverse', path: '/multiverse/' },
 ]
 
 /** Modes with an address of their own and no tab: each is reached from inside another, whose tab it lights. */
 export const HIDDEN_LINKS: readonly (ModeLink & { under: ShellMode })[] = [
   { mode: 'theater', label: 'Theater', path: '/theater/', under: 'shows' },
 ]
-
-/**
- * The last tab on the switch, and not a mode: Blue Ball Multiverse is a page by itself, with none of this chrome round
- * it. So its tab is a plain link, and is never the one that is lit.
- */
-export const MULTIVERSE_LINK = { label: 'Multiverse', path: '/multiverse/' } as const
 
 /** The tab that is lit for a mode: its own, or the one it is reached from. */
 export function tabOf(mode: ShellMode): ShellMode {
@@ -95,6 +89,8 @@ export interface Shell {
   setPanel(open: boolean): void
   /** Keep the bar on the stage however long it is left alone (Shows, while a show is paused). */
   hold(on: boolean): void
+  /** Bring the bar back for a while, as a movement does (the Multiverse, as it is scrolled). */
+  wake(): void
   /** Told as the card is put away. */
   onAway: (() => void) | null
   /** Clear the stage of every piece of chrome, or put it all back as it was. */
@@ -132,10 +128,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-/**
- * The marks, on a 24 by 24 grid: the Multiverse's hand, a 2px line with round ends. The few that are a shape rather
- * than a line are filled (`SOLID`).
- */
+/** The marks, on a 24 by 24 grid: a 2px line with round ends. The few that are a shape rather than a line are filled (`SOLID`). */
 export const ICON = {
   play: ['M8.5 6.5v11l9-5.5z'],
   pause: ['M9 6.5v11M15 6.5v11'],
@@ -149,13 +142,14 @@ export const ICON = {
   muted: ['M5 10v4h3l4.5 3.5v-11L8 10z', 'M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10', 'M4 4l16 16'],
   nearer: ['M6 12h12M12 6v12'],
   further: ['M6 12h12'],
+  home: ['M4 11.5 12 5l8 6.5M6.5 10v9h11v-9'],
   // Four corners going out to the edges, and the same four drawn back in.
   fullscreen: ['M5 9V5h4M15 5h4v4M19 15v4h-4M9 19H5v-4'],
   windowed: ['M9 5v4H5M19 9h-4V5M15 19v-4h4M5 15h4v4'],
   settings: ['M5 8h6.5M17.5 8H19M5 16h1.5M12.5 16H19', 'M14.5 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM9.5 13.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'],
   // Theater is the shows shuffled, one after another, and that has a mark everybody knows.
   theater: ['M4 7h3.2c1.2 0 2.2.6 2.9 1.5l3.8 6.9c.6 1 1.7 1.6 2.9 1.6H20', 'M4 17h3.2c1.2 0 2.2-.6 2.9-1.6l.4-.6M13.4 9.3l.5-.8C14.5 7.6 15.6 7 16.8 7H20', 'M17.5 4.5 20 7l-2.5 2.5M17.5 14.5 20 17l-2.5 2.5'],
-  // The sheet of every piece: the Multiverse's own mark for all its worlds.
+  // The sheet of every piece.
   catalog: ['M5 7h6v4H5zM13 7h6v4h-6zM5 13h6v4H5zM13 13h6v4h-6z'],
   grid: ['M5 5h14v14H5zM5 12h14M12 5v14'],
   undo: ['M8.5 6.5 4.5 10.5l4 4', 'M5 10.5h9.5a4.5 4.5 0 0 1 0 9H10'],
@@ -305,18 +299,14 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
 
   // The mode switch: a tab a mode, each with its name under its mark, the one
   // you are on lit. Real links, so the address is the mode and the back button
-  // undoes a switch. On the four modes a plain click is handled here and the
-  // page does not reload; a modified click still navigates.
-  const makeTab = (label: string, path: string, mark: string[]) => {
-    const a = el('a', { href: path, class: 'mode-tab' }, [icon(mark), el('span', {}, [label])])
-    // Remember before the page changes, so a real navigation, and Back from one, opens as this one stood.
-    a.addEventListener('click', () => rememberPanel(isOpen()))
-    return a
-  }
+  // undoes a switch. A plain click is handled here and the page does not
+  // reload; a modified click still navigates.
   let currentMode = mode
   const makeLink = (m: ModeLink) => {
-    const a = makeTab(m.label, m.path, ICON[m.mode])
+    const a = el('a', { href: m.path, class: m.mode === 'multiverse' ? 'mode-tab ball' : 'mode-tab' }, [icon(ICON[m.mode]), el('span', {}, [m.label])])
     a.addEventListener('click', (e) => {
+      // Remember before the page changes, so a real navigation, and Back from one, opens as this one stood.
+      rememberPanel(isOpen())
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       // The tab you are on is a label, not a reload. Lit for a mode reached from it (Theater), it is the way back.
       if (m.mode === currentMode) {
@@ -341,9 +331,7 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
     }
   }
   setMode(mode)
-  const multiverse = makeTab(MULTIVERSE_LINK.label, MULTIVERSE_LINK.path, ICON.multiverse)
-  multiverse.classList.add('ball')
-  const switcher = el('nav', { class: 'mode-switch', 'aria-label': 'Mode' }, [...links.map((l) => l.a), multiverse])
+  const switcher = el('nav', { class: 'mode-switch', 'aria-label': 'Mode' }, links.map((l) => l.a))
 
   // Fullscreen: every player ends its row with it. It follows whatever changed it: the button, F, Esc, or the
   // browser's own exit.
@@ -511,13 +499,13 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
     }
   })
 
-  // The piece leads: Machine, Explorations, Shows and the Playground open with
-  // the card away, unless this session already chose. Set here rather than
-  // through toggle so nothing is focused on load. The pages set the class in
-  // their markup too, so the first paint is already without it; this covers
-  // any host that did not. The Builder is nothing without its card, and opens
-  // with it out until the session says otherwise. A page opens as it stands:
-  // the slide is for a change, not for arriving.
+  // The piece leads: every mode but the Builder opens with the card away,
+  // unless this session already chose. Set here rather than through toggle so
+  // nothing is focused on load. The pages set the class in their markup too,
+  // so the first paint is already without it; this covers any host that did
+  // not. The Builder is nothing without its card, and opens with it out until
+  // the session says otherwise. A page opens as it stands: the slide is for a
+  // change, not for arriving.
   page.add('panel-still')
   requestAnimationFrame(() => requestAnimationFrame(() => page.remove('panel-still')))
   const pref = panelPref()
@@ -550,6 +538,7 @@ export function createShell(root: HTMLElement, mode: ShellMode): Shell {
       held = on
       wake()
     },
+    wake,
     toggleBare,
     go(next, href) {
       rememberPanel(isOpen())

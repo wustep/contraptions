@@ -5,8 +5,6 @@ import type { Painters, Picture } from './painters'
 
 /** Cells to the shorter side of a tile, at the least. */
 const LEAST = 3
-/** The longest edge a file is painted to. Past this a browser hands back an empty canvas instead of a big one. */
-const EDGE = 8192
 /** Milliseconds a thing has kept its size for before it is painted anew at it: until then it is only drawn larger or smaller. */
 export const SETTLED = 160
 /** Milliseconds between frames past which there are fewer tiles painted on each; and the fewest, as a share of those in sight. */
@@ -15,12 +13,6 @@ const FEW = 1 / 8
 /** The share of the time from one frame to the next that goes on getting tiles ready, and the least and the most milliseconds of it. A fixed few would take a slow phone a great many frames. */
 const SHARE = 1 / 3
 const BRIEF = [6, 30] as const
-
-/** Pixels to a pixel of the page: on the screen, or for a file of a picture `w` by `h` that is supersampled by `scale`. */
-export function density(scale = 1, w = 0, h = 0): number {
-  const px = Math.min(2, window.devicePixelRatio || 1)
-  return w && h ? Math.max(px, Math.min(px * scale, EDGE / Math.max(w, h))) : px
-}
 
 /** One contraption running by itself on a small canvas: a tile of the sheet, or a picture in a list. */
 export class Tile {

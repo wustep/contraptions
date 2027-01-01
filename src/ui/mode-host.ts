@@ -3,8 +3,8 @@ import { modeFromPath } from './mode-path'
 import { clientNavigation, createShell, type Shell, type ShellMode } from './shell'
 
 /**
- * One document for the four modes, and Theater, which is reached from Shows. Each page still has its own address and
- * its own entry, so a deep link loads that mode directly. A tab click does
+ * One document for every mode on the switch, and Theater, which is reached from Shows. Each page still has its own address
+ * and its own entry, so a deep link loads that mode directly. A tab click does
  * not. The chrome is built once; the mode that is leaving stops its clock,
  * its keys and its canvas; the one that is arriving fills the same card
  * and the same stage. The back button is a switch too, except when the
@@ -20,6 +20,7 @@ const TITLE: Record<ShellMode, string> = {
   shows: 'contraptions · shows',
   builder: 'contraptions · builder',
   playground: 'contraptions · playground',
+  multiverse: 'multiverse',
   theater: 'contraptions · theater',
 }
 
@@ -54,6 +55,9 @@ async function loadMount(mode: ShellMode): Promise<ModeMount> {
       break
     case 'playground':
       await import('../../apps/rube/src/playground/main')
+      break
+    case 'multiverse':
+      await import('../../apps/rube/src/multiverse/main')
       break
     case 'theater':
       await import('../../apps/rube/src/shows/theater')
@@ -98,6 +102,8 @@ async function activate(mode: ShellMode): Promise<void> {
   } finally {
     stop = null
   }
+  // And again: a mode that has a title of its own (a show's name) may have said it once more as it stopped.
+  document.title = TITLE[mode]
   // A press inside the old mode's player (Theater's door, its Next) is about to lose its button. The keyboard goes to
   // the lit tab of the mode switch, which stays, and not to the top of the page.
   const focusWasHere = shell.root.contains(document.activeElement)

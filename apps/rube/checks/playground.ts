@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   const tab = MODE_LINKS.find((m) => m.mode === 'playground')
   check('the Playground is a mode, at /playground/', tab?.path === '/playground/' && tab.label === 'Playground')
   check('it is the third tab on the switch, before Shows', MODE_LINKS[2] === tab)
-  check('the switch is four modes, always', MODE_LINKS.map((m) => m.mode).join() === 'explorations,machine,playground,shows')
+  check('the switch is five modes, always', MODE_LINKS.map((m) => m.mode).join() === 'explorations,machine,playground,shows,multiverse')
   // Its two sides, each behind its own address; whoever came for one of them does not fetch the other.
   const door = readFileSync(join(process.cwd(), 'apps/rube/src/playground/main.ts'), 'utf8')
   check('it has two sides, the machines and the Multiverse, and a way to swap', /\bswap = chips<Side>\('Playground', \['machines', 'multiverse'\]/.test(door) && door.includes("'?view=multiverse'"))

@@ -1164,8 +1164,8 @@ function thePages(): void {
     /const auto = new Autoplay\(\{/.test(player) && /waits: \(\) => auto\.waits/.test(player) && /onReturn\(\(\) => auto\.returned\(\)\)/.test(player) && /auto\.look\(\)/.test(player))
   check('so does the Multiverse, and its picture', /new Autoplay\(\{/.test(sound) && /onReturn\(\(\) => this\.auto\.returned\(\)\)/.test(sound) && /held \|\| bare \|\| !sound\.auto\.waits/.test(world))
   check('where it stands still for music that is slow to come it says so, in its opening too, and M or a press on that has it go on without',
-    /if \(late\) \{\s*tell\(\)\s*chrome\(\)\s*\}/.test(world) && world.includes("if (!sound.auto.waits || e.key.toLowerCase() !== 'm') return waits ? undefined : opening.hurry()") &&
-    /if \(late && b === buttons\.ride\) hear\(\)\s*else if \(opening\) opening\.hurry\(\)/.test(world) && read('apps/rube/src/multiverse/style.css').includes('.opening:not(.late) .bar'))
+    /\n  remind\(!go && over\.node\.hidden && sound\.auto\.quiet > LATE\)\n[\s\S]*?\n  if \(opening\) \{\n/.test(world) && /const own = key === 'm' \|\| [^\n]*\n\s*if \(!own\) return waits \|\| PASSING\.has\(key\) \? undefined : opening\.hurry\(\)/.test(world) &&
+    /\n  m: hear,\n/.test(world) && /without\.addEventListener\('click', hear\)/.test(world) && !/\.opening [^{]*\.stage-note/.test(read('apps/rube/src/multiverse/style.css')))
   check('there is one button for it, the same on both', [player, world].every((s) => /createPlayOver\(\(\) => /.test(s) && /over\.follow\((sound\.)?auto/.test(s)))
   check('nobody takes a browser\'s word for it that music plays', [player, world, sound].every((s) => !/\.play\(\)\.then/.test(s) && !/NotAllowedError/.test(s)))
   const over = read('src/ui/play-over.ts')

@@ -29,8 +29,8 @@ export interface ListboxItem {
   swatches?: ListboxSwatches
   /** Small leading glyph, e.g. a mini layout diagram. Cloned per use. */
   glyph?: SVGSVGElement
-  /** The heading this option sits under in the list. Items of a group should be adjacent. */
-  group?: string
+  /** The heading this option sits under in the list: words, or a node where they change. Items of a group should be adjacent. */
+  group?: string | Node
   /** Small trailing glyph set just after the option's label, e.g. a favourite's star. Cloned per use. */
   mark?: SVGSVGElement
   /** The picture it is picked by, in a list of pictures (`cols`). */
@@ -124,9 +124,11 @@ export function createListbox(config: {
   label: string
   /** For a list of pictures, how many across. The words are said under them, for the one in hand. An item with no picture is a line to itself, and comes before them. */
   cols?: number
+  /** Whether to pick the one that is on is to pick it again: where that is another of its kind, and not the same thing. */
+  again?: boolean
   onChange(value: string): void
 }): Listbox {
-  const { cols = 0 } = config
+  const { cols = 0, again = false } = config
   let items = config.items
   const id = `lb-${uid++}`
   let value = config.value
@@ -202,7 +204,7 @@ export function createListbox(config: {
       if (item.group !== undefined && item.group !== items[i - 1]?.group) {
         const head = make('div', 'lb-group-head')
         head.id = `${id}-g${i}`
-        head.textContent = item.group
+        head.append(item.group)
         group = make('div', 'lb-group')
         group.setAttribute('role', 'group')
         group.setAttribute('aria-labelledby', head.id)
@@ -358,7 +360,7 @@ export function createListbox(config: {
     const next = items[i]?.value
     close()
     if (byHand) trigger.blur()
-    if (next === undefined || next === value) return
+    if (next === undefined || (next === value && !again)) return
     value = next
     paint()
     config.onChange(next)

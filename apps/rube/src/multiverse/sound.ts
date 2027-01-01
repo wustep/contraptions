@@ -41,6 +41,7 @@ function kept(): boolean {
 
 export class Sound {
   readonly auto: Autoplay
+  private readonly off: () => void
   private on = kept()
   private audio: HTMLAudioElement | null = null
   private element: ReturnType<typeof elementOf> | null = null
@@ -63,7 +64,21 @@ export class Sound {
         changed()
       },
     })
-    onReturn(() => this.auto.returned())
+    this.off = onReturn(() => this.auto.returned())
+  }
+
+  /** Another mode has come in: nothing more is heard of it. */
+  destroy(): void {
+    this.off()
+    // What was still being asked for is not wanted any more.
+    this.paused = true
+    this.auto.rest()
+    clearTimeout(this.stopping)
+    this.audio?.pause()
+    this.audio?.remove()
+    // Or the rest of it goes on being fetched.
+    this.audio?.removeAttribute('src')
+    this.audio?.load()
   }
 
   /** The page is up. */

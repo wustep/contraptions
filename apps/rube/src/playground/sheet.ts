@@ -4,8 +4,9 @@ import { EVERY, type RealmId } from '../multiverse/atlas'
 import { ctxOf, makeCanvas, type G } from '../multiverse/kit'
 import { CALLED, REALMS } from '../multiverse/realms'
 import { EACH, coloursOf, type Which } from '../multiverse/solo'
+import { density } from '../multiverse/still'
 import type { Painters } from './painters'
-import { SETTLED, Tile, density, inTurn } from './tile'
+import { SETTLED, Tile, inTurn } from './tile'
 
 /**
  * The ground floor of the Multiverse's side: every contraption it has, each running by itself, a band a world in that
