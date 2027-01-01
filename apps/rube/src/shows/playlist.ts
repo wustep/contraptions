@@ -17,8 +17,11 @@ export interface Playlist {
   readonly current: string | null
   /** The take `next()` would give now, without moving on. */
   peek(): string | null
-  /** Move on: the next take in this round, or the first of a fresh one. Null with an empty pool. */
-  next(): string | null
+  /**
+   * Move on: the next take in this round, or the first of a fresh one. Null with an empty pool. Those in `past` lose
+   * their turn, while there is any other.
+   */
+  next(past?: ReadonlySet<string>): string | null
   /** Put a take on out of turn (a link that names it). It counts as its turn this round. */
   play(id: string): void
   /** Which takes are in. Order does not matter. */
@@ -67,12 +70,16 @@ export function createPlaylist(ids: readonly string[], random: () => number = Ma
       fill()
       return queue[0] ?? null
     },
-    next() {
-      fill()
-      const id = queue.shift() ?? null
-      if (id === null) return null
-      played.add(id)
-      current = id
+    next(past) {
+      const other = !!past && pool.some((id) => !past.has(id))
+      let id: string | null
+      do {
+        fill()
+        id = queue.shift() ?? null
+        if (id === null) return null
+        played.add(id)
+        current = id
+      } while (other && past.has(id))
       return id
     },
     play(id) {

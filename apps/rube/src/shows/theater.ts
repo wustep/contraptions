@@ -121,8 +121,8 @@ function mount(shell: Shell): () => void {
       const id = playlist.next()
       return id ? byId.get(id)! : null
     },
-    next() {
-      const id = playlist.next()
+    next(past) {
+      const id = playlist.next(past && new Set([...past].map(idOf)))
       return id ? byId.get(id)! : null
     },
     upNext() {

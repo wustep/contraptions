@@ -140,10 +140,10 @@ same voices rendered to a WAV first: the engine over the whole show, the same ro
 brought to a peak of −1.00 dBFS (no full-scale samples, about −15.6 dBFS RMS over the whole show), a few seconds' work. A video
 saved at another speed is that file time-stretched.
 
-**Audio and gestures:** the audio context is made on the first play, in the press that asked for it. Before that the
-page holds none: nothing sounds and nothing is asked of the browser. A link opened straight to the show runs its
-picture with the sound held, and the first press anywhere brings the sound in where the picture is. Where there is no
-audio context at all (the headless checks), the show is the same, silent.
+**Audio and gestures:** the audio context is made on the first play, and before that the page holds none. Where the
+browser lets a page sound by itself, that is as the show opens. Where it wants a press, which is asked of it first with
+a moment of silence (`maySound`, `src/ui/autoplay.ts`), the show waits at its top under the play button, and the context
+is made in that press. Where there is no audio context at all (the headless checks), the show is the same, silent.
 
 ## The picture
 

@@ -1,0 +1,60 @@
+/* The one press that a still picture wants (`play-over.ts`), on Shows and on the Multiverse: the player's ink and its one
+   white thing, large, in the middle. Under the bar and the card, over everything in the picture. */
+.play-over {
+  position: absolute;
+  inset: 0;
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.play-over > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(96px, 15vmin, 124px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--ink, #11142a);
+  /* The hairline that the bar has, for a picture as dark as it is. */
+  box-shadow: 0 0 0 1px rgb(169 189 255 / 0.13);
+  animation: play-over-in 200ms ease-out;
+  transition: scale 160ms ease-out;
+}
+.play-over > span::before {
+  content: '';
+  position: absolute;
+  inset: 13%;
+  border-radius: 50%;
+  background: var(--text, #fff);
+  transition: background-color 160ms;
+}
+.play-over svg { position: relative; width: 48%; height: 48%; fill: var(--ink, #11142a); stroke: var(--ink, #11142a); stroke-width: 1.6; stroke-linejoin: round; }
+.play-over .rim { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--text, #fff); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 22 78; opacity: 0; }
+.play-over:focus-visible { outline: none; }
+/* The ring stands on ink, so that it is seen on any picture. */
+.play-over:focus-visible > span { outline: 2.5px solid var(--ring, #8fabff); outline-offset: 4px; box-shadow: 0 0 0 4.5px var(--ink, #11142a); }
+.play-over:active > span { scale: 0.95; }
+/* Not for a mouse that is only somewhere on the picture. */
+@media (hover: hover) {
+  .play-over > span:hover::before { background: #dfe4ff; }
+}
+/* On its way. Not at once: what comes quickly has no need of it. */
+.play-over.waits .rim { animation: play-over-rim 300ms ease-out 250ms forwards, play-over-round 1.1s linear infinite; }
+
+@keyframes play-over-in { from { opacity: 0; scale: 0.94; } }
+@keyframes play-over-rim { to { opacity: 1; } }
+@keyframes play-over-round { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) {
+  .play-over > span { animation: none; transition: none; }
+  /* All of the rim, standing still. */
+  .play-over.waits .rim { stroke-dasharray: none; animation: play-over-rim 1ms 250ms forwards; }
+}
