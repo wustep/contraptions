@@ -1,6 +1,8 @@
 import '../../../../src/ui/styles.css'
+import { Autoplay, asMusic, onReturn, type Answer, type How } from '../../../../src/ui/autoplay'
 import { ICON, SMALL, el, icon, setOn, type Shell } from '../../../../src/ui/shell'
 import { createListbox } from '../../../../src/ui/listbox'
+import { createPlayOver } from '../../../../src/ui/play-over'
 import { act, acts, camera, chips, createPlayer, mark, remark, said, setting, speeds, toggle as onOff, type Player } from '../../../../src/ui/player'
 import { Transport, clockText } from './clock'
 import { discoverShows } from './discover'
@@ -38,13 +40,12 @@ import { FRAME_SIZES, createShowStage, type FrameSize } from './stage'
  * captions, and Save are its settings.
  *
  * A show opens playing, music and all, where the browser lets it. Where it
- * wants a gesture first, the show waits at the top with a play button on
- * the stage, and starts with its music on the first press: it never runs
- * on silently towards a sound that comes in late. A link that names the
- * show is the exception. That visit should already be going when it is
- * seen: sound if the browser allows it, and if it does not, the picture
- * anyway, with the sound brought in on the next click or key — and a
- * Sound button on the stage so a phone with the card away still says so.
+ * wants a press first, the show waits at the top under one large play
+ * button, and starts with its music on that press. Where the music is
+ * stopped later, by a call or for a tab that was left, it waits there in
+ * the same way. However it was come to, by a link, the picker or Theater,
+ * it does not run on silently (`src/ui/autoplay.ts`). Only where the music
+ * is not to be had, tried by hand as well, does it go on without, and says so.
  *
  * Theater (`theater.ts`) runs this same player with a host: the host picks
  * each show, keeps its own address, adds what is its own to the player, and
@@ -58,8 +59,11 @@ export interface ShowsHost {
   path: string
   /** The take to open with, handed the one the address named, if it named one. */
   first(named: Version | null): Version | null
-  /** The take after this one: a show has played through, or is being skipped. Null leaves the stage as it is. */
-  next(): Version | null
+  /**
+   * The take after this one: a show has played through, or is being skipped. Null leaves the stage as it is. It is none
+   * of `past`, while there is any other.
+   */
+  next(past?: ReadonlySet<Version>): Version | null
   /** What the host adds to the player. `skip` puts the next take on now; `play` puts this one on. */
   player(ui: Player, skip: () => void, play: (version: Version) => void): void
   /** A take is going on the stage. */
@@ -91,8 +95,6 @@ export function start(shell: Shell, host?: ShowsHost): () => void {
   const params = new URLSearchParams(location.search)
 /** The address named a show on arrival. A tab into Shows does not: the show is chosen here. */
 const pathShow = showFromPath(location.pathname)
-// Theater is always a named visit: a room walked into to watch, which should already be going.
-const linked = !!pathShow || !!params.get('show') || !!host
 
 /* ------------------------------------------------------------------ state */
 
@@ -107,15 +109,8 @@ let transport: Transport | null = null
 let generation = 0
 let loading = false
 let failed = ''
-/** The browser would not start the music without a gesture, and the show is waiting for one. */
-let blocked = false
 let speed = 1
 let muted = false
-/** The link is playing, and the browser is holding the sound until a gesture. Not the visitor's own mute. */
-let soundHeld = false
-let releaseSound = (): void => {}
-/** When a press last only brought the held sound in, so the same press does not also pause the stage. */
-let joinedAt = 0
 let overview = false
 let zoom = false
 let size: FrameSize = FRAME_SIZES.find((s) => s.label === '1080p') ?? FRAME_SIZES[FRAME_SIZES.length - 1]
@@ -127,6 +122,14 @@ playerHost.hidden = true
 /** `?music=file` plays the site's own file even where YouTube could, to hear the two side by side. */
 const musicPrefer = params.get('music') === 'file' ? 'file' : 'youtube'
 const music = createSoundtrack(playerHost, musicPrefer)
+const ask = (how: How): Promise<Answer> => music.play(transport?.now() ?? 0, how)
+/** How the music starts, and whether the show is to wait for it. */
+const auto = new Autoplay({
+  ask,
+  pulse: () => music.pulse(),
+  changed: () => heed(),
+})
+asMusic()
 const stage = createShowStage(stageRoot, { time: () => transport?.now() ?? 0 })
 /** A version is loaded once: its machine and its music are the same every time it is come back to. */
 const loads = new Map<Version, Promise<Performance>>()
@@ -140,12 +143,34 @@ function loadOf(version: Version): Promise<Performance> {
   return load
 }
 
-/** Under a host, a take that would not load is passed over after this long: long enough to read why. */
+/** Under a host, a take that would not load, or whose music would not, is passed over after this long: long enough to read why. */
 const SKIP_AFTER = 4000
-/** How many takes in a row may fail before a host stops passing over them. */
+/** But where this many have not loaded, or all there are have failed, only after this long: the line is gone, and may be back by then. */
 const SKIP_FAILED = 4
-let failedInARow = 0
+const SKIP_SLOWLY = 60000
+/** And where the music of one that was going stops coming, this long: with the line back it goes on by itself, and with a player that is stuck it does not. */
+const SKIP_MIDWAY = 600000
+/** What has failed since a show was last heard. */
+const failures = new Set<Version>()
+/** The one on the stage has failed, and the next goes on in a moment. */
+let passing = false
 let skipTimer = 0
+/**
+ * Under a host nobody is choosing: the stage says what would not load, then the next one goes on, as it would have at
+ * the end, and not one that has just failed while there is any other. Not round and round a pool where nothing loads
+ * (offline): after a few it takes its time. But it does not stop there for good, since nobody need be looking.
+ */
+function passOver(midway = false): void {
+  if (!host || !current) return
+  const mine = generation
+  // `failed` is the take itself. Music may be wanting in one (YouTube's, where that is blocked), and not in the next.
+  passing = !midway && !failures.has(current) && (!failed || failures.size + 1 < SKIP_FAILED)
+  failures.add(current)
+  window.clearTimeout(skipTimer)
+  skipTimer = window.setTimeout(() => {
+    if (alive && mine === generation) advance(failures)
+  }, passing ? SKIP_AFTER : midway ? SKIP_MIDWAY : SKIP_SLOWLY)
+}
 
 /** The host's next take, readied in the background so the handover to it is not cold. */
 let warmTimer = 0
@@ -180,28 +205,74 @@ const phone = window.matchMedia(SMALL)
 
 /** Music a recording can take: a file the site serves, or music made in the page, which renders one for it. */
 const hasFile = (p: Performance | null): boolean => !!(p?.soundtrack?.src || p?.soundtrack?.live)
+/** Whether there is music to play here: not YouTube's alone, where the address asks for files. */
+const hasMusic = (): boolean => !!perf?.soundtrack && (musicPrefer === 'youtube' || hasFile(perf))
+/** And whether it is on: not turned off, nor gone on without. */
+const musicOn = (): boolean => hasMusic() && !muted && !auto.lost
 
-async function play(): Promise<void> {
+/** The show goes, and its music is asked for: inside the press, where there is one behind it. `theirs` was on the music's own player, or a headset. */
+function play(press = false, theirs = false): void {
   if (!transport || recording) return
-  if (transport.ended) seek(0)
-  blocked = false
-  const from = transport.now()
+  if (transport.ended) {
+    seek(0)
+    // Music that was given up is tried again with a new start.
+    auto.lost = false
+  }
   transport.play()
+  start(press, theirs)
   sync()
-  const mine = generation
-  const result = await music.play(from)
-  if (!alive || mine !== generation || result !== 'blocked') return
-  // The music is the clock. With no music allowed yet there is no show yet: wait where it stood.
-  transport.pause()
-  transport.seek(from)
-  blocked = true
-  sync()
+}
+
+/** It was pressed for while YouTube's players were still to come, and that may not count with them. */
+let early = false
+/** Refused even to a press, as far as YouTube can tell: the browser may want that inside YouTube's own player, as iOS can. */
+const ownPress = (): boolean => auto.why === 'refused' && auto.pressed && !early && music.source() === 'youtube'
+
+/** The music is the clock, so the show waits for it. With none to hear there is nothing to wait for, and it runs on the wall. */
+function start(press: boolean, theirs = false): void {
+  early = press && music.state() === 'loading'
+  // Somebody is here, or nothing is wanting.
+  if (press || !musicOn()) failures.clear()
+  if (musicOn()) {
+    auto.want(press)
+    return
+  }
+  auto.rest()
+  // Turned off, it is not needed. But one that was started on its own player goes on there, unheard, and keeps the time.
+  if (theirs) void ask({ press })
+  else music.pause()
 }
 
 function pause(): void {
   if (!transport) return
   transport.pause()
   music.pause()
+  auto.rest()
+  sync()
+}
+
+/** The card was brought out for a press on YouTube's own player. */
+let broughtOut = false
+/** This show's music has been heard. */
+let begun = false
+/** The music has come, or stopped, or is not to be had. */
+function heed(): void {
+  if (!alive) return
+  window.clearTimeout(skipTimer)
+  passing = false
+  if (auto.phase === 'playing') {
+    begun = true
+    failures.clear()
+    if (broughtOut && phone.matches) shell.setPanel(false)
+    broughtOut = false
+  } else if (auto.lost) music.pause()
+  // Where no more of it comes midway, the line is gone, for the next show as well, and this one goes on when it is back.
+  else if (auto.why === 'failed' || auto.why === 'dry') passOver(auto.why === 'dry' && begun)
+  // To be pressed there (`onPlayer`).
+  else if (ownPress()) {
+    broughtOut = true
+    shell.setPanel(true)
+  }
   sync()
 }
 
@@ -209,20 +280,23 @@ function pause(): void {
 // the card away at once, before the picture has moved a frame; the pause that brought the card out stays as it was.
 let pausedByHand = false
 function toggle(): void {
-  if (transport?.playing) {
+  // A show held for a press stands still, whatever it was told: this is the press.
+  if (transport?.playing && auto.phase !== 'held') {
     pausedByHand = true
     pause()
     return
   }
   if (pausedByHand && phone.matches) shell.setPanel(false)
   pausedByHand = false
-  void play()
+  play(true)
 }
 
 function seek(t: number): void {
   if (!transport) return
   lastT = transport.seek(t)
   music.seek(lastT)
+  // Back from past the end of its music, which has stopped there by itself: it is asked for again.
+  if (transport.playing && auto.phase === 'playing' && music.pulse().state === 'stopped') start(true)
 }
 
 function setSpeed(next: number): void {
@@ -234,78 +308,16 @@ function setSpeed(next: number): void {
 
 function setMuted(next: boolean): void {
   muted = next
-  if (!next) soundHeld = false
   music.setMuted(next)
+  // Turned on, it is tried again even where the show had gone on without it.
+  if (!next) auto.lost = false
+  if (transport?.playing) {
+    // Turned on, it is asked for where the show is; turned off while the show waits for it, the show goes on without.
+    // What is playing when it is turned off goes on unheard, and keeps the time.
+    if (!next || auto.waits) start(true)
+    else auto.rest()
+  }
   sync()
-}
-
-/**
- * A named link. Play it as it was meant to be heard. If the browser refuses
- * the sound, keep the picture going with the sound held — muted, when the
- * browser allows that — and bring the sound in on the next click or key.
- * The picture does not wait on the play button.
- */
-async function playLinked(): Promise<void> {
-  const mine = generation
-  await play()
-  if (!alive || mine !== generation || !blocked) return
-  soundHeld = true
-  setMuted(true)
-  await play()
-  if (!alive || mine !== generation) return
-  if (blocked) {
-    // Silence was refused too. Run the picture on the wall clock; the sound
-    // catches it at the next gesture instead of the visit sitting still.
-    blocked = false
-    transport?.play()
-    sync()
-  }
-  armSound()
-}
-
-/**
- * A gesture brings the held sound in, where the picture is. It can be refused even so (a browser that wants the tap
- * inside the player's own frame, as iOS can): then the sound is held again, the picture going on muted and the Sound
- * button back for the next tap, rather than a silent show with nothing to press.
- */
-async function soundIn(): Promise<void> {
-  soundHeld = false
-  joinedAt = performance.now()
-  setMuted(false)
-  if (!transport || !perf?.soundtrack) return
-  const mine = generation
-  const result = await music.play(transport.now())
-  if (result !== 'blocked' || !alive || mine !== generation || !transport) return
-  soundHeld = true
-  setMuted(true)
-  void music.play(transport.now())
-  armSound()
-  sync()
-}
-
-/** The sound is held. The next gesture starts it where the picture is, and a control whose job is the sound keeps that job. */
-function armSound(): void {
-  releaseSound()
-  const unlock = (e: Event) => {
-    const key = e instanceof KeyboardEvent ? e.key : ''
-    const musicControl = (e.target instanceof Element && !!e.target.closest('button.music')) || key === 'm' || key === 'M'
-    releaseSound()
-    if (!alive || !soundHeld) return
-    // The music control does the unmuting itself, and starts the sound with it.
-    if (musicControl) return
-    // Space would also pause. The gesture only owed the sound; the picture stays.
-    if ((key === ' ' || key === 'Enter') && transport?.playing) {
-      e.preventDefault()
-      e.stopImmediatePropagation()
-    }
-    void soundIn()
-  }
-  releaseSound = () => {
-    window.removeEventListener('pointerdown', unlock, true)
-    window.removeEventListener('keydown', unlock, true)
-  }
-  window.addEventListener('pointerdown', unlock, true)
-  window.addEventListener('keydown', unlock, true)
 }
 
 function setOverview(on: boolean): void {
@@ -333,17 +345,11 @@ function setCamera(next: Camera): void {
 }
 
 /** Put a version on the stage from the top, and start it if asked. */
-async function open(version: Version, thenPlay: boolean | 'link'): Promise<void> {
+async function open(version: Version, thenPlay: boolean): Promise<void> {
   if (!alive) return
   const mine = ++generation
-  pausedByHand = false
-  // The hold belonged to the arrival. A show chosen from here is heard the way the visitor left the sound.
-  if (soundHeld) {
-    soundHeld = false
-    muted = false
-    music.setMuted(false)
-  }
-  releaseSound()
+  pausedByHand = passing = begun = false
+  auto.anew()
   music.load(null)
   stage.set(null)
   // Hold YouTube's box open, at its final size and shimmering, while the show loads, so the card does not jump
@@ -357,7 +363,6 @@ async function open(version: Version, thenPlay: boolean | 'link'): Promise<void>
   host?.opened?.(version)
   loading = true
   failed = ''
-  blocked = false
   saving = { text: '' }
   writeUrl()
   sync()
@@ -368,12 +373,11 @@ async function open(version: Version, thenPlay: boolean | 'link'): Promise<void>
     if (wrong.length) throw new Error(wrong.join(', '))
     perf = loaded
     loaded.dialogue?.(dialogue)
-    transport = new Transport({ duration: loaded.duration, heard: () => music.position(), loop: !!loaded.loop })
+    transport = new Transport({ duration: loaded.duration, heard: () => music.position(), waits: () => auto.waits, loop: !!loaded.loop })
     transport.setSpeed(speed)
     lastT = 0
     music.load(loaded.soundtrack ?? null)
     stage.set(loaded)
-    failedInARow = 0
     if (host?.upNext) warmNext()
   } catch (err) {
     if (!alive || mine !== generation) return
@@ -384,20 +388,11 @@ async function open(version: Version, thenPlay: boolean | 'link'): Promise<void>
     playerHost.classList.remove('yt-loading')
     console.error(err)
     failed = err instanceof Error ? err.message : String(err)
-    // Under a host nobody is choosing: the stage says it would not load, then the next one goes on, as it would have
-    // at the end. Not round and round a pool where nothing loads (offline): after a few, it waits for a reload.
-    if (host && ++failedInARow < SKIP_FAILED) {
-      window.clearTimeout(skipTimer)
-      skipTimer = window.setTimeout(() => {
-        if (alive && mine === generation) advance()
-      }, SKIP_AFTER)
-    }
+    passOver()
   }
   loading = false
   sync()
-  if (!perf || !thenPlay) return
-  if (thenPlay === 'link') void playLinked()
-  else void play()
+  if (thenPlay) play()
 }
 
 /** The take before or after this one, round the takes of this work. */
@@ -412,14 +407,14 @@ function step(dir: 1 | -1): void {
 /** A take the visitor picked out of the host's list, on now: the way the host's own next goes on. */
 function playNow(version: Version): void {
   if (recording) return
-  void open(version, 'link')
+  void open(version, true)
 }
 
 /** The host's next take, on now. A pool of one plays it again. */
-function advance(): void {
+function advance(past?: ReadonlySet<Version>): void {
   if (!host || recording) return
-  const next = host.next()
-  if (next) void open(next, 'link')
+  const next = host.next(past)
+  if (next) void open(next, true)
 }
 
 /* ------------------------------------------------------------------ the player */
@@ -447,7 +442,7 @@ const workList = createListbox({
   onChange: (work) => {
     const next = pickVersion(works, work, null)
     // Under a host a pick goes on as its next one would, and the running order carries on after it.
-    if (next && !recording) void open(next, host ? 'link' : true)
+    if (next && !recording) void open(next, true)
     // A pick refused while a recording runs: the list goes back to what is on the stage.
     else sync()
   },
@@ -459,30 +454,9 @@ if (works.length) ui.title.append(workList.node)
 else ui.title.append('No shows yet')
 ui.about.append(takeRow, note, playerHost)
 
-// The one thing to do on a stage that is standing still at either end of a show.
-const bigPlayLabel = el('span', {}, ['Play'])
-const bigPlayMark = el('span', { class: 'token' }, [icon(ICON.play)])
-const bigPlay = el('button', { type: 'button', class: 'stage-play' }, [bigPlayMark, bigPlayLabel])
-bigPlay.addEventListener('click', () => {
-  bigPlay.blur()
-  if (soundHeld) {
-    void soundIn()
-    return
-  }
-  void play()
-})
-stageRoot.append(bigPlay)
-// On a stage much wider than the show's 16:9 (a phone on its side with the panel up, an ultrawide screen) the composed
-// frame stands in the middle at full height, and the button, centred low, sat over whoever stands on its floor (Married
-// Life's opening couple, hidden behind Sound). Where the world beside the frame has room for it, it goes there: on the
-// left, clear of the player.
-const besideFrame = new ResizeObserver(() => {
-  const w = stageRoot.clientWidth
-  const half = (stageRoot.clientHeight * 8) / 9
-  const side = w / 2 - half
-  bigPlay.style.left = side >= 150 ? `${side / 2}px` : ''
-})
-besideFrame.observe(stageRoot)
+// The one thing to do on a stage that is standing still: at either end of a show, and where its music wants a press.
+const over = createPlayOver(() => play(true))
+stageRoot.append(over.node)
 
 // While a show loads, or when it would not, the stage says so: the player says it too, but the card starts away,
 // and a blank stage reads as broken. A failed load is tried again by a reload: the browser keeps a module that would
@@ -494,37 +468,30 @@ const stageNote = el('div', { class: 'stage-note', role: 'status' }, [stageNoteT
 stageNote.hidden = true
 stageRoot.append(stageNote)
 
-// The stage is the play button. Not a press on something standing on it, and not the press that only brought the
-// held sound in: that one owed the sound, and the picture keeps going.
+// The stage is the play button. Not a press on something standing on it.
 // The stage outlives this visit, so the listener is taken off it on the way out.
 const onStageClick = (e: MouseEvent) => {
   if (!alive || !transport || recording || e.button !== 0) return
   if (e.target instanceof Element && e.target.closest('button, a, iframe, input')) return
-  if (performance.now() - joinedAt < 700) return
-  toggle()
+  // On a picture that stands still while its music is on the way, it is a press for that to come, not for it to stop.
+  if (auto.phase === 'asking') play(true)
+  else toggle()
 }
 stageRoot.addEventListener('click', onStageClick)
 
-// On a phone the card takes its room from the show: away while it plays, back when it stops. And the bar stays on the
-// stage while a show stands still. Only on a change, so the card can still be opened or closed by hand in between.
+// On a phone the card takes its room from the show: away while it plays, back when it is paused. Only on a change, so the
+// card can still be opened or closed by hand in between. And the bar stays on the stage while a show stands still.
 let wasPlaying: boolean | null = null
 function followPanel(playing: boolean): void {
+  shell.hold(!playing || auto.waits)
   if (playing === wasPlaying) return
   wasPlaying = playing
   if (phone.matches) shell.setPanel(!playing)
-  shell.hold(!playing)
 }
 
 // The row, with the key of each in its title. On the left what runs the show: the top of it, its sound, and the camera.
 const restartBtn = mark(ICON.previous, 'Back to the top of the show', () => seek(0), 'Home')
-const musicBtn = mark(ICON.sound, 'Music', () => {
-  if (!soundHeld) {
-    setMuted(!muted)
-    return
-  }
-  void soundIn()
-})
-musicBtn.classList.add('music')
+const musicBtn = mark(ICON.sound, 'Music', () => setMuted(musicOn()))
 const lens = camera(CAMERAS, setCamera)
 ui.left.append(restartBtn, musicBtn, lens.out, lens.in)
 const speedChips = speeds(setSpeed)
@@ -608,8 +575,6 @@ const recordBtn = act('Video', '', () => {
   }
   if (!perf) return
   pause()
-  // The press the browser was waiting for has now been made.
-  blocked = false
   const mine = (recording = new AbortController())
   recorded = 0
   const name = `${exportName()}${speed === 1 ? '' : `-${speed}x`}`
@@ -641,28 +606,21 @@ ui.settings.append(setting('Speed', speedChips.node), dlRow, ccRow)
 // Theater is for watching: nothing to save.
 if (!host) ui.settings.append(setting('Size', sizeChips.node), setting('Save', acts(pngBtn, recordBtn)))
 // A host's own part (Theater: what is next, and the running order).
-host?.player(ui, advance, playNow)
+host?.player(ui, () => advance(), playNow)
 
 music.onChange(() => sync())
-// The browser stopped the music mid-show for want of a gesture (a cue coming in that no press was behind): hold the
-// sound, as a link that is refused holds it, the picture going on muted and the Sound button up for the press.
-music.onRefused(() => {
-  if (recording || !transport?.playing || soundHeld) return
-  soundHeld = true
-  setMuted(true)
-  void music.play(transport.now())
-  armSound()
-  sync()
-})
-// A press on YouTube's own player moves the show with it.
+// A press on YouTube's own player, or on a headset's button, moves the show with it.
 music.onPlayer((playing) => {
   // A recording owns the show, and plays the file: YouTube's player is put back to silence.
   if (recording || !transport) {
     if (playing) music.pause()
-    return
+  } else if (playing) {
+    // Given up, it is to be had after all. Turned off, it stays off. And it is to go with the show, wherever that has got to.
+    if (auto.lost) setMuted(false)
+    if (!transport.playing || auto.phase === 'held' || !musicOn()) play(true, true)
   }
-  if (playing && !transport.playing) void play()
-  else if (!playing && transport.playing) pause()
+  // Music that is to be heard holds the show by its stopping (`heed`). Turned off, it only keeps the time.
+  else if (auto.phase === 'rest') pause()
 })
 
 /** Whose music it is, with the way to it. No line of it starts with a dot or a year, and a licence is not broken over two. */
@@ -676,6 +634,8 @@ function sync(): void {
   const work = works.find((w) => w.work === current?.work) ?? null
   const busy = recording !== null
   const playing = transport?.playing ?? false
+  /** It stands still until somebody presses play. */
+  const held = auto.phase === 'held'
   const ready = perf !== null
 
   // The picture says nothing to a screen reader: the canvas is named, as an image, by the show's title and its own share
@@ -698,7 +658,7 @@ function sync(): void {
       const b = el('button', { type: 'button', title: version.note ?? (version.favorite ? `${version.label}, a favourite` : version.label) }, [version.label])
       if (version.favorite) b.append(icon(ICON.star))
       b.addEventListener('click', () => {
-        if (version !== current && !recording) void open(version, host ? 'link' : true)
+        if (version !== current && !recording) void open(version, true)
       })
       return { version, b }
     })
@@ -720,7 +680,7 @@ function sync(): void {
     ? `${current ? `${current.title} · ` : ''}Theater · contraptions`
     : (current && shareCard(works, current.work, current.take)?.title) || 'Shows · contraptions'
 
-  ui.show(busy ? 'stop' : playing ? 'pause' : 'play', !ready && !busy)
+  ui.show(busy ? 'stop' : playing && !held ? 'pause' : 'play', !ready && !busy)
   restartBtn.disabled = ui.scrub.disabled = !ready || busy
   lens.set(overview ? 'overview' : zoom ? 'zoom' : 'follow', !ready || busy)
   speedChips.set(speed)
@@ -733,58 +693,55 @@ function sync(): void {
   ccRow.hidden = !perf?.captions
   ccChips.set(captions)
   ccChips.node.title = 'Words for what the music does (C)'
-  const hasMusic = !!perf?.soundtrack && music.state() !== 'failed'
-  musicBtn.disabled = !hasMusic
-  // Held by the browser, the sound is the one thing to press for, and says so; otherwise a quiet speaker.
-  musicBtn.classList.toggle('held', hasMusic && soundHeld)
-  remark(musicBtn, hasMusic && !muted ? ICON.sound : ICON.muted, 'Music')
-  musicBtn.setAttribute('aria-pressed', String(hasMusic && !muted && !soundHeld))
-  musicBtn.title = hasMusic
-    ? soundHeld
-      ? 'The browser is holding the sound. Click or press M to bring it in.'
-      : muted
+  musicBtn.disabled = !hasMusic()
+  remark(musicBtn, musicOn() ? ICON.sound : ICON.muted, 'Music')
+  musicBtn.setAttribute('aria-pressed', String(musicOn()))
+  musicBtn.title = musicOn()
+    ? 'Turn the music off (M). The show keeps its time; a saved video keeps its music.'
+    : auto.lost
+      ? 'The music would not play, so the show runs silent. Try it again (M)'
+      : hasMusic()
         ? 'Turn the music on (M)'
-        : 'Turn the music off (M). The show keeps its time; a saved video keeps its music.'
-    : perf?.soundtrack
-      ? 'The soundtrack would not load, so the show runs silent'
-      : 'This version has no soundtrack'
-  const silent = !!perf?.soundtrack && music.state() === 'failed'
+        : perf?.soundtrack
+          ? 'The soundtrack would not load, so the show runs silent'
+          : 'This version has no soundtrack'
+  const silent = auto.lost || (!!perf?.soundtrack && !hasMusic())
+  const noMusic = auto.lost || auto.why === 'failed' || auto.why === 'dry'
+  const wanting = auto.why === 'dry' && begun ? 'The music has stopped coming.' : 'The music would not load.'
   ui.tell(saving.text
     || (silent
       ? 'The soundtrack would not load. The show runs silent, on the wall clock.'
-      : music.fellBack()
-        ? "YouTube would not play the music here, so the site's own copy is playing it."
-        : perf?.soundtrack && music.source() === 'youtube' && music.state() === 'loading'
-          ? 'Loading the music from YouTube…'
-          : blocked && !soundHeld
+      : held
+        ? ownPress()
+          ? 'The browser wants the press on YouTube’s own player. Press play there.'
+          : auto.why === 'refused'
             ? 'The browser wants a press before it plays music. Press play.'
+            : auto.why === 'stopped' || auto.why === 'interrupted'
+              ? 'The music was stopped. Press play to go on.'
+              : `${wanting} Press play to try again.`
+        : music.fellBack()
+          ? "YouTube would not play the music here, so the site's own copy is playing it."
+          : hasMusic() && music.source() === 'youtube' && music.state() === 'loading'
+            ? 'Loading the music from YouTube…'
             : ''), saving.text ? !!saving.bad : silent)
 
-  // The stage's own word while there is no show on it.
-  // (Not while the browser holds the sound: then the stage's own Sound button says what is wanted, and the note sat on it.)
-  const waiting = stalled && !soundHeld
-  stageNote.hidden = !current || !(loading || failed || waiting)
+  // The stage's own word while there is no show on it, or no music to it. Not while there is the button to press, or to
+  // show that it has been pressed: that says it.
+  const waiting = stalled && !held && over.node.hidden
+  stageNote.hidden = !current || !(loading || failed || waiting || noMusic)
   stageNote.classList.toggle('bad', !!failed)
-  // Under a host a failed take is passed over (`SKIP_AFTER`), so there is nothing to press: it says what comes instead.
-  const passing = !!failed && !!host && failedInARow < SKIP_FAILED
+  stageNote.classList.toggle('brief', auto.lost)
+  // Under a host a failed take is passed over (`passOver`), so there is nothing to press: it says what comes instead.
   stageNoteText.textContent = failed
     ? `${current?.title ?? 'This show'} would not load.${passing ? ' On to the next…' : ''}`
     : loading
       ? `Loading ${current?.title ?? 'the show'}…`
-      : 'Waiting for the music…'
+      : auto.lost
+        ? 'The music would not play. The show goes on without it.'
+        : noMusic
+          ? `${wanting}${passing ? ' On to the next…' : ''}`
+          : 'Waiting for the music…'
   retryBtn.hidden = !failed || passing
-
-  // The stage's own play button: at the top, at the end, where the browser is waiting for a press,
-  // or where a deep link is playing with the sound held — the panel may be hidden on a phone, so
-  // the stage itself must say that a tap brings the music in.
-  const t = transport?.now() ?? 0
-  const atEnd = !!transport && !transport.loop && t >= transport.duration
-  bigPlay.hidden = !ready || busy || (playing ? !soundHeld : !(blocked || t <= 0 || atEnd))
-  const wants = soundHeld ? 'Sound' : atEnd ? 'Replay' : 'Play'
-  if (bigPlayLabel.textContent !== wants) {
-    bigPlayLabel.textContent = wants
-    bigPlayMark.replaceChildren(icon(soundHeld ? ICON.sound : ICON.play))
-  }
 
   // Saving.
   sizeChips.set(size)
@@ -950,9 +907,19 @@ function playedThrough(t: number): boolean {
   lastT = t
   return through
 }
+/** The one large button, up or away: at either end of a show that stands still, and wherever its music wants a press. */
+function cover(t: number): void {
+  const atEnd = !!transport && !transport.loop && t >= transport.duration
+  // Players that are still to come take no press yet, though the show waits for one.
+  const coming = auto.phase === 'held' && music.source() === 'youtube' && music.state() === 'loading'
+  over.follow(auto, !!transport && !transport.playing && !recording && (t <= 0 || atEnd), coming)
+  over.says(atEnd ? 'Play again' : 'Play')
+}
 function tick(): void {
   if (!alive) return
-  if (transport) {
+  auto.look()
+  if (!transport) cover(0)
+  else {
     const t = transport.now()
     music.follow(t)
     const still = transport.playing && t === stallT
@@ -963,6 +930,8 @@ function tick(): void {
     const nowStalled = still && performance.now() - stallSince > STALL_MS
     if (nowStalled !== stalled) {
       stalled = nowStalled
+      // Nobody hears it, so nobody waits for it.
+      if (stalled && muted) music.pause()
       sync()
     }
     if (playedThrough(t) && host) {
@@ -975,9 +944,7 @@ function tick(): void {
       pause()
     }
     ui.at(t / transport.duration, clockText(t), clockText(transport.duration))
-    // Leaving the top hides the stage's play button, and coming back to it shows it.
-    const wantBig = !recording && (soundHeld || (!transport.playing && (blocked || t <= 0 || (!transport.loop && t >= transport.duration))))
-    if (wantBig === bigPlay.hidden) sync()
+    cover(t)
     renderWords(t)
     followPanel(transport.playing)
   }
@@ -990,14 +957,18 @@ raf = requestAnimationFrame(tick)
 // instead (the music keeps its own time meanwhile, `youtube.ts`), and the next show goes on as it would have.
 const behind = host
   ? window.setInterval(() => {
-      if (alive && document.hidden && transport && playedThrough(transport.now())) advance()
+      if (!alive || !document.hidden || !transport) return
+      auto.look()
+      if (playedThrough(transport.now())) advance()
     }, 500)
   : 0
+// And one come back to is told, since its music may have been stopped while nobody looked.
+const offReturn = onReturn(() => auto.returned())
 
 /* ------------------------------------------------------------------ keys */
 
 /** Keys that turn something on or off (or leave for Theater), which a held key must not keep doing. */
-const HELD_ONCE = new Set([' ', 'p', 'm', 'c', 'd', 'o', 'z', 't'])
+const HELD_ONCE = new Set([' ', 'Enter', 'p', 'm', 'c', 'd', 'o', 'z', 't'])
 const onKey = (e: KeyboardEvent) => {
   if (!alive) return
   // Never shadow browser chrome (cmd+S, ctrl+R, ...).
@@ -1024,13 +995,12 @@ const onKey = (e: KeyboardEvent) => {
       e.preventDefault()
       toggle()
       break
+    case 'Enter':
+      // The press that the one large button is there for, wherever the keyboard is; but on a link it is for that.
+      if (!over.node.hidden && !(t instanceof Element && t.closest('a'))) play(true)
+      break
     case 'm':
-      if (!perf?.soundtrack) break
-      if (soundHeld) {
-        void soundIn()
-        break
-      }
-      setMuted(!muted)
+      if (hasMusic()) setMuted(musicOn())
       break
     case 'c':
       if (perf?.captions) toggleCaptions()
@@ -1084,7 +1054,7 @@ window.addEventListener('keydown', onKey)
 
 writeUrl()
 sync()
-if (current) void open(current, linked ? 'link' : true)
+if (current) void open(current, true)
 
 // Dev handle for scripted capture.
 if (import.meta.env.DEV) {
@@ -1103,7 +1073,7 @@ if (import.meta.env.DEV) {
     },
     now: () => transport?.now() ?? 0,
     report: () => music.report(),
-    state: () => ({ version: current ? `${current.work}/${current.take}` : null, playing: transport?.playing ?? false, speed, muted, soundHeld, overview, zoom, blocked, loading, failed, music: music.state(), source: music.source(), fellBack: music.fellBack(), heard: music.position(), duration: perf?.duration ?? 0, recording: recording !== null }),
+    state: () => ({ version: current ? `${current.work}/${current.take}` : null, playing: transport?.playing ?? false, speed, muted, overview, zoom, phase: auto.phase, why: auto.why, lost: auto.lost, loading, failed, music: music.state(), source: music.source(), fellBack: music.fellBack(), heard: music.position(), duration: perf?.duration ?? 0, recording: recording !== null }),
     togglePanel: () => shell.toggle(),
     canvas: () => stageRoot.querySelector('canvas') as HTMLCanvasElement,
     /** Profiling (`hold`, `paintAt`): stop the live loop and paint one frame at `t` on demand. */
@@ -1124,11 +1094,11 @@ if (import.meta.env.DEV) {
 
   return () => {
     alive = false
-    besideFrame.disconnect()
+    auto.rest()
+    offReturn()
     window.clearTimeout(warmTimer)
     window.clearInterval(behind)
     window.clearTimeout(skipTimer)
-    releaseSound()
     shell.hold(false)
     ui.destroy()
     cancelAnimationFrame(raf)

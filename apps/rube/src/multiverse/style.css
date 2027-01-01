@@ -18,7 +18,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 #plane.held { cursor: grabbing; }
 [hidden] { display: none !important; }
 canvas { display: block; }
-.bar, #panel { position: fixed; background: var(--ink); transition: opacity 0.5s; }
+.bar, #panel { position: fixed; z-index: 20; background: var(--ink); transition: opacity 0.5s; }
+/* The one press that it may want (`src/ui/play-over.css`) is over all of it. */
+body > .play-over { position: fixed; }
 
 /* The name is in the picture, and here for whoever cannot see that. Before there is a picture there is blue. */
 .title { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -55,8 +57,8 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .row .new { display: block; margin-left: auto; padding: 0 14px; font-weight: 600; white-space: nowrap; }
 [data-key="m"].on .off, [data-key=" "]:not(.on) .play, [data-key=" "].on .pause { display: none; }
 
-.opening .bar, .idle .bar { opacity: 0; }
-.opening .bar, .idle .bar { pointer-events: none; }
+.opening:not(.late) .bar, .idle .bar { opacity: 0; pointer-events: none; }
+.opening .more { display: none; }
 .idle .bar:focus-within { opacity: 1; }
 .idle #plane { cursor: none; }
 .bare .bar, .bare #panel { display: none; }
@@ -74,7 +76,3 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   #shelf { grid-template-columns: repeat(12, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { .bar, #panel, .ride canvas, #shelf canvas { transition: none; } }
-
-/* The music, where it waits for a first touch: a plain triangle on the ball of the opening. */
-.play-music { position: fixed; left: 0; top: 0; z-index: 2; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; color: #f4ecdb; touch-action: manipulation; }
-.play-music svg { width: var(--icon, 40px); height: var(--icon, 40px); fill: currentColor; stroke: currentColor; stroke-width: 1; }

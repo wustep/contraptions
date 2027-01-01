@@ -123,8 +123,9 @@ async function main(): Promise<void> {
   const player = readFileSync(join(process.cwd(), 'apps/rube/src/shows/player.ts'), 'utf8')
   const stage = readFileSync(join(process.cwd(), 'apps/rube/src/shows/stage.ts'), 'utf8')
   check('the page loads the player itself', page.includes('src="/apps/rube/src/shows/main.ts"'))
-  check('a visit starts the show', /if \(current\) void open\(current, linked \? 'link' : true\)/.test(player) && /else void play\(\)/.test(player))
-  check('a named show link plays, and holds the sound only when the browser refuses it', /const linked = !!pathShow \|\| !!params\.get\('show'\)/.test(player) && /async function playLinked/.test(player) && /soundHeld = true/.test(player) && player.includes('The browser is holding the sound'))
+  // How the music starts, and what is done where it does not, is `check:autoplay`.
+  check('a visit starts the show, named in the address or not', /if \(current\) void open\(current, true\)/.test(player) && /if \(thenPlay\) play\(\)/.test(player))
+  check('a show whose music the browser holds stands still for it, whatever put it on: none runs on muted', !/soundHeld|playLinked|armSound/.test(player) && /waits: \(\) => auto\.waits/.test(player))
   const soundtrack = readFileSync(join(process.cwd(), 'apps/rube/src/shows/soundtrack.ts'), 'utf8')
   {
     const ytCss = readFileSync(join(process.cwd(), 'apps/rube/src/shows/youtube.css'), 'utf8')
@@ -134,12 +135,9 @@ async function main(): Promise<void> {
       /\.yt-host\.yt-loading::before \{[^}]*animation: yt-shimmer/.test(ytCss) && /aspect-ratio: 16 \/ 9/.test(ytCss))
     check('the shimmer stands still for reduced motion', /prefers-reduced-motion: reduce\)[^@]*\.yt-host\.yt-loading::before \{ animation: none; \}/.test(ytCss))
   }
-  check('a file play waits for canplay, as YouTube waits for its players', soundtrack.includes('status === \'loading\'') && soundtrack.includes('waiting.push') && soundtrack.includes('deep link'))
-  check('a deep link with the sound held keeps a Sound button on the stage, and lights the panel\'s', player.includes("soundHeld ? 'Sound'") && /musicBtn\.classList\.toggle\('held', hasMusic && soundHeld\)/.test(player))
-  // On a stage much wider than 16:9 the stage's button stands beside the composed frame, where there is room, not over
-  // its middle (on a phone on its side with the panel up, Sound hid Married Life's opening couple).
-  check('on a stage much wider than 16:9 the play button stands beside the composed frame',
-    /const besideFrame = new ResizeObserver/.test(player) && /bigPlay\.style\.left = side >= \d+ \?/.test(player) && /besideFrame\.disconnect\(\)/.test(player))
+  // An iPhone fetches nothing of a file until it is asked to play: a play that waited for the file waited for good.
+  check('a file is asked to play at once, come or not, and then put where the show is', /const answer = element\.play\(\)\s*place\(\)/.test(soundtrack))
+  check('the one button is up at either end of a show, and wherever its music wants a press', /over\.follow\(auto, !!transport && !transport\.playing && !recording && \(t <= 0 \|\| atEnd\), coming\)/.test(player) && player.includes("atEnd ? 'Play again' : 'Play'"))
   // The picture has a name for a screen reader (WCAG 1.1.1): the stage's canvas is an image named by the show's title and
   // its share line, kept to whichever show is up.
   check('the show\'s canvas is an image named by its title and share line',
@@ -155,9 +153,9 @@ async function main(): Promise<void> {
   // where play was pressed, and stopped).
   {
     const yt = readFileSync(join(process.cwd(), 'apps/rube/src/shows/youtube.ts'), 'utf8')
-    const timer = yt.slice(yt.indexOf('patience = window.setTimeout('), yt.indexOf("settleRefusal('blocked')", yt.indexOf('patience = window.setTimeout(')))
+    const timer = yt.slice(yt.indexOf('patience = window.setInterval('), yt.indexOf("settlePlay('refused')", yt.indexOf('patience = window.setInterval(')))
     check('a seek past the music while YouTube is starting is not read as a refusal',
-      /const there = at\(shown\)\s*\n\s*if \(!there \|\| shown >= end\(there\)\) return settleRefusal\('playing'\)/.test(timer))
+      /const there = at\(shown\)\s*\n\s*if \(!there \|\| shown >= end\(there\)\) return settlePlay\(null\)/.test(timer))
   }
   // Past YouTube's fastest (2x) with no file to take over, YouTube sits out: silent, and no say in the clock, so the
   // show runs at the speed asked for on the wall; back at 2x or slower it comes in again where the show is. With a
@@ -171,7 +169,8 @@ async function main(): Promise<void> {
         log,
         load: () => {}, state: () => 'ready' as const, follow: (t: number) => { at = t },
         position: () => (playing ? at : null),
-        play: async (t: number) => { log.push(`play ${t}`); at = t; playing = true; return 'playing' as const },
+        pulse: () => ({ state: playing ? 'going' as const : 'stopped' as const, at }),
+        play: async (t: number) => { log.push(`play ${t}`); at = t; playing = true; return null },
         pause: () => { log.push('pause'); playing = false },
         seek: (t: number) => { log.push(`seek ${t}`); at = t },
         setSpeed: () => {}, setMuted: () => {}, onChange: () => {}, onPlayer: () => {}, report: () => null,
@@ -186,6 +185,7 @@ async function main(): Promise<void> {
     const before = music.position()
     music.setSpeed(4)
     const outPos = music.position()
+    const none = music.pulse().state === 'over'
     const paused = tube.log.includes('pause')
     music.follow(70)
     tube.log.length = 0
@@ -195,8 +195,8 @@ async function main(): Promise<void> {
     withFile.load({ offset: 0, src: 'x.mp3', youtube: [{ id: 'x' }] } as never)
     withFile.setSpeed(4)
     check('past 2x with no file, YouTube sits out and the show keeps its speed; back at 2x it comes in where the show is',
-      before === 61 && outPos === null && paused && backIn && music.source() === 'youtube' && withFile.source() === 'file',
-      `before ${before}, at 4x ${outPos}, paused ${paused}, back in ${backIn}, with a file ${withFile.source()}`)
+      before === 61 && outPos === null && none && paused && backIn && music.source() === 'youtube' && withFile.source() === 'file',
+      `before ${before}, at 4x ${outPos}, nothing to wait for ${none}, paused ${paused}, back in ${backIn}, with a file ${withFile.source()}`)
   }
   check('Zoom sits half as close again as the follow camera', /export const FOLLOW_ZOOM = 1\.5/.test(stage) && stage.includes('zoomed(cam, FOLLOW_ZOOM)'))
   {
@@ -221,37 +221,40 @@ async function main(): Promise<void> {
     // A file a recording can take: one the site serves, or one music made in the page renders for it.
     player.includes('const hasFile = (p: Performance | null): boolean => !!(p?.soundtrack?.src || p?.soundtrack?.live)'))
   // Music that stops coming mid-show holds the picture with it; the stage says it is waiting rather than freezing silent.
-  // (But not over the stage's Sound button while the browser holds the sound: it sat on it once, pass 102.)
-  check('a show whose music stalls says so on the stage, and gives way to the Sound button',
-    /const STALL_MS = \d+/.test(player) && player.includes("'Waiting for the music…'") && player.includes('const waiting = stalled && !soundHeld') &&
+  // (But not where there is the button to press, or to show that it has been pressed.)
+  check('a show whose music stalls says so on the stage, and gives way to the play button',
+    /const STALL_MS = \d+/.test(player) && player.includes("'Waiting for the music…'") && player.includes('const waiting = stalled && !held && over.node.hidden') &&
     player.includes('loading || failed || waiting'))
   check('a credit card stays where it is when it fits, slides in to a margin when it would cross an edge, and centres when it cannot fit',
     placeCard(200, 100, 400) === 200 && placeCard(30, 100, 400) === 58 && placeCard(390, 100, 400) === 342 &&
     placeCard(152, 331, 390) === 173.5 && placeCard(100, 390, 390) === 195 && placeCard(58, 100, 400) === 58)
-  // The Sound button's tap can itself be refused (a browser wanting the tap inside the player's own frame): the sound is
-  // held again, the Sound button back, rather than the show going on silent with nothing to press (pass 136).
-  check('a held sound refused again at the tap is held again, with the Sound button back, from every control that brings it in (a gesture, the Sound button, the music button, M)',
-    /async function soundIn\(\)[\s\S]{0,300}const result = await music\.play\(transport\.now\(\)\)\s*if \(result !== 'blocked'[\s\S]{0,80}soundHeld = true\s*setMuted\(true\)\s*void music\.play\(transport\.now\(\)\)\s*armSound\(\)/.test(player) &&
-    (player.match(/void soundIn\(\)/g) ?? []).length === 4 && !player.includes('void music.play(transport.now())\n    return') &&
-    !/if \(transport\) void music\.play\(transport\.now\(\)\)\s*break/.test(player))
+  // A press can itself be refused (a browser wanting it inside the player's own frame): the button is back, rather than the
+  // show going on silent with nothing to press (pass 136), and YouTube's player is brought out to be pressed.
+  check('the music is asked for in one place, whatever brings it in, and what comes of it is the model\'s to say',
+    (player.match(/music\.play\(/g) ?? []).length === 1 && player.includes('const ask = (how: How): Promise<Answer> => music.play(transport?.now() ?? 0, how)') &&
+    // But not for a press that came before the player was there to be pressed.
+    player.includes("const ownPress = (): boolean => auto.why === 'refused' && auto.pressed && !early && music.source() === 'youtube'") && player.includes("early = press && music.state() === 'loading'") &&
+    /else if \(ownPress\(\)\) \{\s*broughtOut = true\s*shell\.setPanel\(true\)/.test(player))
+  check('a press on the music\u2019s own player takes the show with it, and leaves the sound off where it was turned off',
+    /if \(auto\.lost\) setMuted\(false\)\s*if \(!transport\.playing \|\| auto\.phase === 'held' \|\| !musicOn\(\)\) play\(true, true\)/.test(player) && /if \(theirs\) void ask\(\{ press \}\)\s*else music\.pause\(\)/.test(player))
   // A YouTube cue running ahead of its entry is muted, not just at volume 0: YouTube puts an unmuted player at volume 0
   // up to 5 on its own, so the next recording was heard faintly under the one before it for eight seconds (pass 133).
   {
     const yt = readFileSync(join(process.cwd(), 'apps/rube/src/shows/youtube.ts'), 'utf8')
     // WebKit lets a player sound only if it was played inside a gesture; a later cue first played by the timer was
     // stopped at its entry, and the show stood waiting there for good (pass 143). Each is warmed in the press, once.
-    // A held sound brought in while its cue already runs muted gets no state change in WebKit: the wait must look at the
-    // player before calling it refused, or the sound is held again two seconds after the tap, every time (pass 145).
-    // A cue the browser stops the moment it is made heard is a refusal, not the viewer pausing YouTube: the page holds
-    // the sound and puts the Sound button up, rather than pausing the show with no word of why (pass 146).
-    check('a cue stopped by the browser as it is made heard holds the sound, with the Sound button up',
-      /d\.early = false\s*hush\(d, false\)\s*d\.heardAt = performance\.now\(\)/.test(yt) &&
-      /if \(d\.heardAt && performance\.now\(\) - d\.heardAt < HEARD_GRACE && current && wanted\) \{[\s\S]{0,500}toldRefused\(\)\s*return/.test(yt) &&
-      /music\.onRefused\(\(\) => \{\s*if \(recording \|\| !transport\?\.playing \|\| soundHeld\) return\s*soundHeld = true\s*setMuted\(true\)\s*void music\.play\(transport\.now\(\)\)\s*armSound\(\)/.test(player))
+    // Music turned on again while its cue already runs muted gets no state change in WebKit: the wait must look at the
+    // player before calling it refused, or it is held again two seconds after the tap, every time (pass 145).
+    // A cue the browser stops the moment it is made heard is not the viewer pausing YouTube: the show is held there with
+    // the button up, as wherever its music is stopped, rather than paused with no word of why (pass 146).
+    check('a player that is stopped while the show wants it is found stopped, whoever did it',
+      /d\.early = false\s*hush\(d, false\)/.test(yt) && yt.includes("if (d.state === PAUSED && !pending && now - d.toldAt > ECHO) return { state: 'stopped', at: NaN }") &&
+      // Where the sound is off, and the video only keeps the time, it can be nobody but the viewer.
+      player.includes("else if (auto.phase === 'rest') pause()") && !/toldRefused|onRefused/.test(yt + player))
     check('the wait for a play looks at the player before calling it refused',
-      /if \(pending !== resolve\) return\s*\/\/[^\n]*\n[^\n]*\n\s*if \(d\.player\?\.getPlayerState\(\) === PLAYING\) return settleRefusal\('playing'\)/.test(yt))
+      /patience = window\.setInterval\(\(\) => \{\s*(?:\/\/[^\n]*\n\s*)+if \(d\.player\?\.getPlayerState\(\) === PLAYING\) return settlePlay\(null\)/.test(yt))
     check('every later YouTube cue is warmed inside the viewer\'s press, once, so WebKit lets it sound at its entry',
-      /function begin\(\): Promise<PlayResult> \{\s*arrange\(shown\)[\s\S]{0,700}if \(!x\.blessed && x\.ready && x\.cue\.at > shown && !x\.running && x\.warm !== 'on'\) \{\s*x\.blessed = true\s*warmUp\(x\)/.test(yt) &&
+      /function begin\(\): Promise<Answer> \{\s*arrange\(shown\)[\s\S]{0,700}if \(!x\.blessed && x\.ready && x\.cue\.at > shown && !x\.running && x\.warm !== 'on'\) \{\s*x\.blessed = true\s*warmUp\(x\)/.test(yt) &&
       yt.includes("warm: 'no', blessed: false,"))
     check('a YouTube cue running early or warming is muted until its entry, and follows the viewer\'s mute after',
       /const hush = \(d: Deck, silent: boolean\) => \{\s*if \(muted \|\| silent\) d\.player!\.mute\(\)/.test(yt) &&
@@ -1147,6 +1150,27 @@ async function main(): Promise<void> {
     c.pause()
     heard = 12
     check('paused, it does not listen', c.now() === 30)
+  }
+  {
+    let wall = 0
+    let heard: number | null = null
+    let waits = true
+    const c = new Transport({ duration: 30, wall: () => wall, heard: () => heard, waits: () => waits })
+    c.play()
+    wall = 60000
+    check('while its music is waited for it stands, however long that is', c.now() === 0)
+    waits = false
+    heard = 0.05
+    check('and sets off with it from there', near(c.now(), 0.05))
+    heard = null
+    wall = 61000
+    check('music that has run out is gone on without', near(c.now(), 1.05))
+    waits = true
+    wall = 90000
+    c.now()
+    waits = false
+    wall = 90500
+    check('no time has gone by for a show that waited', near(c.now(), 1.55))
   }
   check('the readout is m:ss', clockText(0) === '0:00' && clockText(59.9) === '0:59' && clockText(61) === '1:01' && clockText(-4) === '0:00')
 

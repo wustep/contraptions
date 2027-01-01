@@ -8,9 +8,10 @@
  * exactly that. The picture follows the music, never the other way about,
  * so the two cannot drift: a recording that stalls holds the picture with
  * it, and at 2× the picture is wherever the doubled recording has got to.
- * When `heard` has nothing to say — no soundtrack, one that would not
- * load, one that has run out before the show has — the clock carries on
- * from the last thing it heard.
+ * When `heard` has nothing to say — no soundtrack, one that is turned off,
+ * one that has run out before the show has — the clock carries on from the
+ * last thing it heard. But while `waits` says that the music has been asked
+ * for and is not to be heard, it stands: a show never runs on ahead of it.
  *
  * Pure: the wall clock is handed in, so the headless checks can drive it.
  */
@@ -27,6 +28,8 @@ export interface TransportOptions {
   wall?: () => number
   /** Where the soundtrack is, in seconds of show, or null when it has no say. */
   heard?: () => number | null
+  /** Whether the music is being waited for (`src/ui/autoplay.ts`). */
+  waits?: () => boolean
   /** Round and round: past the end is the start again, and the show never ends. */
   loop?: boolean
 }
@@ -36,6 +39,7 @@ export class Transport {
   readonly loop: boolean
   private readonly wall: () => number
   private readonly heard: () => number | null
+  private readonly waits: () => boolean
   private base = 0
   private origin = 0
   private running = false
@@ -46,6 +50,7 @@ export class Transport {
     this.loop = !!options.loop
     this.wall = options.wall ?? (() => performance.now())
     this.heard = options.heard ?? (() => null)
+    this.waits = options.waits ?? (() => false)
   }
 
   private clamp(t: number): number {
@@ -60,14 +65,12 @@ export class Transport {
 
   now(): number {
     if (!this.running) return this.base
-    const heard = this.heard()
-    if (heard !== null) {
-      // Anchored where the music is, so a recording that drops out is carried on from there.
-      this.base = this.clamp(heard)
-      this.origin = this.wall()
-      return this.base
-    }
-    return this.clamp(this.base + ((this.wall() - this.origin) / 1000) * this.rate)
+    const wall = this.wall()
+    // Anchored every time it is asked: where the music is, or that much further on by the wall. So a recording that
+    // drops out is carried on from there, and one that is waited for finds the show where it was last seen.
+    if (!this.waits()) this.base = this.clamp(this.heard() ?? this.base + ((wall - this.origin) / 1000) * this.rate)
+    this.origin = wall
+    return this.base
   }
 
   get playing(): boolean {

@@ -113,9 +113,9 @@ body.small .clear { right: 0; }
    seen smaller: what is saved is as big as ever. */
 .clear canvas { max-width: 100%; max-height: 100%; object-fit: contain; }
 
-/* What stands on the stage: the way back out of a view, the one press a still show wants, and a word when there is
-   nothing to see. All in the bar's own dress. */
-.crumb, .stage-play, .stage-note {
+/* What stands on the stage: the way back out of a view, and a word when there is nothing to see or to hear. In the bar's
+   own dress. (The one press that a still show wants is larger, and in the middle: `play-over.css`.) */
+.crumb, .stage-note {
   position: absolute;
   z-index: 20;
   display: flex;
@@ -130,21 +130,21 @@ body.small .clear { right: 0; }
 .crumb > button:hover { background: var(--lift); }
 .crumb svg { width: 20px; height: 20px; }
 /* Clear of the bar, which stands at the foot of the same stage. */
-.stage-play, .stage-note { left: 50%; bottom: max(12%, calc(var(--over) + 6px)); translate: -50% 0; }
-.stage-play { gap: 10px; height: var(--bar); padding: 0 20px 0 6px; font-size: 14px; font-weight: 650; }
-.stage-play:hover { background: var(--lift); }
-.stage-note { gap: 12px; max-width: calc(100% - 28px); min-height: 42px; padding: 8px 18px; color: var(--dim); animation: note-in 200ms ease-out 450ms both; }
+.stage-note { left: 50%; bottom: max(12%, calc(var(--over) + 6px)); translate: -50% 0; gap: 12px; max-width: calc(100% - 28px); min-height: 42px; padding: 8px 18px; color: var(--dim); animation: note-in 200ms ease-out 450ms both; }
 .stage-note.bad { color: var(--warn); animation-delay: 0s; }
 .stage-note button { flex: none; color: var(--text); font-weight: 600; }
 /* A load that lands quickly never shows its note: it fades in after a beat. */
 @keyframes note-in { from { opacity: 0; } }
+/* Said over a show that goes on, and then out of its way. */
+.stage-note.brief { animation: note-out 300ms ease-in 6s both; }
+@keyframes note-out { to { opacity: 0; visibility: hidden; } }
 
 /* ---- the bar and the card -------------------------------------------- */
 
 .panel-head, .player { position: fixed; z-index: 40; right: var(--side); width: var(--card-w); background: var(--ink); }
 /* A hairline round what stands on the stage. It shows only where the stage is as dark as they are, and not on a phone with
    the card out, where they are the one surface. */
-.panel-head, .player, .crumb, .stage-play, .stage-note { box-shadow: 0 0 0 1px rgb(169 189 255 / 0.13); }
+.panel-head, .player, .crumb, .stage-note { box-shadow: 0 0 0 1px rgb(169 189 255 / 0.13); }
 body.small .player, body.small:not(.hide-panel) .panel-head { box-shadow: none; }
 
 /* The bar has two faces on one spot: what is on, while the card is away, and the mode switch, while it is out. The
@@ -259,8 +259,6 @@ body.panel-still .player, body.panel-still .panel-head * { transition: none; }
 .panel-handle { width: 46px; height: 46px; }
 .ib:hover, .ib.on { background: var(--lift); }
 .ib:disabled { background: none; opacity: 0.35; }
-/* The one that is waiting to be pressed: the sound, while the browser holds it. */
-.ib.held, .ib.held:hover { background: var(--text); color: var(--ink); }
 
 /* Which of a mode's two players this is: the two halves of one line, as the tabs are of the bar. */
 .over .chips { flex-wrap: nowrap; margin-bottom: 12px; }
@@ -605,5 +603,5 @@ textarea.json { display: block; margin-top: 4px; resize: vertical; font: 11px/1.
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0s !important; transition-delay: 0s !important; }
-  .stage-note { animation: none; }
+  .stage-note:not(.brief) { animation: none; }
 }

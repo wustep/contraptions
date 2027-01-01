@@ -1,13 +1,16 @@
+import { elementOf, maySound, type Answer, type How, type Pulse } from '../../../../src/ui/autoplay'
 import type { LiveEngine, SoundtrackSpec } from './registry'
 import { createYouTubeSoundtrack, type YouTubeSoundtrack } from './youtube'
 
 /**
  * The music. One audio element for the page's life, handed a new recording
  * when the version changes: a browser that wants a gesture before it will
- * play anything wants it once an element, not once a song. A play asked
- * while the file is still loading waits for canplay, as YouTube waits for
- * its players: otherwise a deep link's first play fails on an empty element
- * and the visit never starts the sound.
+ * play anything wants it once an element, not once a song. It is asked to
+ * play at once, loaded or not. An iPhone fetches next to nothing until it
+ * is asked, so a play that waited for the file first waited for good, and
+ * the press it was asked in was spent. Whether it then plays is not taken
+ * from its word for it but seen from its clock (`pulse`, and the model that
+ * looks at it, `src/ui/autoplay.ts`).
  *
  * It is the show's clock while it plays (`clock.ts`), so what it is asked
  * most is where it is. A recording off 1× is time-stretched, not pitched
@@ -49,24 +52,33 @@ export function hearing(audio: HTMLAudioElement, offset: () => number): { positi
 }
 
 export type SoundtrackState = 'none' | 'loading' | 'ready' | 'failed'
-/** What came of asking to play: it is, the browser wants a gesture first, or there is nothing to play. */
-export type PlayResult = 'playing' | 'blocked' | 'silent'
 
 export interface Soundtrack {
   /** Take up a version's recording, or put the last one down. */
   load(spec: SoundtrackSpec | null): void
   state(): SoundtrackState
-  /** Where the recording is, in seconds of show; null when it has no say, and the clock runs on the wall. */
+  /**
+   * Where the recording is, in seconds of show, moving or standing still; null when it has no say, and the clock runs
+   * on the wall: it is not asked for, or there is nothing of it here to hear.
+   */
   position(): number | null
   /** Told where the show is, once a frame, whoever keeps its time: a soundtrack of several cues brings each in on it. */
   follow(t: number): void
-  play(at: number): Promise<PlayResult>
+  /** Ask it to play from `at`, in seconds of show; and what there is against that. */
+  play(at: number, how?: How): Promise<Answer>
+  /** How it is doing, as it is found. */
+  pulse(): Pulse
   pause(): void
   seek(at: number): void
   setSpeed(speed: number): void
   setMuted(muted: boolean): void
   /** Hears when the state changes. */
   onChange(fn: () => void): void
+  /**
+   * Hears when somebody starts the music itself, and not the show: on YouTube's own player, with a headset's button,
+   * from a phone's lock screen. Or pauses YouTube's. So that the show can go with it.
+   */
+  onPlayer(fn: (playing: boolean) => void): void
 }
 
 /** YouTube's player plays ¼× to 2×; it rounds anything faster down to 2×. */
@@ -80,10 +92,6 @@ export interface ShowSoundtrack extends Soundtrack {
   source(): MusicSource | null
   /** YouTube would not play it here, and the file is playing it instead. */
   fellBack(): boolean
-  /** Heard when the viewer plays or pauses YouTube's own player. */
-  onPlayer(fn: (playing: boolean) => void): void
-  /** Heard when the browser stops the music mid-show for want of a gesture (YouTube only). */
-  onRefused(fn: () => void): void
   /** YouTube's unsmoothed report of where it is, in seconds of show; null from a file. For the dev probes. */
   report(): number | null
 }
@@ -154,20 +162,21 @@ export function combineSoundtracks(file: Soundtrack, tube: YouTubeSoundtrack, pr
     },
     state: () => active.state(),
     position: () => (sittingOut() ? null : active.position()),
+    pulse: () => (sittingOut() ? { state: 'over', at: NaN } : active.pulse()),
     follow(t) {
       shown = t
-      if (!sittingOut()) active.follow(t)
+      active.follow(t)
     },
-    async play(at) {
+    async play(at, how) {
       wanted = true
       shown = at
-      if (sittingOut()) return 'playing'
-      if (active !== tube) return active.play(at)
+      if (sittingOut()) return null
+      if (active !== tube) return active.play(at, how)
       asking = true
-      const result = await tube.play(at).finally(() => (asking = false))
-      // YouTube failed it and handed over: the file's answer is the answer, blocked or not.
-      if (result === 'silent' && active === file && wanted) return file.play(shown)
-      return result
+      const answer = await tube.play(at, how).finally(() => (asking = false))
+      // YouTube failed it and handed over: the file's answer is the answer, refused or not.
+      if (active === file && wanted) return file.play(shown)
+      return answer
     },
     pause() {
       wanted = false
@@ -186,7 +195,8 @@ export function combineSoundtracks(file: Soundtrack, tube: YouTubeSoundtrack, pr
         wanted = keep
       } else if (wasOut && !sittingOut() && wanted) {
         tube.seek(shown)
-        void tube.play(shown)
+        // A speed is only changed by hand.
+        void tube.play(shown, { press: true })
       }
       // Past YouTube's fastest its player would round down, and the picture, which follows the music, with it.
       // The file plays any speed: it takes over where the show is, and keeps the version from then on.
@@ -207,8 +217,11 @@ export function combineSoundtracks(file: Soundtrack, tube: YouTubeSoundtrack, pr
     },
     source: () => (!spec ? null : active === tube ? 'youtube' : 'file'),
     fellBack: () => fell,
-    onPlayer: (fn) => tube.onPlayer(fn),
-    onRefused: (fn) => tube.onRefused(fn),
+    onPlayer(fn) {
+      file.onPlayer(fn)
+      // Sitting out, it is not to be started on its own player either: it would be heard at another speed than the show's.
+      tube.onPlayer((playing) => (sittingOut() ? tube.pause() : fn(playing)))
+    },
     report: () => (active === tube ? tube.report() : null),
   }
 }
@@ -217,9 +230,9 @@ export function combineSoundtracks(file: Soundtrack, tube: YouTubeSoundtrack, pr
  * A loop's music, played round without a seam. An element cannot: it stops at its end and is sent back, and the
  * gap is heard. So a looping recording is also decoded whole and played from a buffer that loops on the sample,
  * between `offset` and `offset + loop`. The element is kept for what the buffer cannot do: any speed but 1×, which it plays
- * time-stretched (a looped buffer would only play it an octave up), the seconds before the buffer is decoded, and a
- * visit the browser will only let play muted (an audio context wants a gesture, muted or not). Wherever the element
- * plays a loop it is sent back a period when it runs past the end: the same music, so only a hitch is heard, off 1×.
+ * time-stretched (a looped buffer would only play it an octave up), the seconds before the buffer is decoded, and an
+ * audio context that will not wake. Wherever the element plays a loop it is sent back a period when it runs past the
+ * end: the same music, so only a hitch is heard, off 1×.
  */
 interface Looper {
   /** The decoded recording, once it is. */
@@ -271,6 +284,13 @@ function fetchWhole(src: string): Promise<Blob> {
 /** The whole file's own URL, if it has already come. */
 const wholeUrl = (src: string): string | null => fetched.get(src)?.url ?? null
 
+/** What came is not what it should be (a network that wants a login first answers with that), so it is not kept. */
+function forget(src: string): void {
+  const url = wholeUrl(src)
+  fetched.delete(src)
+  if (url) URL.revokeObjectURL(url)
+}
+
 /**
  * Fetch a version's recording ahead of its turn. Only one the file will play: YouTube's players cannot be loaded
  * before their show is up, and the file under a YouTube version is only its fallback.
@@ -287,6 +307,34 @@ function audioContext(): AudioContext | null {
   if (!Ctor) return null
   context = new Ctor()
   return context
+}
+
+/**
+ * How long the device takes to sound what the context has got to, in seconds. Headphones may be put on midway, so it is
+ * asked on every frame. But never in Firefox on Linux: the page waits for the answer there, and as often as not it
+ * waited for good, and the whole browser with it (Firefox 155, PulseAudio). The picture is then a few hundredths of a
+ * second ahead of the music, which nobody sees.
+ */
+function latency(ctx: AudioContext): number {
+  if (/X11.*Firefox/.test(navigator.userAgent)) return 0
+  return ((ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0) + ctx.baseLatency
+}
+
+/** How long the audio context has to wake, in milliseconds: headphones may want a second. */
+const WAKE = 2000
+/** And where there is an element to play the music meanwhile. */
+const WAKE_SOON = 250
+
+/**
+ * Wake the audio context, and say whether it runs. Called in a press it is asked inside it. It may never answer (only
+ * its state tells), so it is given so long and no longer.
+ */
+async function wake(long = WAKE): Promise<boolean> {
+  const ctx = audioContext()
+  if (!ctx) return false
+  if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, long))])
+  // Read again: the wait may have changed it (TypeScript narrowed it above).
+  return (ctx.state as AudioContextState) === 'running'
 }
 
 function decode(src: string): Promise<AudioBuffer> {
@@ -307,15 +355,19 @@ function createFileSoundtrack(): Soundtrack & { destroy(): void } {
   const audio = new Audio()
   audio.preload = 'auto'
   audio.preservesPitch = true
-  // Keep it in the document: a detached element loses muted autoplay in Chromium, so a deep
-  // link's held-sound path (mute, then play) would fail the same way an unmuted play does.
   audio.setAttribute('playsinline', '')
   audio.hidden = true
   document.body.append(audio)
+  const element = elementOf(audio)
   let spec: SoundtrackSpec | null = null
   let status: SoundtrackState = 'none'
+  /** It is to be playing: from `play` until `pause`. */
+  let wanted = false
+  /** Where the show is, as last told. */
+  let shown = 0
   let speed = 1
   let changed = () => {}
+  let toldPlayer: (playing: boolean) => void = () => {}
   let muted = false
   const offset = () => spec?.offset ?? 0
   const ear = hearing(audio, offset)
@@ -329,8 +381,15 @@ function createFileSoundtrack(): Soundtrack & { destroy(): void } {
     const u = t % P
     return u < 0 ? u + P : u
   }
+  /**
+   * Where the element has got to. In the recording's own lead-in the show is at its top, a loop's too: WebKit can forget
+   * where it was put while it was loading, and begin with that.
+   */
+  const reached = () => round(Math.max(0, ear.position()))
   /** Whether the buffer can play the loop now: decoded, and at 1×. */
   const buffered = () => !!period() && !!looper.buffer && speed === 1
+  /** The recording has run out, and the show goes on without it. */
+  const over = () => !period() && (audio.ended || offset() + shown >= audio.duration - 0.05)
 
   function stopBuffer(): void {
     const src = looper.source
@@ -346,16 +405,9 @@ function createFileSoundtrack(): Soundtrack & { destroy(): void } {
     src.disconnect()
   }
 
-  /** Play the loop from the buffer from `at` (seconds of show). False when the context is not allowed to run. */
-  async function startBuffer(at: number): Promise<boolean> {
-    const ctx = audioContext()
-    if (!ctx || !looper.buffer) return false
-    if (ctx.state !== 'running') {
-      // Without a gesture this never settles; a short wait says whether it was allowed.
-      await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 250))])
-      // Read again: the wait may have changed it (TypeScript narrowed it above).
-      if ((ctx.state as AudioContextState) !== 'running') return false
-    }
+  /** Play the loop from the buffer from `at` (seconds of show), in a context that has been woken. */
+  function startBuffer(at: number): void {
+    const ctx = audioContext()!
     stopBuffer()
     if (!gain) {
       gain = ctx.createGain()
@@ -373,15 +425,21 @@ function createFileSoundtrack(): Soundtrack & { destroy(): void } {
     src.start(when, offset() + from)
     looper.source = src
     looper.started = { at: when, from }
-    return true
   }
 
   /** Where the buffer is, seconds of show. */
-  function bufferPosition(): number | null {
-    const ctx = context
-    if (!ctx || !looper.started) return null
-    const lag = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0
-    return round(looper.started.from + Math.max(0, ctx.currentTime - looper.started.at - lag - ctx.baseLatency))
+  function bufferPosition(): number {
+    const ctx = context!
+    const { at, from } = looper.started!
+    return round(from + Math.max(0, ctx.currentTime - at - latency(ctx)))
+  }
+
+  /** A loop that the element is playing goes over to its buffer where the element has got to, if the context will wake. */
+  async function handOver(): Promise<void> {
+    const mine = asked
+    if (!wanted || !buffered() || looper.started || audio.paused || !(await wake()) || mine !== asked || !buffered()) return
+    startBuffer(element.pulse().state === 'going' ? reached() : shown)
+    audio.pause()
   }
 
   /** An element playing a loop, sent back a period when it runs past its end. */
@@ -394,184 +452,170 @@ function createFileSoundtrack(): Soundtrack & { destroy(): void } {
     }
   }
 
-  /** Plays asked for while the recording was still loading. */
-  let waiting: (() => void)[] = []
-  /**
-   * Counts plays and pauses, so a play that waited (for canplay, or for the context to run) knows a pause came in
-   * meanwhile: without it, pausing a show whose file was still loading froze the picture and then started the music.
-   */
+  /** Put the element where the show is. While it knows nothing of the recording yet, this is where it will begin. */
+  const place = () => {
+    const want = offset() + Math.max(0, round(shown))
+    if (Math.abs(audio.currentTime - want) <= 0.03) return
+    audio.currentTime = want
+    ear.reset()
+  }
+
+  /** Counts plays and pauses, so a play that waited for the context to wake knows a pause came in meanwhile. */
   let asked = 0
   const set = (next: SoundtrackState) => {
     if (next === status) return
     status = next
-    if (next !== 'loading') {
-      const now = waiting
-      waiting = []
-      for (const fn of now) fn()
-    }
     changed()
   }
+  audio.addEventListener('loadedmetadata', () => { if (wanted) place() })
   audio.addEventListener('canplay', () => { if (spec) set('ready') })
+  audio.addEventListener('play', () => {
+    // Not by us, where the buffer is playing in its place: that would be both at once.
+    if (looper.started) audio.pause()
+    else if (!wanted && !audio.paused) toldPlayer(true)
+  })
   audio.addEventListener('error', () => { if (spec) set('failed') })
 
-  /**
-   * Hand the element the whole file in place of the stream, once it has come, and only while nothing is playing and
-   * no play is waiting: a play is where the stream is, and a change of source under it would be heard. Tried when the
-   * file comes and at every pause. The next play finds it loading and waits for canplay, as it does after `load`.
-   */
-  const takeWhole = () => {
-    const url = spec?.src ? wholeUrl(spec.src) : null
-    if (!url || audio.src === url || !audio.paused || looper.started || waiting.length || status === 'failed') return
-    const at = audio.currentTime
+  /** The recording, into the element: the whole of it if that has come, or else the stream, while the whole is fetched. */
+  function take(): void {
+    const mine = spec!
+    const src = mine.src!
+    const whole = wholeUrl(src)
     status = 'loading'
-    audio.src = url
+    audio.src = whole ?? src
+    // A new source puts the rate back to the default.
     audio.playbackRate = speed
-    if (at > 0) audio.currentTime = at
     audio.load()
     changed()
+    if (whole) return
+    fetchWhole(src).then(
+      () => {
+        if (spec === mine) takeWhole()
+      },
+      () => {},
+    )
+  }
+
+  /**
+   * Hand the element the whole file in place of the stream, once it has come, and only while nothing is playing: a play
+   * is where the stream is, and a change of source under it would be heard. Tried when the file comes and at every
+   * pause. The next play puts it where the show is.
+   */
+  function takeWhole(): void {
+    const url = spec?.src ? wholeUrl(spec.src) : null
+    if (!url || audio.src === url || !audio.paused || looper.started || status === 'failed') return
+    take()
   }
 
   return {
     load(next) {
+      asked++
+      wanted = false
+      shown = 0
       audio.pause()
       stopBuffer()
       looper.buffer = null
-      const left = waiting
-      waiting = []
-      for (const fn of left) fn()
       spec = next
       ear.reset()
-      if (next?.loop && next.src) {
-        const mine = next
+      if (!next?.src) {
+        // Nothing; or YouTube's alone, with no local file to fall back on.
+        audio.removeAttribute('src')
+        set(next ? 'failed' : 'none')
+        return
+      }
+      if (next.loop) {
         decode(next.src).then(
           (buffer) => {
-            if (spec !== mine) return
+            if (spec !== next) return
             looper.buffer = buffer
             if (status === 'loading') set('ready')
-            // Playing on the element while it decoded: the buffer takes over where the element is.
-            if (!audio.paused && speed === 1) {
-              const at = round(ear.position())
-              void startBuffer(at).then((ok) => { if (ok && spec === mine) audio.pause() })
-            }
+            void handOver()
           },
           () => {},
         )
       }
-      if (!next) {
-        audio.removeAttribute('src')
-        set('none')
-        return
-      }
-      if (!next.src) {
-        // YouTube-only cue: no local file to fall back on.
-        audio.removeAttribute('src')
-        set('failed')
-        return
-      }
-      status = 'loading'
-      // The whole file if it came ahead (Theater's next, a version put up before), else the stream while it comes.
-      audio.src = wholeUrl(next.src) ?? next.src
-      // A new source puts the rate back to the default.
-      audio.playbackRate = speed
-      audio.load()
-      changed()
-      if (!wholeUrl(next.src)) {
-        const mine = next
-        fetchWhole(next.src).then(
-          () => {
-            if (spec === mine) takeWhole()
-          },
-          () => {},
-        )
-      }
+      take()
     },
     state: () => status,
     position() {
-      // Once asked to play it speaks for the clock, even before the first sample: the picture waits for the music.
-      if (!spec || status === 'failed') return null
+      if (!wanted || !spec?.src || over()) return null
       if (looper.started) return bufferPosition()
-      if (audio.paused || audio.ended) return null
+      // Nobody hears it, so where it has stopped is nothing to wait at.
+      if (muted && audio.paused) return null
+      if (audio.error || !audio.readyState) return shown
       keepRound()
-      return period() ? round(ear.position()) : ear.position()
+      return reached()
     },
-    async play(at) {
-      if (!spec || status === 'failed') return 'silent'
+    pulse() {
+      if (!spec?.src || (audio.error && !buffered())) return { state: 'failed', at: NaN }
+      if (!wanted) return { state: 'stopped', at: NaN }
+      if (over()) return { state: 'over', at: NaN }
+      if (looper.started) return { state: context!.state === 'running' ? 'going' : 'stopped', at: context!.currentTime }
+      return element.pulse()
+    },
+    async play(at, { fresh } = {}) {
+      if (!spec?.src) return 'failed'
       const ask = ++asked
-      // YouTube waits for its players; the file must wait for canplay too. A play asked
-      // for on a deep link lands in the same breath as load(), and a NotAllowedError on an
-      // empty element looks like an autoplay block — the visit then never retries once ready.
-      if (status === 'loading') {
-        const mine = spec
-        await new Promise<void>((resolve) => {
-          waiting.push(resolve)
-        })
-        // Read again: the wait may have changed it (TypeScript narrowed it to 'loading' above).
-        if (spec !== mine || (status as SoundtrackState) !== 'ready' || ask !== asked) return 'silent'
+      wanted = true
+      shown = at
+      if (fresh) {
+        if (audio.error) forget(spec.src)
+        take()
       }
-      if (buffered()) {
-        const mine = spec
-        if (await startBuffer(at)) {
-          if (spec !== mine || ask !== asked) stopBuffer()
-          audio.pause()
-          return 'playing'
+      if (over()) return null
+      // A loop, from its buffer. The context is woken in the press whether or not that is decoded yet: it will be.
+      if (period() && !fresh) {
+        const awake = wake(WAKE_SOON)
+        if (buffered()) {
+          const runs = await awake
+          if (ask !== asked) return null
+          if (runs) {
+            startBuffer(shown)
+            audio.pause()
+            return null
+          }
         }
-        // Not allowed to start the context yet: the element, which a muted page may still play.
-        if (ask !== asked) return 'silent'
       }
-      // Seek before play drops readyState back to HAVE_METADATA in Chromium, and a play on that
-      // empty-looking element is refused even when muted. Play first, then put it where the show is.
+      stopBuffer()
       audio.playbackRate = speed
       ear.reset()
-      try {
-        await audio.play()
-      } catch (err) {
-        const name = (err as DOMException | null)?.name
-        if (name === 'NotAllowedError') return 'blocked'
-        // A pause that overtook the play is no failure: the pause won.
-        if (name === 'AbortError') return 'playing'
-        set('failed')
-        return 'silent'
-      }
-      const want = offset() + Math.max(0, at)
-      if (Math.abs(audio.currentTime - want) > 0.03) {
-        audio.currentTime = want
-        ear.reset()
-      }
-      return 'playing'
+      // Play first, then put it where the show is: a seek takes a loaded element back to knowing only how long it is,
+      // and Chromium refuses a play of that.
+      const answer = element.play()
+      place()
+      // A loop that had to start here, its context slow to wake: over to the buffer when that has.
+      if (period() && !fresh) void handOver()
+      const said = await answer
+      // Stopped by us since, or by the buffer that has taken over from it, which is nothing against it.
+      return ask !== asked || looper.started ? null : said
     },
-    follow() {},
+    follow(t) {
+      shown = t
+    },
     pause() {
       asked++
+      wanted = false
       stopBuffer()
       audio.pause()
       takeWhole()
     },
     seek(at) {
-      if (!spec || status === 'failed') return
-      if (looper.started) {
-        void startBuffer(at)
-        return
-      }
-      audio.currentTime = offset() + Math.max(0, round(at))
-      ear.reset()
+      shown = at
+      if (!spec?.src) return
+      if (looper.started) startBuffer(at)
+      else place()
     },
     setSpeed(next) {
-      // A loop changes engine with the speed: the buffer at 1×, the element (time-stretched) at any other.
-      const playing = !!looper.started || !audio.paused
-      const at = looper.started ? bufferPosition() : null
       speed = next
       audio.playbackRate = next
-      if (!period() || !playing) return
+      if (!period() || !wanted) return
+      // A loop changes engine with the speed: the buffer at 1×, the element (time-stretched) at any other.
       if (looper.started && next !== 1) {
-        const from = at ?? 0
+        shown = bufferPosition()
         stopBuffer()
-        audio.currentTime = offset() + from
-        ear.reset()
-        void audio.play().catch(() => {})
-      } else if (!looper.started && buffered()) {
-        const from = round(ear.position())
-        void startBuffer(from).then((ok) => { if (ok) audio.pause() })
-      }
+        void element.play()
+        place()
+      } else void handOver()
     },
     setMuted(next) {
       muted = next
@@ -580,6 +624,9 @@ function createFileSoundtrack(): Soundtrack & { destroy(): void } {
     },
     onChange(fn) {
       changed = fn
+    },
+    onPlayer(fn) {
+      toldPlayer = fn
     },
     destroy() {
       stopBuffer()
@@ -603,9 +650,9 @@ const LIVE_LEAD = 0.03
  * file; so does a live one that cannot run here (no AudioWorklet) or that is asked for as a file (`?music=file`), its
  * music rendered to one first.
  *
- * The context is made on the first play, in the press that asked for it, so a page that has not been touched never
- * holds one: nothing sounds, and nothing is asked of the browser, until the viewer plays. Where the browser says no
- * press is behind a play, it is refused before anything is made, and the player holds the sound for the next press.
+ * The context is made on the first play: in the press that asked for it, or, with none behind it, once the browser has
+ * said that a page may sound by itself (`maySound`). One made before that would only stand there suspended, and nothing
+ * but its state would say so.
  */
 function withLive(file: Soundtrack & { destroy(): void }, prefer: MusicSource): Soundtrack & { destroy(): void } {
   let spec: SoundtrackSpec | null = null
@@ -623,6 +670,7 @@ function withLive(file: Soundtrack & { destroy(): void }, prefer: MusicSource): 
   let muted = false
   let generation = 0
   let asked = 0
+  /** Plays asked for while the file is rendering. */
   let waiting: (() => void)[] = []
   let changed = () => {}
   file.onChange(() => {
@@ -701,12 +749,6 @@ function withLive(file: Soundtrack & { destroy(): void }, prefer: MusicSource): 
     holding = null
   }
 
-  /** The browser says no press is behind this play (where it says at all). */
-  const unpressed = () => {
-    const ua = (navigator as Navigator & { userActivation?: { isActive: boolean; hasBeenActive: boolean } }).userActivation
-    return !!ua && !ua.isActive && !ua.hasBeenActive
-  }
-
   return {
     load(next) {
       generation++
@@ -734,48 +776,59 @@ function withLive(file: Soundtrack & { destroy(): void }, prefer: MusicSource): 
       if (mode === 'file') return file.position()
       if (holding !== null) return holding
       const ctx = context
-      if (!started || !ctx || ctx.state !== 'running') return null
-      const lag = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? 0
-      return started.from + Math.max(0, ctx.currentTime - started.at - lag - ctx.baseLatency) * speed
+      if (!started || !ctx) return null
+      return started.from + Math.max(0, ctx.currentTime - started.at - latency(ctx)) * speed
+    },
+    pulse() {
+      if (mode === 'file') return file.pulse()
+      if (status === 'failed') return { state: 'failed', at: NaN }
+      // Its file is being made here, which takes as long as it takes.
+      if (mode === 'pending') return { state: 'waiting', at: NaN, got: performance.now() }
+      if (holding !== null) return { state: 'waiting', at: NaN }
+      return { state: started && context?.state === 'running' ? 'going' : 'stopped', at: context?.currentTime ?? NaN }
     },
     follow(t) {
       if (mode === 'file') file.follow(t)
     },
-    async play(at) {
+    async play(at, how = {}) {
       const ask = ++asked
       const mine = generation
+      const overtaken = () => mine !== generation || ask !== asked
       if (mode === 'pending') {
         await new Promise<void>((resolve) => waiting.push(resolve))
-        if (mine !== generation || ask !== asked) return 'silent'
+        if (overtaken()) return null
       }
-      if (mode === 'file') return file.play(at)
-      if (status === 'failed' || !spec?.live) return 'silent'
-      if (!context && unpressed()) return 'blocked'
+      if (mode === 'file') return file.play(at, how)
+      if (status === 'failed' || !spec?.live) return 'failed'
+      if (!how.press && context?.state !== 'running' && !(await maySound())) return 'refused'
+      if (overtaken()) return null
       const ctx = audioContext()
-      if (!ctx) {
+      // There is none, or it came to nothing here before (it says that it runs, and its clock stands).
+      if (!ctx || how.fresh) {
         viaFile(spec, mine)
         return this.play(at)
       }
-      // Asked in the press itself, before anything is waited on: a browser that wants a gesture counts this one.
-      const resumed = ctx.state === 'running' ? Promise.resolve() : ctx.resume().catch(() => {})
+      // Woken in the press itself, before anything else is waited for: a browser that wants one counts no other.
+      const awake = wake()
       holding = at
       const e = engine ?? (await engineIn(ctx, mine))
-      if (mine !== generation || ask !== asked) return 'silent'
+      if (overtaken()) return null
       if (!e) {
         holding = null
         // It fell back to the file, which plays it once rendered.
-        return (mode as string) === 'file' || (mode as string) === 'pending' ? this.play(at) : 'silent'
+        return (mode as string) === 'file' || (mode as string) === 'pending' ? this.play(at) : 'failed'
       }
-      if (ctx.state !== 'running') {
-        await Promise.race([resumed, new Promise((r) => setTimeout(r, 250))])
-        if ((ctx.state as AudioContextState) !== 'running') {
-          holding = null
-          return 'blocked'
-        }
+      const runs = await awake
+      if (overtaken()) return null
+      if (!runs) {
+        holding = null
+        if (!how.press) return 'refused'
+        // There was a press behind it, and it will not run even so: the same music as a file, then.
+        viaFile(spec, mine)
+        return this.play(at)
       }
-      if (mine !== generation || ask !== asked) return 'silent'
-      begin(ctx, at, true)
-      return 'playing'
+      begin(ctx, holding ?? at, true)
+      return null
     },
     pause() {
       asked++
@@ -816,6 +869,7 @@ function withLive(file: Soundtrack & { destroy(): void }, prefer: MusicSource): 
     onChange(fn) {
       changed = fn
     },
+    onPlayer: (fn) => file.onPlayer(fn),
     destroy() {
       generation++
       drop()

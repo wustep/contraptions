@@ -31,7 +31,7 @@ It is one shot of a real ball on the real wall. It is looked for on whatever pla
 
 The blue is not only for show. Behind it the wall is dealt out and painted, and it is held until that is nearly done.
 
-It plays on every visit, and again from the start whenever the page is refreshed. A link to a place (`?at=`) goes straight there. A click, a key or a scroll cuts it short: it goes in after the ball from wherever it has got to. For whoever would rather things kept still, it is three stills.
+It goes with its music. Where the browser wants a press before it lets that sound, which is on most phones, the blue stands still with one large play button in the middle of it, and the press starts both. It plays on every visit, and again from the start whenever the page is refreshed. A link to a place (`?at=`) goes straight there. A click, a key or a scroll cuts it short: it goes in after the ball from wherever it has got to. For whoever would rather things kept still, it is three stills.
 
 ## What you can do
 
@@ -42,7 +42,7 @@ It plays on every visit, and again from the start whenever the page is refreshed
 - By key: `R` rides the nearest ball, `H` home, `Z` in or out, space to pause, `M` sound (on unless turned off), `N` another multiverse.
 - The address holds the seed and the place, so anywhere is a link. (Refreshed, it opens on its name again.)
 
-For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides the chrome, and `window.multiverse` holds the clock and the camera. While the opening is on, `multiverse.hold(true)` stops it and `multiverse.opening.seek(4.2, { w: innerWidth, h: innerHeight })` goes to any second of it.
+For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides the chrome (the play button too, so nothing waits for that there, and the music comes in on the first press of anything), and `window.multiverse` holds the clock and the camera. While the opening is on, `multiverse.hold(true)` stops it and `multiverse.opening.seek(4.2, { w: innerWidth, h: innerHeight })` goes to any second of it.
 
 ## How it holds together
 
@@ -68,7 +68,7 @@ For working on it: `?realm=<id>` makes every universe one realm, `?bare=1` hides
 
 **Any contraption can be looked at alone.** `solo.ts` makes a universe with one contraption in it, plain track to it and away, and its own world's ground behind it, and it is built, timed and drawn by the same code as every other. The Playground's Multiverse side (`../playground/multiverse.ts`) is a sheet of all of them, any one by itself, and any world run from map to map on the stage here. A new contraption is on it as soon as it is in its realm's kit, and `/playground/?view=multiverse&world=<realm>&solo=<name>` is the place to watch it go round while working on it. A ground that is a pattern is carried on past the panel there, and one that is a view is drawn larger: which it is, is in `PATTERNS`.
 
-**The music.** Sound, on unless turned off, plays the Goldberg Variations on the piano: Kimiko Ishizaka's Open Goldberg Variations (CC0), the Aria, then Variatio 1 and Variatio 4, joined into one recording of about eight minutes that goes round and round (`sound.ts`, `goldberg-ishizaka.m4a`, `ATTRIBUTION.txt`). It begins to load once the first picture is painted. The soundtrack begins on load where the browser allows it, and otherwise on the first touch or key anywhere; meanwhile, during the opening, a play button on the blue ball starts it without interrupting the opening. Turning sound off is remembered for the next visit, and then nothing of it loads until sound is turned on. It waits while the multiverse is paused, and is started again when the page comes back or is touched after a phone has stopped it.
+**The music.** Sound, on unless turned off, plays the Goldberg Variations on the piano: Kimiko Ishizaka's Open Goldberg Variations (CC0), the Aria, then Variatio 1 and Variatio 4, joined into one recording of about eight minutes that goes round and round (`sound.ts`, `goldberg-ishizaka.m4a`, `ATTRIBUTION.txt`). It begins to load once the first picture is painted, and is asked to play at once. How it starts, and what is done where it does not, is the same here as in a show, and in one place for both (`src/ui/autoplay.ts`, and the button is `src/ui/play-over.ts`). Where the browser lets it play there is nothing to press. Where it is slow to come the bar says that it is waited for, and `M`, or a press on that, has everything go on without. Where the browser does not let it play, or where a call, the lock screen or another tab stops it later, all of it stands still under the button until a press, and nothing goes on in silence. It is taken to be playing when its own clock is seen to move, whatever the browser says. Turning sound off is remembered for the next visit, and then nothing of it loads, and nothing is waited for, until sound is turned on. But where it is turned off with everything standing still for it, that is only to go on without it this time, and the next visit asks for it again. It waits while the multiverse is paused.
 
 ## A realm
 

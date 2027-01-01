@@ -40,10 +40,15 @@ export function checkTheater(check: Check, works: Work[]): void {
   const host = readFileSync(join(process.cwd(), 'src/ui/mode-host.ts'), 'utf8')
   check('a tab click into it stays in the document', host.includes("case 'theater':") && host.includes("import('../../apps/rube/src/shows/theater')"))
   const player = readFileSync(join(process.cwd(), 'apps/rube/src/shows/player.ts'), 'utf8')
-  check('a show that plays through puts the next one on, where the player already stops it', /if \(playedThrough\(t\) && host\) \{\s*advance\(\)/.test(player) && /host\.next\(\)/.test(player))
-  check('in a background tab too, where no frame is drawn', /document\.hidden && transport && playedThrough\(transport\.now\(\)\)\) advance\(\)/.test(player) && /window\.clearInterval\(behind\)/.test(player))
-  check('a take that will not load is passed over, a few in a row at most', /if \(host && \+\+failedInARow < SKIP_FAILED\)/.test(player) && /failedInARow = 0/.test(player))
-  check('the next one goes on the way a link does: sound if allowed, the picture regardless', /if \(next\) void open\(next, 'link'\)/.test(player))
+  check('a show that plays through puts the next one on, where the player already stops it', /if \(playedThrough\(t\) && host\) \{\s*advance\(\)/.test(player) && /host\.next\(past\)/.test(player))
+  check('in a background tab too, where no frame is drawn', /!document\.hidden \|\| !transport\) return\s*auto\.look\(\)\s*if \(playedThrough\(transport\.now\(\)\)\) advance\(\)/.test(player) && /window\.clearInterval\(behind\)/.test(player))
+  check('a take that will not load, or whose music will not, is passed over: soon, and more slowly where they all fail, but in any case',
+    /passing = !midway && !failures\.has\(current\) && \(!failed \|\| failures\.size \+ 1 < SKIP_FAILED\)/.test(player) &&
+    /advance\(failures\)\s*\}, passing \? SKIP_AFTER : midway \? SKIP_MIDWAY : SKIP_SLOWLY\)/.test(player) &&
+    /else if \(auto\.why === 'failed' \|\| auto\.why === 'dry'\) passOver\(/.test(player) && /failed = err instanceof Error[^\n]*\n\s*passOver\(\)/.test(player))
+  check('one whose music stops coming midway has ten minutes to go on, since the next would fare no better',
+    /const SKIP_MIDWAY = 600000/.test(player) && /passOver\(auto\.why === 'dry' && begun\)/.test(player))
+  check('the next one goes on the way a link does', /if \(next\) void open\(next, true\)/.test(player))
   check('its door is on the Shows player, both ways, and T goes through it', /shell\.go\('theater', current \? `\/theater\/\?show=\$\{current\.work\}&take=\$\{current\.take\}`/.test(player) && /shell\.go\('shows', current \? showPath\(works, current\.work, current\.take\)/.test(player) && /case 't':\s*goThrough\(\)/.test(player))
   const theater = readFileSync(join(process.cwd(), 'apps/rube/src/shows/theater.ts'), 'utf8')
   check('Fullscreen is the shell\'s, in every mode, and follows Esc and the browser\'s own exit', /'Leave fullscreen \(F\)' : 'Fullscreen \(F\)'/.test(shell) && /addEventListener\('fullscreenchange', syncFullscreen\)/.test(shell) && !/requestFullscreen/.test(theater))
@@ -101,6 +106,24 @@ export function checkTheater(check: Check, works: Work[]): void {
     fresh.setPool(['a', 'b', 'c'])
     const round = [fresh.next(), fresh.next()]
     check('let back in after its turn, it waits for the next round', !round.includes(first) && new Set(round).size === 2, `${first}: ${round.join(',')}`)
+  }
+  {
+    // What has failed, the one that is on among it, as it gets to be more and more; and then that again, all of it.
+    const pool = ['a', 'b', 'c', 'd', 'e']
+    const wrong: string[] = []
+    for (let seed = 1; seed <= 200; seed++) {
+      const list = createPlaylist(pool, dice(seed))
+      for (let n = seed % 7; n > 0; n--) list.next()
+      const past = new Set([list.next()!])
+      while (past.size < pool.length) {
+        const id = list.next(past)!
+        if (past.has(id)) wrong.push(`seed ${seed}: ${id} after ${[...past].join('')}`)
+        past.add(id)
+      }
+      const again = Array.from({ length: 30 }, () => list.next(past))
+      if (again.some((id, i) => !id || (i > 0 && id === again[i - 1])) || new Set(again).size !== pool.length) wrong.push(`seed ${seed}: then ${again.join('')}`)
+    }
+    check('what has just failed loses its turn to anything that has not, and where all of it has it comes round again', !wrong.length, wrong.slice(0, 3).join('; '))
   }
   {
     const list = createPlaylist(['a', 'b', 'c'], dice(11))

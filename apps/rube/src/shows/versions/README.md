@@ -140,6 +140,10 @@ first second to its last.
   a saved video records the file, the file plays wherever YouTube will not
   (a blocker, an upload that refuses embedding), and `?music=file` plays it
   on purpose, to compare the two.
+- **A show does not run ahead of its music.** It waits for it to be heard,
+  at the start and after anything that stops it. Where the browser wants a
+  press for that, it stands still under one large play button
+  (`src/ui/autoplay.ts`, which `check:autoplay` drives).
 
 ## What is here
 

@@ -1,6 +1,7 @@
 import './style.css'
 import { clamp, easeInOutCubic, lerp } from '../../../../src/core/ease'
 import { randomSeed } from '../../../../src/core/seed'
+import { createPlayOver } from '../../../../src/ui/play-over'
 import { Atlas, EVERY, H, PH, PW, SHORT, W, type RealmId } from './atlas'
 import { ctxOf } from './kit'
 import { HOLE, boarded, ballsOn, next, trackAt, type Rider } from './plan'
@@ -16,6 +17,9 @@ import { Stage, type Camera, type Dive } from './stage'
  * long as you like; a ball clicked is ridden; a wormhole clicked is gone through; a world picked from the panel is flown
  * to. Leave it alone and there is nothing on the screen but the wall. The seed and the place are in the URL, so anywhere
  * is a link; but refresh the page and it opens on its name again.
+ *
+ * It goes with its music (`sound.ts`). Where the browser wants a press for that, it waits for one before it begins, and
+ * again wherever the music is stopped.
  *
  *   ?seed=<seed>  the plane      ?at=<x>,<y>,<k>  where the camera is, in cells, and how near
  *   ?realm=<id>   every universe of one realm, to look at its set   ?bare=1  no chrome
@@ -375,9 +379,23 @@ const KEYS: Record<string, 'left' | 'right' | 'up' | 'down'> = {
 }
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return
-  // The keyboard starts the music from its own button without hurrying the opening.
-  if (e.target === playMusic && (e.key === 'Enter' || e.key === ' ')) return
-  if (opening) return opening.hurry()
+  const waits = !over.node.hidden
+  if (e.key === ' ' || e.key === 'Enter') {
+    // The press that it waits for, wherever the keyboard is; but on a button or a link, they are for that. Held down
+    // they are one press, or that would hurry on, or pause, what it has just started.
+    const own = e.target instanceof Element && e.target.closest('button, a')
+    if (own && waits) return
+    if (!own && (waits || e.repeat)) {
+      e.preventDefault()
+      if (!e.repeat) sound.press()
+      return
+    }
+  }
+  if (opening) {
+    // Any key has it come to its end. But while it stands still for its music M has it go on without; and under the
+    // button, before it has begun, there is only that.
+    if (!sound.auto.waits || e.key.toLowerCase() !== 'm') return waits ? undefined : opening.hurry()
+  }
   const way = KEYS[e.key]
   if (way) {
     e.preventDefault()
@@ -439,42 +457,36 @@ const fitOne = () => clamp(Math.min(size().w / (W + 0.8), size().h / (H + 0.8)),
 
 function pause(): void {
   paused = !paused
+  sound.hold(paused)
   sync()
 }
 function nearer(by: number): void {
   flight = null
   goal = clamp((goal ?? cam.k) * by, LEAST(), MOST)
 }
-const sound = new Sound()
+const sound = new Sound(() => {
+  if (sound.auto.lost) {
+    // Said on the bar.
+    greeting = clock + 6.5
+    stir()
+  }
+  sync()
+}, () => {
+  if (paused) pause()
+  if (!sound.sounds) hear()
+})
 function hear(): void {
   sound.toggle()
   sync()
 }
-/** Where the browser will not start the music by itself: a play button on the ball, until the music plays or the opening is over. */
-const playMusic = document.createElement('button')
-playMusic.type = 'button'
-playMusic.className = 'play-music'
-playMusic.setAttribute('aria-label', 'Play music')
-playMusic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.8v14.4L19.2 12z"/></svg>'
-playMusic.hidden = true
-playMusic.addEventListener('click', () => sound.start())
-document.body.append(playMusic)
-
-function showPlay(): void {
-  const c = opening?.center
-  // Once the camera is so far back that the ball is too small for it, it waits until the ball is near again.
-  const show = !bare && !!c && c.r >= 60 && sound.on && sound.blocked
-  if (playMusic.hidden === show) playMusic.hidden = !show
-  if (!show || !c) return
-  const { w, h } = size()
-  // Above the word BLUE, on the same blue, so that both can be seen: on a wide screen the word is taller than the rest allows for.
-  const y0 = c.y - Math.max(Math.min(c.r * 0.52, h * 0.19, 150), c.word + 56)
-  const icon = clamp(c.r * 0.4, 24, 40)
-  const x = clamp(c.x, 28, Math.max(28, w - 28))
-  const y = clamp(y0, 28, Math.max(28, h - 28))
-  playMusic.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`
-  playMusic.style.setProperty('--icon', `${icon.toFixed(1)}px`)
-}
+/** The one press it wants, where the music does not start or go on by itself. */
+const over = createPlayOver(() => sound.press())
+canvas.after(over.node)
+// Bare, there is no button either, and nothing waits for it: the first press of anything brings the music in. Of anything
+// that the browser counts as one, that is: in Firefox an arrow key is none.
+if (bare) for (const type of ['click', 'keydown'] as const) addEventListener(type, () => {
+  if (sound.auto.phase === 'held' && navigator.userActivation?.isActive !== false) sound.press()
+}, true)
 
 const COMMANDS: Record<string, () => void> = {
   r: rideNearest,
@@ -491,8 +503,10 @@ const COMMANDS: Record<string, () => void> = {
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-key]')) {
   b.addEventListener('click', (e) => {
-    if (opening) return opening.hurry()
-    COMMANDS[b.dataset.key!]()
+    // Where the bar says that it waits for the music, that is the way on without it, for whoever has no M.
+    if (late && b === buttons.ride) hear()
+    else if (opening) opening.hurry()
+    else COMMANDS[b.dataset.key!]()
     // A mouse is done with it; a keyboard is still there.
     if (e.detail) b.blur()
   })
@@ -507,16 +521,19 @@ const touch = matchMedia('(pointer: coarse)').matches
 let told = ''
 
 function sync(): void {
-  for (const [b, on, says] of [[buttons.ride, !!rider, rider ? 'Let go' : 'Ride a ball'], [buttons.pause, paused, paused ? 'Play' : 'Pause'], [buttons.sound, sound.on, sound.on ? 'Sound off' : 'Sound on']] as const) {
+  for (const [b, on, says] of [[buttons.ride, !!rider, late ? 'Go on without the music' : rider ? 'Let go' : 'Ride a ball'], [buttons.pause, paused, paused ? 'Play' : 'Pause'], [buttons.sound, sound.sounds, sound.sounds ? 'Sound off' : 'Sound on']] as const) {
     b.classList.toggle('on', on)
     b.setAttribute('aria-label', says)
-    b.title = `${says} (${b.dataset.key === ' ' ? 'Space' : b.dataset.key!.toUpperCase()})`
+    b.title = `${says} (${b.dataset.key === ' ' ? 'Space' : late && b === buttons.ride ? 'M' : b.dataset.key!.toUpperCase()})`
   }
 }
 
 const here = (): [number, number] => (rider ? [rider.i, rider.j] : [Math.floor(cam.x / W), Math.floor(cam.y / H)])
 /** Until when the bar says what can be done, before it says where you are. */
 let greeting = 0
+/** Milliseconds that it stands still for music on its way, with nothing to press, before the bar says what for. */
+const LATE = 1500
+let late = false
 function say(name: string, sub: string): void {
   if (`${name}|${sub}` === told) return
   told = `${name}|${sub}`
@@ -524,7 +541,8 @@ function say(name: string, sub: string): void {
   label.sub.textContent = sub
 }
 function tell(): void {
-  if (clock < greeting) return say('Drag to look around', `${touch ? 'Tap' : 'Click'} a ball to ride it, a window to go in`)
+  if (late) return say('Waiting for the music', `${touch ? 'Tap here' : 'M'} to go on without it`)
+  if (clock < greeting) return sound.auto.lost ? say('The music would not play', 'It all goes on without it') : say('Drag to look around', `${touch ? 'Tap' : 'Click'} a ball to ride it, a window to go in`)
   const u = stage.make(...here())
   // The machine the ball is in, while it is in one.
   const now = rider && trackAt(u.tracks[rider.track], t - boarded(u, rider)).placed?.c.name
@@ -679,23 +697,36 @@ function opened(left?: Left): void {
 }
 
 function step(dt: number): void {
+  // It stands still while its music is waited for, as it does when it is paused.
+  const go = held || bare || !sound.auto.waits
+  const wasLate = late
+  late = !go && over.node.hidden && sound.auto.quiet > LATE
+  if (late !== wasLate) {
+    document.documentElement.classList.toggle('late', late)
+    sync()
+  }
+  if (late) stir()
   if (opening) {
-    const left = opening.step(dt, size())
+    // There is nothing on the blue where the button is; nor until it is known whether there is to be one.
+    opening.blank = !go && (!over.node.hidden || sound.auto.quiet < 250)
+    // The bar is there in the opening only for this.
+    if (late) {
+      tell()
+      chrome()
+    }
+    const left = opening.step(go ? dt : 0, size())
     if (left) {
       opened(left)
       look()
     }
-    showPlay()
     return
   }
-  showPlay()
-  if (!paused) t += dt * speed
+  if (!paused && go) t += dt * speed
   clock += dt
   move(dt)
   stage.draw(cam, t, clock, dive, rider)
   tell()
   look()
-  sound.hold(paused)
   chrome()
 }
 const icon = $<HTMLCanvasElement>('#ball')
@@ -731,12 +762,17 @@ function ballOn(c: HTMLCanvasElement, id: RealmId, spin: number): void {
 function loop(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
-  if (!held) {
+  sound.look()
+  // Not in anybody's stills.
+  if (held) over.node.hidden = true
+  else {
+    if (!bare) over.follow(sound.auto)
     step(dt)
     address()
   }
   requestAnimationFrame(loop)
 }
+sound.start()
 sync()
 // The first of it now, and not on the next frame: until then the canvas is black.
 if (opening) step(0)
