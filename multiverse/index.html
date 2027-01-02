@@ -35,25 +35,9 @@
       if (!asked.has('realm') && (again || !asked.has('at'))) document.documentElement.classList.add('opening')
     </script>
   </head>
-  <body>
-    <canvas id="plane" aria-label="An endless wall of small painted universes, with blue balls travelling through them"></canvas>
-    <h1 class="title">multiverse</h1>
-    <section id="panel" aria-label="Worlds and controls" hidden>
-      <div id="shelf"></div>
-      <p class="say"><span id="called"></span><span id="count"></span></p>
-      <div class="row">
-        <button data-key="h" title="Home (H)" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9" /></svg></button>
-        <button data-key="-" title="Further off (−)" aria-label="Further off"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
-        <button data-key="+" title="Nearer (+)" aria-label="Nearer"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></svg></button>
-        <button data-key=" "><svg viewBox="0 0 24 24"><path class="pause" d="M9 6.5v11M15 6.5v11" /><path class="play" d="M8.5 6.5v11l9-5.5z" /></svg></button>
-        <button data-key="m"><svg viewBox="0 0 24 24"><path d="M5 10v4h3l4.5 3.5v-11L8 10zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" /><path class="off" d="M4 4l16 16" /></svg></button>
-        <button class="new" data-key="n" title="Another multiverse (N)">New<span> multiverse</span></button>
-      </div>
-    </section>
-    <nav class="bar" aria-label="Controls">
-      <button class="ride" data-key="r"><canvas id="ball" aria-hidden="true"></canvas><span><b id="name"></b><i id="sub"></i></span></button>
-      <button class="more" data-key="o" title="Worlds and controls (O)" aria-label="Worlds and controls" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="M5 7h6v4H5zM13 7h6v4h-6zM5 13h6v4H5zM13 13h6v4h-6z" /></svg></button>
-    </nav>
+  <body class="hide-panel">
+    <main id="stage"></main>
+    <aside id="panel"></aside>
     <script type="module" src="/apps/rube/src/multiverse/main.ts"></script>
   </body>
 </html>

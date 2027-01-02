@@ -1,6 +1,6 @@
-/* The chrome every mode shares: Blue Ball Multiverse's (`apps/rube/src/multiverse/style.css`). Two shapes in ink over the
-   stage, a bar and the card above it; white for what is on, a lift of the ink for what is lit, a pale blue for what is
-   quiet. No shadows, no second accent, and no border but a hairline on a stage as dark as they are. */
+/* The chrome every mode shares. Two shapes in ink over the stage, a bar and the card above it; white for what is on, a lift
+   of the ink for what is lit, a pale blue for what is quiet. No shadows, no second accent, and no border but a hairline on
+   a stage as dark as they are. */
 
 :root {
   --ink: #11142a;
@@ -130,7 +130,7 @@ body.small .clear { right: 0; }
 .crumb > button:hover { background: var(--lift); }
 .crumb svg { width: 20px; height: 20px; }
 /* Clear of the bar, which stands at the foot of the same stage. */
-.stage-note { left: 50%; bottom: max(12%, calc(var(--over) + 6px)); translate: -50% 0; gap: 12px; max-width: calc(100% - 28px); min-height: 42px; padding: 8px 18px; color: var(--dim); animation: note-in 200ms ease-out 450ms both; }
+.stage-note { left: 50%; bottom: max(12%, calc(var(--over) + 6px)); translate: -50% 0; gap: 12px; width: max-content; max-width: calc(100% - 28px); min-height: 42px; padding: 8px 18px; color: var(--dim); animation: note-in 200ms ease-out 450ms both; }
 .stage-note.bad { color: var(--warn); animation-delay: 0s; }
 .stage-note button { flex: none; color: var(--text); font-weight: 600; }
 /* A load that lands quickly never shows its note: it fades in after a beat. */
@@ -220,8 +220,8 @@ body:not(.hide-panel) .panel-handle svg { rotate: 180deg; }
 .player.still > * { transition: none; }
 body.small .player.set > .fold, .player.set > .fold:has(.bench) { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 300ms; }
 body.hide-panel .player, body.bare .player { opacity: 0; translate: 0 12px; visibility: hidden; pointer-events: none; transition-delay: 0s, 0s, 200ms; }
-/* Across the foot of a phone, or of a tablet held upright, it is in the middle and as wide as the Multiverse's panel. The
-   picture keeps a third of the window, whatever is in the card; but in the shortest of windows the settings come first. */
+/* Across the foot of a phone, or of a tablet held upright, it is in the middle, and wider. The picture keeps a third of the
+   window, whatever is in the card; but in the shortest of windows the settings come first. */
 body.stacked { --card-w: min(500px, calc(100vw - 28px)); --side: calc((100vw - var(--card-w)) / 2); }
 body.stacked .player { max-height: calc(66vh - var(--over)); max-height: max(66svh - var(--over), min(240px, 100svh - var(--over) - var(--head))); }
 /* Nothing shows between the card and the bar there, so a little is saved at its foot, and over the clock: by those few
@@ -422,8 +422,7 @@ input:focus, textarea:focus { outline: 2.5px solid var(--ring); outline-offset: 
 .lb-group-head { padding: 10px 12px 4px; font-size: 12px; }
 .lb-mark { display: inline-block; width: 11px; height: 11px; margin-left: 5px; stroke-width: 1; vertical-align: -1px; }
 .lb-trigger svg:not(.lb-chevron), .lb-opt > svg { flex: none; width: 18px; height: 18px; }
-/* A list of pictures: the Multiverse's own shelf, with the name of the one in hand under it. What has no picture is a
-   line over them. */
+/* A list of pictures, with the name of the one in hand under it. What has no picture is a line over them. */
 .lb-pop.pictures { grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px; width: 364px; padding: 8px; }
 .pictures .lb-group { display: contents; }
 .pictures > .lb-opt, .pictures .lb-group-head { grid-column: 1 / -1; }

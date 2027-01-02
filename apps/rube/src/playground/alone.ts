@@ -5,8 +5,9 @@ import { framed, whole } from '../../../../src/core/room'
 import { el } from '../../../../src/ui/shell'
 import { ctxOf } from '../multiverse/kit'
 import { boxOf, drawSolo, type Box, type Solo } from '../multiverse/solo'
+import { density } from '../multiverse/still'
 import type { Painters, Picture } from './painters'
-import { SETTLED, density } from './tile'
+import { SETTLED } from './tile'
 
 /** One contraption by itself on the whole of the stage: its ground painted once, and all that moves on every frame. */
 export interface Alone {

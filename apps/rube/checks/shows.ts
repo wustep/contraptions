@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { modeFromPath } from '../../../src/ui/mode-path'
-import { MODE_LINKS, MULTIVERSE_LINK } from '../../../src/ui/shell'
+import { MODE_LINKS } from '../../../src/ui/shell'
 import { SHOW_SPEEDS, Transport, clockText } from '../src/shows/clock'
 import { SPEEDS, speedLabel } from '../../../src/ui/view'
 import { DEFAULT_TAKE, RENAMED_TAKES, favorites, performanceProblems, pickVersion, placeCard, readShows, sectionOf, shelves, versionPath, zoomed, type Performance, type ShowVersion, musicOnYouTube } from '../src/shows/registry'
@@ -91,11 +91,12 @@ async function main(): Promise<void> {
   const machineTab = MODE_LINKS.find((m) => m.mode === 'machine')
   check('Shows is a mode, at /shows/', tab?.path === '/shows/' && tab.label === 'Shows')
   check('Machine is a mode, at /machine/', machineTab?.path === '/machine/' && machineTab.label === 'Machine')
-  check('the switch is four modes, always', MODE_LINKS.map((m) => m.mode).join() === 'explorations,machine,playground,shows')
+  check('the switch is five modes, always', MODE_LINKS.map((m) => m.mode).join() === 'explorations,machine,playground,shows,multiverse')
   const shell = readFileSync(join(process.cwd(), 'src/ui/shell.ts'), 'utf8')
-  check('and after them Blue Ball Multiverse, which is no mode: a page by itself', MULTIVERSE_LINK.path === '/multiverse/' && modeFromPath(MULTIVERSE_LINK.path) === null && existsSync(join(process.cwd(), 'multiverse/index.html')) && /\[\.\.\.links\.map\(\(l\) => l\.a\), multiverse\]/.test(shell))
+  const worldTab = MODE_LINKS.find((m) => m.mode === 'multiverse')
+  check('the last of them is Blue Ball Multiverse, at /multiverse/', worldTab?.path === '/multiverse/' && worldTab.label === 'Multiverse' && existsSync(join(process.cwd(), 'multiverse/index.html')))
   check('the site is still named, for a screen reader', /el\('header', \{ class: 'panel-head' \}, \[el\('h1', \{\}, \['contraptions'\]\)/.test(shell))
-  check('a tab is the path it has always been', modeFromPath('/machine/') === 'machine' && modeFromPath('/explorations/') === 'explorations' && modeFromPath('/shows/') === 'shows' && modeFromPath('/playground/') === 'playground')
+  check('a tab is the path it has always been', modeFromPath('/machine/') === 'machine' && modeFromPath('/explorations/') === 'explorations' && modeFromPath('/shows/') === 'shows' && modeFromPath('/playground/') === 'playground' && modeFromPath('/multiverse/') === 'multiverse')
   check('a deep link without the slash, or with index.html, is the same tab', modeFromPath('/shows') === 'shows' && modeFromPath('/shows/index.html') === 'shows' && modeFromPath('/machine') === 'machine' && modeFromPath('/machine/index.html') === 'machine')
   check('the site root only forwards, to Clair de Lune', modeFromPath('/') === null && modeFromPath('/index.html') === null)
   const door = readFileSync(join(process.cwd(), 'index.html'), 'utf8')

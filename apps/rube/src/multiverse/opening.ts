@@ -17,7 +17,11 @@ import type { Camera, Stage } from './stage'
  * Nothing is ever faded out: a word is left behind, or gone past, or too small to read.
  */
 
-export interface Size { w: number; h: number }
+/** What there is to see it on, in CSS pixels; and how much more of the canvas runs on to the right of that, under the card. */
+export interface Size { w: number; h: number; over?: number }
+
+/** A camera is over the middle of what can be seen. The stage draws about the middle of the canvas. */
+export const beside = (cam: Camera, { over = 0 }: Size): Camera => (over ? { ...cam, x: cam.x + over / 2 / cam.k } : cam)
 
 /** Where it leaves off, for whoever rides on from there. */
 export interface Left { cam: Camera; t: number; rider: Rider }
@@ -101,6 +105,18 @@ export class Opening {
     this.calm = calm
   }
 
+  /** The universe that its ball is from, once there is one. */
+  get at(): [number, number] | null {
+    return this.spot && [this.spot.rider.i, this.spot.rider.j]
+  }
+
+  /** Where it leaves off if it is left now. */
+  left(size: Size): Left | null {
+    if (!this.spot) return null
+    const { cam, t } = this.see(this.s, size)
+    return { cam, t, rider: this.ball(t).rider }
+  }
+
   /** Someone has a hand on it: in after the ball at once, from wherever it has got to. */
   hurry(): void {
     if (!this.spot || this.go < IN || this.s >= this.go) return
@@ -124,8 +140,7 @@ export class Opening {
     this.draw(size)
     if (this.calm ? !hurried && this.s < STILLS.length * 1.5 : this.s < this.go + this.long) return null
     this.stage.act = null
-    const { cam, t } = this.see(this.s, size)
-    return { cam, t, rider: this.ball(t).rider }
+    return this.left(size)
   }
 
   /** For whoever takes the stills. */
@@ -240,14 +255,14 @@ export class Opening {
 
   /* ---------------------------------------------------------------- how it is seen */
 
-  private shot({ w, h }: Size): Shots {
+  private shot({ w, h, over = 0 }: Size): Shots {
     const near = this.near()
-    const size = `${w},${h},${near}`
+    const size = `${w},${h},${over},${near}`
     if (this.shots?.size === size) return this.shots
     const { i, j } = this.spot?.rider ?? { i: 4, j: 1 }
     const tall = w < h * 1.15
     if (!this.shots) this.cap = w < h ? 0.15 : 0.18
-    const all = (Math.hypot(w, h) / 2 / BALL) * 1.1
+    const all = (Math.hypot(w / 2 + over, h / 2) / BALL) * 1.1
     // With room about it; but the wider the screen the less, or there would be other things in the corners.
     const one = Math.min(clamp(w / 1.85, h / 0.93, h / 0.86), w / (ball.w * this.cap + 0.11))
     // Ten worlds across, or five and five; and on a tall screen as many up and down as there are across a wide one.
@@ -343,30 +358,31 @@ export class Opening {
     if (this.s < WALL + 1.4 && this.go === IN) {
       const wall = this.see(IN, size)
       const end = this.see(IN + FOR_IN, size)
-      const near = !still || stage.ready(end.cam, end.t, 24, true).dealt
-      const { part, dealt } = stage.ready(wall.cam, wall.t, still ? 24 : 4, still)
+      const near = !still || stage.ready(beside(end.cam, size), end.t, 24, true).dealt
+      const { part, dealt } = stage.ready(beside(wall.cam, size), wall.t, still ? 24 : 4, still)
       const spent = (performance.now() - this.began) / 1000
       if (still && near && dealt) this.set = part > 0.95 || spent > PATIENCE || (!this.calm && part > 0.1 && (spent * (1 - part)) / part < UNSEEN * 0.8)
     } else {
       const { cam, t } = this.see(this.go + this.long, size)
-      stage.ready(cam, t, 4)
+      stage.ready(beside(cam, size), t, 4)
     }
   }
 
   private draw(size: Size): void {
     const { stage } = this
     const s = this.calm ? STILLS[Math.min(STILLS.length - 1, Math.floor(this.s / 1.5))] : this.s
+    const { over = 0 } = size
     const { all, blue: wide } = this.shot(size)
     const view = this.spot && this.see(s, size)
     const k = view?.cam.k ?? all
     const b = view && this.ball(view.t)
     const [px, py] = view && b ? [(b.x - view.cam.x) * k, (b.y - view.cam.y) * k] : [0, 0]
-    if (!view || !b || k * BALL > Math.hypot(size.w / 2 + Math.abs(px), size.h / 2 + Math.abs(py)) + 2) {
+    if (!view || !b || k * BALL > Math.hypot(size.w / 2 + over + Math.abs(px), size.h / 2 + Math.abs(py)) + 2) {
       // The ball is all there is.
       const spin = view ? ((view.t - this.spot!.at) * V) / BALL : 0
       stage.alone((g) => {
         g.fillStyle = BLUE
-        g.fillRect(0, 0, size.w, size.h)
+        g.fillRect(0, 0, size.w + over, size.h)
         if (this.blank) return
         g.translate(size.w / 2 + px, size.h / 2 + py)
         g.rotate(spin)
@@ -375,6 +391,6 @@ export class Opening {
       return
     }
     stage.act!.ring = smooth(((s - this.go) / this.long - 0.12) / 0.4)
-    stage.draw(view.cam, view.t, view.t, null, b.rider)
+    stage.draw(beside(view.cam, size), view.t, view.t, null, b.rider)
   }
 }

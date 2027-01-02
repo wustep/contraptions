@@ -6,7 +6,7 @@ import { el } from '../../../../src/ui/shell'
 import { Atlas, H, W, type RealmId } from '../multiverse/atlas'
 import { HOLE, boarded, next, trackAt, type Rider, type Track } from '../multiverse/plan'
 import { Stage, type Camera, type Dive } from '../multiverse/stage'
-import { density } from './tile'
+import { PATIENCE, density, still } from '../multiverse/still'
 
 /**
  * One world run by itself: a plane with every universe of it that world's own, and the camera on one ball as it goes
@@ -40,8 +40,6 @@ const CATCH = 0.7
 /** Seconds the camera takes from one whole map to the next, a little of it before the ball is there. */
 const PAN = 1.1
 const EARLY = 0.35
-/** Milliseconds a file waits, at the most, for the last of what is in it to be painted. */
-const PATIENCE = 4000
 /** Milliseconds a view of it that stands still is painted for, from when the last of it has come: every plate has by then been painted as it is now. */
 const DONE = 1500
 
@@ -242,31 +240,16 @@ export function createWorld(host: HTMLElement): World {
     async still(scale, t) {
       const mine = legs
       if (!stage || !mine.length) return null
-      // Another stage of the size of the file, that nobody sees: it takes as long as it takes, and this one goes on.
       const { w, h } = seen()
       const times = density(scale, w, h) / density()
-      const file = el('canvas')
-      file.style.width = `${w * times}px`
-      file.style.height = `${h * times}px`
-      const wings = el('div', { class: 'wings', 'aria-hidden': 'true' }, [file])
-      host.append(wings)
-      const other = new Stage(file, stage.atlas)
-      other.exact = true
-      try {
-        const from = performance.now()
-        do {
-          await turn()
-          if (legs !== mine) return null
-          filing = true
-          draw(other, t, times)
+      return still(host, stage.atlas, [w, h], times, (on) => {
+        filing = true
+        try {
+          draw(on, t, times)
+        } finally {
           filing = false
-        } while (other.rough && performance.now() - from < PATIENCE)
-        return file
-      } finally {
-        filing = false
-        other.close()
-        wings.remove()
-      }
+        }
+      }, () => legs === mine)
     },
     async record(filename, i, progress) {
       if (!stage || !legs.length) return

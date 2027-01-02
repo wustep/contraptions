@@ -57,7 +57,7 @@ Vercel runs only the site build (`npm run build:site`, set in `vercel.json`), an
 | `/theater/` | every show is listed with a box, shuffled one after another over the ticked ones; the favourites (starred, each in its starred take) are ticked to begin with, and what is ticked is remembered. It joins the mode switch only once you have been there |
 | `/playground/` | Playground; `?view=multiverse` is its Multiverse side. On both, `&world=<world>` runs one world and `&solo=<name>` opens one machine alone |
 | `/builder/` | the Builder (hidden) |
-| `/multiverse/` | Blue Ball Multiverse: an endless plane of universes, each with its own machines; see `apps/rube/src/multiverse/README.md`. It is the last tab on the mode switch, and a page by itself |
+| `/multiverse/` | Blue Ball Multiverse: an endless plane of universes, each with its own machines; see `apps/rube/src/multiverse/README.md`. It is the last tab on the mode switch |
 
 `/` goes to `/shows/clair-de-lune/`, keeping the query. Old links still work: `/sandbox/` to `/explorations/` and `/rube/` to `/machine/`, all keeping the query. `/shows/?show=<work>&take=<take>` still opens a show, and so does `/theater/?show=<work>&take=<take>`. A take that has been renamed still opens at its old address (`/shows/la-la-land/opus55-sebs/` is now `/shows/la-la-land/opus5-5/`). A path without its trailing slash works too. `<work>` and `<take>` are folder and file names under `apps/rube/src/shows/versions/`; see its README.
 

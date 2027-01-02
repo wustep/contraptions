@@ -3,10 +3,13 @@
  * universes at once, so what has to be true is that any two made apart agree about the border between them, and that a
  * ball followed from one to the next is one ball the whole way.
  *
- * And that every contraption can be taken off it and looked at alone, as the Playground does.
+ * And that every contraption can be taken off it and looked at alone, as the Playground does; and that its page is a mode
+ * like the others, in the one bar and card that they all have.
  *
  *   npm run check:multiverse
  */
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Atlas, BEAT, DX, DY, EVERY, H, PH, PICTURE, PW, SHORT, W, back, type Dir } from '../src/multiverse/atlas'
 import { exitOf, type G } from '../src/multiverse/kit'
 import { Opening } from '../src/multiverse/opening'
@@ -32,6 +35,24 @@ function all(name: string, bad: string[], of: number): void {
 
 const SEEDS = ['multiverse', 'a1', 'pell-mell']
 const near = (a: number, b: number, e = 1e-6) => Math.abs(a - b) < e
+
+/* ------------------------------------------------------------------ the door */
+
+console.log('\nthe door')
+{
+  const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+  const page = read('multiverse/index.html')
+  const main = read('apps/rube/src/multiverse/main.ts')
+  const host = read('src/ui/mode-host.ts')
+  const body = /<body class="hide-panel">([\s\S]*)<\/body>/.exec(page)?.[1].replace(/\s+/g, ' ').trim()
+  check('its page is a stage and a card to be filled, and has nothing of its own', body === '<main id="stage"></main> <aside id="panel"></aside> <script type="module" src="/apps/rube/src/multiverse/main.ts"></script>', body)
+  check('the bar and the card are the ones that every mode has', /registerMode\('multiverse', start\)/.test(main) && /const ui = createPlayer\(shell, /.test(main) && !/#panel\b/.test(read('apps/rube/src/multiverse/style.css')))
+  check('a tab click into it stays in the document', host.includes("case 'multiverse':") && host.includes("import('../../apps/rube/src/multiverse/main')"))
+  const listens = main.match(/(?<!\.)\baddEventListener\(/g)?.length
+  check('and one out of it leaves nothing listening', listens === main.match(/signal \}\)/g)?.length && /\n    gone\.abort\(\)\n    sound\.destroy\(\)\n    stage\.close\(\)\n    ui\.destroy\(\)\n/.test(main), `${listens} on the window`)
+  check('a link to it has a share card', /property="og:image" content="[^"]+\/multiverse\/card\.png"/.test(page) && existsSync(join(process.cwd(), 'public/multiverse/card.png')))
+  check('and it is not for the index yet', page.includes('name="robots" content="noindex"'))
+}
 
 /* ------------------------------------------------------------------ the atlas */
 
@@ -357,8 +378,9 @@ console.log('\nthe opening')
   }
   all('a universe is the same if it is told which way it is laid out', other, n)
 
-  const PLANES = 12
-  const SIZES = [{ w: 1440, h: 900 }, { w: 390, h: 844 }]
+  const PLANES = 18
+  // A desktop, a phone, and a desktop with the card out over it: that has to be framed in what the card leaves.
+  const SIZES = [{ w: 1440, h: 900, over: 0 }, { w: 390, h: 844, over: 0 }, { w: 1048, h: 900, over: 392 }]
   for (let s = 0; s < PLANES; s++) {
     const seed = s ? `name-${s}` : 'multiverse'
     const atlas = new Atlas(seed)
@@ -375,7 +397,7 @@ console.log('\nthe opening')
     const draw = (cam: Camera, t: number, _clock: number, _dive: null, r: Rider) => {
       const u = make(r.i, r.j)
       const p = trackAt(u.tracks[r.track], t - boarded(u, r))
-      seen = { cam, x: (r.i * W + p.x + 0.5 - cam.x) * cam.k, y: (r.j * H + p.y + 0.5 - cam.y) * cam.k, r }
+      seen = { cam, x: (r.i * W + p.x + 0.5 - cam.x) * cam.k + size.over / 2, y: (r.j * H + p.y + 0.5 - cam.y) * cam.k, r }
     }
     const size = SIZES[s % SIZES.length]
     const opening = new Opening({ atlas, make, dpr: 1, act: null, cards: null, imprint() {}, alone() {}, draw } as unknown as Stage, () => 80, false)

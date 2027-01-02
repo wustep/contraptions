@@ -117,6 +117,8 @@ export class Stage {
   private labour = 0
   /** Set by whoever is taking stills: everything is painted on every frame, however long it takes. */
   exact = false
+  /** Seconds of the clock it is given to one of everybody else's. */
+  speed = 1
   /** The opening, while it is on: the camera is then never still, so nothing is put on a whole pixel. */
   act: Act | null = null
   /** Universes that are something else for now, by place, each drawn in cells. */
@@ -372,8 +374,8 @@ export class Stage {
     if (old && this.going && old.used >= this.frame - 1) this.every += (Math.min(1, this.now - old.at) - this.every) * 0.05
     // It will be looked at till it is painted again, so it is painted as it will be halfway to then.
     if (!this.exact && this.going) {
-      t += this.every / 2
-      clock += this.every / 2
+      t += (this.every / 2) * this.speed
+      clock += (this.every / 2) * this.speed
     }
     const w = Math.ceil(W * k)
     const h = Math.ceil(H * k)

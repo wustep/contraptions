@@ -1,8 +1,8 @@
 /**
- * The player, the same in every mode, as Blue Ball Multiverse's is one thing in all its worlds. From the top: what is
- * on, which is also the way to pick another; anything only this mode has to say; the clock; and a row of round
- * buttons, what runs the picture on the left and what goes somewhere else on the right. The last button opens the
- * mode's settings, in the same card and over the rest of it, so nothing under the pointer moves.
+ * The player, the same in every mode. From the top: what is on, which is also the way to pick another; anything only
+ * this mode has to say; the clock, where there is one; and a row of round buttons, what runs the picture on the left and
+ * what goes somewhere else on the right. The last button opens the mode's settings, in the same card and over the rest
+ * of it, so nothing under the pointer moves.
  *
  * What a viewer reaches for while watching is in the row, with its key in its title. What is set once and left (the
  * speed, the seed, the size of a file) is behind that last button.
@@ -142,8 +142,8 @@ export function setting(name: string, control: HTMLElement, detail?: HTMLElement
 export const acts = (...buttons: HTMLElement[]): HTMLElement => el('div', { class: 'acts' }, buttons)
 
 /**
- * Where the camera stands, as the Multiverse's own two buttons: further out, and nearer in. `stops` are the places it
- * can stand, furthest first; at either end the button that would go past it is off.
+ * Where the camera stands: further out, and nearer in. `stops` are the places it can stand, furthest first; at either
+ * end the button that would go past it is off.
  */
 export function camera<T>(
   stops: readonly { at: T; title: string }[],
@@ -201,8 +201,11 @@ export interface Player {
   left: HTMLElement
   right: HTMLElement
   scrub: HTMLInputElement
-  /** What is on, in the words the bar says it in. `under` is what the card says beneath the title, where that is more. */
-  say(title: string, sub: string, under?: Node | string): void
+  /**
+   * What is on, in the words the bar says it in. `under` is what the card says beneath the title, where that is not the
+   * same; `line` keeps it to one line there, for what changes as it runs, as the bar's own words always are.
+   */
+  say(title: string, sub: string, under?: Node | string, line?: boolean): void
   /** What has come of something, in a line of its own that is in sight whatever else is open; or nothing. */
   tell(text: string, bad?: boolean): void
   /** What a press of play will do now. */
@@ -333,12 +336,12 @@ export function createPlayer(shell: Shell, config: PlayerConfig): Player {
     left,
     right,
     scrub,
-    say(text, line, more) {
+    say(text, words, more, line = more === undefined) {
       name.textContent = text
-      sub.textContent = line
-      under.classList.toggle('line', more === undefined)
+      sub.textContent = words
+      under.classList.toggle('line', line)
       if (more instanceof Node) under.replaceChildren(more)
-      else under.textContent = more ?? line
+      else under.textContent = more ?? words
     },
     tell(text, bad = false) {
       if (status.textContent !== text) status.textContent = text
